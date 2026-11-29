@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.17
+# ASTRELIS 2.18.18
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,13 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.18 媒体中心路径条：「返回上一级」单独放在前面，「媒体中心」按钮更显眼
+
+（只更新源码，未打安装包。）
+
+- 进入文件夹后，路径条最前面是「↑ 返回上一级」，用一条竖线和后面的路径隔开；路径改为「媒体中心 › D:\电影\…」连成一段，返回按钮不再夹在中间。
+- 「媒体中心」按钮改成和「返回上一级」一样带边框和主题色，一眼就能看到；艺术家、专辑页的「分类总览」按钮也一样。
 
 ## 2.18.17 长文件名不再把按钮挤出界面
 

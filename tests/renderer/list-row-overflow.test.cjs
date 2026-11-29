@@ -31,6 +31,16 @@ test("the details view's column minimums fit the 900px it reserves", () => {
   assert.match(css, /\.library-grid\.advanced\.library-view-details \{[^}]*min-width: 900px/);
 });
 
+test("the folder breadcrumb: Up one level first and set apart, the root as visible as it (2.18.18)", () => {
+  const library = read("src/components/MusicLibrary.tsx");
+  assert.match(library, /<div className="folder-breadcrumb">\{parentFolder && <><button className="folder-parent-action"[^>]*>[\s\S]{0,80}<\/button><i className="folder-breadcrumb-divider" aria-hidden="true" \/><\/>\}<button className="folder-root-action" onClick=\{\(\) => setFolderPath\(""\)\}><Grid3X3 \/> \{t\("library\.root"\)\}<\/button><ChevronRight \/><span>\{folderPath\}<\/span><\/div>/);
+  assert.match(library, /<button className="folder-root-action" onClick=\{\(\) => \{ setValue\("全部"\); setCategoryId\(""\); \}\}>/);
+  const css = read("src/styles/global.css");
+  assert.match(css, /\.folder-breadcrumb :is\(\.folder-parent-action, \.folder-root-action\) \{ min-height: 30px;[^}]*border: 1px solid/);
+  assert.doesNotMatch(css, /\.folder-breadcrumb \.folder-parent-action/, "both buttons share every rule");
+  assert.match(css, /\.folder-breadcrumb-divider \{[^}]*width: 1px;/);
+});
+
 test("long names wrap in dialogs and settings instead of running out of their box", () => {
   assert.match(read("src/components/FolderProtection.css"), /\.folder-protection-dialog p\{[^}]*overflow-wrap:anywhere\}/);
   const flow = read("src/components/MediaFlow.css");

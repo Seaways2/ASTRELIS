@@ -129,7 +129,7 @@ test("the title row gate in MusicLibrary matches the CSS height bound", () => {
   assert.match(library, /const favoritesBreadcrumb = facet === "收藏" && <div className="folder-breadcrumb favorites-breadcrumb">/);
   assert.doesNotMatch(library.slice(library.indexOf("const breadcrumbs = <>"), library.indexOf("const favoritesBreadcrumb")), /favorites-breadcrumb/);
   assert.match(library, /\$\{flowTitleRow \? "library-flow-title-row" : ""\}/);
-  assert.equal(library.split('className="folder-breadcrumb').length - 1, 3, "each breadcrumb is defined once");
+  assert.equal((library.match(/className="folder-breadcrumb[" ]/g) || []).length, 3, "each breadcrumb is defined once");
   assert.equal(library.split('className="library-tools-toggle"').length - 1, 1, "the toggle is defined once");
 });
 

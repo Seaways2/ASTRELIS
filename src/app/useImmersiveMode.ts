@@ -85,7 +85,14 @@ export function useImmersiveMode({ clickThrough, holdControls = false, onEnter }
     if (!hidesWhenIdle || (immersiveSensorHovered.current && !fullscreenIdle)) return;
     immersiveHideTimer.current = window.setTimeout(() => {
       if (immersiveSensorHovered.current && !fullscreenIdle) return;
-      if (document.activeElement?.closest(".immersive-actions")) return;
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && focused.closest(".immersive-actions")) {
+        // Only keyboard focus keeps them. A clicked button keeps focus too (the
+        // fullscreen button, just clicked), which kept them, and the cursor,
+        // from ever hiding; it lets go, so a key cannot press a hidden button.
+        if (focused.matches(":focus-visible")) return;
+        focused.blur();
+      }
       setImmersiveControlsVisible(false);
       if (fullscreenIdle) setImmersiveCursorHidden(true);
     }, fullscreenIdle ? IMMERSIVE_IDLE_MS : 3000);
@@ -100,7 +107,15 @@ export function useImmersiveMode({ clickThrough, holdControls = false, onEnter }
   // Fullscreen: any pointer or key activity shows the cursor and the controls again.
   useEffect(() => {
     if (!fullscreenIdle) return;
-    const wake = () => {
+    let lastX = Number.NaN, lastY = Number.NaN;
+    const wake = (event: Event) => {
+      // Only real movement: Chromium can repeat a move at the same spot when
+      // what is under the cursor changes (the controls fading, the cursor style).
+      if (event instanceof PointerEvent && event.type === "pointermove") {
+        const still = Math.abs(event.screenX - lastX) + Math.abs(event.screenY - lastY) < 2;
+        lastX = event.screenX; lastY = event.screenY;
+        if (still) return;
+      }
       setImmersiveCursorHidden(false);
       setImmersiveControlsVisible(true);
       scheduleImmersiveHide();

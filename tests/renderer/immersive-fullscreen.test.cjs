@@ -30,7 +30,12 @@ test("fullscreen hides the cursor and the controls while the pointer rests", () 
   assert.match(hook, /if \(fullscreenIdle\) setImmersiveCursorHidden\(true\);/);
   // Keys wake it too; keyboard focus in the controls keeps them.
   assert.match(hook, /const events = \["pointermove", "pointerdown", "wheel", "keydown"\] as const;/);
-  assert.match(hook, /if \(document\.activeElement\?\.closest\("\.immersive-actions"\)\) return;/);
+  // Only keyboard focus: the fullscreen button keeps focus after a click, which
+  // kept the controls and the cursor up for good (2.18.20). It lets go instead.
+  assert.match(hook, /if \(focused instanceof HTMLElement && focused\.closest\("\.immersive-actions"\)\) \{[\s\S]{0,300}if \(focused\.matches\(":focus-visible"\)\) return;\s*focused\.blur\(\);\s*\}/);
+  assert.doesNotMatch(hook, /if \(document\.activeElement\?\.closest\("\.immersive-actions"\)\) return;/);
+  // A move at the same spot is not movement.
+  assert.match(hook, /const still = Math\.abs\(event\.screenX - lastX\) \+ Math\.abs\(event\.screenY - lastY\) < 2;/);
   // Resting on the controls hides them in fullscreen (the pointer is there after clicking the button).
   assert.match(hook, /if \(!hidesWhenIdle \|\| \(immersiveSensorHovered\.current && !fullscreenIdle\)\) return;/);
   // Leaving the mode by any path leaves fullscreen first.

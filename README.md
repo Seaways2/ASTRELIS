@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.19
+# ASTRELIS 2.18.20
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,13 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.20 修复沉浸式全屏里鼠标和按钮不会自动隐藏
+
+（只更新源码，未打安装包。）
+
+- **修复**：点工具栏的「全屏」按钮进入全屏后，鼠标光标和按钮一直不消失。原因是点过的按钮会留着键盘焦点，而 2.18.15 规定「焦点在工具栏里时不隐藏」（本意是照顾用键盘操作的人），结果用鼠标点的焦点也被算了进去。现在只有用 Tab 键移过去的焦点才让工具栏保持显示；鼠标点出来的焦点会在隐藏时一起释放，之后按空格也不会误触已经看不见的按钮。
+- 只有鼠标真的移动了才会把光标和按钮叫回来，同一位置重复触发的移动事件不算。
 
 ## 2.18.19 媒体中心路径条只留「返回上一级」一个按钮
 

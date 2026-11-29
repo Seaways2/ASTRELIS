@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.16
+# ASTRELIS 2.18.17
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,12 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.17 长文件名不再把按钮挤出界面
+
+- **修复**：屏幕缩放很大时，播放列表（尤其是视频）里很长的文件名会把后面的「格式」「大小」和收藏、删除按钮挤出行外，看不到垃圾桶。现在名字太长时末尾显示「…」，后面几列始终留在行内。
+- 同类问题一起修了：媒体中心「详细」视图在窗口较窄时，最右边的按钮会画到行外；电影匹配结果里很长的片名会让列表左右滚动；删除确认框里没有空格的长文件名会撑出横向滚动条；外观设置里很长的背景文件夹路径会盖住「添加文件夹」按钮。现在都改为在框内省略或换行。
+- 包含 2.18.16 的启动卡死修复（2.18.16 没有单独打安装包）。
 
 ## 2.18.16 修复启动时恢复播放队列卡死（媒体库在网络盘上）
 

@@ -114,8 +114,11 @@
 .film-search-row { display: flex; gap: 6px; }
 .film-search-row > input:first-child { flex: 1; width: 60px; }
 .film-search-row .film-year { width: 48px; }
-.film-results { max-height: 190px; overflow-y: auto; display: grid; gap: 6px; margin: 10px 0; }
+/* Long TMDB titles wrap inside the list instead of widening it sideways. */
+.film-results { max-height: 190px; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 10px 0; }
 .film-results button { text-align: left; justify-content: flex-start; }
+.library-artwork-dialog .film-results button { min-width: 0; white-space: normal; }
+.film-results button > span { min-width: 0; overflow-wrap: anywhere; }
 .film-results button[aria-pressed=true] { border-color: var(--accent); background: #8ed7f32a; }
 .film-results small { display: block; color: #aebec7; margin-top: 4px; }
 .film-preview { background: #071117; border-radius: 8px; padding: 12px; }

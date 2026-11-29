@@ -505,6 +505,9 @@
    pages read as crowded), and selects are compact with a faint fill instead of
    dark slabs. */
 .app-shell .appearance-layout { --setting-title-width: 150px; --setting-control-width: 360px; }
+/* The background folder path has no break points (Chromium does not break at
+   "\"): without this it ran out of the 150px title column over the button. */
+.app-shell .appearance-layout .appearance-controls > label > span > small { overflow-wrap: anywhere; }
 .app-shell :is(.appearance-layout, .settings-layout, .device-page-grid) .section-heading { font-size: 15px; }
 .app-shell .appearance-layout :is(.setting-title > b, .appearance-effect-row b, .atmosphere-strength > span, .gpu-render-module > span > b),
 .app-shell :is(.settings-layout, .device-page-grid) .setting-title > b { font-size: 13px; font-weight: 400; line-height: 1.35; color: var(--setting-label-ink); }

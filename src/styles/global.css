@@ -413,9 +413,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .clear-playlist:hover:not(:disabled) { color: #ffadb2; background: rgba(112,24,31,.22); border-color: rgba(239,119,127,.5); }
 .clear-playlist:disabled { opacity: .3; cursor: default; }
 .playlist-table { border: 1px solid rgba(126,169,176,.13); }
-.table-head, .table-row { display: grid; grid-template-columns: 45px 1fr 75px 90px 72px; align-items: center; }
+/* minmax(0, 1fr): a bare 1fr grows to the longest unbroken title, pushing the
+   format, size and remove columns out of the row (long video file names). */
+.table-head, .table-row { display: grid; grid-template-columns: 45px minmax(0, 1fr) 75px 90px 72px; align-items: center; }
 .table-head { height: 31px; color: #52656a; background: rgba(255,255,255,.018); font: 7px "JetBrains Mono"; }
-.table-head > *, .table-row > * { padding: 0 11px; }
+.table-head > *, .table-row > * { min-width: 0; padding: 0 11px; }
+.table-row > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .table-row { min-height: 50px; border-top: 1px solid rgba(126,169,176,.08); color: #687a7e; font: 8px "JetBrains Mono"; }
 .table-row:hover { background: rgba(255,255,255,.02); }
 .table-row.active { background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--accent); }
@@ -2827,7 +2830,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 
 /* Details: every item becomes the same seven-column row. */
 .library-grid.advanced.library-view-details { min-width: 900px; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-.library-detail-head, .library-view-details .library-entry { display: grid; grid-template-columns: 68px minmax(190px, 2fr) minmax(130px, 1fr) minmax(150px, 1.2fr) 82px 100px 145px; align-items: center; gap: 10px; }
+.library-detail-head, .library-view-details .library-entry { display: grid; grid-template-columns: 68px minmax(160px, 2fr) minmax(120px, 1fr) minmax(140px, 1.2fr) 82px 100px 145px; align-items: center; gap: 10px; }
 .library-detail-head { min-height: 36px; grid-column: 1 / -1; padding: 0 10px; color: #5d7277; border: 1px solid rgba(126,169,176,.1); background: rgba(255,255,255,.018); font: 9px "JetBrains Mono"; }
 .library-view-details .library-entry { min-height: 64px; padding: 7px 10px; }
 .library-view-details .library-entry-media { width: 58px; height: 48px; }

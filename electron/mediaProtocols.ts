@@ -25,16 +25,18 @@ export interface MediaProtocolDeps {
  * auralis-netease proxies NetEase CDN audio through Node's HTTP stack.
  */
 export function registerMediaProtocols({ localMediaAccess, writeLog }: MediaProtocolDeps) {
-  protocol.handle("auralis-media", request => {
+  protocol.handle("auralis-media", async request => {
     try {
       const parsed = new URL(request.url);
       const filePath = decodeURIComponent(parsed.pathname.slice(1));
+      // Every cover and audio request passes here: the access check and the stat
+      // are asynchronous so a slow (network) drive never stalls the main process.
       if ((request.method !== "GET" && request.method !== "HEAD")
         || parsed.hostname !== "local" || parsed.search || parsed.hash
-        || !path.isAbsolute(filePath) || !localMediaAccess?.isAllowed(filePath) || !fs.existsSync(filePath))
+        || !path.isAbsolute(filePath) || !(await localMediaAccess?.isAllowedAsync(filePath)))
         return new Response("Not found", { status: 404 });
-      const stat = fs.statSync(filePath);
-      if (!stat.isFile()) return new Response("Not found", { status: 404 });
+      const stat = await fs.promises.stat(filePath).catch(() => null);
+      if (!stat?.isFile()) return new Response("Not found", { status: 404 });
       const commonHeaders: Record<string, string> = {
         "Accept-Ranges": "bytes",
         "Access-Control-Allow-Origin": "*",

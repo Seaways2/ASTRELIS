@@ -19,7 +19,13 @@ test("local media protocol requires an authorization policy grant", () => {
   const main = read("electron/main.ts");
   const security = read("electron/security/ElectronSecurity.ts");
   assert.match(main, /protocol\.handle\("auralis-media"/);
-  assert.match(main, /localMediaAccess\?\.isAllowed\(filePath\)/);
+  // Asynchronous, as are the existence check and the stat: every cover and audio
+  // request passes here, and a network drive answers in 20–150 ms.
+  assert.match(main, /!\(await localMediaAccess\?\.isAllowedAsync\(filePath\)\)/);
+  assert.match(main, /const stat = await fs\.promises\.stat\(filePath\)\.catch\(\(\) => null\);/);
+  const handler = main.slice(main.indexOf('protocol.handle("auralis-media", async request =>'), main.indexOf('protocol.handle("auralis-netease"'));
+  assert.ok(handler.length > 200, "the media handler is asynchronous");
+  assert.doesNotMatch(handler, /existsSync|statSync|\.isAllowed\(/);
   assert.match(main, /request\.method !== "GET"/);
   assert.match(security, /fs\.realpathSync\.native/);
   assert.match(security, /path\.relative/);

@@ -61,6 +61,66 @@ test("local media policy supports app cache directories and explicit file grants
   assert.equal(policy.isAllowed(denied), false);
 }));
 
+test("a check resolves only the requested path, once; the async check never blocks", async () => {
+  // 7–11 synchronous real-path lookups per path froze the window for 23 s
+  // restoring a queue on a network drive (2.18.16).
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "auralis-security-"));
+  const realpathSync = fs.realpathSync.native;
+  const realpath = fs.promises.realpath;
+  try {
+    const roots = ["A", "B", "C", "D"].map(name => path.join(base, name));
+    [...roots, path.join(base, "cache")].forEach(directory => fs.mkdirSync(directory));
+    const song = path.join(roots[3], "song.flac");
+    fs.writeFileSync(song, "audio");
+    const policy = new LocalMediaAccessPolicy();
+    roots.forEach(root => policy.registerRoot(root));
+    policy.registerApplicationDirectory(path.join(base, "cache"));
+    let syncLookups = 0, asyncLookups = 0;
+    fs.realpathSync.native = (...args) => { syncLookups++; return realpathSync(...args); };
+    fs.promises.realpath = (...args) => { asyncLookups++; return realpath(...args); };
+    assert.equal(policy.isAllowed(song), true);
+    assert.equal(syncLookups, 1, "the registered folders are not resolved again");
+    syncLookups = 0;
+    assert.equal(await policy.isAllowedAsync(song), true);
+    assert.equal(await policy.isAllowedAsync(path.join(base, "elsewhere.flac")), false);
+    assert.equal(await policy.isAllowedAsync(path.join(roots[0], "..", "outside.flac")), false);
+    assert.equal(await policy.isAllowedAsync("relative.flac"), false);
+    assert.equal(syncLookups, 0, "the async check does no synchronous disk access");
+    assert.equal(asyncLookups, 3);
+    policy.blocked = file => file === song;
+    assert.equal(await policy.isAllowedAsync(song), false, "hidden folders stay hidden");
+  } finally {
+    fs.realpathSync.native = realpathSync;
+    fs.promises.realpath = realpath;
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("a library folder that was offline when registered is accepted once it can be resolved", async () => withTempDirectoryAsync(async base => {
+  // A network drive connecting after start-up: the folder is kept as typed and
+  // tried again (at most every few seconds) until its real path can be read.
+  const root = path.join(base, "NAS");
+  const policy = new LocalMediaAccessPolicy();
+  policy.registerRoot(root);
+  fs.mkdirSync(root);
+  const song = path.join(root, "song.flac");
+  fs.writeFileSync(song, "audio");
+  assert.equal(await policy.isAllowedAsync(song), true);
+  assert.equal(policy.isAllowed(song), true);
+  // Symbolic links out of a folder are still refused: containment is on real paths.
+  const outside = path.join(base, "secret.flac");
+  fs.writeFileSync(outside, "secret");
+  try { fs.symlinkSync(outside, path.join(root, "link.flac")); }
+  catch { return; /* creating symbolic links needs developer mode on Windows */ }
+  assert.equal(await policy.isAllowedAsync(path.join(root, "link.flac")), false);
+}));
+
+async function withTempDirectoryAsync(run) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "auralis-security-"));
+  try { return await run(directory); }
+  finally { fs.rmSync(directory, { recursive: true, force: true }); }
+}
+
 test("external URL and navigation validation reject executable or credentialed URLs", () => {
   assert.equal(safeExternalUrl("https://example.com/music?q=1"), true);
   assert.equal(safeExternalUrl("http://localhost:41739"), true);

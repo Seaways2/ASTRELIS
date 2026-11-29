@@ -196,7 +196,11 @@ export function registerLibraryIpc({
     // Queue restore can arrive before startup finished registering the
     // library folders (slow disk); wait for that instead of rejecting them.
     await libraryRootsReady;
-    const unauthorized = visiblePaths.filter(sourcePath => !localMediaAccess?.isAllowed(sourcePath));
+    // Checked asynchronously, a bounded number at a time: the synchronous check
+    // froze the window for 23 s restoring a queue kept on a network drive.
+    const checked = await mapLimited(visiblePaths, OPEN_FILES_CONCURRENCY,
+      async sourcePath => (await localMediaAccess?.isAllowedAsync(sourcePath)) ? null : sourcePath);
+    const unauthorized = checked.filter((sourcePath): sourcePath is string => sourcePath !== null);
     const rejected = new Set(unauthorized);
     const requestedPaths = visiblePaths.filter(sourcePath => !rejected.has(sourcePath));
     if (unauthorized.length) writeLog("LIBRARY", `open-files skipped ${unauthorized.length} path(s) without an access grant`);

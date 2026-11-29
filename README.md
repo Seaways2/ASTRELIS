@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.15
+# ASTRELIS 2.18.16
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,14 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.16 修复启动时恢复播放队列卡死（媒体库在网络盘上）
+
+（只更新源码，未打安装包。）
+
+- **修复**：播放队列里的歌放在网络盘上时，启动会卡住二十多秒，Windows 显示「未响应」。原因是每首歌的访问权限检查都要同步解析 7～11 次真实路径（每个库目录都重新解析一遍），网络盘上每次 20～150 毫秒，123 首就把主进程堵了 23 秒。现在每个库目录只在登记时解析一次，每首歌只解析一次，批量检查和媒体请求（封面、音频）都改成异步的，不再占住主进程。
+- **启动更快**：恢复队列时直接显示上次保存的队列（标题、歌手、封面、时长都存着），不再等所有文件读完。之后先刷新当前这首，其余的在启动约 1.5 秒后分批（每批 16 首）在后台刷新；期间增删、拖动队列都不受影响。网络盘没连上时，一批 10 秒没有回应就停止刷新，队列保持原样。
+- 启动时还没连上的网络盘目录，连上之后会自动重新识别（最多每 5 秒重试一次），不用重启。
 
 ## 2.18.15 沉浸式可视化：修复窗口缩小后画面变窄，新增观影式全屏
 

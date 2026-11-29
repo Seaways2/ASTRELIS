@@ -119,7 +119,10 @@ test("open-files skips paths without a grant instead of failing the whole batch"
   assert.ok(handler.length > 0);
   assert.doesNotMatch(handler, /未授权的外部音频路径/);
   // Waits for startup root registration instead of reloading the snapshot per call.
-  assert.match(handler, /await libraryRootsReady;\s*const unauthorized = visiblePaths\.filter\(sourcePath => !localMediaAccess\?\.isAllowed\(sourcePath\)\);/);
+  // The check is asynchronous and bounded: a synchronous one froze the window for
+  // 23 s restoring a queue on a network drive.
+  assert.match(handler, /await libraryRootsReady;[\s\S]{0,200}const checked = await mapLimited\(visiblePaths, OPEN_FILES_CONCURRENCY,\s*async sourcePath => \(await localMediaAccess\?\.isAllowedAsync\(sourcePath\)\) \? null : sourcePath\);/);
+  assert.doesNotMatch(handler, /\.isAllowed\(/);
   assert.doesNotMatch(handler, /getSnapshot/);
   // Up to 20,000 paths: existence is checked asynchronously per file, never
   // with a synchronous stat of every path on the main process.

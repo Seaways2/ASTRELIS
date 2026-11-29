@@ -121,7 +121,7 @@ test("a saved queue that fails to load is never saved over in that session (P01)
   const saves = [];
   const desktop = {
     library: { prepare, openFiles: async () => { throw new Error("IPC unavailable"); } },
-    queue: { load: async () => ({ kind: "music", tracks: ["A", "B"].map(music), selection: {}, bookmarks: {} }), save: snapshot => saves.push(snapshot) }
+    queue: { load: async () => { throw new Error("queue file unreadable"); }, save: snapshot => saves.push(snapshot) }
   };
   const h = loadPlayerStore({ desktop });
   const s = () => h.store.getState();

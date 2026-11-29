@@ -226,7 +226,9 @@ test("drive roots keep their separator and junction sub-roots are not folded awa
 });
 
 test("a saved queue that fails to load is kept until the playlist is changed on purpose (P01/S03)", async () => {
-  for (const failure of ["load", "openFiles"]) {
+  // Reading the files (openFiles) no longer belongs to restoring: the saved
+  // entries are shown as saved and refreshed afterwards (queue-restore-refresh test).
+  for (const failure of ["load"]) {
     const saves = [];
     const desktop = {
       library: { prepare, openFiles: async paths => {

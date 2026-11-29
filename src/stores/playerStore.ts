@@ -502,6 +502,62 @@ let queuesRestored = false;
 let queueRestore: Promise<boolean> | undefined;
 let queueRestoreInFlight = false;
 let queueRestoreFailed = false;
+let refreshAfterRestore: Track[] = [];
+let queueRefresh: Promise<void> = Promise.resolve();
+/** Settles when the restored entries have been refreshed from disk (tests). */
+export const queueRefreshSettled = () => queueRefresh;
+// The current entry is refreshed at once; the rest wait for the first screen
+// and the library to load, then go in small batches. A batch that does not
+// answer (a network drive gone offline) ends the refresh: the saved entries
+// stay as they are, which is what restoring showed anyway.
+const QUEUE_REFRESH_DELAY_MS = 1500;
+const QUEUE_REFRESH_BATCH = 16;
+const QUEUE_REFRESH_TIMEOUT_MS = 10_000;
+const pause = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
+const withinTimeout = <T>(promise: Promise<T>, ms: number) => new Promise<T | null>((resolve, reject) => {
+  const timer = setTimeout(() => resolve(null), ms);
+  promise.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
+});
+const refreshRestoredQueue = async (displayed: Track[]) => {
+  // What each entry was shown with. Playback that prepared an entry since
+  // (a decoded APE…) replaced its url and native path, and keeps them: a new
+  // url on the current entry reloads it.
+  const shownUrl = new Map(displayed.map(track => [track.id, track.url]));
+  const queued = () => { const state = usePlayerStore.getState(); return [...state.tracks, ...state.inactiveTracks]; };
+  const refresh = async (paths: string[]) => {
+    const result = await withinTimeout(window.desktop!.library.openFiles(paths), QUEUE_REFRESH_TIMEOUT_MS);
+    if (!result) return false;
+    const fresh = new Map((result.tracks as Track[]).map(item => [item.sourcePath, item]));
+    // Merged by id into the queue as it is now: entries may have been moved,
+    // removed or added meanwhile. Entries the main process skipped (no access
+    // grant, missing file) keep their saved form, so the queue never shrinks.
+    const patch = (list: Track[]) => {
+      let changed = false;
+      const next = list.map(track => {
+        const item = shownUrl.has(track.id) && track.sourcePath ? fresh.get(track.sourcePath) : undefined;
+        if (!item) return track;
+        changed = true;
+        return track.url === shownUrl.get(track.id) ? { ...item, id: track.id } : { ...item, id: track.id, url: track.url, nativePath: track.nativePath };
+      });
+      return changed ? next : list;
+    };
+    usePlayerStore.setState(state => ({ tracks: patch(state.tracks), inactiveTracks: patch(state.inactiveTracks) }));
+    return true;
+  };
+  try {
+    const state = usePlayerStore.getState(), current = state.tracks[state.currentIndex];
+    const first = current?.sourcePath && shownUrl.has(current.id) ? current.sourcePath : "";
+    if (first && !(await refresh([first]))) return;
+    await pause(QUEUE_REFRESH_DELAY_MS);
+    const pending = [...new Set(displayed.flatMap(track => track.sourcePath && track.sourcePath !== first ? [track.sourcePath] : []))];
+    for (let start = 0; start < pending.length; start += QUEUE_REFRESH_BATCH) {
+      const stillQueued = new Set(queued().map(track => track.sourcePath));
+      const batch = pending.slice(start, start + QUEUE_REFRESH_BATCH).filter(sourcePath => stillQueued.has(sourcePath));
+      if (batch.length && !(await refresh(batch))) { console.warn("[queue] refreshing restored entries timed out; they keep their saved details"); return; }
+      await pause(0);
+    }
+  } catch (error) { console.warn("[queue] refreshing restored entries failed; they keep their saved details", error); }
+};
 // The saved queue could not be loaded: it stays on disk until the user changes
 // the playlist on purpose (add, remove, clear). Opening a file from Explorer
 // or restoring does not count, so neither replaces the queue that failed.
@@ -597,14 +653,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       const saved = fromMain ?? JSON.parse(localStorage.getItem(QUEUE_STORAGE_KEY) || "null");
       if (!saved || !Array.isArray(saved.tracks)) return;
       await loadFolderVisibility();
-      const files = saved.tracks.filter((track: Track) => typeof track?.sourcePath === "string" && !isFolderLocked(track.sourcePath));
-      const result = files.length ? await window.desktop.library.openFiles(files.map((track: Track) => track.sourcePath!)) : { tracks: [] };
-      // Entries the main process skipped (no access grant, missing file) keep
-      // their saved form: restoring must never shrink the persisted queue.
-      const restored: Track[] = files.flatMap((track: Track) => {
-        const fresh = (result.tracks as Track[]).find(item => item.sourcePath === track.sourcePath);
-        return fresh ? [{ ...fresh, id: track.id }] : [track];
-      });
+      // The saved entries are shown as they are (title, artist, cover and
+      // duration were saved with them) and refreshed from disk afterwards:
+      // waiting for every file to be read first kept a queue on a network
+      // drive from showing for half a minute. Playback does not need the
+      // refresh; the media protocol checks access per request.
+      const restored: Track[] = saved.tracks.filter((track: Track) => typeof track?.sourcePath === "string" && !isFolderLocked(track.sourcePath));
+      refreshAfterRestore = restored;
       const restoredIds = new Set(restored.map(track => track.id));
       const queueBookmarks = Object.fromEntries(Object.entries(saved.bookmarks || {}).filter(([id, value]) => restoredIds.has(id) && typeof value === "number" && Number.isFinite(value) && value >= 0)) as Record<string, number>;
       const kindOf = (track: Track) => isVideoTrack(track) ? "video" : "music";
@@ -640,6 +695,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         queuesRestored = true;
         // Saves were held back while loading; write what is queued now.
         if (get().tracks.length || get().inactiveTracks.length) saveQueues();
+        if (refreshAfterRestore.length) queueRefresh = refreshRestoredQueue(refreshAfterRestore);
       }
     }
   })().then(() => !queueRestoreFailed),

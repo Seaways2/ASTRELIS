@@ -31,14 +31,18 @@ test("the details view's column minimums fit the 900px it reserves", () => {
   assert.match(css, /\.library-grid\.advanced\.library-view-details \{[^}]*min-width: 900px/);
 });
 
-test("the folder breadcrumb: Up one level first and set apart, the root as visible as it (2.18.18)", () => {
+test("the folder breadcrumb: Up one level is its only button, shown in every folder (2.18.19)", () => {
+  // The user feared clicking the root by mistake: it is plain text now, and the
+  // first level below the root also gets Up one level (it leads to the root).
   const library = read("src/components/MusicLibrary.tsx");
-  assert.match(library, /<div className="folder-breadcrumb">\{parentFolder && <><button className="folder-parent-action"[^>]*>[\s\S]{0,80}<\/button><i className="folder-breadcrumb-divider" aria-hidden="true" \/><\/>\}<button className="folder-root-action" onClick=\{\(\) => setFolderPath\(""\)\}><Grid3X3 \/> \{t\("library\.root"\)\}<\/button><ChevronRight \/><span>\{folderPath\}<\/span><\/div>/);
-  assert.match(library, /<button className="folder-root-action" onClick=\{\(\) => \{ setValue\("全部"\); setCategoryId\(""\); \}\}>/);
+  assert.match(library, /<div className="folder-breadcrumb"><button className="folder-parent-action"[^>]*onClick=\{navigateToParentFolder\}><ArrowUp \/> \{t\("library\.parent"\)\}<\/button><i className="folder-breadcrumb-divider" aria-hidden="true" \/><em className="folder-breadcrumb-root"><Grid3X3 \/> \{t\("library\.root"\)\}<\/em><ChevronRight \/><span>\{folderPath\}<\/span><\/div>/);
+  // At the first level parentFolder is "", which is the root.
+  assert.match(library, /const navigateToParentFolder = \(\) => \{\s*setFacet\("文件夹"\);\s*setFolderPath\(parentFolder\);/);
+  assert.doesNotMatch(library, /folder-root-action/);
   const css = read("src/styles/global.css");
-  assert.match(css, /\.folder-breadcrumb :is\(\.folder-parent-action, \.folder-root-action\) \{ min-height: 30px;[^}]*border: 1px solid/);
-  assert.doesNotMatch(css, /\.folder-breadcrumb \.folder-parent-action/, "both buttons share every rule");
+  assert.match(css, /\.folder-breadcrumb \.folder-parent-action \{ min-height: 30px;[^}]*border: 1px solid/);
   assert.match(css, /\.folder-breadcrumb-divider \{[^}]*width: 1px;/);
+  assert.match(css, /\.folder-breadcrumb-root \{[^}]*cursor: default;/);
 });
 
 test("long names wrap in dialogs and settings instead of running out of their box", () => {

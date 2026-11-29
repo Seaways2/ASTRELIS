@@ -140,6 +140,37 @@ test("immersive mode keeps the maximized state the user leaves it in", () => {
   assert.deepEqual(machine.leaveMode("immersive"), { bounds: floating, maximized: false }, "never re-maximized on the way out");
 });
 
+test("fullscreen from a maximized window keeps it maximized across a relaunch", () => {
+  // Immersive fullscreen (HTML fullscreen) sizes the window to the display, where
+  // isMaximized() reads false; quitting there used to persist a floating window.
+  const machine = new WindowStateMachine();
+  machine.reset(snapshot());
+  machine.observe(snapshot());
+  const maximized = snapshot({ bounds: work, normalBounds: floating, maximized: true });
+  machine.observe(maximized);
+  machine.enterMode("immersive", maximized);
+  const fullscreen = snapshot({ bounds: screenBounds, normalBounds: work, immersive: true, htmlFullscreen: true });
+  machine.observe(fullscreen);
+  assert.deepEqual(machine.persisted(fullscreen), { ...floating, maximized: true });
+  // Closed to the tray while still fullscreen: the concealed path keeps it too.
+  assert.deepEqual(machine.persisted({ ...fullscreen, concealed: true }), { ...floating, maximized: true });
+  // The library preview's fullscreen outside immersive mode as well.
+  const library = new WindowStateMachine();
+  library.reset(snapshot());
+  library.observe(snapshot());
+  library.observe(maximized);
+  const preview = snapshot({ bounds: screenBounds, normalBounds: work, htmlFullscreen: true });
+  library.observe(preview);
+  assert.equal(library.persisted(preview).maximized, true);
+  // Fullscreen from a floating window stays floating.
+  const plain = new WindowStateMachine();
+  plain.reset(snapshot());
+  plain.observe(snapshot());
+  const floatingFullscreen = snapshot({ bounds: screenBounds, htmlFullscreen: true });
+  plain.observe(floatingFullscreen);
+  assert.deepEqual(plain.persisted(floatingFullscreen), { ...floating, maximized: false });
+});
+
 test("minimizing or hiding a maximized window does not persist it as floating (LV10)", () => {
   const machine = new WindowStateMachine();
   machine.reset(snapshot());

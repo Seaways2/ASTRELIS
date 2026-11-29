@@ -2378,7 +2378,17 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .app-shell.immersive-mode {
   grid-template-rows: minmax(0, 1fr) !important;
 }
-.app-shell.immersive-mode > .workspace {
+/* One column whatever the width: below 1250px the meters fold and the
+   .workspace.workspace-focus media rule (a 184px sidebar column) used to win
+   over `.immersive-mode .workspace`, squeezing the visualizer into that column
+   in a restored window on a high-scaling display. */
+/* Immersive fullscreen works like a film: the cursor hides with the controls
+   once the pointer rests (useImmersiveMode, IMMERSIVE_IDLE_MS). */
+.app-shell.immersive-mode.immersive-cursor-hidden,
+.app-shell.immersive-mode.immersive-cursor-hidden * { cursor: none !important; }
+.app-shell.immersive-mode > .workspace,
+.app-shell.immersive-mode > .workspace.workspace-focus {
+  grid-template-columns: minmax(0, 1fr);
   grid-row: 1;
   grid-column: 1;
   width: 100%;

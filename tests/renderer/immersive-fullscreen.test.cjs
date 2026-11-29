@@ -1,0 +1,75 @@
+// Immersive view: one column at any width, and a film-like fullscreen whose
+// cursor and controls hide while the pointer rests (2.18.15).
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { readAppSource } = require("./helpers/appSource.cjs");
+
+const root = path.resolve(__dirname, "../..");
+const read = file => fs.readFileSync(path.join(root, file), "utf8");
+
+test("the immersive view keeps one column when narrow windows fold the meters", () => {
+  // On a 4K TV at high scaling a restored window is under 1250 CSS px: the meters
+  // fold, the workspace gets .workspace-focus, and the media rule's 184px sidebar
+  // column used to outrank `.immersive-mode .workspace`, squeezing the visualizer.
+  const css = read("src/styles/global.css");
+  const rule = css.match(/\.app-shell\.immersive-mode > \.workspace,\s*\.app-shell\.immersive-mode > \.workspace\.workspace-focus \{([^}]*)\}/);
+  assert.ok(rule, "immersive workspace rule covers .workspace-focus");
+  assert.match(rule[1], /grid-template-columns: minmax\(0, 1fr\);/);
+  // It must outrank `.workspace.workspace-focus` (two classes) in the 1250px / 1000px media rules.
+  const narrow = css.match(/@media \(max-width: 1250px\) \{[\s\S]*?\.workspace\.workspace-focus \{ grid-template-columns: 184px/);
+  assert.ok(narrow, "the narrow-window rule still exists, so the guard is needed");
+});
+
+test("fullscreen hides the cursor and the controls while the pointer rests", () => {
+  const hook = read("src/app/useImmersiveMode.ts");
+  assert.match(hook, /export const IMMERSIVE_IDLE_MS = 2500;/);
+  assert.match(hook, /const documentFullscreen = \(\) => document\.fullscreenElement === document\.documentElement;/);
+  assert.match(hook, /const hidesWhenIdle = immersiveMode && \(clickThrough \|\| immersiveFullscreen\) && !holdControls;/);
+  assert.match(hook, /if \(fullscreenIdle\) setImmersiveCursorHidden\(true\);/);
+  // Keys wake it too; keyboard focus in the controls keeps them.
+  assert.match(hook, /const events = \["pointermove", "pointerdown", "wheel", "keydown"\] as const;/);
+  assert.match(hook, /if \(document\.activeElement\?\.closest\("\.immersive-actions"\)\) return;/);
+  // Resting on the controls hides them in fullscreen (the pointer is there after clicking the button).
+  assert.match(hook, /if \(!hidesWhenIdle \|\| \(immersiveSensorHovered\.current && !fullscreenIdle\)\) return;/);
+  // Leaving the mode by any path leaves fullscreen first.
+  assert.match(hook, /if \(documentFullscreen\(\)\) await document\.exitFullscreen\(\)\.catch\(\(\) => undefined\);\s*setImmersiveMode\(false\);/);
+  assert.match(hook, /if \(!immersiveMode && documentFullscreen\(\)\) void document\.exitFullscreen\(\)/);
+  // The sensor unmounts under the pointer; a stale hover kept the next session's controls up.
+  assert.match(hook, /immersiveSensorHovered\.current = false;\s*window\.desktop\?\.setImmersive\(immersiveMode\);/);
+  const css = read("src/styles/global.css");
+  assert.match(css, /\.app-shell\.immersive-mode\.immersive-cursor-hidden,\s*\.app-shell\.immersive-mode\.immersive-cursor-hidden \* \{ cursor: none !important; \}/);
+});
+
+test("Escape leaves fullscreen before it leaves the immersive view", () => {
+  const hook = read("src/app/useImmersiveMode.ts");
+  assert.match(hook, /const FULLSCREEN_ESCAPE_GRACE_MS = 400;/);
+  assert.match(hook, /if \(documentFullscreen\(\)\) \{ void document\.exitFullscreen\(\)\.catch\(\(\) => undefined\); return true; \}\s*return performance\.now\(\) - fullscreenExitedAt\.current < FULLSCREEN_ESCAPE_GRACE_MS;/);
+  const app = readAppSource();
+  assert.match(app, /else if \(event\.key === "Escape" && immersiveMode\) \{[\s\S]{0,120}if \(!consumeFullscreenEscape\(\)\) void exitImmersiveMode\(\);/);
+});
+
+test("the immersive toolbar has a fullscreen button; the tuning panel keeps everything shown", () => {
+  const app = readAppSource();
+  // The panel renders only without a video, so only then does it hold the controls.
+  assert.match(app, /useImmersiveMode\(\{ clickThrough, holdControls: visualSettingsOpen && !videoActive,/);
+  const main = read("electron/main.ts");
+  // Main remembers fullscreen of any kind, so quitting there keeps the maximized state (windowStateMachine).
+  assert.match(main, /htmlFullscreen: windowInFullscreen/);
+  for (const [target, event, value] of [["mainWindow", "enter-full-screen", true], ["mainWindow", "leave-full-screen", false], ["mainWindow.webContents", "enter-html-full-screen", true], ["mainWindow.webContents", "leave-html-full-screen", false]])
+    assert.match(main, new RegExp(`${target.replace(".", "\\.")}\\.on\\("${event}", \\(\\) => \\{ windowInFullscreen = ${value}; \\}\\);`), event);
+  // No click-through in fullscreen: clicks would reach hidden windows and the cursor could not hide.
+  assert.match(app, /if \(!immersiveFullscreen \|\| !clickThrough\) return;\s*setClickThrough\(false\);\s*window\.desktop\?\.setClickThrough\(false\);/);
+  assert.match(app, /\{!immersiveFullscreen && <button\s*className=\{clickThrough \? "active locked" : ""\}/);
+  assert.match(app, /if \(immersiveFullscreen\) scheduleImmersiveHide\(\); else cancelImmersiveHide\(\);/);
+  assert.match(app, /onClick=\{\(\) => void toggleImmersiveFullscreen\(\)\}>\{immersiveFullscreen \? <Minimize \/> : <Maximize \/>\}<\/button>/);
+  // In fullscreen the window cannot be dragged, resized or maximized.
+  assert.match(app, /\{immersiveMode && !immersiveFullscreen && <div\s*className="immersive-drag-zone"/);
+  assert.match(app, /\{immersiveMode && !maximized && !immersiveFullscreen && \["n", "ne"/);
+  assert.match(app, /\{!immersiveFullscreen && <button title=\{t\(maximized \? "visual\.restore" : "visual\.maximize"\)\}/);
+  assert.match(app, /\$\{immersiveMode && immersiveFullscreen \? "immersive-fullscreen" : ""\} \$\{immersiveCursorHidden \? "immersive-cursor-hidden" : ""\}/);
+  const dictionary = read("src/i18n/index.ts");
+  for (const key of ["visual.fullscreen", "visual.exitFullscreen"])
+    assert.equal((dictionary.match(new RegExp(`"${key.replace(".", "\\.")}"`, "g")) || []).length, 3, key);
+});

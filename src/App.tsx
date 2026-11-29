@@ -9,7 +9,7 @@ import type { VideoState } from "../electron/videoPlayer";
 import { prefetchTarget } from "./utils/playbackResources";
 import { useCallback, useEffect, useMemo, useRef, useState, type WheelEvent as ReactWheelEvent } from "react";
 import {
-  Blend, Blocks, CircleStop, Copy, Disc3, Expand, Import, ListMusic, Lock, Minus,
+  Blend, Blocks, CircleStop, Copy, Disc3, Expand, Import, ListMusic, Lock, Maximize, Minimize, Minus,
   Pause, PictureInPicture2, Play, Power, Repeat, Repeat1, Square,
   Shuffle, SkipBack, SkipForward, SlidersHorizontal,
   Film, Volume2, X, Zap
@@ -190,11 +190,20 @@ export default function App() {
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
   const lastDragEvent = useRef(0);
+  const [visualSettingsOpen, setVisualSettingsOpen] = useState(false);
   const {
     immersiveMode, setImmersiveMode, immersiveControlsVisible, setImmersiveControlsVisible,
-    immersiveSensorHovered, exitImmersiveMode, cancelImmersiveHide, scheduleImmersiveHide
-  } = useImmersiveMode({ clickThrough, onEnter: () => { dragDepth.current = 0; setDragging(false); } });
-  const [visualSettingsOpen, setVisualSettingsOpen] = useState(false);
+    immersiveSensorHovered, exitImmersiveMode, cancelImmersiveHide, scheduleImmersiveHide,
+    immersiveFullscreen, immersiveCursorHidden, toggleImmersiveFullscreen, consumeFullscreenEscape
+  } = useImmersiveMode({ clickThrough, holdControls: visualSettingsOpen && !videoActive, onEnter: () => { dragDepth.current = 0; setDragging(false); } });
+  // Click-through cannot coexist with fullscreen: the window would pass clicks to
+  // the hidden windows behind it and could not hide the cursor. Fullscreen turns
+  // it off (whether entered locked, or locked later by Ctrl+Shift+L).
+  useEffect(() => {
+    if (!immersiveFullscreen || !clickThrough) return;
+    setClickThrough(false);
+    window.desktop?.setClickThrough(false);
+  }, [immersiveFullscreen, clickThrough, setClickThrough]);
   const visualsVisible = pageVisible && !windowBackgrounded && !videoActive;
   const [channelStripOpen, setChannelStripOpen] = useState(false);
   const atmosphere = useAtmosphereStore(store => store.settings);
@@ -1257,14 +1266,15 @@ export default function App() {
       if (event.key === "F11") {
         event.preventDefault();
         if (immersiveMode) {
-          exitImmersiveMode();
+          void exitImmersiveMode();
         } else {
           state.setActivePage("nowPlaying");
           setVisualSettingsOpen(false);
           setImmersiveMode(true);
         }
       } else if (event.key === "Escape" && immersiveMode) {
-        exitImmersiveMode();
+        // Escape in fullscreen only leaves fullscreen; the next one leaves immersive mode.
+        if (!consumeFullscreenEscape()) void exitImmersiveMode();
       } else if (event.key === "Escape" && state.obsMode) {
         state.setObsMode(false);
       }
@@ -1272,7 +1282,7 @@ export default function App() {
     window.addEventListener("keydown", handleWindowModeKeyDown);
     return () => window.removeEventListener("keydown", handleWindowModeKeyDown);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the list names the changes that should re-run this; it reads the latest store state when it runs, and depending on the whole store would re-run it on every update
-  }, [state.obsMode, immersiveMode, setImmersiveMode, exitImmersiveMode, detachVideo]);
+  }, [state.obsMode, immersiveMode, setImmersiveMode, exitImmersiveMode, consumeFullscreenEscape, detachVideo]);
   useEffect(() => {
     void useVstRackStore.getState().setPerformanceSuspended(lowPerformanceMode);
   }, [lowPerformanceMode]);
@@ -1502,7 +1512,7 @@ export default function App() {
   // scene paints what must stay dark to match. Not over a custom background or in OBS.
   const visualizerInk = lightTheme && !customBackgroundActive && !state.obsMode;
   return <main
-    className={`app-shell ${videoSidebarMode ? `video-layout ${queueOpen ? "video-queue-open" : ""} ${videoVolumeOpen ? "video-volume-open" : ""}` : ""} ${visualsVisible ? "" : "visuals-suspended"} ${lightTheme ? "theme-light" : "theme-dark"} ${maximized ? "maximized" : ""} ${titlebarHoldsForDoubleClick ? "popover-open" : ""} ${dragging ? "dragging" : ""} ${state.obsMode ? "obs-mode" : ""} ${!state.obsMode && !lowPerformanceMode && state.uiSettings.glassMaterial !== "none" ? (!customBackgroundActive ? "native-glass" : "css-glass") : "glass-off"} ${immersiveMode ? "immersive-mode" : ""} ${compactMode ? "compact-mode" : ""} ${customBackgroundActive ? "has-custom-background" : ""} ${motionEnabled ? "" : "animations-off"} ${lowPerformanceMode ? "low-performance-mode" : ""} ${gpuEffectsActive ? `gpu-effects-on gpu-effects-${gpuEffectsQuality}` : ""}`}
+    className={`app-shell ${videoSidebarMode ? `video-layout ${queueOpen ? "video-queue-open" : ""} ${videoVolumeOpen ? "video-volume-open" : ""}` : ""} ${visualsVisible ? "" : "visuals-suspended"} ${lightTheme ? "theme-light" : "theme-dark"} ${maximized ? "maximized" : ""} ${titlebarHoldsForDoubleClick ? "popover-open" : ""} ${dragging ? "dragging" : ""} ${state.obsMode ? "obs-mode" : ""} ${!state.obsMode && !lowPerformanceMode && state.uiSettings.glassMaterial !== "none" ? (!customBackgroundActive ? "native-glass" : "css-glass") : "glass-off"} ${immersiveMode ? "immersive-mode" : ""} ${immersiveMode && immersiveFullscreen ? "immersive-fullscreen" : ""} ${immersiveCursorHidden ? "immersive-cursor-hidden" : ""} ${compactMode ? "compact-mode" : ""} ${customBackgroundActive ? "has-custom-background" : ""} ${motionEnabled ? "" : "animations-off"} ${lowPerformanceMode ? "low-performance-mode" : ""} ${gpuEffectsActive ? `gpu-effects-on gpu-effects-${gpuEffectsQuality}` : ""}`}
     style={{
       "--accent": interfaceAccent,
       "--accent-raw": state.accent,
@@ -1585,11 +1595,11 @@ export default function App() {
         <button title={t("common.close")} className="close" onDoubleClick={(e) => e.stopPropagation()} onClick={() => window.desktop?.close()}><X /></button>
       </div>
     </header>
-    {immersiveMode && <div
+    {immersiveMode && !immersiveFullscreen && <div
       className="immersive-drag-zone"
       title={t("visual.dragMaxRestore")}
     />}
-    {immersiveMode && !maximized && ["n", "ne", "e", "se", "s", "sw", "w", "nw"].map(edge => <div
+    {immersiveMode && !maximized && !immersiveFullscreen && ["n", "ne", "e", "se", "s", "sw", "w", "nw"].map(edge => <div
       key={edge}
       className={`immersive-resize-handle resize-${edge}`}
       onPointerDown={event => {
@@ -1653,7 +1663,8 @@ export default function App() {
             aria-label={t("visual.sensor")}
             onMouseEnter={() => {
               immersiveSensorHovered.current = true;
-              cancelImmersiveHide();
+              // In fullscreen resting on the controls still hides them (useImmersiveMode).
+              if (immersiveFullscreen) scheduleImmersiveHide(); else cancelImmersiveHide();
               setImmersiveControlsVisible(true);
               if (clickThrough) window.desktop?.setClickThroughBypass(true);
             }}
@@ -1679,7 +1690,8 @@ export default function App() {
                 }}
               ><SlidersHorizontal /></button>
               <button className={state.obsMode ? "active" : ""} title={t("visual.obsTransparent")} onClick={() => state.setObsMode(!state.obsMode)}><Blend /></button>
-              <button
+              {/* No click-through in fullscreen (see the effect after useImmersiveMode). */}
+              {!immersiveFullscreen && <button
                 className={clickThrough ? "active locked" : ""}
                 title={t(clickThrough ? "visual.unlockClickThrough" : "visual.lockClickThrough")}
                 onClick={() => {
@@ -1688,9 +1700,10 @@ export default function App() {
                   setImmersiveControlsVisible(true);
                   window.desktop?.setClickThrough(enabled);
                 }}
-              ><Lock /></button>
-              <button title={t(maximized ? "visual.restore" : "visual.maximize")} onDoubleClick={(event) => event.stopPropagation()} onClick={toggleMaximize}>{maximized ? <Copy /> : <Square />}</button>
-              <button title={`${t("visual.exitImmersive")}（Esc / F11）`} onClick={exitImmersiveMode}><X /></button>
+              ><Lock /></button>}
+              <button className={immersiveFullscreen ? "active" : ""} title={t(immersiveFullscreen ? "visual.exitFullscreen" : "visual.fullscreen")} aria-pressed={immersiveFullscreen} onDoubleClick={(event) => event.stopPropagation()} onClick={() => void toggleImmersiveFullscreen()}>{immersiveFullscreen ? <Minimize /> : <Maximize />}</button>
+              {!immersiveFullscreen && <button title={t(maximized ? "visual.restore" : "visual.maximize")} onDoubleClick={(event) => event.stopPropagation()} onClick={toggleMaximize}>{maximized ? <Copy /> : <Square />}</button>}
+              <button title={`${t("visual.exitImmersive")}（${immersiveFullscreen ? "F11" : "Esc / F11"}）`} onClick={() => void exitImmersiveMode()}><X /></button>
             </div>}
           </div>}
         </div>

@@ -317,9 +317,16 @@ function windowSnapshot(window: BrowserWindow): WindowSnapshot {
   return {
     bounds, normalBounds: window.getNormalBounds(), display: screen.getDisplayMatching(bounds),
     minimized: window.isMinimized(), maximized: window.isMaximized(), fullScreen: window.isFullScreen(),
-    concealed: trayConcealed, compact: compactActive, immersive: immersiveActive
+    concealed: trayConcealed, compact: compactActive, immersive: immersiveActive, htmlFullscreen: windowInFullscreen
   };
 }
+/**
+ * Fullscreen of any kind, HTML fullscreen included (immersive fullscreen, the
+ * library preview). Electron emulates it by sizing this transparent window to
+ * the display, so isMaximized() and isFullScreen() both read false meanwhile
+ * and must not be remembered as the window's state.
+ */
+let windowInFullscreen = false;
 
 const describeWindow = (window: BrowserWindow) =>
   `maximized=${window.isMaximized()} fullscreen=${window.isFullScreen()} bounds=${JSON.stringify(window.getBounds())}`;
@@ -665,8 +672,16 @@ function createWindow() {
     try { refreshWindowOutline(); }
     catch (error) { writeLog("WINDOW", `Window outline update failed: ${error instanceof Error ? error.message : String(error)}`); }
   };
+  // The window events come before Electron resizes the window to the display,
+  // so the flag is set when that resize is observed and saved; the page events
+  // cover HTML fullscreen if they arrive separately.
+  windowInFullscreen = false;
+  mainWindow.on("enter-full-screen", () => { windowInFullscreen = true; });
+  mainWindow.on("leave-full-screen", () => { windowInFullscreen = false; });
   mainWindow.on("enter-full-screen", syncWindowOutline);
   mainWindow.on("leave-full-screen", syncWindowOutline);
+  mainWindow.webContents.on("enter-html-full-screen", () => { windowInFullscreen = true; });
+  mainWindow.webContents.on("leave-html-full-screen", () => { windowInFullscreen = false; });
   mainWindow.on("restore", syncWindowOutline);
 
   // An installed build always loads its own page; see removeDevelopmentSwitches.

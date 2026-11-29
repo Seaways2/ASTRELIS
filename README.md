@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.14
+# ASTRELIS 2.18.15
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,15 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.15 沉浸式可视化：修复窗口缩小后画面变窄，新增观影式全屏
+
+（只更新源码，未打安装包。）
+
+- **修复**：沉浸式可视化在窗口缩小后，画面只占左边一窄条（4K 电视、高缩放时最明显）。原因是 2.18.10 加的「窄窗口先收起仪表」规则在窗口窄于 1250 像素时给页面留了一列侧栏的位置，沉浸式画面被挤进了那一列。现在沉浸式不管窗口多宽都占满整个窗口。
+- **新增全屏**：沉浸式工具栏多了一个「全屏」按钮。全屏时鼠标停 2.5 秒左右，光标和按钮会一起隐藏；动一下鼠标或按任意键就回来。打开「可视化调校」面板时不会隐藏。按 Esc 退出全屏、回到沉浸式窗口；按 F11 或点 ✕ 直接退出沉浸式。全屏时不提供「锁定穿透」，已锁定的会自动解锁。
+- 修复：用工具栏的 ✕ 退出沉浸式后，下次再进入，锁定穿透时按钮不会再自动隐藏。
+- 修复：在全屏状态下直接退出程序，下次启动会忘记窗口原来是最大化的。
 
 ## 2.18.14 媒体库工具栏按钮对齐
 

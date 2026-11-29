@@ -18,6 +18,11 @@ export interface WindowSnapshot {
   concealed: boolean;
   compact: boolean;
   immersive: boolean;
+  /**
+   * In fullscreen of any kind (HTML fullscreen included). The window then
+   * covers the display, so `maximized` reads false and must not be remembered.
+   */
+  htmlFullscreen?: boolean;
 }
 
 /** Exactly one applies, checked in this order. */
@@ -96,7 +101,8 @@ export class WindowStateMachine {
     const presentation = windowPresentation(window);
     if (presentation === "floating") this.floating = { ...window.bounds };
     // Immersive mode keeps the window's size; it can be maximized or restored there.
-    if (presentation === "floating" || presentation === "maximized" || presentation === "covering" || presentation === "immersive")
+    // Fullscreen covers the display, where `maximized` reads false: keep the state from before it.
+    if (!window.htmlFullscreen && (presentation === "floating" || presentation === "maximized" || presentation === "covering" || presentation === "immersive"))
       this.lastMaximized = window.maximized;
     const filling = windowFillsScreen(window);
     const changed = filling !== this.filling;
@@ -135,7 +141,7 @@ export class WindowStateMachine {
   /** What the next launch restores: never a compact, immersive or screen-filling rectangle. */
   persisted(window: WindowSnapshot): FitBounds & { maximized: boolean } {
     const maximized = window.compact ? false
-      : window.minimized || window.concealed ? this.lastMaximized
+      : window.minimized || window.concealed || window.htmlFullscreen ? this.lastMaximized
         : window.maximized;
     if (window.compact && this.modeRestore.compact) return { ...this.modeRestore.compact.bounds, maximized: this.modeRestore.compact.maximized };
     // Immersive: the floating bounds it started from, the maximized state it is in now.

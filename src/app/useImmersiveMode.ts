@@ -1,48 +1,119 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePlayerStore } from "../stores/playerStore";
 
+/** Pointer idle time after which fullscreen hides the cursor and the overlay controls. */
+export const IMMERSIVE_IDLE_MS = 2500;
+/** An Escape that arrives this soon after leaving fullscreen was the one that left it. */
+const FULLSCREEN_ESCAPE_GRACE_MS = 400;
+
+const documentFullscreen = () => document.fullscreenElement === document.documentElement;
+
 /**
  * Immersive (full-window visualizer) mode. With click-through enabled the
  * overlay controls hide after 3 s unless the pointer is over their sensor.
+ * Fullscreen inside it works like a film: after IMMERSIVE_IDLE_MS without
+ * pointer movement the cursor and the controls hide, and any movement brings
+ * them back. `holdControls` (the tuning panel is open) keeps everything shown.
  */
-export function useImmersiveMode({ clickThrough, onEnter }: { clickThrough: boolean; onEnter(): void }) {
+export function useImmersiveMode({ clickThrough, holdControls = false, onEnter }: { clickThrough: boolean; holdControls?: boolean; onEnter(): void }) {
   const [immersiveMode, setImmersiveMode] = useState(false);
   const [immersiveControlsVisible, setImmersiveControlsVisible] = useState(true);
+  const [immersiveFullscreen, setImmersiveFullscreen] = useState(documentFullscreen);
+  const [immersiveCursorHidden, setImmersiveCursorHidden] = useState(false);
   const immersiveHideTimer = useRef(0);
   const immersiveSensorHovered = useRef(false);
+  const fullscreenExitedAt = useRef(0);
   const onEnterRef = useRef(onEnter);
   onEnterRef.current = onEnter;
 
   useEffect(() => {
+    // The sensor unmounts with the mode, often under the pointer (its ✕ closes
+    // it), so its mouseleave never comes: a stale "hovered" kept the next
+    // session's controls from ever hiding.
+    immersiveSensorHovered.current = false;
     window.desktop?.setImmersive(immersiveMode);
     if (immersiveMode) onEnterRef.current();
     return () => window.desktop?.setImmersive(false);
   }, [immersiveMode]);
-  const exitImmersiveMode = useCallback(() => {
+  useEffect(() => {
+    const sync = () => {
+      const active = documentFullscreen();
+      if (!active) fullscreenExitedAt.current = performance.now();
+      setImmersiveFullscreen(active);
+    };
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  // Leaving immersive mode by any path never leaves the window fullscreen.
+  useEffect(() => {
+    if (!immersiveMode && documentFullscreen()) void document.exitFullscreen().catch(() => undefined);
+  }, [immersiveMode]);
+
+  const exitImmersiveMode = useCallback(async () => {
     const current = usePlayerStore.getState();
     if (current.obsMode) current.setObsMode(false);
+    // Fullscreen ends first, so the window is back to its own size before
+    // immersive mode returns it to the bounds it started from.
+    if (documentFullscreen()) await document.exitFullscreen().catch(() => undefined);
     setImmersiveMode(false);
   }, []);
+  const toggleImmersiveFullscreen = useCallback(async () => {
+    if (documentFullscreen()) await document.exitFullscreen().catch(() => undefined);
+    else await document.documentElement.requestFullscreen().catch(() => undefined);
+  }, []);
+  /**
+   * Escape in fullscreen leaves fullscreen, not immersive mode. Electron may
+   * exit fullscreen itself before the key reaches the page, so an Escape just
+   * after the exit counts as that one too. True when the key was used up.
+   */
+  const consumeFullscreenEscape = useCallback(() => {
+    if (documentFullscreen()) { void document.exitFullscreen().catch(() => undefined); return true; }
+    return performance.now() - fullscreenExitedAt.current < FULLSCREEN_ESCAPE_GRACE_MS;
+  }, []);
+
+  const fullscreenIdle = immersiveMode && immersiveFullscreen;
+  const hidesWhenIdle = immersiveMode && (clickThrough || immersiveFullscreen) && !holdControls;
   const cancelImmersiveHide = useCallback(() => {
     window.clearTimeout(immersiveHideTimer.current);
     immersiveHideTimer.current = 0;
   }, []);
+  // In fullscreen only rest counts: a pointer resting on the controls (it is
+  // there right after clicking the fullscreen button) hides them too, and any
+  // movement brings them back. Keyboard focus inside them keeps them shown.
   const scheduleImmersiveHide = useCallback(() => {
     cancelImmersiveHide();
-    if (!immersiveMode || !clickThrough || immersiveSensorHovered.current) return;
+    if (!hidesWhenIdle || (immersiveSensorHovered.current && !fullscreenIdle)) return;
     immersiveHideTimer.current = window.setTimeout(() => {
-      if (!immersiveSensorHovered.current) setImmersiveControlsVisible(false);
-    }, 3000);
-  }, [cancelImmersiveHide, immersiveMode, clickThrough]);
+      if (immersiveSensorHovered.current && !fullscreenIdle) return;
+      if (document.activeElement?.closest(".immersive-actions")) return;
+      setImmersiveControlsVisible(false);
+      if (fullscreenIdle) setImmersiveCursorHidden(true);
+    }, fullscreenIdle ? IMMERSIVE_IDLE_MS : 3000);
+  }, [cancelImmersiveHide, hidesWhenIdle, fullscreenIdle]);
   useEffect(() => {
     cancelImmersiveHide();
     setImmersiveControlsVisible(true);
-    if (immersiveMode && clickThrough) scheduleImmersiveHide();
+    setImmersiveCursorHidden(false);
+    if (hidesWhenIdle) scheduleImmersiveHide();
     return cancelImmersiveHide;
-  }, [immersiveMode, clickThrough, cancelImmersiveHide, scheduleImmersiveHide]);
+  }, [hidesWhenIdle, cancelImmersiveHide, scheduleImmersiveHide]);
+  // Fullscreen: any pointer or key activity shows the cursor and the controls again.
+  useEffect(() => {
+    if (!fullscreenIdle) return;
+    const wake = () => {
+      setImmersiveCursorHidden(false);
+      setImmersiveControlsVisible(true);
+      scheduleImmersiveHide();
+    };
+    const events = ["pointermove", "pointerdown", "wheel", "keydown"] as const;
+    events.forEach(name => window.addEventListener(name, wake, { passive: true }));
+    return () => events.forEach(name => window.removeEventListener(name, wake));
+  }, [fullscreenIdle, scheduleImmersiveHide]);
 
   return {
     immersiveMode, setImmersiveMode, immersiveControlsVisible, setImmersiveControlsVisible,
-    immersiveSensorHovered, exitImmersiveMode, cancelImmersiveHide, scheduleImmersiveHide
+    immersiveSensorHovered, exitImmersiveMode, cancelImmersiveHide, scheduleImmersiveHide,
+    immersiveFullscreen, immersiveCursorHidden: fullscreenIdle && immersiveCursorHidden,
+    toggleImmersiveFullscreen, consumeFullscreenEscape
   };
 }

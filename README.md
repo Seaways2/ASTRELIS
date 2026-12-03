@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.30
+# ASTRELIS 2.18.31
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,12 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.31 歌单里搜索并进标题栏
+
+（只更新源码，未打安装包。）
+
+- 打开在线歌单后，上面还是两行：搜索框一行、歌单标题栏一行（用户反馈太大）。现在搜索框挪进歌单标题栏，排成一行约 42 像素：「返回首页」｜歌单名｜搜索框｜列表/拼图、全选、加入播放列表。标题栏照旧固定在顶部；在歌单里搜索会切到搜索结果，搜索框回到上面那一行。在内置浏览器里看过（1430 和 1050 宽都不溢出）；真实界面没看。
 
 ## 2.18.30 「返回首页」按钮发光
 

@@ -61,6 +61,9 @@ test("a source signed in through the embedded tab: no login gate or sign-out of 
   assert.match(surface, /<div className=\{`netease-user-toolbar stream-source-topbar\$\{accountShown && !account\.loggedIn \? " stream-source-embedded-login" : ""\}`\}>/);
   assert.match(surface, /<form className="netease-search" title=\{streamNote\}/);
   assert.doesNotMatch(surface, /className="netease-status"/);
+  // Inside a playlist the search box moves into the playlist's bar instead of taking a row above it.
+  assert.match(surface, /\{\(\(searchAllowed && !playlistOpen\) \|\| accountShown\) && <div/);
+  assert.match(surface, /<div className=\{`netease-playlist-toolbar\$\{searchForm \? " with-search" : ""\}`\}>[\s\S]*?\{searchForm\}\s*<div className="netease-selection-actions">/);
   const load = /const loadPlaylists = async \(\) => \{([\s\S]*?)\n {2}\};/.exec(surface)[1];
   assert.match(load, /if \(playlistsLoading\.current\) return;\s*playlistsLoading\.current = true;/, "one load at a time");
   assert.ok(load.indexOf("await sources.account(provider)") < load.indexOf('setError(loginRequiredText("LOGIN_REQUIRED"))'), "asks the tab's session before reporting LOGIN_REQUIRED");

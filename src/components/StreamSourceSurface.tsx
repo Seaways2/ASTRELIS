@@ -318,12 +318,15 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
   const accountShown = view !== "playlist" && (account.loggedIn || (!ownLogin && capabilities.library));
   const actions = typeof embeddedActions === "function" ? embeddedActions(account.loggedIn) : embeddedActions;
   const streamNote = `${t("source.status.stream")} · ${t("source.status.handover", { app: appName })}`;
+  const searchForm = searchAllowed && <form className="netease-search" title={streamNote} onSubmit={event => { event.preventDefault(); void search(); }}>
+    <Search /><input value={query} onChange={event => setQuery(event.target.value)} maxLength={200} placeholder={t("source.search.placeholder", { name })} />
+    <button type="submit" disabled={loading || !query.trim()}>{loading ? <LoaderCircle className="spinning" /> : t("source.search.submit")}</button>
+  </form>;
+  // Inside a playlist the search box moves into the playlist's own bar, so there is one row, not two.
+  const playlistOpen = view === "playlist" && Boolean(selectedPlaylist);
   return <div className={providerClass}>
-    {(searchAllowed || accountShown) && <div className={`netease-user-toolbar stream-source-topbar${accountShown && !account.loggedIn ? " stream-source-embedded-login" : ""}`}>
-      {searchAllowed && <form className="netease-search" title={streamNote} onSubmit={event => { event.preventDefault(); void search(); }}>
-        <Search /><input value={query} onChange={event => setQuery(event.target.value)} maxLength={200} placeholder={t("source.search.placeholder", { name })} />
-        <button type="submit" disabled={loading || !query.trim()}>{loading ? <LoaderCircle className="spinning" /> : t("source.search.submit")}</button>
-      </form>}
+    {((searchAllowed && !playlistOpen) || accountShown) && <div className={`netease-user-toolbar stream-source-topbar${accountShown && !account.loggedIn ? " stream-source-embedded-login" : ""}`}>
+      {!playlistOpen && searchForm}
       {accountShown && account.loggedIn && <>
         {account.avatarUrl && <img src={account.avatarUrl} alt="" />}
         <b title={account.nickname || undefined}>{account.nickname || t("source.account.fallbackName", { name })}</b>
@@ -357,9 +360,10 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
           </MediaFlow>
         </div>;
       })()}
-      {view === "playlist" && selectedPlaylist && <div className="netease-playlist-toolbar">
+      {view === "playlist" && selectedPlaylist && <div className={`netease-playlist-toolbar${searchForm ? " with-search" : ""}`}>
         <button className="netease-home-button" onClick={() => { playlistLoad.current++; setLoadingMore(false); setView("playlists"); }}><Home />{t("source.back")}</button>
-        <div><b>{selectedPlaylist.name || t("source.untitledPlaylist")}</b><span>{t("source.playlistSummary", { count: songs.length, selected: selectedSongIds.size })}{loadingMore ? ` · ${t("source.loadingMore")}` : ""}</span></div>
+        <div><b title={selectedPlaylist.name || undefined}>{selectedPlaylist.name || t("source.untitledPlaylist")}</b><span>{t("source.playlistSummary", { count: songs.length, selected: selectedSongIds.size })}{loadingMore ? ` · ${t("source.loadingMore")}` : ""}</span></div>
+        {searchForm}
         <div className="netease-selection-actions">
           <div className="online-track-layout" role="group" aria-label={t("source.layout")}>
             <button aria-pressed={trackLayout === "list"} title={t("source.layout.list")} aria-label={t("source.layout.list")} onClick={() => setTrackLayout("list")}><List /></button>

@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.28
+# ASTRELIS 2.18.29
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,12 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.29 在线页搜索和账号合成一行
+
+（只更新源码，未打安装包。）
+
+- 在线页顶部原来有三行：搜索框、「应用内取流 · 播放、进度与可视化由星律接管」状态行、账号栏（头像 / 昵称 / 我的歌单 / 退出登录 / 登录 Google / 网页版），占掉很多封面空间（用户反馈）。现在合成一行约 44 像素：搜索框占左边，账号和按钮接在右边；状态说明改成鼠标停在搜索框上时的提示。已登录 YouTube Music 时不再显示「登录 Google」（要换账号先退出）。打开歌单后这一行照旧隐藏，只剩歌单标题栏。在内置浏览器里量过（深色、浅色、已登录、未登录）；真实界面没看。
 
 ## 2.18.28 在线歌单标题栏变窄
 

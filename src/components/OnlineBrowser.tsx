@@ -191,8 +191,9 @@ function YouTubeMusicTab({ providers, onTryStream }: { providers: OnlineProvider
       : <button className="youtube-mode-switch" onClick={onTryStream}><Radio />{t("source.youtube.tryStream")}</button>;
     return <YouTubeSurface modeAction={action} />;
   }
-  const actions = <>
-    {!signingIn && <button onClick={() => setSigningIn(true)}><LogIn />{t("source.youtube.signIn")}</button>}
+  // Signed in, the sign-in button steps aside (sign out first to change account).
+  const actions = (signedIn: boolean) => <>
+    {!signingIn && !signedIn && <button onClick={() => setSigningIn(true)}><LogIn />{t("source.youtube.signIn")}</button>}
     <button className="youtube-mode-switch" title={t("source.youtube.webModeHint")} onClick={toWeb}><Globe />{t("source.youtube.webMode")}</button>
   </>;
   return <div className="youtube-music-tab">

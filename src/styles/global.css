@@ -1015,6 +1015,16 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .netease-provider:not(.netease-login-gate) .netease-search > svg { width: 16px; }
 .netease-provider:not(.netease-login-gate) .netease-search button { font-size: 10px; }
 .netease-provider:not(.netease-login-gate) .netease-status { min-height: 30px; margin: 0 17px; font-size: 7px; }
+/* Stream sources: search and account share one slim row so the covers keep the space. */
+.netease-user-toolbar.stream-source-topbar { min-height: 0; margin: 10px 17px 6px; padding: 5px 8px; gap: 8px; flex-wrap: nowrap; }
+.netease-provider:not(.netease-login-gate) .stream-source-topbar .netease-search { flex: 1 1 260px; min-width: 180px; min-height: 32px; margin: 0; grid-template-columns: 32px minmax(0,1fr) 64px; }
+.netease-provider:not(.netease-login-gate) .stream-source-topbar .netease-search input { height: 30px; font-size: 10px; }
+.stream-source-topbar .netease-search button { height: auto; padding: 0; justify-content: center; color: #071013; background: var(--accent); border: 0; }
+.stream-source-topbar .netease-search button:hover:not(:disabled) { color: #071013; background: var(--accent); filter: brightness(1.08); }
+.stream-source-topbar img { width: 26px; height: 26px; flex: none; }
+.stream-source-topbar > b { flex: 0 1 auto; min-width: 0; max-width: 220px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.stream-source-topbar > button { height: 30px; padding: 0 11px; flex: none; white-space: nowrap; }
+.netease-user-toolbar.stream-source-topbar button.youtube-mode-switch { margin-left: 0; }
 .netease-provider:not(.netease-login-gate) .netease-results { padding: 0 17px 16px; }
 .netease-provider:not(.netease-login-gate) .netease-results article { min-height: 66px; grid-template-columns: 32px 50px minmax(0,1fr) 58px 34px 38px; gap: 11px; }
 .netease-provider:not(.netease-login-gate) .netease-cover { width: 46px; height: 46px; }
@@ -1399,6 +1409,18 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .theme-light .netease-selection-actions button:hover:not(:disabled) {
   color: #09242a;
   background: color-mix(in srgb, var(--accent) 28%, #edf5f6);
+}
+.theme-light .stream-source-topbar .netease-search button,
+.theme-light .stream-source-topbar .netease-search button:hover:not(:disabled) {
+  color: #10282e;
+  background: color-mix(in srgb, var(--accent) 38%, #e5eff1);
+  border: 0;
+  border-left: 1px solid rgba(48,91,101,.2);
+  font-weight: 700;
+}
+.theme-light .stream-source-topbar .netease-search button:disabled {
+  color: #4f686e;
+  background: #cfdcdf;
 }
 .theme-light .netease-selection-actions button:disabled {
   color: #70858a;

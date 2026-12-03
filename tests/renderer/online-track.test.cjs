@@ -55,7 +55,12 @@ test("a source signed in through the embedded tab: no login gate or sign-out of 
   assert.match(surface, /const ownLogin = hasOwnLogin\(capabilities\.login\);/);
   assert.match(surface, /if \(!account\.loggedIn && ownLogin\) return <div className=\{`\$\{providerClass\} netease-login-gate`\}>/);
   assert.match(surface, /\{ownLogin && <button disabled=\{logoutBusy\}/);
-  assert.match(surface, /!account\.loggedIn && !ownLogin && capabilities\.library && <div className="netease-user-toolbar stream-source-embedded-login">\s*<b>\{embeddedHint\(\)\}<\/b>/);
+  assert.match(surface, /const accountShown = view !== "playlist" && \(account\.loggedIn \|\| \(!ownLogin && capabilities\.library\)\);/);
+  assert.match(surface, /\{accountShown && !account\.loggedIn && <>\s*<b title=\{embeddedHint\(\)\}>\{embeddedHint\(\)\}<\/b>/);
+  // Search and account share the one slim top row; the stream note is the search box's tooltip, not a row of its own.
+  assert.match(surface, /<div className=\{`netease-user-toolbar stream-source-topbar\$\{accountShown && !account\.loggedIn \? " stream-source-embedded-login" : ""\}`\}>/);
+  assert.match(surface, /<form className="netease-search" title=\{streamNote\}/);
+  assert.doesNotMatch(surface, /className="netease-status"/);
   const load = /const loadPlaylists = async \(\) => \{([\s\S]*?)\n {2}\};/.exec(surface)[1];
   assert.match(load, /if \(playlistsLoading\.current\) return;\s*playlistsLoading\.current = true;/, "one load at a time");
   assert.ok(load.indexOf("await sources.account(provider)") < load.indexOf('setError(loginRequiredText("LOGIN_REQUIRED"))'), "asks the tab's session before reporting LOGIN_REQUIRED");

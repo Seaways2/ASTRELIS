@@ -64,8 +64,9 @@ const memoryFor = (provider: OnlineProviderId) => {
 export function StreamSourceSurface({ provider, capabilities, embeddedActions, embeddedSignOut = false, accountVersion = 0 }: {
   provider: OnlineProviderId;
   capabilities: OnlineProviderCapabilitiesView;
-  /** For a source signed in through another page (embedded-web): the buttons that sign in there, shown in the account bar. */
-  embeddedActions?: ReactNode;
+  /** For a source signed in through another page (embedded-web): the buttons that sign in there, shown in the account bar
+   *  (a function gets whether the source is signed in, so "sign in" can step aside once it is). */
+  embeddedActions?: ReactNode | ((signedIn: boolean) => ReactNode);
   /** That page can be signed out from here (the provider implements logout). */
   embeddedSignOut?: boolean;
   /** Bumped by the parent when the account may have changed elsewhere: it is read again. */
@@ -312,24 +313,30 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
   </div>;
 
   const searchAllowed = capabilities.search && (account.loggedIn || !capabilities.searchRequiresLogin);
+  // One row above the results: search, then the account and its buttons (not inside a playlist,
+  // whose own bar has "back"). The stream note that used to take a row is the search box's hint.
+  const accountShown = view !== "playlist" && (account.loggedIn || (!ownLogin && capabilities.library));
+  const actions = typeof embeddedActions === "function" ? embeddedActions(account.loggedIn) : embeddedActions;
+  const streamNote = `${t("source.status.stream")} · ${t("source.status.handover", { app: appName })}`;
   return <div className={providerClass}>
-    {searchAllowed && <form className="netease-search" onSubmit={event => { event.preventDefault(); void search(); }}>
-      <Search /><input value={query} onChange={event => setQuery(event.target.value)} maxLength={200} placeholder={t("source.search.placeholder", { name })} />
-      <button type="submit" disabled={loading || !query.trim()}>{loading ? <LoaderCircle className="spinning" /> : t("source.search.submit")}</button>
-    </form>}
-    <div className="netease-status"><span><i /> {t("source.status.stream")}</span><b>{t("source.status.handover", { app: appName })}</b></div>
-    {view !== "playlist" && account.loggedIn && <div className="netease-user-toolbar">
-      {account.avatarUrl && <img src={account.avatarUrl} alt="" />}
-      <b>{account.nickname || t("source.account.fallbackName", { name })}</b>
-      {capabilities.library && <button onClick={() => void loadPlaylists()}><ListMusic />{t("source.playlists")}</button>}
-      {ownLogin && <button disabled={logoutBusy} onClick={() => void logout()}>{logoutBusy ? <LoaderCircle className="spinning" /> : <LogOut />}{logoutBusy ? t("source.loggingOut") : t("source.logout")}</button>}
-      {!ownLogin && embeddedSignOut && <button disabled={logoutBusy} title={t("source.embeddedLogoutHint")} onClick={() => void logout()}>{logoutBusy ? <LoaderCircle className="spinning" /> : <LogOut />}{logoutBusy ? t("source.loggingOut") : t("source.logout")}</button>}
-      {embeddedActions}
-    </div>}
-    {view !== "playlist" && !account.loggedIn && !ownLogin && capabilities.library && <div className="netease-user-toolbar stream-source-embedded-login">
-      <b>{embeddedHint()}</b>
-      <button onClick={() => void loadPlaylists()}><ListMusic />{t("source.playlists")}</button>
-      {embeddedActions}
+    {(searchAllowed || accountShown) && <div className={`netease-user-toolbar stream-source-topbar${accountShown && !account.loggedIn ? " stream-source-embedded-login" : ""}`}>
+      {searchAllowed && <form className="netease-search" title={streamNote} onSubmit={event => { event.preventDefault(); void search(); }}>
+        <Search /><input value={query} onChange={event => setQuery(event.target.value)} maxLength={200} placeholder={t("source.search.placeholder", { name })} />
+        <button type="submit" disabled={loading || !query.trim()}>{loading ? <LoaderCircle className="spinning" /> : t("source.search.submit")}</button>
+      </form>}
+      {accountShown && account.loggedIn && <>
+        {account.avatarUrl && <img src={account.avatarUrl} alt="" />}
+        <b title={account.nickname || undefined}>{account.nickname || t("source.account.fallbackName", { name })}</b>
+        {capabilities.library && <button onClick={() => void loadPlaylists()}><ListMusic />{t("source.playlists")}</button>}
+        {ownLogin && <button disabled={logoutBusy} onClick={() => void logout()}>{logoutBusy ? <LoaderCircle className="spinning" /> : <LogOut />}{logoutBusy ? t("source.loggingOut") : t("source.logout")}</button>}
+        {!ownLogin && embeddedSignOut && <button disabled={logoutBusy} title={t("source.embeddedLogoutHint")} onClick={() => void logout()}>{logoutBusy ? <LoaderCircle className="spinning" /> : <LogOut />}{logoutBusy ? t("source.loggingOut") : t("source.logout")}</button>}
+        {actions}
+      </>}
+      {accountShown && !account.loggedIn && <>
+        <b title={embeddedHint()}>{embeddedHint()}</b>
+        <button onClick={() => void loadPlaylists()}><ListMusic />{t("source.playlists")}</button>
+        {actions}
+      </>}
     </div>}
     {errorBanner}
     <div className="netease-results" ref={resultsRef} onScroll={event => { memory.scrollTop = event.currentTarget.scrollTop; }}>

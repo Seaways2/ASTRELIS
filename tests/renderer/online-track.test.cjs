@@ -147,4 +147,6 @@ test("the QR dialog polls every 1800 ms and cancels its ticket when it closes", 
   assert.match(dialog, /window\.setInterval\(\(\) => void poll\(\), LOGIN_POLL_MS\)/);
   assert.match(dialog, /if \(ticketRef\.current\) void sources\.cancelLogin\(ticketRef\.current\);/);
   assert.match(dialog, /setAttempt\(value => value \+ 1\)/, "an expired code can be refreshed");
+  assert.match(dialog, /result\.state === "failed" && \(result\.message === "DEVICE_VERIFY" \|\| result\.message === "RATE_LIMITED"\) \? result\.message : ""/,
+    "a failed login shows only reasons about the login, not the generic UPSTREAM text");
 });

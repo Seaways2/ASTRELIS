@@ -8,6 +8,9 @@
 const CREDENTIAL_NAMES = [
   "MUSIC_U", "MUSIC_A", "MUSIC_R_U", "__csrf", "NMTID", "__remember_me",
   "qqmusic_key", "qm_keyst", "psrf_qqaccess_token", "psrf_qqrefresh_token", "wxrefresh_token", "musickey", "uin",
+  // QQ Music through @yakult-green-tea/qq-music-api: the sealed session token
+  // (cookie name and header), the secret it is sealed with, the QR key.
+  "qqmusic_session", "x-qq-session", "QQ_SESSION_SECRET", "secret", "unikey",
   "token", "vip_token", "dfid", "t1", "KUGOU_API_TOKEN",
   // Kugou's device ids (KuGouMusicApi's cookie object), a fingerprint of this install.
   "KUGOU_API_GUID", "KUGOU_API_MID", "KUGOU_API_DEV", "KUGOU_API_MAC", "KUGOU_API_WEBGL",
@@ -28,5 +31,7 @@ export function redactOnlineCredentials(text: string): string {
     .replace(/\b((?:https?|wss?):\/\/[^\s?#"'<>]+)[?#][^\s"'<>]*/gi, "$1?…")
     // Whole header values.
     .replace(/\b(cookie|set-cookie|authorization|x-goog-authuser)(["']?\s*[:=]\s*["']?)[^\r\n"']*/gi, "$1$2[redacted]")
-    .replace(namedCredential, "$1$2$3[redacted]");
+    .replace(namedCredential, "$1$2$3[redacted]")
+    // A sealed QQ Music token or QR key on its own ("qq1.<purpose>.<kid>.<iv>.<ciphertext>").
+    .replace(/\bqq1\.[a-z]\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "qq1.[redacted]");
 }

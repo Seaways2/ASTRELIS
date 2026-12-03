@@ -206,6 +206,39 @@ test("CDN hosts: an enforcing provider refuses an unlisted host; a log-only one 
   assert.equal(unlisted.fetches.length, 0);
 });
 
+test("a fallback address is tried only when the resolved one fails, then preferred for that host", async () => {
+  const stream = { url: "https://dl.stream.qqmusic.qq.com/M500a.mp3?vkey=k", fallbackUrl: "http://dl.stream.qqmusic.qq.com/M500a.mp3?vkey=k", preview: false };
+  const provider = streamProvider({ id: "qq", isValidMediaId: () => true, allowStreamHost: host => /\.stream\.qqmusic\.qq\.com$/.test(host) });
+  const answer = (status, host) => ({ status, statusText: "", host, headers: new Headers({ "content-type": "audio/mpeg" }), body: new ReadableStream({ start(controller) { controller.close(); } }) });
+  const run = async (primary, requests = 1) => {
+    const fetched = [];
+    const { handler, logs } = harness({
+      provider, resolve: () => stream,
+      fetchStream: async (url, method, headers, options) => {
+        const target = new URL(url);
+        if (!options.allowHost(target.hostname, target.protocol)) throw new StreamHostRefusedError(target.hostname);
+        fetched.push(target.protocol);
+        if (target.protocol === "https:") return primary(target.hostname);
+        return answer(206, target.hostname);
+      }
+    });
+    const statuses = [];
+    for (let index = 0; index < requests; index++) statuses.push((await handler(get("auralis-online://qq/1"), { provider: "qq", id: "1" })).status);
+    return { fetched, logs, statuses };
+  };
+
+  const working = await run(host => answer(206, host), 2);
+  assert.deepEqual(working.fetched, ["https:", "https:"], "https works: the fallback is never used");
+  const noTls = await run(() => { throw Object.assign(new Error("self signed certificate https://dl.stream.qqmusic.qq.com/?vkey=k"), { code: "DEPTH_ZERO_SELF_SIGNED_CERT" }); }, 3);
+  assert.deepEqual(noTls.statuses, [206, 206, 206]);
+  assert.deepEqual(noTls.fetched, ["https:", "http:", "http:", "http:"], "after one failure the host goes straight to the fallback");
+  assert.ok(noTls.logs.some(line => line === "INFO Online stream qq/1: dl.stream.qqmusic.qq.com failed (DEPTH_ZERO_SELF_SIGNED_CERT); trying the fallback address"));
+  for (const line of noTls.logs) assert.doesNotMatch(line, /vkey|https?:\/\//, line);
+  const refusing = await run(host => answer(502, host));
+  assert.deepEqual(refusing.fetched, ["https:", "http:"], "an error status tries the fallback too");
+  assert.deepEqual(refusing.statuses, [206]);
+});
+
 test("this machine and the LAN are never reached, even by a log-only provider", async () => {
   const { isLocalNetworkHost } = require("../../dist-electron/online/streamProtocol");
   for (const url of [

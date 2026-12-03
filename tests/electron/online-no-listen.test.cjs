@@ -30,6 +30,14 @@ const loaders = {
     if (installed("youtubei.js")) assert.equal(typeof (await importEsm("youtubei.js")).Innertube?.create, "function");
     if (installed("bgutils-js")) assert.equal(typeof (await importEsm("bgutils-js/botguard")).getChallenge, "function");
   },
+  qq: () => {
+    // Only the serverless entry: the package root would call app.listen() at import.
+    const handle = require("../../dist-electron/online/qq/loader").loadQqApi();
+    assert.equal(typeof handle, "function", "the package really loaded");
+    require("../../dist-electron/online/providers/qq").createQqProvider({
+      loadApi: () => handle, session: { load: () => null, save: () => false, clear: () => {} }
+    });
+  },
   kugou: () => {
     // KuGouMusicApi's library entry requires its server.js (Express) too; startService is never called.
     const api = require("../../dist-electron/online/kugou/loader").loadKugouApi();

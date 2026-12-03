@@ -54,6 +54,8 @@ import { createYouTubeStreamHost, type YouTubeStreamHost } from "./online/youtub
 import { EncryptedSessionFile } from "./online/EncryptedSessionFile";
 import { loadKugouApi } from "./online/kugou/loader";
 import { validateKugouSession } from "./online/providers/kugou";
+import { loadQqApi } from "./online/qq/loader";
+import { validateQqSession } from "./online/providers/qq";
 import { registerMediaMetadataIpc } from "./ipc/mediaMetadataIpc";
 import { registerVstPluginIpc } from "./ipc/vstPluginIpc";
 import { registerAudioCacheIpc } from "./ipc/audioCacheIpc";
@@ -1092,6 +1094,16 @@ app.whenReady().then(async () => {
       });
       return youtubeStreamHost.deps();
     },
+    // QQ Music (off until the user accepts the risk). Its session secret (the
+    // device identity QQ sees) and sealed token stay in main, encrypted with
+    // safeStorage; without it, memory only.
+    qq: () => ({
+      loadApi: () => loadQqApi(writeLog),
+      session: new EncryptedSessionFile(path.join(app.getPath("userData"), "online-sessions", "qq.bin"), {
+        available: () => safeStorage.isEncryptionAvailable(), encrypt: text => safeStorage.encryptString(text), decrypt: bytes => safeStorage.decryptString(bytes)
+      }, validateQqSession),
+      writeLog
+    }),
     // Kugou (off until the user accepts the risk). Its device ids and login
     // stay in main, encrypted with safeStorage; without it, memory only.
     kugou: () => ({

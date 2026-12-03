@@ -27,6 +27,7 @@ export const onlineSourceMessages = {
     "source.youtube.streamMode": "直连版",
     "source.youtube.tryStream": "试试直连版",
     "source.enableRisk.kugou": "{name}通过非官方接口接入（第三方库 KuGouMusicApi），可能违反酷狗用户协议。账号可能被要求验证设备，甚至被限制或封号；酷狗一改接口就可能失效。搜索和播放需要扫码登录，建议使用小号。非会员大多只能播放试听片段或标准音质，加密格式的歌曲无法播放。",
+    "source.enableRisk.qq": "{name}通过非官方接口接入（第三方库 @yakult-green-tea/qq-music-api），可能违反 QQ 音乐用户协议。账号可能被风控、限制甚至封号；QQ 音乐一改接口就可能失效。登录会在 QQ 音乐的「登录设备」里新增一台设备，设备数已满时会被拒绝（20279）。播放需要用微信或手机 QQ 扫码登录，建议使用小号。非会员大多只能播放试听片段或标准音质，会员专享和加密格式的歌曲无法播放。",
     "source.enableConfirm": "启用",
     "source.enableCancel": "取消",
     "source.login.title": "登录{name}",
@@ -103,6 +104,7 @@ export const onlineSourceMessages = {
     "source.error.REGION_BLOCKED": "该曲目在当前地区不可用",
     "source.error.RATE_LIMITED": "请求太频繁，请稍后再试",
     "source.error.DEVICE_VERIFY": "平台要求验证设备，请先在官方 App 中完成验证",
+    "source.error.DEVICE_VERIFY.qq": "这个 QQ 音乐账号的登录设备已达上限：请在 QQ 音乐 App 的设备管理里移除旧设备后再试",
     "source.error.NETWORK": "网络连接失败或超时",
     "source.error.UPSTREAM": "暂时无法完成：可能需要登录、会员权限，或受版权区域限制"
   },
@@ -132,6 +134,7 @@ export const onlineSourceMessages = {
     "source.youtube.streamMode": "Stream",
     "source.youtube.tryStream": "Try the stream",
     "source.enableRisk.kugou": "{name} is connected through an unofficial interface (the third-party library KuGouMusicApi), which may violate Kugou's user agreement. Your account may be asked to verify the device, limited or banned, and it can stop working whenever Kugou changes its interface. Searching and playback need a QR sign-in; consider a secondary account. Without a membership most songs play only as a preview or in standard quality, and encrypted formats cannot be played.",
+    "source.enableRisk.qq": "{name} is connected through an unofficial interface (the third-party library @yakult-green-tea/qq-music-api), which may violate QQ Music's user agreement. Your account may be flagged, limited or banned, and it can stop working whenever QQ Music changes its interface. Signing in adds a device to your QQ Music login devices, and QQ refuses it when the account has reached its device limit (20279). Playback needs a QR sign-in with WeChat or mobile QQ; consider a secondary account. Without a membership most songs play only as a preview or in standard quality; member-only tracks and encrypted formats cannot be played.",
     "source.enableConfirm": "Turn on",
     "source.enableCancel": "Cancel",
     "source.login.title": "Sign in to {name}",
@@ -208,6 +211,7 @@ export const onlineSourceMessages = {
     "source.error.REGION_BLOCKED": "Not available in your region",
     "source.error.RATE_LIMITED": "Too many requests; try again later",
     "source.error.DEVICE_VERIFY": "The platform wants to verify this device; complete it in the official app first",
+    "source.error.DEVICE_VERIFY.qq": "This QQ Music account has reached its login device limit: remove an old device in the QQ Music app, then try again",
     "source.error.NETWORK": "Network error or timeout",
     "source.error.UPSTREAM": "Could not be completed right now: it may need a sign-in or a membership, or be region-restricted"
   },
@@ -237,6 +241,7 @@ export const onlineSourceMessages = {
     "source.youtube.streamMode": "ストリーム",
     "source.youtube.tryStream": "ストリームを試す",
     "source.enableRisk.kugou": "{name}は非公式インターフェース（サードパーティライブラリ KuGouMusicApi）で接続するため、Kugou の利用規約に違反するおそれがあります。アカウントに端末認証が求められたり、制限・停止されたりする可能性があり、Kugou の変更でいつでも使えなくなることがあります。検索と再生には QR コードでのログインが必要です。サブアカウントをおすすめします。会員でない場合、多くの曲は試聴または標準音質のみで、暗号化された形式の曲は再生できません。",
+    "source.enableRisk.qq": "{name}は非公式インターフェース（サードパーティライブラリ @yakult-green-tea/qq-music-api）で接続するため、QQ Music の利用規約に違反するおそれがあります。アカウントが制限・停止される可能性があり、QQ Music の変更でいつでも使えなくなることがあります。ログインすると QQ Music の「ログイン端末」に端末が 1 台追加され、端末数が上限に達している場合は拒否されます（20279）。再生には WeChat またはスマートフォンの QQ での QR コードログインが必要です。サブアカウントをおすすめします。会員でない場合、多くの曲は試聴または標準音質のみで、会員限定曲や暗号化された形式の曲は再生できません。",
     "source.enableConfirm": "有効にする",
     "source.enableCancel": "キャンセル",
     "source.login.title": "{name}にログイン",
@@ -313,6 +318,7 @@ export const onlineSourceMessages = {
     "source.error.REGION_BLOCKED": "この地域では利用できません",
     "source.error.RATE_LIMITED": "リクエストが多すぎます。しばらくしてからお試しください",
     "source.error.DEVICE_VERIFY": "デバイス認証が必要です。先に公式アプリで完了してください",
+    "source.error.DEVICE_VERIFY.qq": "この QQ Music アカウントはログイン端末の上限に達しています。QQ Music アプリの端末管理で古い端末を削除してからもう一度お試しください",
     "source.error.NETWORK": "ネットワークエラーまたはタイムアウト",
     "source.error.UPSTREAM": "現在完了できません。ログインやメンバーシップが必要か、地域で制限されている可能性があります"
   }

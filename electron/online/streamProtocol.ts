@@ -109,6 +109,10 @@ export function isLocalNetworkHost(host: string): boolean {
 
 /** A CDN answer that means "this signed URL is no longer good": resolve once more. */
 const STALE_URL_STATUS = new Set([403, 404, 410]);
+/** How long a host whose primary address failed while its fallback worked is fetched by the fallback directly. */
+const FALLBACK_PREFERRED_MS = 30 * 60_000;
+
+const hostOf = (url: string) => { try { return new URL(url).hostname.toLowerCase(); } catch { return ""; } };
 
 /**
  * The one handler behind auralis-online:// and the legacy auralis-netease://.
@@ -116,7 +120,9 @@ const STALE_URL_STATUS = new Set([403, 404, 410]);
  */
 export function createOnlineStreamHandler(deps: OnlineStreamDeps) {
   const reportedHosts = new Set<string>();
-  const failed = (label: string, error: unknown) => {
+  // provider + primary host → until when its fallback address is used first.
+  const fallbackFirst = new Map<string, number>();
+  const failed =(label: string, error: unknown) => {
     const code = (error as { code?: unknown } | null)?.code === "STREAM_HOST_REFUSED" ? "STREAM_HOST_REFUSED" : onlineErrorCode(error);
     const detail = error instanceof Error ? error.message : String(error);
     deps.writeLog("ERROR", redactOnlineCredentials(`Online stream ${label} failed (${code}): ${detail}`));
@@ -175,11 +181,44 @@ export function createOnlineStreamHandler(deps: OnlineStreamDeps) {
     };
     const range = request.headers.get("range");
     const method = request.method === "HEAD" ? "HEAD" : "GET";
+    /**
+     * The resolved address; when it cannot be fetched at all (no connection,
+     * no TLS) or answers an error and the provider gave a fallback, the
+     * fallback once. A host whose fallback worked is fetched that way first
+     * for a while, so every seek does not wait for the failing address again.
+     */
+    const fetchResolved = async (stream: ResolvedStream, headers: Record<string, string>) => {
+      const fallback = stream.fallbackUrl;
+      if (!fallback) return deps.fetchStream(stream.url, method, headers, { allowHost });
+      const key = `${provider.id}\u0000${hostOf(stream.url)}`;
+      const until = fallbackFirst.get(key);
+      if (until !== undefined && until > Date.now()) return deps.fetchStream(fallback, method, headers, { allowHost });
+      if (until !== undefined) fallbackFirst.delete(key);
+      let reason: string;
+      try {
+        const answer = await deps.fetchStream(stream.url, method, headers, { allowHost });
+        if (answer.status < 400) return answer;
+        void answer.body.cancel().catch(() => undefined);
+        reason = `HTTP ${answer.status}`;
+      } catch (error) {
+        // A host the policy refused is refused for the fallback too.
+        if ((error as { code?: unknown } | null)?.code === "STREAM_HOST_REFUSED") throw error;
+        reason = String((error as { code?: unknown } | null)?.code ?? "no connection");
+      }
+      deps.writeLog("INFO", `Online stream ${label}: ${hostOf(stream.url)} failed (${reason}); trying the fallback address`);
+      const answer = await deps.fetchStream(fallback, method, headers, { allowHost });
+      if (answer.status < 400) {
+        fallbackFirst.delete(key);
+        fallbackFirst.set(key, Date.now() + FALLBACK_PREFERRED_MS);
+        while (fallbackFirst.size > 64) fallbackFirst.delete(fallbackFirst.keys().next().value as string);
+      }
+      return answer;
+    };
     try {
       let upstream: NativeHttpResponse | undefined;
       for (let attempt = 0; attempt < 2; attempt++) {
         const stream = await deps.cache.get(provider.id, target.id);
-        upstream = await deps.fetchStream(stream.url, method, upstreamStreamHeaders(request.headers, stream.headers), { allowHost });
+        upstream = await fetchResolved(stream, upstreamStreamHeaders(request.headers, stream.headers));
         if (attempt === 0 && STALE_URL_STATUS.has(upstream.status)) {
           deps.writeLog("INFO", `Online stream ${label}: ${upstream.status} via ${upstream.host}; resolving again`);
           void upstream.body.cancel().catch(() => undefined);

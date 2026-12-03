@@ -41,6 +41,12 @@ export function OnlineLoginDialog({ provider, methods, onClose, onLoggedIn }: On
   const loggedInRef = useRef(onLoggedIn);
   loggedInRef.current = onLoggedIn;
   const name = t(`source.${provider}`);
+  // A source can word an error its own way (QQ's device limit is not a verification).
+  const errorText = (code: OnlineErrorCode) => {
+    const specific = `source.error.${code}.${provider}`;
+    const text = t(specific);
+    return text === specific ? t(`source.error.${code}`) : text;
+  };
 
   useEffect(() => {
     const sources = window.desktop?.onlineSources;
@@ -82,7 +88,10 @@ export function OnlineLoginDialog({ provider, methods, onClose, onLoggedIn }: On
       if (stopped) return;
       if (!result) { setError("NETWORK"); return; }
       if (!result.ok) { setError(result.error); return; }
-      setError("");
+      // A failed login may say why (a device limit, too many attempts). Only
+      // those reasons are shown: NetEase and Kugou also report "UPSTREAM",
+      // whose generic text ("may need a sign-in…") makes no sense here.
+      setError(result.state === "failed" && (result.message === "DEVICE_VERIFY" || result.message === "RATE_LIMITED") ? result.message : "");
       if (result.state === "waiting" || result.state === "scanned") { setStatus(result.state); return; }
       finish(result.state);
       if (result.state === "confirmed") {
@@ -98,7 +107,7 @@ export function OnlineLoginDialog({ provider, methods, onClose, onLoggedIn }: On
 
   const message = status === "generating" ? t("source.login.generating")
     : status === "waiting" ? t(scanKey(provider, method))
-      : status === "error" ? t(`source.error.${error || "UPSTREAM"}`)
+      : status === "error" ? errorText(error || "UPSTREAM")
         : t(`source.login.${status}`);
   const retry = status === "expired" || status === "failed" || status === "error";
   return <div className="netease-login-qr stream-login-dialog" role="dialog" aria-label={t("source.login.title", { name })}>
@@ -113,7 +122,7 @@ export function OnlineLoginDialog({ provider, methods, onClose, onLoggedIn }: On
     </div>
     <span>{t("source.login.secure", { brand: t(`source.brand.${provider}`) })}</span>
     <h2>{t("source.login.scanTitle", { name })}</h2>
-    <p role="status" aria-live="polite">{message}{error && status !== "error" ? ` · ${t(`source.error.${error}`)}` : ""}</p>
+    <p role="status" aria-live="polite">{message}{error && status !== "error" ? ` · ${errorText(error)}` : ""}</p>
     <small>{t("source.login.noPassword", { app: appName })}</small>
     {retry && <button className="stream-login-refresh" onClick={() => setAttempt(value => value + 1)}><RefreshCw />{t("source.login.refresh")}</button>}
   </div>;

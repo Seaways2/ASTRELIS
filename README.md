@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.31
+# ASTRELIS 2.18.32
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,16 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.32 QQ 音乐音源
+
+（只更新源码，未打安装包。）
+
+- 新增 QQ 音乐（用户要求）。默认关闭，第一次开启前会弹风险确认。用第三方库 `@yakult-green-tea/qq-music-api` 3.3.9（MIT，用户 2026-12-04 同意），只在主进程里调用它的 serverless 入口，不开任何本地端口（包根会监听所有网卡，测试锁住绝不加载）。
+- 微信或手机 QQ 扫码登录；搜索、我的歌单（「我喜欢」排第一）、歌单歌曲、按音质降级取流（无损 → 320 → 128 → m4a → 试听）、歌词（含翻译）。加密格式（mgg、mflac）和 ape 不播。
+- 设备密钥只生成一次，和登录凭证一起加密存在 `online-sessions/qq.bin`；退出登录只丢凭证、保留密钥，避免每次登录都算一台新设备（QQ 设备数超限报 20279）。凭证每 6 小时左右自动续期，最长 30 天后要重新扫码。
+- QQ 的音频地址是 http，里面带账号号码和临时密钥：现在先改用 https 取，失败再退回 http。
+- 匿名实测：搜索、翻页、歌词、生成微信二维码都正常，未登录取流会提示要登录。**没验证**：真实扫码登录、续期、我的歌单、会员歌曲、界面里的实际播放。
 
 ## 2.18.31 歌单里搜索并进标题栏
 

@@ -94,6 +94,12 @@ export interface OnlinePage<T> {
 export interface ResolvedStream {
   /** Used only inside the main process; never handed to the renderer. */
   url: string;
+  /**
+   * The same file at a plain-http address, for a CDN whose https may not
+   * serve it: the stream proxy tries it only when `url` could not be fetched
+   * (no connection, no TLS, an error status). Main process only, like `url`.
+   */
+  fallbackUrl?: string;
   /** Referer / User-Agent the CDN expects. */
   headers?: Record<string, string>;
   /** Without it the stream cache uses its default lifetime. */

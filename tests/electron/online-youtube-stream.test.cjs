@@ -329,7 +329,7 @@ test("lazy: requiring the registry or the provider loads no YouTube package; the
     youtube: { hasLoginCookie: async () => false, openSearch: () => false },
     youtubeStream: () => { built++; return fakeDeps().deps; }
   });
-  assert.deepEqual(registry.ids(), ["netease", "youtube", "youtube-stream", "kugou"]);
+  assert.deepEqual(registry.ids(), ["netease", "youtube", "youtube-stream", "qq", "kugou"]);
   const info = registry.list().find(item => item.id === "youtube-stream");
   assert.equal(info.enabled, false, "off until the user accepts the risk");
   assert.deepEqual(info.capabilities, YOUTUBE_STREAM_CAPABILITIES);

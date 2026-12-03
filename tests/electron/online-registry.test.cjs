@@ -20,17 +20,20 @@ test("requiring the registry and listing sources loads no upstream API package",
     youtube: { hasLoginCookie: async () => false, openSearch: () => false }
   });
   const list = registry.list();
-  assert.deepEqual(list.map(item => item.id), ["netease", "youtube", "youtube-stream", "kugou"], "NetEase, YouTube Music, its stream source, then Kugou; QQ is not registered");
+  assert.deepEqual(list.map(item => item.id), ["netease", "youtube", "youtube-stream", "qq", "kugou"], "NetEase, YouTube Music, its stream source, QQ Music, then Kugou");
   assert.equal(list.find(item => item.id === "netease").capabilities.playback, "stream");
   assert.equal(list.find(item => item.id === "youtube").capabilities.playback, "embedded");
   assert.equal(list.find(item => item.id === "youtube-stream").capabilities.playback, "stream");
   assert.equal(list.find(item => item.id === "kugou").capabilities.searchRequiresLogin, true);
+  assert.equal(list.find(item => item.id === "qq").capabilities.searchRequiresLogin, false, "QQ searches anonymously");
+  assert.deepEqual(list.find(item => item.id === "qq").capabilities.login, ["qr-wechat", "qr-qq"]);
   assert.deepEqual(list.filter(item => item.enabled).map(item => item.id), ["netease", "youtube"], "the unofficial sources start switched off");
   assert.throws(() => registry.provider("kugou"), error => error.code === "DISABLED");
+  assert.throws(() => registry.provider("qq"), error => error.code === "DISABLED");
   registry.provider("netease");
   registry.provider("youtube");
-  const loaded = Object.keys(require.cache).filter(file => /@neteasecloudmusicapienhanced|[\\/](youtubei\.js|bgutils-js|googlevideo|kugoumusicapi)[\\/]/.test(file));
-  assert.deepEqual(loaded, [], "the NetEase, YouTube and Kugou packages load only when a request needs them");
+  const loaded = Object.keys(require.cache).filter(file => /@neteasecloudmusicapienhanced|qq-music-api|[\\/](youtubei\.js|bgutils-js|googlevideo|kugoumusicapi)[\\/]/.test(file));
+  assert.deepEqual(loaded, [], "the NetEase, YouTube, QQ Music and Kugou packages load only when a request needs them");
 });
 
 const capabilities = (overrides = {}) => ({

@@ -42,7 +42,7 @@ const addressHintText = (language: string, hint: AddressHint) =>
   (addressHints[language as keyof typeof addressHints] ?? addressHints["en-US"])[hint];
 
 // Sources whose consent dialog names their own risks (source.enableRisk.<id>); the rest use the shared text.
-const SOURCE_RISK_TEXT: ReadonlySet<OnlineProviderId> = new Set(["youtube-stream", "kugou"]);
+const SOURCE_RISK_TEXT: ReadonlySet<OnlineProviderId> = new Set(["youtube-stream", "qq", "kugou"]);
 
 // The last tab shown ("youtube" is the YouTube Music tab, whichever mode).
 const PROVIDER_STORAGE_KEY = "auralis.online.provider";

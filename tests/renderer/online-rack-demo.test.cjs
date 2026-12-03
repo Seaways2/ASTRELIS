@@ -1,0 +1,282 @@
+// ONLINE-RACK-DEMO (experimental, removable: see electron/online/rackDemo/README.md).
+// Off by default; when on (with native output) an online entry is prepared
+// to a local WAV before it plays and is routed like a local file; anything
+// else (demo off, native off, HDMI, failure) stays web direct.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const ts = require("typescript");
+const { readAppSource } = require("./helpers/appSource.cjs");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
+
+const root = path.resolve(__dirname, "../..");
+const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
+const transpile = (relative, requireModule = require) => {
+  const exports = {};
+  Function("exports", "require", ts.transpileModule(read(relative), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(exports, requireModule);
+  return exports;
+};
+const online = transpile("src/utils/onlineTrack.ts");
+const demo = transpile("src/features/onlineRackDemo/onlineRackDemo.ts", name => name === "../../utils/onlineTrack" ? online : require(name));
+
+const WAV = "C:\\data\\decoded-audio\\" + "c".repeat(40) + ".wav";
+const settings = (overrides = {}) => ({ onlineRackDemo: true, nativeOutputEnabled: true, hdmiDirectEnabled: false, ...overrides });
+const onlineTrack = (overrides = {}) => ({
+  id: "netease-186016", name: "Song", artist: "A", album: "B", format: "NETEASE", size: 0,
+  url: "auralis-online://netease/186016", onlineSource: { provider: "netease", id: "186016" }, ...overrides
+});
+
+test("the switch is off by default and only a stored true turns it on", () => {
+  assert.equal(loadPlayerStore().store.getState().uiSettings.onlineRackDemo, false);
+  for (const [stored, expected] of [[true, true], ["true", false], [1, false], [undefined, false]]) {
+    const { store } = loadPlayerStore({ initialStorage: [["auralis.ui.settings", JSON.stringify({ onlineRackDemo: stored })]] });
+    assert.equal(store.getState().uiSettings.onlineRackDemo, expected, String(stored));
+  }
+  const { store, persisted } = loadPlayerStore();
+  store.getState().setUiSetting("onlineRackDemo", true);
+  assert.equal(JSON.parse(persisted.get("auralis.ui.settings")).onlineRackDemo, true, "saved like every other UI setting");
+});
+
+test("an entry is routed to the rack only while the demo, native output and its WAV all apply", () => {
+  const ready = onlineTrack({ nativePath: WAV, onlineRackPath: WAV });
+  assert.equal(demo.onlineRackDemoReady(ready, settings()), true);
+  assert.equal(demo.onlineRackDemoReady(ready, settings({ onlineRackDemo: false })), false, "demo off: web direct");
+  assert.equal(demo.onlineRackDemoReady(ready, settings({ nativeOutputEnabled: false })), false, "native off: web direct");
+  assert.equal(demo.onlineRackDemoReady(ready, settings({ hdmiDirectEnabled: true })), false, "HDMI direct plays source files only");
+  assert.equal(demo.onlineRackDemoReady(onlineTrack(), settings()), false, "not prepared");
+  assert.equal(demo.onlineRackDemoReady({ ...ready, nativePath: "other.wav" }, settings()), false, "the marker must match nativePath");
+  assert.equal(demo.onlineRackDemoReady({ format: "NETEASE", nativePath: WAV, onlineRackPath: WAV }, settings()), false, "no provider/id");
+  assert.equal(demo.onlineRackDemoWanted(onlineTrack({ onlineSource: { provider: "youtube", id: "x" } }), settings()), false);
+  for (const provider of ["netease", "kugou", "qq", "youtube-stream"])
+    assert.equal(demo.onlineRackDemoWanted(onlineTrack({ onlineSource: { provider, id: "1" } }), settings()), true, provider);
+  assert.equal(demo.onlineRackDemoWanted({ id: "local", format: "FLAC", sourcePath: "a.flac" }, settings()), false, "local files are untouched");
+  const stripped = demo.withoutOnlineRackDemo(ready);
+  assert.equal(stripped.nativePath, undefined);
+  assert.equal(stripped.onlineRackPath, undefined);
+  assert.equal(stripped.url, ready.url, "the web-direct address stays");
+  const plain = onlineTrack();
+  assert.equal(demo.withoutOnlineRackDemo(plain), plain, "nothing to strip: same object");
+  // An online entry never has a native path of its own: one without the marker is a stray demo WAV.
+  const stray = demo.withoutOnlineRackDemo(onlineTrack({ nativePath: WAV }));
+  assert.equal(stray.nativePath, undefined);
+  const local = { id: "local", format: "FLAC", sourcePath: "a.flac", nativePath: "a.flac" };
+  assert.equal(demo.withoutOnlineRackDemo(local), local, "local entries are never touched");
+});
+
+test("App routes a prepared entry like a local file and everything else exactly as before", () => {
+  const app = readAppSource();
+  const expression = name => app.match(new RegExp("const " + name + " = (.*);"))[1];
+  const evaluate = Function("state", "current", "onlinePlaybackSession", "isOnlineStreamTrack", "onlineRackDemoReady", `
+    const videoActive = false, videoRackEnabled = false, videoDirect = false, isVideoTrack = () => false, nativeVstEnabled = true;
+    const nativeReadable = ${expression("nativeReadable")};
+    const streamOnlineSource = ${expression("streamOnlineSource")};
+    const onlineDirectSource = ${expression("onlineDirectSource")};
+    const hdmiDirect = ${expression("hdmiDirect")};
+    const vstControlRequested = ${expression("vstControlRequested")};
+    return { web: onlineDirectSource, native: ${expression("nativePlayback")}, vst: ${expression("vstControlActive")} };`);
+  const run = (uiSettings, current, session = false) => evaluate({ uiSettings }, current, session, online.isOnlineStreamTrack, demo.onlineRackDemoReady);
+  const ready = onlineTrack({ nativePath: WAV, onlineRackPath: WAV });
+  assert.deepEqual(run(settings(), ready), { web: false, native: true, vst: true }, "native, VST lock lifted");
+  for (const off of [{ onlineRackDemo: false }, { nativeOutputEnabled: false }])
+    assert.deepEqual(run(settings(off), ready), { web: true, native: false, vst: false }, JSON.stringify(off));
+  assert.deepEqual(run(settings(), onlineTrack()), { web: true, native: false, vst: false }, "not prepared: web direct");
+  assert.deepEqual(run(settings(), ready, true), { web: true, native: false, vst: false }, "the embedded YouTube page keeps the route");
+  assert.equal(run(settings({ hdmiDirectEnabled: true }), ready).web, true, "HDMI never takes an online entry");
+  assert.deepEqual(run(settings(), { id: "l", format: "FLAC", sourcePath: "a.flac", nativePath: "a.flac" }), { web: false, native: true, vst: true }, "local files as before");
+});
+
+function demoStore(reply) {
+  const calls = [], cancels = [];
+  const loaded = loadPlayerStore({ desktop: { onlineRackDemo: {
+    prepare: async (provider, id, request) => { calls.push([provider, id]); return typeof reply === "function" ? reply(provider, id, request) : reply; },
+    cancel: async request => { cancels.push(request); return { ok: true }; }
+  } } });
+  return { ...loaded, calls, cancels };
+}
+const demoOn = store => store.setState(state => ({ uiSettings: { ...state.uiSettings, onlineRackDemo: true, nativeOutputEnabled: true } }));
+
+test("playTrack prepares an online entry before it becomes current and keeps it a session-only entry", async () => {
+  const { store, calls, flush, persisted } = demoStore({ ok: true, path: WAV, preview: false });
+  store.setState(state => ({ uiSettings: { ...state.uiSettings, onlineRackDemo: true, nativeOutputEnabled: true },
+    tracks: [{ id: "local", name: "L", format: "FLAC", size: 1, url: "auralis-media://local/a.flac", sourcePath: "a.flac", nativePath: "a.flac" }, onlineTrack()] }));
+  // The local entry's own preparation is not under test here.
+  store.getState().playTrack(1);
+  const preparing = store.getState().onlineRackDemoPreparing;
+  assert.equal(preparing?.trackId, "netease-186016", "a progress toast while it downloads");
+  assert.equal(preparing.name, "Song");
+  assert.equal(store.getState().libraryError, "", "not shown as an error (no auto-dismiss, no failure title)");
+  assert.equal(store.getState().currentIndex, -1, "not current until it is prepared");
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(store.getState().onlineRackDemoPreparing, null, "gone once it is ready");
+  const entry = store.getState().tracks[1];
+  assert.deepEqual(calls, [["netease", "186016"]]);
+  assert.equal(entry.nativePath, WAV);
+  assert.equal(entry.onlineRackPath, WAV);
+  assert.equal(entry.url, "auralis-online://netease/186016", "the web-direct address stays for the fallback");
+  assert.equal(store.getState().currentIndex, 1);
+  assert.equal(store.getState().playing, true);
+  assert.equal(store.getState().libraryError, "");
+  flush();
+  const saved = JSON.parse(persisted.get("astrelis.queues.v1"));
+  assert.deepEqual(saved.tracks.map(track => track.id), ["local"], "online entries (and their WAV) are never saved with the queue");
+  // Switched off: the next play drops the WAV and asks nothing.
+  store.getState().setUiSetting("onlineRackDemo", false);
+  await store.getState().playTrack(1);
+  assert.equal(calls.length, 1);
+  assert.equal(store.getState().tracks[1].nativePath, undefined);
+  assert.equal(store.getState().tracks[1].onlineRackPath, undefined);
+});
+
+test("a failed prepare falls back to web direct with one notice; a trial clip is reported", async () => {
+  const failing = demoStore({ ok: false, error: "LOGIN_REQUIRED" });
+  failing.store.setState(state => ({ uiSettings: { ...state.uiSettings, onlineRackDemo: true, nativeOutputEnabled: true },
+    tracks: [onlineTrack({ nativePath: WAV, onlineRackPath: WAV })] }));
+  await failing.store.getState().playTrack(0);
+  assert.equal(failing.store.getState().tracks[0].onlineRackPath, undefined, "a stale WAV is dropped");
+  assert.equal(failing.store.getState().libraryError, demo.ONLINE_RACK_DEMO_FALLBACK);
+  assert.equal(failing.store.getState().playing, true, "it still plays, through web direct");
+  failing.store.setState({ libraryError: "" });
+  await failing.store.getState().playTrack(0);
+  assert.equal(failing.store.getState().libraryError, "", "the notice is shown once per entry");
+  const throwing = demoStore(() => { throw new Error("ipc gone"); });
+  throwing.store.setState(state => ({ uiSettings: { ...state.uiSettings, onlineRackDemo: true, nativeOutputEnabled: true }, tracks: [onlineTrack({ id: "qq-1", onlineSource: { provider: "qq", id: "1" } })] }));
+  await throwing.store.getState().playTrack(0);
+  assert.equal(throwing.store.getState().tracks[0].nativePath, undefined);
+  assert.equal(throwing.store.getState().playing, true);
+  const preview = demoStore({ ok: true, path: WAV, preview: true });
+  preview.store.setState(state => ({ uiSettings: { ...state.uiSettings, onlineRackDemo: true, nativeOutputEnabled: true }, tracks: [onlineTrack()] }));
+  await preview.store.getState().playTrack(0);
+  assert.deepEqual(preview.store.getState().tracks[0].onlineSource, { provider: "netease", id: "186016", preview: true });
+  assert.equal(preview.store.getState().libraryError, demo.ONLINE_RACK_DEMO_PREVIEW);
+  // Native output off: never prepared.
+  const off = demoStore({ ok: true, path: WAV, preview: false });
+  off.store.setState(state => ({ uiSettings: { ...state.uiSettings, onlineRackDemo: true, nativeOutputEnabled: false }, tracks: [onlineTrack()] }));
+  await off.store.getState().playTrack(0);
+  assert.deepEqual(off.calls, []);
+});
+
+test("adding the playing demo entry again keeps it in the rack; switched off, nothing is left behind", async () => {
+  const { store } = demoStore({ ok: true, path: WAV, preview: true });
+  demoOn(store);
+  store.setState({ tracks: [onlineTrack()] });
+  const s = () => store.getState(), current = () => s().tracks[s().currentIndex];
+  await s().playTrack(0);
+  assert.equal(demo.onlineRackDemoReady(current(), s().uiSettings), true);
+  // "Add selected" / the whole playlist: a fresh copy without the demo's fields.
+  s().enqueueStreamTracks([onlineTrack({ name: "Song (refreshed)" })]);
+  assert.equal(current().name, "Song (refreshed)", "the metadata is refreshed");
+  assert.equal(current().nativePath, WAV);
+  assert.equal(current().onlineRackPath, WAV, "the marker stays with its nativePath");
+  assert.equal(current().onlineSource.preview, true, "the loaded WAV's preview flag stays");
+  assert.equal(demo.onlineRackDemoReady(current(), s().uiSettings), true, "still routed to the rack");
+  // The "+" button on the playing song.
+  await s().enqueueStreamTrack(onlineTrack(), false);
+  assert.equal(demo.onlineRackDemoReady(current(), s().uiSettings), true);
+  // Switched off: the next play leaves neither the WAV path nor the marker.
+  s().setUiSetting("onlineRackDemo", false);
+  await s().playTrack(0);
+  assert.equal(current().nativePath, undefined);
+  assert.equal(current().onlineRackPath, undefined);
+});
+
+test("a prepare the renderer gives up is cancelled in main; asking for the same track again is not", async () => {
+  const pending = [];
+  const { store, exports, calls, cancels } = demoStore((provider, id, request) => new Promise(resolve => pending.push({ id, request, resolve })));
+  demoOn(store);
+  store.setState({ tracks: [onlineTrack(), onlineTrack({ id: "netease-2", name: "Two", onlineSource: { provider: "netease", id: "2" } })] });
+  const s = () => store.getState();
+  const first = s().playTrack(0);
+  const again = s().playTrack(0);
+  assert.equal(pending.length, 2);
+  assert.deepEqual(cancels, [], "the same track again joins its job in main");
+  const second = s().playTrack(1);
+  assert.deepEqual(cancels.sort(), [pending[0].request, pending[1].request].sort(), "another song: the first one's prepares are given up");
+  assert.equal(s().onlineRackDemoPreparing.trackId, "netease-2", "the toast shows the song now being prepared");
+  // Main answers the given-up waits with CANCELLED: nothing changes, no notice.
+  pending[0].resolve({ ok: false, error: "CANCELLED" });
+  pending[1].resolve({ ok: false, error: "CANCELLED" });
+  await Promise.all([first, again]);
+  assert.equal(s().tracks[0].nativePath, undefined);
+  assert.equal(s().libraryError, "");
+  assert.equal(s().onlineRackDemoPreparing.trackId, "netease-2");
+  // Pause while it is prepared: that prepare is given up too, and its toast goes.
+  s().setPlaying(false);
+  assert.deepEqual(cancels.slice(2), [pending[2].request]);
+  pending[2].resolve({ ok: false, error: "CANCELLED" });
+  await second;
+  assert.equal(s().onlineRackDemoPreparing, null);
+  assert.equal(s().currentIndex, -1, "nothing started");
+  assert.equal(s().libraryError, "", "giving up is not a failure");
+  assert.equal(exports.onlineRackDemo.onlineRackDemoNeedsPrepare(s().tracks[1], s().uiSettings), true, "a cancelled entry is not marked as fallen back");
+  assert.equal(calls.length, 3);
+});
+
+test("an online entry that became current unprepared is prepared on Play; a failure there plays it web direct without a loop", async () => {
+  let answer = { ok: false, error: "LOGIN_REQUIRED" };
+  const { store, exports, calls } = demoStore(() => answer);
+  const { onlineRackDemoNeedsPrepare } = exports.onlineRackDemo;
+  demoOn(store);
+  const s = () => store.getState(), current = () => s().tracks[s().currentIndex];
+  // Added to an empty queue: current at once, without playTrack.
+  s().enqueueStreamTracks([onlineTrack(), onlineTrack({ id: "netease-2", onlineSource: { provider: "netease", id: "2" } })]);
+  assert.equal(s().currentIndex, 0);
+  assert.equal(onlineRackDemoNeedsPrepare(current(), s().uiSettings), true, "App prepares it on Play instead of starting web direct");
+  // What App's Play does then: prepareCurrentEntry → playTrack in place.
+  s().setPlaying(true);
+  const before = s().localPlayRequest;
+  await s().playTrack(0, { navigateToNowPlaying: false, keepPosition: true });
+  assert.equal(calls.length, 1);
+  assert.equal(s().libraryError, demo.ONLINE_RACK_DEMO_FALLBACK);
+  assert.equal(s().playing, true);
+  assert.ok(s().localPlayRequest > before, "same url: App is asked to load it again (web direct, same position)");
+  assert.equal(onlineRackDemoNeedsPrepare(current(), s().uiSettings), false, "fallen back: Play does not prepare it again and again");
+  // Choosing it again retries, and a success puts it in the rack.
+  answer = { ok: true, path: WAV, preview: false };
+  await s().playTrack(0);
+  assert.equal(demo.onlineRackDemoReady(current(), s().uiSettings), true);
+  // The native host could not load the WAV: marked, so App does not prepare it again in a loop.
+  exports.onlineRackDemo.markOnlineRackDemoFallback(current().id);
+  store.setState(state => ({ tracks: state.tracks.map(item => exports.onlineRackDemo.withoutOnlineRackDemo(item)) }));
+  assert.equal(onlineRackDemoNeedsPrepare(current(), s().uiSettings), false);
+  // Another entry that became current unprepared still is prepared.
+  assert.equal(onlineRackDemoNeedsPrepare(s().tracks[1], s().uiSettings), true);
+});
+
+test("App prepares a demo entry on Play and in the load chain instead of starting web direct; progress is its own toast", () => {
+  const app = readAppSource();
+  // Load chain: the web element is not started for an entry the demo still has to prepare.
+  assert.match(app, /\/\/ ONLINE-RACK-DEMO[^\n]*\n\s*const demoUnprepared = onlineRackDemoNeedsPrepare\(current, state\.uiSettings\);\s*const unprepared = awaitsDecodedSource\(current\);/);
+  assert.match(app, /audioEngine\.useLocalAnalysis\(\);\s*if \(demoUnprepared\) \{ audioEngine\.stop\(\); if \(usePlayerStore\.getState\(\)\.playing\) void prepareCurrentEntry\(\); return; \}\s*if \(unprepared\)/);
+  // Transport: Play prepares it.
+  assert.match(app, /if \(state\.playing\) \{[^}]*?if \(onlineRackDemoNeedsPrepare\(current, state\.uiSettings\)\) void prepareCurrentEntry\(\);[^\n]*\n\s*else if \(awaitsDecodedSource\(current\)\) void prepareCurrentEntry\(\);/);
+  // A WAV the host cannot load is marked, so the re-run effect plays web direct instead of preparing again.
+  assert.match(app, /markOnlineRackDemoFallback\(current\.id\);\s*usePlayerStore\.setState\(live => \(\{\s*tracks: live\.tracks\.map\(item => item\.id === current\.id \? withoutOnlineRackDemo\(item\) : item\)/);
+  assert.match(app, /<OnlineRackDemoToast \/>/);
+  const toast = read("src/features/onlineRackDemo/OnlineRackDemoToast.tsx");
+  assert.match(toast, /state => state\.onlineRackDemoPreparing/);
+  assert.doesNotMatch(toast, /libraryError|setTimeout|operationFailed/, "no error toast, no auto-dismiss");
+  assert.doesNotMatch(read("src/stores/playerStore.ts"), /libraryError: ONLINE_RACK_DEMO_PREPARING/);
+});
+
+test("the demo never pushes PCM from the renderer and every touch point carries the marker", () => {
+  const demoSources = ["src/features/onlineRackDemo/onlineRackDemo.ts", "src/features/onlineRackDemo/OnlineRackDemoToast.tsx",
+    ...fs.readdirSync(path.join(root, "electron/online/rackDemo")).filter(name => name.endsWith(".ts")).map(name => `electron/online/rackDemo/${name}`)];
+  for (const file of demoSources) assert.doesNotMatch(read(file), /online-start|stream-start|pcm-start|pushPcm|startNativePcmCapture|captureStream/, file);
+  // App's demo lines only change routing; the old PCM commands stay absent.
+  assert.doesNotMatch(readAppSource(), /type: "online-start"|type: "stream-start"/);
+  const touchPoints = {
+    "electron/main.ts": 2, "electron/preload.ts": 1, "electron/audioCacheMaintenance.ts": 1, "src/types/global.d.ts": 1, "src/types/audio.ts": 1,
+    "src/stores/playerStore.ts": 10, "src/App.tsx": 8, "src/components/SystemSettings.tsx": 1, "src/i18n/index.ts": 3,
+    "tests/renderer/helpers/player-store-harness.cjs": 1, "tests/renderer/audio-baseline.test.cjs": 1, "tests/renderer/online-track.test.cjs": 1
+  };
+  const readme = read("electron/online/rackDemo/README.md");
+  for (const [file, count] of Object.entries(touchPoints)) {
+    assert.equal((read(file).match(/ONLINE-RACK-DEMO/g) || []).length, count, file);
+    assert.ok(readme.includes(file), `README lists ${file}`);
+  }
+  // The settings keys are new; the stable-mode texts are not repeated.
+  const dictionary = read("src/i18n/index.ts");
+  assert.equal(dictionary.match(/"settings\.onlineRackDemo":/g).length, 3);
+  assert.equal(dictionary.match(/"settings\.onlineRackDemoHint":/g).length, 3);
+});

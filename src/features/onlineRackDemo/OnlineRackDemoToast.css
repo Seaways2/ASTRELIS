@@ -1,0 +1,31 @@
+/* ONLINE-RACK-DEMO (experimental, removable: see electron/online/rackDemo/README.md).
+   Progress of the online rack demo's download/decode: top right, so it never
+   covers or shifts the error and notice toasts stacked at the bottom. */
+.online-rack-demo-toast {
+  position: fixed;
+  z-index: 141;
+  top: 56px;
+  right: 15px;
+  width: min(380px, calc(100vw - 30px));
+  min-height: 58px;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 9px 9px 13px;
+  color: #cfe4e8;
+  background: rgba(16,34,40,.96);
+  border: 1px solid rgba(126,169,176,.38);
+  border-left: 3px solid #6fb7c2;
+  border-radius: 4px;
+  box-shadow: 0 15px 40px rgba(0,0,0,.42);
+  backdrop-filter: blur(12px);
+}
+.online-rack-demo-toast > svg { width: 17px; color: #8fd0da; }
+.online-rack-demo-toast div { min-width: 0; }
+.online-rack-demo-toast b, .online-rack-demo-toast span { display: block; }
+.online-rack-demo-toast b { margin-bottom: 3px; font-size: var(--font-ui, 11px); }
+.online-rack-demo-toast span { overflow: hidden; font-size: var(--font-secondary, 10px); line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+.online-rack-demo-toast button { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; color: #9cc3c9; background: transparent; border-radius: 3px; }
+.online-rack-demo-toast button:hover { color: white; background: rgba(255,255,255,.08); }
+.online-rack-demo-toast button svg { width: 14px; }

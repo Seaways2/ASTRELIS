@@ -131,6 +131,11 @@ contextBridge.exposeInMainWorld("desktop", {
     openEditor: (pluginPath: string, pluginId: string) => ipcRenderer.invoke("vst:open-editor", pluginPath, pluginId),
     onScanProgress: (listener: (progress: unknown) => void) => subscribe("vst:scan-progress", listener)
   },
+  // ONLINE-RACK-DEMO: experimental; downloads and decodes an online track to a cached WAV for the native rack.
+  onlineRackDemo: {
+    prepare: (provider: string, id: string, request?: number) => ipcRenderer.invoke("online-rack-demo:prepare", provider, id, request),
+    cancel: (request: number) => ipcRenderer.invoke("online-rack-demo:cancel", request)
+  },
   browser: {
     show: (bounds: { x: number; y: number; width: number; height: number }) => ipcRenderer.send("browser:show", bounds),
     showLogin: (bounds: { x: number; y: number; width: number; height: number }) => ipcRenderer.send("browser:show-login", bounds),

@@ -90,6 +90,12 @@ export interface Track {
    * (film metadata). NetEase tracks keep id "netease-<id>" and format "NETEASE".
    */
   onlineSource?: { provider: OnlineProviderId; id: string; preview?: boolean };
+  /**
+   * ONLINE-RACK-DEMO: the decoded WAV the online rack demo prepared for this
+   * entry (equal to nativePath while it applies). Session only: online
+   * entries are never saved with the queue.
+   */
+  onlineRackPath?: string;
   tags?: {
     title?: string;
     artists: Array<{ artistId: string; name: string }>;

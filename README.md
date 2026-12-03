@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.32
+# ASTRELIS 2.18.33
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,18 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.33 实验：在线音乐进机架（Demo）
+
+（只更新源码，未打安装包。）
+
+- 新增一个可以整块删掉的 demo 模块（用户要求）：网易云、酷狗、QQ 音乐、YouTube 直连的在线歌曲可以走原生 VST 机架。默认关闭，在「设置 → 播放」里打开「实验：在线音乐进机架（Demo）」，并且开着原生输出才生效。
+- 做法：播放前在主进程把整首歌下载下来（复用在线播放的取流逻辑），用自带 ffmpeg 解码成 WAV 放进解码缓存，然后像本地文件一样交给原生宿主播放。渲染端不推送音频，原生宿主自己读文件，所以窗口在后台或被遮挡不会再因为渲染端被节流而爆音。准备期间右上角有提示，可以取消；失败就照旧网页直出。
+- 安全：ffmpeg 只接受常见音频容器、只读本地文件，解码结果最大 4 GB；demo 最多缓存 12 首、合计 16 GB，正在播放的不删。
+- 改动点和删除步骤写在 `electron/online/rackDemo/README.md`，代码里的改动都带 `ONLINE-RACK-DEMO` 注释。
+- 无窗口实测（原生宿主 → VB-Audio 虚拟声卡 → ffmpeg 录音，分析 1 kHz 正弦）：用 demo 自己的解码器把 m4a、opus 解成 WAV，文件本身 0 处断点；挂 2 个 VST3（TR5 Classic EQ + TR5 Bus Compressor）播放，所有 CPU 核心跑满时 0 爆音、0 断音；只给宿主开 Windows 效率模式（EcoQoS）也 0 爆音。只有把宿主进程优先级降到「低于正常」并同时让 CPU 满载时才会断音（每次约 0.2 秒），程序自己不会降优先级。
+- 已知问题：播放中重新加载机架（换插件）时有一声咔哒，原生宿主换链时没做交叉淡化，是原来就有的问题，用户说先不管。
+- **没在真实界面验证**：设置开关、准备提示、真实在线歌曲的下载和播放、切歌和取消。
 
 ## 2.18.32 QQ 音乐音源
 

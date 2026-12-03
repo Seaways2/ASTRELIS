@@ -39,6 +39,8 @@ import { metersShownFor } from "./utils/meterCrowding";
 import { toNativeRackPayload, useVstRackStore } from "./stores/vstRackStore";
 import type { OutputDevice, Track, VisualizerMode } from "./types/audio";
 import { isOnlineStreamTrack } from "./utils/onlineTrack";
+import { ONLINE_RACK_DEMO_FALLBACK, markOnlineRackDemoFallback, onlineRackDemoNeedsPrepare, onlineRackDemoReady, withoutOnlineRackDemo } from "./features/onlineRackDemo/onlineRackDemo"; // ONLINE-RACK-DEMO
+import { OnlineRackDemoToast } from "./features/onlineRackDemo/OnlineRackDemoToast"; // ONLINE-RACK-DEMO
 import { VisualizerCanvas } from "./visualizers/VisualizerCanvas";
 import { resolveVisualizerSettings } from "./utils/visualizerSettings";
 import { useI18n } from "./i18n";
@@ -369,7 +371,9 @@ export default function App() {
   // JUCE's built-in reader must never receive containers it cannot decode
   // (notably WMA). Such tracks are prepared to WAV before native playback.
   const nativeReadable = Boolean(current?.nativePath && /\.(wav|wave|flac|mp3|aiff|aif|ogg)$/i.test(current.nativePath));
-  const streamOnlineSource = isOnlineStreamTrack(current);
+  // ONLINE-RACK-DEMO: an online entry the demo decoded to a local WAV is routed like a local
+  // file (native, VST, fades); with the demo off this is exactly isOnlineStreamTrack(current).
+  const streamOnlineSource = isOnlineStreamTrack(current) && !onlineRackDemoReady(current, state.uiSettings);
   const onlineDirectSource = onlinePlaybackSession || streamOnlineSource;
   const hdmiDirect = state.uiSettings.hdmiDirectEnabled && !onlineDirectSource;
   const nativePlayback = !isVideoTrack(current) && Boolean((hdmiDirect && current) || (state.uiSettings.nativeOutputEnabled && nativeReadable && !onlineDirectSource));
@@ -787,7 +791,8 @@ export default function App() {
     const resumePosition = usePlayerStore.getState().currentTime;
     // Online tracks are deliberately hard-switched in stable mode.  Preserve
     // the configured transition only when both sides of the handoff are local.
-    const onlineTransition = isOnlineStreamTrack(current) || isOnlineStreamTrack(previousBackend);
+    // ONLINE-RACK-DEMO: a demo entry plays its WAV natively (previousBackend.native), so it fades like a local file.
+    const onlineTransition = streamOnlineSource || (isOnlineStreamTrack(previousBackend) && !previousBackend.native);
     const effectiveFadeMs = hdmiDirect || lowPerformanceMode || onlineTransition ? 0 : state.fadeMs;
     const trackTransitionWillFade = switchingTrack && !previousTrackCompleted && state.playing && effectiveFadeMs > 0;
     localTrackTransitionGeneration.current = trackTransitionWillFade ? backendGeneration : 0;
@@ -848,6 +853,17 @@ export default function App() {
           // in prepareToPlay: that is not this file's fault, and skipping on
           // would restart the host and reload that plug-in for every track.
           if (isNativeEngineLost(loaded)) { reportNativeEngineLost(playbackToken, loaded); return; }
+          if (!loaded?.ok && onlineRackDemoReady(current, state.uiSettings)) {
+            // ONLINE-RACK-DEMO: the demo's WAV could not be loaded (cleared or deleted meanwhile).
+            // Without it the entry routes to web direct again (this effect runs anew and keeps
+            // the position); choosing it again prepares a new WAV.
+            markOnlineRackDemoFallback(current.id);
+            usePlayerStore.setState(live => ({
+              tracks: live.tracks.map(item => item.id === current.id ? withoutOnlineRackDemo(item) : item),
+              libraryError: ONLINE_RACK_DEMO_FALLBACK
+            }));
+            return;
+          }
           if (!loaded?.ok) {
             // Play on this request reports it again instead of a silent
             // "playing" (localNativeReady stays false, so nothing would start).
@@ -897,6 +913,8 @@ export default function App() {
       // and its "error" would read as a broken file, so it is not loaded. A
       // playing entry (a removal moved it into place) is prepared now, else on
       // Play. A prepared url of the same request is a new source, not failed.
+      // ONLINE-RACK-DEMO: likewise an online entry the demo still has to prepare (not started web direct).
+      const demoUnprepared = onlineRackDemoNeedsPrepare(current, state.uiSettings);
       const unprepared = awaitsDecodedSource(current);
       void (async () => {
         try {
@@ -909,6 +927,7 @@ export default function App() {
           await window.desktop?.nativeAudio.command({ type: "enable", enabled: false });
           if (backendSuperseded()) return;
           audioEngine.useLocalAnalysis();
+          if (demoUnprepared) { audioEngine.stop(); if (usePlayerStore.getState().playing) void prepareCurrentEntry(); return; }
           if (unprepared) { audioEngine.stop(); if (usePlayerStore.getState().playing) void prepareCurrentEntry(); return; }
           failedLocalPlaybackToken.current = "";
           localWebSourceToken.current = playbackToken;
@@ -1025,7 +1044,8 @@ export default function App() {
       // Like Native: the load chain starts a source it is loading. Playing the
       // element before then would replay the previous (or a cleared) track.
       // An entry that was never prepared has no source yet: prepare it.
-      if (awaitsDecodedSource(current)) void prepareCurrentEntry();
+      if (onlineRackDemoNeedsPrepare(current, state.uiSettings)) void prepareCurrentEntry(); // ONLINE-RACK-DEMO: download + decode first
+      else if (awaitsDecodedSource(current)) void prepareCurrentEntry();
       else if (localWebSourceToken.current === playToken) {
         // A source that failed to load cannot start (play() rejects without a
         // new "error" event): Play reports it again instead of silent "playing".
@@ -1837,6 +1857,7 @@ export default function App() {
       <div className="queue-title"><div><Volume2 size={18} /> {t("video.sidebar.volume")}</div><button title={t("common.close")} onClick={() => setVideoVolumeOpen(false)}><X size={18} /></button></div>
       {videoSidebarControls}
     </div>}
+    <OnlineRackDemoToast />{/* ONLINE-RACK-DEMO: download/decode progress */}
     {activeError && <div className="error-toast" role="status" aria-live="polite"><div><b>{t("common.operationFailed")}</b><span>{tm(activeError)}</span></div><button title={t("common.close")} onClick={dismissError}><X /></button></div>}
     {vstNotice && <div className="vst-notice-toast" role="status" aria-live="polite"><Power /><div><b>{t("vst.modeNotice")}</b><span>{vstNotice}</span></div><button title={t("common.close")} onClick={() => setVstNotice("")}><X /></button></div>}
     {outputNotice && <div className="vst-notice-toast output-notice-toast" role="status" aria-live="polite"><Volume2 /><div><b>{t("native.outputNotice")}</b><span>{outputNotice.text}</span></div><button title={t("common.close")} onClick={() => setOutputNotice(null)}><X /></button></div>}

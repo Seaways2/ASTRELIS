@@ -150,6 +150,13 @@ declare global {
         openEditor(pluginPath: string, pluginId: string): Promise<{ ok: boolean; error?: string }>;
         onScanProgress(listener: (progress: VstScanProgress) => void): () => void;
       };
+      /** ONLINE-RACK-DEMO: experimental; the online track as a cached float32 WAV for the native rack. */
+      onlineRackDemo?: {
+        /** `request`: a number the renderer picks, for cancel(). */
+        prepare(provider: OnlineProviderId, id: string, request?: number): Promise<{ ok: true; path: string; preview: boolean } | { ok: false; error: string }>;
+        /** Gives up that prepare: main stops the download and decode once nobody waits for them. */
+        cancel(request: number): Promise<{ ok: boolean; error?: string }>;
+      };
       browser: {
         show(bounds: BrowserBounds): void;
         /** The same view for Google sign-in only: muted, its playback not reported. */

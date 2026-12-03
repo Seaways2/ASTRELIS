@@ -114,14 +114,98 @@ const FALLBACK_PREFERRED_MS = 30 * 60_000;
 
 const hostOf = (url: string) => { try { return new URL(url).hostname.toLowerCase(); } catch { return ""; } };
 
+/** What an upstream fetch answered, and the resolved stream it came from (main process only). */
+export interface OnlineUpstreamAnswer { answer: NativeHttpResponse; stream: ResolvedStream }
+
+/**
+ * Fetches a resolveStream provider's audio from its CDN: the cached signed
+ * URL, the host policy (never this machine or the LAN; the provider's list,
+ * or log-only for a provider still learning its CDNs), the provider's headers
+ * plus the caller's byte range, the plain-http fallback address, and one more
+ * resolve after a stale-URL answer (403/404/410). Shared by the stream
+ * protocol and anything else in main that needs the same bytes.
+ * Logs carry provider, id, status and host: never a URL or query.
+ */
+export function createOnlineUpstreamFetch(deps: Pick<OnlineStreamDeps, "cache" | "fetchStream" | "writeLog">) {
+  const reportedHosts = new Set<string>();
+  // provider + primary host → until when its fallback address is used first.
+  const fallbackFirst = new Map<string, number>();
+  return async (provider: OnlineProvider, id: string, method: "GET" | "HEAD", requestHeaders: Headers, label = `${provider.id}/${id}`): Promise<OnlineUpstreamAnswer> => {
+    const allowHost = (host: string, protocol: string) => {
+      // Whatever the policy, the proxy never reaches this machine or the LAN:
+      // a stream URL or CDN redirect must not turn it into a way to read
+      // local services.
+      if (isLocalNetworkHost(host)) return false;
+      // A provider without an allow-list has nothing listed (fail closed).
+      const listed = protocol === "https:" && provider.allowStreamHost?.(host) === true;
+      if (listed) return true;
+      if (provider.streamHostPolicy !== "log") return false;
+      // Not blocked yet: the CDN list for this provider is still being learned
+      // from these lines. Plain HTTP also lands here on purpose: NetEase's
+      // song_url often answers with http:// CDN URLs, which 2.18 played too.
+      const key = `${provider.id}\u0000${protocol}${host}`;
+      if (!reportedHosts.has(key)) {
+        reportedHosts.add(key);
+        deps.writeLog("SECURITY", `Online stream ${label}: unlisted CDN host ${host} (${protocol.replace(":", "")}) allowed while the list is log-only`);
+      }
+      return true;
+    };
+    /**
+     * The resolved address; when it cannot be fetched at all (no connection,
+     * no TLS) or answers an error and the provider gave a fallback, the
+     * fallback once. A host whose fallback worked is fetched that way first
+     * for a while, so every seek does not wait for the failing address again.
+     */
+    const fetchResolved = async (stream: ResolvedStream, headers: Record<string, string>) => {
+      const fallback = stream.fallbackUrl;
+      if (!fallback) return deps.fetchStream(stream.url, method, headers, { allowHost });
+      const key = `${provider.id}\u0000${hostOf(stream.url)}`;
+      const until = fallbackFirst.get(key);
+      if (until !== undefined && until > Date.now()) return deps.fetchStream(fallback, method, headers, { allowHost });
+      if (until !== undefined) fallbackFirst.delete(key);
+      let reason: string;
+      try {
+        const answer = await deps.fetchStream(stream.url, method, headers, { allowHost });
+        if (answer.status < 400) return answer;
+        void answer.body.cancel().catch(() => undefined);
+        reason = `HTTP ${answer.status}`;
+      } catch (error) {
+        // A host the policy refused is refused for the fallback too.
+        if ((error as { code?: unknown } | null)?.code === "STREAM_HOST_REFUSED") throw error;
+        reason = String((error as { code?: unknown } | null)?.code ?? "no connection");
+      }
+      deps.writeLog("INFO", `Online stream ${label}: ${hostOf(stream.url)} failed (${reason}); trying the fallback address`);
+      const answer = await deps.fetchStream(fallback, method, headers, { allowHost });
+      if (answer.status < 400) {
+        fallbackFirst.delete(key);
+        fallbackFirst.set(key, Date.now() + FALLBACK_PREFERRED_MS);
+        while (fallbackFirst.size > 64) fallbackFirst.delete(fallbackFirst.keys().next().value as string);
+      }
+      return answer;
+    };
+    let upstream: NativeHttpResponse | undefined;
+    let resolved: ResolvedStream | undefined;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const stream = resolved = await deps.cache.get(provider.id, id);
+      upstream = await fetchResolved(stream, upstreamStreamHeaders(requestHeaders, stream.headers));
+      if (attempt === 0 && STALE_URL_STATUS.has(upstream.status)) {
+        deps.writeLog("INFO", `Online stream ${label}: ${upstream.status} via ${upstream.host}; resolving again`);
+        void upstream.body.cancel().catch(() => undefined);
+        deps.cache.invalidate(provider.id, id);
+        continue;
+      }
+      break;
+    }
+    return { answer: upstream!, stream: resolved! };
+  };
+}
+
 /**
  * The one handler behind auralis-online:// and the legacy auralis-netease://.
  * Logs carry provider, id, status, CDN host and range: never a URL or query.
  */
 export function createOnlineStreamHandler(deps: OnlineStreamDeps) {
-  const reportedHosts = new Set<string>();
-  // provider + primary host → until when its fallback address is used first.
-  const fallbackFirst = new Map<string, number>();
+  const fetchUpstream = createOnlineUpstreamFetch(deps);
   const failed =(label: string, error: unknown) => {
     const code = (error as { code?: unknown } | null)?.code === "STREAM_HOST_REFUSED" ? "STREAM_HOST_REFUSED" : onlineErrorCode(error);
     const detail = error instanceof Error ? error.message : String(error);
@@ -160,74 +244,10 @@ export function createOnlineStreamHandler(deps: OnlineStreamDeps) {
     if (request.method !== "GET" && request.method !== "HEAD") return refuse(405, "Method not allowed");
     const label = `${provider.id}/${target.id}`;
     if (provider.openStream) return openedStream(provider, target.id, request, label);
-    const allowHost = (host: string, protocol: string) => {
-      // Whatever the policy, the proxy never reaches this machine or the LAN:
-      // a stream URL or CDN redirect must not turn it into a way to read
-      // local services.
-      if (isLocalNetworkHost(host)) return false;
-      // A provider without an allow-list has nothing listed (fail closed).
-      const listed = protocol === "https:" && provider.allowStreamHost?.(host) === true;
-      if (listed) return true;
-      if (provider.streamHostPolicy !== "log") return false;
-      // Not blocked yet: the CDN list for this provider is still being learned
-      // from these lines. Plain HTTP also lands here on purpose: NetEase's
-      // song_url often answers with http:// CDN URLs, which 2.18 played too.
-      const key = `${provider.id}\u0000${protocol}${host}`;
-      if (!reportedHosts.has(key)) {
-        reportedHosts.add(key);
-        deps.writeLog("SECURITY", `Online stream ${label}: unlisted CDN host ${host} (${protocol.replace(":", "")}) allowed while the list is log-only`);
-      }
-      return true;
-    };
     const range = request.headers.get("range");
     const method = request.method === "HEAD" ? "HEAD" : "GET";
-    /**
-     * The resolved address; when it cannot be fetched at all (no connection,
-     * no TLS) or answers an error and the provider gave a fallback, the
-     * fallback once. A host whose fallback worked is fetched that way first
-     * for a while, so every seek does not wait for the failing address again.
-     */
-    const fetchResolved = async (stream: ResolvedStream, headers: Record<string, string>) => {
-      const fallback = stream.fallbackUrl;
-      if (!fallback) return deps.fetchStream(stream.url, method, headers, { allowHost });
-      const key = `${provider.id}\u0000${hostOf(stream.url)}`;
-      const until = fallbackFirst.get(key);
-      if (until !== undefined && until > Date.now()) return deps.fetchStream(fallback, method, headers, { allowHost });
-      if (until !== undefined) fallbackFirst.delete(key);
-      let reason: string;
-      try {
-        const answer = await deps.fetchStream(stream.url, method, headers, { allowHost });
-        if (answer.status < 400) return answer;
-        void answer.body.cancel().catch(() => undefined);
-        reason = `HTTP ${answer.status}`;
-      } catch (error) {
-        // A host the policy refused is refused for the fallback too.
-        if ((error as { code?: unknown } | null)?.code === "STREAM_HOST_REFUSED") throw error;
-        reason = String((error as { code?: unknown } | null)?.code ?? "no connection");
-      }
-      deps.writeLog("INFO", `Online stream ${label}: ${hostOf(stream.url)} failed (${reason}); trying the fallback address`);
-      const answer = await deps.fetchStream(fallback, method, headers, { allowHost });
-      if (answer.status < 400) {
-        fallbackFirst.delete(key);
-        fallbackFirst.set(key, Date.now() + FALLBACK_PREFERRED_MS);
-        while (fallbackFirst.size > 64) fallbackFirst.delete(fallbackFirst.keys().next().value as string);
-      }
-      return answer;
-    };
     try {
-      let upstream: NativeHttpResponse | undefined;
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const stream = await deps.cache.get(provider.id, target.id);
-        upstream = await fetchResolved(stream, upstreamStreamHeaders(request.headers, stream.headers));
-        if (attempt === 0 && STALE_URL_STATUS.has(upstream.status)) {
-          deps.writeLog("INFO", `Online stream ${label}: ${upstream.status} via ${upstream.host}; resolving again`);
-          void upstream.body.cancel().catch(() => undefined);
-          deps.cache.invalidate(provider.id, target.id);
-          continue;
-        }
-        break;
-      }
-      const answer = upstream!;
+      const { answer } = await fetchUpstream(provider, target.id, method, request.headers, label);
       const responseHeaders = new Headers(answer.headers);
       responseHeaders.set("Access-Control-Allow-Origin", "*");
       responseHeaders.set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");

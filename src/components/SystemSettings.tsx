@@ -110,6 +110,10 @@ export function SystemSettings() {
         <SettingRow id="system-media-keys" title={t("settings.mediaKeys")} hint={t("settings.mediaKeysHelp")}>
           <input {...control("system-media-keys")} type="checkbox" disabled={unavailable} checked={preferences?.mediaKeysEnabled ?? true} onChange={event => void update({ mediaKeysEnabled: event.target.checked })} />
         </SettingRow>
+        {/* ONLINE-RACK-DEMO: experimental switch; see electron/online/rackDemo/README.md to remove it. */}
+        <SettingRow id="system-online-rack-demo" title={t("settings.onlineRackDemo")} hint={t("settings.onlineRackDemoHint")}>
+          <input {...control("system-online-rack-demo")} type="checkbox" checked={state.uiSettings.onlineRackDemo} onChange={event => state.setUiSetting("onlineRackDemo", event.target.checked)} />
+        </SettingRow>
         <button type="button" className="system-settings-link" onClick={() => state.setActivePage("devices")}>{t("settings.outputOptions")}<ArrowUpRight /></button>
       </section>
       <section className="settings-section panel">

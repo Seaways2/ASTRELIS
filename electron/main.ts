@@ -48,6 +48,7 @@ import { DesktopMediaKeys, DesktopPreferenceService, defaultDesktopPreferences }
 import { AUDIO_EXTENSIONS, externalAudioPaths } from "./externalOpenPaths";
 import { nativePluginHostPath, pluginQuarantinePath, pluginScanCachePath } from "./pluginScanService";
 import { registerOnlineSourceIpc } from "./ipc/onlineSourceIpc";
+import { registerOnlineRackDemo } from "./online/rackDemo"; // ONLINE-RACK-DEMO
 import { createDefaultOnlineRegistry } from "./online/registry";
 import { StreamUrlCache } from "./online/streamUrlCache";
 import { createYouTubeStreamHost, type YouTubeStreamHost } from "./online/youtube/electronHost";
@@ -1789,6 +1790,9 @@ app.whenReady().then(async () => {
     // Both YouTube switches off: the embedded view goes too, not only its next show.
     onEnabledChanged: () => { if (!youtubeEnabled()) destroyOnlineView(); }
   });
+  // ONLINE-RACK-DEMO: experimental "online music into the VST rack" demo (download + ffmpeg
+  // decode to a cached WAV the native host plays). Remove with electron/online/rackDemo/README.md.
+  registerOnlineRackDemo({ ipc: ipcMain, registry: onlineRegistry, streamCache: onlineStreamCache, audioCache, userData: app.getPath("userData"), ffmpeg: findFfmpeg, trustedCacheRequest, writeLog });
   registerLibraryIpc({
     getMainWindow: () => mainWindow, localMediaAccess, folderVisibility, libraryService, libraryScanner,
     libraryDerivedIndexCache, videoLibraryProbe, audioCache, importMusicMetadata, trustedCacheRequest,

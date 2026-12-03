@@ -2,6 +2,7 @@ import { loadFolderVisibility, isFolderLocked } from "./folderVisibilityStore";
 import { create } from "zustand";
 import { isVideoFile, isVideoTrack } from "../utils/videoTrack";
 import { isOnlineStreamTrack } from "../utils/onlineTrack";
+import { abandonOnlineRackDemo, keepOnlineRackDemo, prepareOnlineRackDemo, type OnlineRackDemoPreparing } from "../features/onlineRackDemo/onlineRackDemo"; // ONLINE-RACK-DEMO
 import { youtubeWebModeFrom } from "../utils/onlineTabs";
 import { parseBlob } from "music-metadata";
 import { mergeScannedLibrary, sanitizeLibraryFolders } from "../utils/libraryCoverMerge";
@@ -181,6 +182,8 @@ interface PlayerState {
   libraryScanCancelling: boolean;
   cancelLibraryScan: () => Promise<void>;
   libraryError: string;
+  /** ONLINE-RACK-DEMO: the online entry being downloaded and decoded for the rack (progress toast). */
+  onlineRackDemoPreparing: OnlineRackDemoPreparing | null;
   libraryScanProgress: LibraryScanProgress | null;
   hydrateLibrary: () => Promise<void>;
   addTracks: (files: File[]) => Promise<void>;
@@ -261,6 +264,8 @@ export interface UiSettings {
   hdmiDeviceName: string;
   youtubeVstLabEnabled: boolean;
   youtubeProcessLoopbackEnabled: boolean;
+  /** ONLINE-RACK-DEMO: experimental; online entries are decoded to a WAV and played by the native rack. */
+  onlineRackDemo: boolean;
   customBackgroundPath: string;
   customBackgroundUrl: string;
   backgroundImages: {path:string;url:string}[];
@@ -287,6 +292,7 @@ const defaultUiSettings: UiSettings = {
   hdmiDeviceName: "",
   youtubeVstLabEnabled: false,
   youtubeProcessLoopbackEnabled: false,
+  onlineRackDemo: false, // ONLINE-RACK-DEMO
   customBackgroundPath: "",
   customBackgroundUrl: "",
   backgroundImages: [],
@@ -327,6 +333,7 @@ const storedUiSettings = (() => {
       // YouTube Native/VST capture path from localStorage.
       youtubeVstLabEnabled: false,
       youtubeProcessLoopbackEnabled: false,
+      onlineRackDemo: stored.onlineRackDemo === true, // ONLINE-RACK-DEMO
       customBackgroundPath: typeof stored.customBackgroundPath === "string" ? stored.customBackgroundPath : "",
       backgroundImages: Array.isArray(stored.backgroundImages) ? stored.backgroundImages.filter((item: {path?:unknown;url?:unknown}) => typeof item?.path === "string" && typeof item?.url === "string" && item.url.startsWith("auralis-media://local/")) : [],
       backgroundFolder: typeof stored.backgroundFolder === "string" ? stored.backgroundFolder : "",
@@ -436,6 +443,7 @@ let pendingPlayTrackId = "";
 const cancelPendingPlay = () => {
   playTrackRequestGeneration++;
   pendingPlayTrackId = "";
+  abandonOnlineRackDemo(typeof window === "undefined" ? undefined : window.desktop?.onlineRackDemo); // ONLINE-RACK-DEMO: main stops that download/decode
 };
 
 // How many unplayable entries the current play request may still skip, and
@@ -653,7 +661,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     // a decoded cache file (APE/DSF/WMA…) that the current track is using. A
     // missing or moved entry takes the new copy, which is how it is repaired.
     const refresh = (queued: Track, added: Track) => queued.missing || queued.sourcePath !== added.sourcePath
-      ? added : { ...added, url: queued.url, nativePath: queued.nativePath };
+      ? added : keepOnlineRackDemo(queued, { ...added, url: queued.url, nativePath: queued.nativePath }); // ONLINE-RACK-DEMO: the demo WAV's marker stays with its nativePath
     const merge = (existing: Track[], added: Track[]) => {
       const byId = new Map(added.map(track => [track.id, track]));
       return [...existing.map(track => byId.has(track.id) ? refresh(track, byId.get(track.id)!) : track), ...[...byId.values()].filter(track => !existing.some(item => item.id === track.id))];
@@ -755,6 +763,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   libraryScanCancelling: false,
   libraryScanning: false,
   libraryError: "",
+  onlineRackDemoPreparing: null, // ONLINE-RACK-DEMO
   libraryScanProgress: null,
   hydrateLibrary: async () => {
     if (!window.desktop) return;
@@ -921,6 +930,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   playTrack: async (index, options) => {
     const requestGeneration = ++playTrackRequestGeneration;
     const track = get().tracks[index];
+    abandonOnlineRackDemo(window.desktop?.onlineRackDemo, track?.onlineSource); // ONLINE-RACK-DEMO: a superseded prepare stops in main
     pendingPlayTrackId = "";
     if (!track || isFolderLocked(track.sourcePath)) return;
     pendingPlayTrackId = track.id;
@@ -955,6 +965,25 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         set(state => ({
           onlineMedia: state.onlineMedia ? { ...state.onlineMedia, playing: false } : null
         }));
+      }
+      // ONLINE-RACK-DEMO: with the demo on (and native output), an online entry is downloaded
+      // and decoded to a local WAV before it becomes current, like a local file needing
+      // preparation; otherwise (or when that fails) a WAV left from earlier is dropped and
+      // the entry plays through web direct.
+      if (isOnlineStreamTrack(track)) {
+        let preparing = 0;
+        const demo = await prepareOnlineRackDemo(track, get().uiSettings, window.desktop?.onlineRackDemo,
+          request => { preparing = request; set({ onlineRackDemoPreparing: { trackId: track.id, name: track.name, request } }); });
+        if (preparing && get().onlineRackDemoPreparing?.request === preparing) set({ onlineRackDemoPreparing: null });
+        if (demo.cancelled || !requestIsCurrent()) return;
+        set(state => {
+          const tracks = state.tracks.map(item => item.id === track.id ? demo.apply(item) : item);
+          const libraryError = demo.notice || state.libraryError;
+          return tracks.some((item, index) => item !== state.tracks[index]) ? { tracks, libraryError } : { libraryError };
+        });
+        // Prepared in place (Play on a current entry): its url did not change, so
+        // App loads it again for web direct from the same position.
+        if (demo.fellBack && options?.keepPosition && get().tracks[get().currentIndex]?.id === track.id) get().reloadCurrentTrack();
       }
       if (track.sourcePath && !isVideoTrack(track) && !get().uiSettings.hdmiDirectEnabled) {
         if (WEB_DECODED_AUDIO_PATTERN.test(track.sourcePath)) set({ libraryError: "正在准备 HiFi 音源…" });

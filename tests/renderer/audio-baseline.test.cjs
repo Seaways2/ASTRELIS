@@ -412,7 +412,9 @@ test("YouTube and NetEase always use unfaded Web Direct without changing the loc
   const app = readAppSource();
   const page = read("src/components/WorkspacePage.tsx");
   // Every online stream track (NetEase included) is recognised by one shared check.
-  assert.match(app, /const streamOnlineSource = isOnlineStreamTrack\(current\);/);
+  // ONLINE-RACK-DEMO: only an entry the (default-off) demo decoded to a WAV leaves web direct;
+  // tests/renderer/online-rack-demo.test.cjs checks the helper is false whenever the demo is off.
+  assert.match(app, /const streamOnlineSource = isOnlineStreamTrack\(current\) && !onlineRackDemoReady\(current, state\.uiSettings\);/);
   assert.match(app, /const onlineDirectSource = onlinePlaybackSession \|\| streamOnlineSource/);
   assert.match(app, /hdmiDirect = state\.uiSettings\.hdmiDirectEnabled && !onlineDirectSource/);
   assert.match(app, /state\.uiSettings\.nativeOutputEnabled && nativeReadable && !onlineDirectSource/);
@@ -422,7 +424,8 @@ test("YouTube and NetEase always use unfaded Web Direct without changing the loc
   assert.doesNotMatch(app, /browser\.fade/);
   assert.match(app, /browser\.mediaAction\("pause"\)/);
   assert.match(app, /const fadeMs = lowPerformanceMode \|\| streamOnlineSource \? 0 : state\.fadeMs/);
-  assert.match(app, /const onlineTransition = isOnlineStreamTrack\(current\) \|\| isOnlineStreamTrack\(previousBackend\);/);
+  // A web-direct online track on either side switches without a fade (a demo entry plays natively).
+  assert.match(app, /const onlineTransition = streamOnlineSource \|\| \(isOnlineStreamTrack\(previousBackend\) && !previousBackend\.native\);/);
   assert.doesNotMatch(app, /format === "NETEASE"/, "NetEase is recognised through isOnlineStreamTrack only");
   assert.match(app, /const routeSessionId = localRouteSession\.current/,
     "the outgoing local Native session must survive readiness being cleared by render effects");

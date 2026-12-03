@@ -41,6 +41,11 @@ function loadPlayerStore({ desktop, parseBlob = async () => ({ common: {} }), in
   Function("exports", ts.transpileModule(fs.readFileSync(path.join(root, "src/utils/onlineTrack.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(onlineTrack.exports);
   const onlineTabs = { exports: {} };
   Function("exports", ts.transpileModule(fs.readFileSync(path.join(root, "src/utils/onlineTabs.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(onlineTabs.exports);
+  // ONLINE-RACK-DEMO: the experimental demo module playerStore imports (remove with the demo),
+  // also handed to tests as exports.onlineRackDemo (its session state belongs to this store).
+  const onlineRackDemo = { exports: {} };
+  module.exports.onlineRackDemo = onlineRackDemo.exports;
+  Function("exports", "require", ts.transpileModule(fs.readFileSync(path.join(root, "src/features/onlineRackDemo/onlineRackDemo.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(onlineRackDemo.exports, name => name === "../../utils/onlineTrack" ? onlineTrack.exports : require(name));
   const visualizerMode = { exports: {} };
   Function("exports", ts.transpileModule(fs.readFileSync(path.join(root, "src/utils/visualizerMode.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(visualizerMode.exports);
   const requireModule = name => name === "./folderVisibilityStore" ? visibility.exports : name === "../utils/videoTrack" ? helper.exports : name === "music-metadata" ? { parseBlob }
@@ -50,6 +55,7 @@ function loadPlayerStore({ desktop, parseBlob = async () => ({ common: {} }), in
     : name === "../utils/relocateTrack" ? relocateTrack.exports
     : name === "../utils/onlineTrack" ? onlineTrack.exports
     : name === "../utils/onlineTabs" ? onlineTabs.exports
+    : name === "../features/onlineRackDemo/onlineRackDemo" ? onlineRackDemo.exports
     : require(name);
   Function("exports", "module", "require", "localStorage", "window", "URL", javascript)(
     module.exports, module, requireModule, localStorage, { desktop, clearTimeout() {}, setTimeout(fn) { savedCallback = fn; return 1; }, addEventListener(name, fn) { events[name] = fn; } }, URL);

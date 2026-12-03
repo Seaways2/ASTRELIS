@@ -18,6 +18,8 @@ export class AudioCacheMaintenance {
   private protected(file: string) {
     return [...this.pins.values()].some(files => files.has(path.resolve(file).toLowerCase()));
   }
+  /** ONLINE-RACK-DEMO: the demo's own size cap never deletes a file a player pins. */
+  isProtected(file: string) { return this.protected(file); }
   private async entries() {
     const result: { path: string; bytes: number; modified: number; category: string }[] = [];
     for (const category of directories) {

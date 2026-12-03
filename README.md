@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.21
+# ASTRELIS 2.18.22
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,16 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.22 在线音源统一接口（网易云先接入）
+
+（只更新源码，未打安装包。）
+
+- **统一的在线音源接口**：网易云和 YouTube Music 都挂在同一套接口后面（`electron/online/`），以后加 QQ 音乐、酷狗只需要再写一个音源。每个音源声明自己支持什么（扫码登录、搜索、歌单、取流、歌词），在线页的标签和按钮按这些能力自动生成；可以单独关闭某个音源。
+- **通用扫码登录框**：二维码过期可以刷新，关掉就取消；网易云登录流程和以前一样。
+- **通用取流协议 `auralis-online://`**：取流地址会缓存，拖动进度不再每次都重新向网易云要地址；地址失效（403/404/410）时自动重取一次；不会把 cookie 或签名放进地址，也不会把请求转到本机或局域网地址。旧的 `auralis-netease://` 地址继续能播。
+- **网易云搜索可以「加载更多」**，大歌单分页加载，不再卡在 1000 首。
+- **安全**：所有在线音源的 IPC 都检查发送方；登录凭据只留在主进程，日志里会抹掉 cookie 和 token；YouTube 关闭后内嵌页不再加载。
 
 ## 2.18.21 网络盘更顺、文件夹按数字排序、网易云登录加密保存
 
@@ -169,7 +179,7 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
   - 安装版不再读取工作目录下的 `.env`，也不再使用开发地址。
   - 在线页面默认拒绝权限，导航只限 YouTube 和 Google。
   - 只加载扫描过的插件。
-  - 内嵌网易云接口只监听本机，并且需要令牌。
+  - 内嵌网易云接口不再对外开放（之后的版本改为在主进程内直接调用，不开任何端口）。
 - **窗口**：
   - 启动时不会再出现孤儿窗口。
   - 首次「还原」得到合理的窗口大小。

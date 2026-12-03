@@ -985,6 +985,19 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .netease-login-qr small { margin-top: 10px; color: #53676c; font-size: 8px; }
 .netease-provider:not(.netease-login-gate) .netease-search { min-height: 47px; grid-template-columns: 42px minmax(0,1fr) 88px; margin: 12px 17px 6px; }
 .netease-provider:not(.netease-login-gate) .netease-search input { height: 45px; font-size: 11px; }
+/* Stream sources (OnlineBrowser / StreamSourceSurface / OnlineLoginDialog) reuse the .netease-* look. */
+.online-provider-tabs button.disabled { opacity: .5; }
+.stream-source-more { width: 100%; height: 38px; margin-top: 8px; display: grid; place-items: center; color: #9db0b4; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font: 8px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.stream-source-more:hover:not(:disabled) { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.stream-source-more svg { width: 14px; }
+.stream-login-methods { display: flex; gap: 6px; margin-bottom: 16px; }
+.stream-login-methods button { height: 28px; padding: 0 12px; color: #8da0a5; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font-size: 9px; }
+.stream-login-methods button.active { color: #061013; background: var(--accent); border-color: var(--accent); }
+.netease-login-qr .netease-qr-image.stale img { opacity: .25; }
+.netease-login-qr .netease-qr-image svg { width: 30px; color: #536a70; }
+.stream-login-refresh, .stream-source-consent-cancel { height: 36px; margin-top: 16px; padding: 0 18px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, rgba(8,15,18,.8)); border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); font-size: 10px; }
+.stream-login-refresh svg { width: 14px; }
+.netease-login-entry > button.stream-source-consent-cancel { min-width: 210px; margin-top: 10px; height: 36px; color: #9db0b4; background: transparent; box-shadow: none; font-weight: 400; }
 .netease-provider:not(.netease-login-gate) .netease-search > svg { width: 16px; }
 .netease-provider:not(.netease-login-gate) .netease-search button { font-size: 10px; }
 .netease-provider:not(.netease-login-gate) .netease-status { min-height: 30px; margin: 0 17px; font-size: 7px; }

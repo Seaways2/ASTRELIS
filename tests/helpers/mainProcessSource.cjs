@@ -17,8 +17,11 @@ const mainProcessModules = [
   "electron/ipc/audioCacheIpc.ts",
   "electron/ipc/libraryIpc.ts",
   "electron/ipc/mediaMetadataIpc.ts",
-  "electron/ipc/neteaseIpc.ts",
-  "electron/ipc/vstPluginIpc.ts"
+  "electron/ipc/onlineSourceIpc.ts",
+  "electron/ipc/vstPluginIpc.ts",
+  "electron/online/registry.ts",
+  "electron/online/streamProtocol.ts",
+  "electron/online/streamUrlCache.ts"
 ];
 
 function readMainProcessSource() {

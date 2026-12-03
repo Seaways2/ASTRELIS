@@ -1,6 +1,7 @@
 import { loadFolderVisibility, isFolderLocked } from "./folderVisibilityStore";
 import { create } from "zustand";
 import { isVideoFile, isVideoTrack } from "../utils/videoTrack";
+import { isOnlineStreamTrack } from "../utils/onlineTrack";
 import { parseBlob } from "music-metadata";
 import { mergeScannedLibrary, sanitizeLibraryFolders } from "../utils/libraryCoverMerge";
 import { refreshLibraryThumbnails } from "../utils/libraryThumbnailRefresh";
@@ -100,13 +101,15 @@ const FAVORITES_STORAGE_KEY = "auralis.library.favorites.v1";
 const FAVORITES_V2_STORAGE_KEY = "auralis.library.favorites.v2";
 const validMediaFavoriteKey = (value: string) => /^media:[a-f0-9]{64}$/.test(value);
 
-const legacyFavoriteTrackKey = (track: Pick<Track, "sourcePath" | "nativePath" | "format">) => {
-  const localPath = track.sourcePath || (!/^(NETEASE|STREAM)$/i.test(track.format) ? track.nativePath : "");
+const legacyFavoriteTrackKey = (track: Pick<Track, "sourcePath" | "nativePath" | "format" | "onlineSource">) => {
+  // Online streams have no local file to key a favourite on (the format test
+  // keeps older entries whose format was written in another letter case).
+  const localPath = track.sourcePath || (!isOnlineStreamTrack(track) && !/^(NETEASE|STREAM)$/i.test(track.format) ? track.nativePath : "");
   if (!localPath) return "";
   return `path:${localPath.trim().replace(/\//g, "\\").toLowerCase()}`;
 };
 
-export const favoriteTrackKey = (track: Pick<Track, "mediaId" | "sourcePath" | "nativePath" | "format">) =>
+export const favoriteTrackKey = (track: Pick<Track, "mediaId" | "sourcePath" | "nativePath" | "format" | "onlineSource">) =>
   track.mediaId ? `media:${track.mediaId}` : legacyFavoriteTrackKey(track);
 
 const storedFavoriteTrackKeys = (() => {

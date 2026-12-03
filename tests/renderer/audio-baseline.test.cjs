@@ -411,7 +411,9 @@ test("VST status cannot report ON while Native output is disabled", () => {
 test("YouTube and NetEase always use unfaded Web Direct without changing the local Native preference", () => {
   const app = readAppSource();
   const page = read("src/components/WorkspacePage.tsx");
-  assert.match(app, /const onlineDirectSource = onlinePlaybackSession \|\| neteaseOnlineSource/);
+  // Every online stream track (NetEase included) is recognised by one shared check.
+  assert.match(app, /const streamOnlineSource = isOnlineStreamTrack\(current\);/);
+  assert.match(app, /const onlineDirectSource = onlinePlaybackSession \|\| streamOnlineSource/);
   assert.match(app, /hdmiDirect = state\.uiSettings\.hdmiDirectEnabled && !onlineDirectSource/);
   assert.match(app, /state\.uiSettings\.nativeOutputEnabled && nativeReadable && !onlineDirectSource/);
   assert.doesNotMatch(app, /setUiSetting\("nativeOutputEnabled", false\)/,
@@ -419,7 +421,9 @@ test("YouTube and NetEase always use unfaded Web Direct without changing the loc
   assert.doesNotMatch(app, /type: "online-start"|type: "stream-start"/);
   assert.doesNotMatch(app, /browser\.fade/);
   assert.match(app, /browser\.mediaAction\("pause"\)/);
-  assert.match(app, /current\?\.format === "NETEASE" \? 0 : state\.fadeMs/);
+  assert.match(app, /const fadeMs = lowPerformanceMode \|\| streamOnlineSource \? 0 : state\.fadeMs/);
+  assert.match(app, /const onlineTransition = isOnlineStreamTrack\(current\) \|\| isOnlineStreamTrack\(previousBackend\);/);
+  assert.doesNotMatch(app, /format === "NETEASE"/, "NetEase is recognised through isOnlineStreamTrack only");
   assert.match(app, /const routeSessionId = localRouteSession\.current/,
     "the outgoing local Native session must survive readiness being cleared by render effects");
   assert.doesNotMatch(app, /if \(!nativeWasReady\) return;/,

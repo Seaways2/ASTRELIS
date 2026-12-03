@@ -5,6 +5,7 @@ import { directOutputMessages } from "./directOutput";
 import { useSyncExternalStore } from "react";
 import { systemSettingsMessages } from "./systemSettings";
 import { playbackNoticeMessages } from "./playbackNotices";
+import { onlineSourceMessages } from "./onlineSources";
 
 export type Language = "system" | "zh-CN" | "en-US" | "ja-JP";
 type ResolvedLanguage = Exclude<Language, "system">;
@@ -26,6 +27,7 @@ const messages: Record<ResolvedLanguage, Record<string, string>> = {
     ...videoMessages["zh-CN"],
     ...mediaLibraryMessages["zh-CN"],
     ...playbackNoticeMessages["zh-CN"],
+    ...onlineSourceMessages["zh-CN"],
     "playback.failed": "无法播放「{name}」：文件已损坏或格式不受支持", "playback.failedSkipped": "无法播放「{name}」（文件已损坏或格式不受支持），已跳到下一首", "playback.startFailed": "无法开始播放",
     "appearance.group.theme": "主题与背景",
     "appearance.group.glass": "玻璃与光影",
@@ -99,7 +101,7 @@ const messages: Record<ResolvedLanguage, Record<string, string>> = {
     "vst.modeNotice": "VST 模式提示", "vst.onlineWebDirect": "在线音乐固定使用 Web Direct；本地音乐仍可使用 VST 与原生输出", "vst.labLockedDetail": "YouTube 当前为 Direct；请先在设置中开启实验室模式", "vst.youtubeDisableDetail": "关闭本次 YouTube VST 会话并切回 YouTube Direct", "vst.youtubeEnableDetail": "为本次 YouTube 会话启用实验 VST；最小化或进入托盘时会自动退出", "vst.labRequiredNotice": "YouTube 保持 Direct。请先在设置中确认并开启“实验室模式 · YouTube VST”。", "vst.youtubeDisabledNotice": "YouTube VST 已关闭，当前已切回 YouTube Direct。", "vst.backgroundFallbackNotice": "检测到窗口最小化或进入托盘，YouTube VST 已自动退出并切回 Direct。恢复前台后请手动重新开启 VST。", "vst.labDisabledNotice": "实验室模式已关闭，YouTube VST 已退出并切回 Direct。", "vst.youtubeDirectNativeDisabledNotice": "YouTube Direct 已启动，VST 与原生输出保持关闭；只有实验室模式允许同时开启。", "vst.localPlayback": "本地播放", "vst.processingOn": "VST 插件处理已开启", "vst.processingOff": "VST 插件处理已关闭",
     "vst.healthFallbackNotice": "检测到后台音频时钟失速或输出不连续，已短淡出并切回 YouTube Direct。",
     "drop.releaseImport": "释放以导入文件", "drop.addToQueue": "文件将添加到当前播放队列",
-    "module.browse": "浏览与筛选", "online.back": "后退", "online.forward": "前进", "online.home": "YouTube Music 主页", "online.initializing": "正在初始化安全浏览器…"
+    "module.browse": "浏览与筛选", "online.back": "后退", "online.forward": "前进", "online.home": "YouTube Music 主页", "online.initializing": "正在初始化安全浏览器…", "online.address": "网址", "online.youtubeStatus": "YouTube Direct · 音量由 ASTRELIS 控制"
   },
   "en-US": {
     "library.manageFolders": "Manage folders", "library.addFolder": "Add folder",
@@ -117,6 +119,7 @@ const messages: Record<ResolvedLanguage, Record<string, string>> = {
     ...videoMessages["en-US"],
     ...mediaLibraryMessages["en-US"],
     ...playbackNoticeMessages["en-US"],
+    ...onlineSourceMessages["en-US"],
     "playback.failed": "Can't play \"{name}\": the file is damaged or its format is not supported", "playback.failedSkipped": "Can't play \"{name}\" (the file is damaged or its format is not supported); skipped to the next track", "playback.startFailed": "Playback could not start",
     "appearance.group.theme": "Theme & background",
     "appearance.group.glass": "Glass & lighting",
@@ -190,7 +193,7 @@ const messages: Record<ResolvedLanguage, Record<string, string>> = {
     "vst.modeNotice": "VST Mode Notice", "vst.onlineWebDirect": "Online music always uses Web Direct; local music can still use VST and Native output", "vst.labLockedDetail": "YouTube is using Direct; enable Laboratory Mode in Settings first", "vst.youtubeDisableDetail": "End this YouTube VST session and return to YouTube Direct", "vst.youtubeEnableDetail": "Enable experimental VST for this YouTube session; it exits automatically when minimized or sent to the tray", "vst.labRequiredNotice": "YouTube remains in Direct mode. Confirm and enable Laboratory Mode · YouTube VST in Settings first.", "vst.youtubeDisabledNotice": "YouTube VST is off and playback has returned to YouTube Direct.", "vst.backgroundFallbackNotice": "The window was minimized or sent to the tray. YouTube VST exited automatically and returned to Direct. Re-enable VST manually after restoring the window.", "vst.labDisabledNotice": "Laboratory Mode was disabled. YouTube VST exited and returned to Direct.", "vst.youtubeDirectNativeDisabledNotice": "YouTube Direct started with VST and Native output off; only Laboratory mode allows both at the same time.", "vst.localPlayback": "Local Playback", "vst.processingOn": "VST plugin processing is on", "vst.processingOff": "VST plugin processing is off",
     "vst.healthFallbackNotice": "A stalled background audio clock or discontinuous output was detected. YouTube VST faded out and returned to Direct.",
     "drop.releaseImport": "Release to Import Files", "drop.addToQueue": "Files will be added to the current play queue",
-    "module.browse": "Browse and filter", "online.back": "Back", "online.forward": "Forward", "online.home": "YouTube Music Home", "online.initializing": "Initializing secure browser…"
+    "module.browse": "Browse and filter", "online.back": "Back", "online.forward": "Forward", "online.home": "YouTube Music Home", "online.initializing": "Initializing secure browser…", "online.address": "Address", "online.youtubeStatus": "YouTube Direct · Volume is controlled by ASTRELIS"
   },
   "ja-JP": {
     "library.manageFolders": "フォルダー管理", "library.addFolder": "フォルダーを追加",
@@ -208,6 +211,7 @@ const messages: Record<ResolvedLanguage, Record<string, string>> = {
     ...videoMessages["ja-JP"],
     ...mediaLibraryMessages["ja-JP"],
     ...playbackNoticeMessages["ja-JP"],
+    ...onlineSourceMessages["ja-JP"],
     "playback.failed": "「{name}」を再生できません：ファイルが破損しているか、形式に対応していません", "playback.failedSkipped": "「{name}」を再生できません（ファイルの破損または非対応の形式）。次の曲へスキップしました", "playback.startFailed": "再生を開始できません",
     "appearance.group.theme": "テーマと背景",
     "appearance.group.glass": "ガラスと光",
@@ -281,7 +285,7 @@ const messages: Record<ResolvedLanguage, Record<string, string>> = {
     "vst.modeNotice": "VST モード通知", "vst.onlineWebDirect": "オンライン音楽は常に Web Direct を使用し、ローカル音楽では VST とネイティブ出力を引き続き利用できます", "vst.labLockedDetail": "YouTube は Direct を使用中です。先に設定でラボモードを有効にしてください", "vst.youtubeDisableDetail": "この YouTube VST セッションを終了して YouTube Direct に戻す", "vst.youtubeEnableDetail": "この YouTube セッションで実験 VST を有効化します。最小化またはトレイ移動時は自動終了します", "vst.labRequiredNotice": "YouTube は Direct のままです。設定で「ラボモード · YouTube VST」を確認して有効にしてください。", "vst.youtubeDisabledNotice": "YouTube VST を終了し、YouTube Direct に戻しました。", "vst.backgroundFallbackNotice": "最小化またはトレイ移動を検出したため、YouTube VST を自動終了して Direct に戻しました。復元後に VST を手動で有効にしてください。", "vst.labDisabledNotice": "ラボモードが無効になったため、YouTube VST を終了して Direct に戻しました。", "vst.youtubeDirectNativeDisabledNotice": "YouTube Direct は VST とネイティブ出力をオフにして開始します。同時に有効化できるのはラボモードのみです。", "vst.localPlayback": "ローカル再生", "vst.processingOn": "VST プラグイン処理は有効です", "vst.processingOff": "VST プラグイン処理は無効です",
     "vst.healthFallbackNotice": "バックグラウンドのオーディオクロック停滞または出力の不連続を検出したため、短くフェードアウトして YouTube Direct に戻しました。",
     "drop.releaseImport": "ドロップしてファイルを読み込む", "drop.addToQueue": "ファイルを現在の再生キューに追加します",
-    "module.browse": "表示と絞り込み", "online.back": "戻る", "online.forward": "進む", "online.home": "YouTube Music ホーム", "online.initializing": "安全なブラウザーを初期化中…"
+    "module.browse": "表示と絞り込み", "online.back": "戻る", "online.forward": "進む", "online.home": "YouTube Music ホーム", "online.initializing": "安全なブラウザーを初期化中…", "online.address": "アドレス", "online.youtubeStatus": "YouTube Direct · 音量は ASTRELIS で調整します"
   }
 } as const;
 

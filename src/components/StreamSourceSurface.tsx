@@ -1,0 +1,317 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Check, Cloud, Heart, Home, ListMusic, LoaderCircle, LogOut, Pause, Play, Plus, Search } from "lucide-react";
+
+import { useI18n } from "../i18n";
+import { usePlayerStore } from "../stores/playerStore";
+import type { Track } from "../types/audio";
+import { appendUnique, loadRemainingPages, nextPageOffset } from "../utils/onlinePaging";
+import { onlineStreamUrl, onlineTrackFormat, onlineTrackId } from "../utils/onlineTrack";
+import { OnlineLoginDialog } from "./OnlineLoginDialog";
+
+type View = "search" | "playlists" | "playlist";
+const SEARCH_PAGE = 30;
+const PLAYLIST_PAGE = 50;
+/** Main refuses offsets past this; a longer playlist shows its first 5000 tracks. */
+const MAX_OFFSET = 5000;
+const signedOut: OnlineAccount = { loggedIn: false, userId: "", nickname: "", avatarUrl: "" };
+
+/** Each source's page survives switching tabs or pages during this session. */
+interface SourceMemory {
+  query: string;
+  searchedQuery: string;
+  songs: OnlineSong[];
+  searchHasMore: boolean;
+  /** The source's offset for "load more" (see nextPageOffset). */
+  searchOffset: number;
+  playlists: OnlinePlaylist[];
+  view: View;
+  selectedPlaylist: OnlinePlaylist | null;
+  /** False while the open playlist's pages are still arriving (or one failed). */
+  playlistComplete: boolean;
+  playlistFocus: number;
+  scrollTop: number;
+}
+const memories = new Map<OnlineProviderId, SourceMemory>();
+const memoryFor = (provider: OnlineProviderId) => {
+  let memory = memories.get(provider);
+  if (!memory) {
+    memory = {
+      query: "", searchedQuery: "", songs: [], searchHasMore: false, searchOffset: 0, playlists: [], view: "search",
+      selectedPlaylist: null, playlistComplete: true, playlistFocus: 0, scrollTop: 0
+    };
+    memories.set(provider, memory);
+  }
+  return memory;
+};
+
+/**
+ * A source whose audio the main process streams into the player (NetEase
+ * now). What it offers follows the provider's capabilities. The class names
+ * are still the original .netease-* ones the stylesheet and tests know.
+ */
+export function StreamSourceSurface({ provider, capabilities }: { provider: OnlineProviderId; capabilities: OnlineProviderCapabilitiesView }) {
+  const { t, appName } = useI18n();
+  const memory = memoryFor(provider);
+  const name = t(`source.${provider}`);
+  const enqueueStreamTrack = usePlayerStore(state => state.enqueueStreamTrack);
+  const enqueueStreamTracks = usePlayerStore(state => state.enqueueStreamTracks);
+  const currentTrackId = usePlayerStore(state => state.tracks[state.currentIndex]?.id || "");
+  const playing = usePlayerStore(state => state.playing);
+  const setPlaying = usePlayerStore(state => state.setPlaying);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const playlistLoad = useRef(0);
+  const [query, setQuery] = useState(memory.query);
+  const [searchedQuery, setSearchedQuery] = useState(memory.searchedQuery);
+  const [songs, setSongs] = useState<OnlineSong[]>(memory.songs);
+  const [searchHasMore, setSearchHasMore] = useState(memory.searchHasMore);
+  const [searchOffset, setSearchOffset] = useState(memory.searchOffset);
+  const [playlistComplete, setPlaylistComplete] = useState(memory.playlistComplete);
+  const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [account, setAccount] = useState<OnlineAccount>(signedOut);
+  const [accountLoading, setAccountLoading] = useState(true);
+  const [playlists, setPlaylists] = useState<OnlinePlaylist[]>(memory.playlists);
+  const [playlistFocus, setPlaylistFocus] = useState(memory.playlistFocus);
+  const [view, setView] = useState<View>(memory.view);
+  const [selectedPlaylist, setSelectedPlaylist] = useState<OnlinePlaylist | null>(memory.selectedPlaylist);
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [logoutBusy, setLogoutBusy] = useState(false);
+  const [playlistAdded, setPlaylistAdded] = useState(false);
+  const [selectedSongIds, setSelectedSongIds] = useState<Set<string>>(new Set());
+  const errorText = (code: OnlineErrorCode) => t(`source.error.${code}`);
+
+  useEffect(() => {
+    if (!error) return;
+    const timer = window.setTimeout(() => setError(""), 4500);
+    return () => window.clearTimeout(timer);
+  }, [error]);
+
+  const refreshAccount = () => {
+    const sources = window.desktop?.onlineSources;
+    if (!sources) { setAccountLoading(false); return; }
+    void sources.account(provider).then(result => {
+      setAccount(result.ok ? result.account : signedOut);
+      setAccountLoading(false);
+    }, () => setAccountLoading(false));
+  };
+  // Read once per source (the page is keyed by provider); the dialog and logout update it afterwards.
+  useEffect(refreshAccount, [provider]);
+  // A playlist still loading pages stops when the page goes away.
+  useEffect(() => () => { playlistLoad.current++; }, []);
+
+  useEffect(() => {
+    Object.assign(memory, { query, searchedQuery, songs, searchHasMore, searchOffset, playlists, view, selectedPlaylist, playlistComplete, playlistFocus });
+  }, [memory, query, searchedQuery, songs, searchHasMore, searchOffset, playlists, view, selectedPlaylist, playlistComplete, playlistFocus]);
+
+  useLayoutEffect(() => {
+    const element = resultsRef.current;
+    if (!element) return;
+    element.scrollTop = memory.scrollTop;
+  }, [memory, view]);
+
+  const logout = async () => {
+    const sources = window.desktop?.onlineSources;
+    if (!sources) return;
+    setLogoutBusy(true); setError("");
+    const result = await sources.logout(provider);
+    setLogoutBusy(false);
+    if (!result.ok) { setError(errorText(result.error)); return; }
+    playlistLoad.current++;
+    setAccount(signedOut);
+    memory.scrollTop = 0;
+    setPlaylists([]); setSongs([]); setSearchHasMore(false); setSearchOffset(0); setSelectedPlaylist(null); setPlaylistComplete(true); setView("search"); setLoginOpen(false);
+  };
+
+  const search = async (more = false) => {
+    const sources = window.desktop?.onlineSources;
+    const text = more ? searchedQuery : query.trim();
+    if (!text || !sources) return;
+    playlistLoad.current++;
+    setLoading(true); setError(""); setLoadingMore(false);
+    const offset = more ? searchOffset : 0;
+    const result = await sources.search(provider, text, { limit: SEARCH_PAGE, offset });
+    setLoading(false);
+    if (!result.ok) { if (!more) { setSongs([]); setSearchHasMore(false); setSearchOffset(0); } setError(errorText(result.error)); return; }
+    if (more) setSongs(current => appendUnique(current, result.page.items));
+    else { memory.scrollTop = 0; setSongs(result.page.items); }
+    setSearchOffset(nextPageOffset(offset, result.page.items));
+    setSearchedQuery(text);
+    setSearchHasMore(capabilities.searchPaging && result.page.hasMore && result.page.items.length > 0);
+    setSelectedPlaylist(null); setView("search");
+  };
+  const loadPlaylists = async () => {
+    const sources = window.desktop?.onlineSources;
+    if (!sources || !account.loggedIn) { setError(errorText("LOGIN_REQUIRED")); return; }
+    playlistLoad.current++;
+    setLoading(true); setError(""); setLoadingMore(false);
+    const result = await sources.playlists(provider);
+    setLoading(false);
+    if (!result.ok) { setError(errorText(result.error)); return; }
+    memory.scrollTop = 0;
+    setPlaylists(result.playlists); setPlaylistFocus(0); setView("playlists"); setSelectedPlaylist(null);
+  };
+  /** Shows the first page at once and appends the rest as it arrives. */
+  const openPlaylist = async (playlist: OnlinePlaylist) => {
+    const sources = window.desktop?.onlineSources;
+    if (!sources) return;
+    const generation = ++playlistLoad.current;
+    setLoading(true); setError(""); setSelectedPlaylist(playlist); setPlaylistComplete(false);
+    const first = await sources.playlistTracks(provider, playlist.id, { limit: PLAYLIST_PAGE, offset: 0 });
+    if (generation !== playlistLoad.current) return;
+    setLoading(false);
+    if (!first.ok) { setError(errorText(first.error)); return; }
+    memory.scrollTop = 0;
+    setSongs(first.page.items); setSelectedSongIds(new Set()); setPlaylistAdded(false); setView("playlist");
+    setLoadingMore(first.page.hasMore && first.page.items.length > 0);
+    const rest = await loadRemainingPages(first.page, offset => sources.playlistTracks(provider, playlist.id, { limit: PLAYLIST_PAGE, offset }), {
+      maxOffset: MAX_OFFSET,
+      isCurrent: () => generation === playlistLoad.current,
+      onPage: items => setSongs(current => appendUnique(current, items))
+    });
+    if (rest.status === "stale") return;
+    setLoadingMore(false);
+    // Only a whole list counts as loaded; an interrupted one is reloaded when the page comes back.
+    if (rest.status === "failed") setError(errorText(rest.error));
+    else setPlaylistComplete(true);
+  };
+  // Left while the playlist was still loading (or a page failed): what was
+  // kept is only part of it, so load it again rather than show a short list
+  // as if it were the whole playlist.
+  useEffect(() => {
+    if (memory.view === "playlist" && memory.selectedPlaylist && !memory.playlistComplete) void openPlaylist(memory.selectedPlaylist);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount, for the page restored from memory
+  }, []);
+  const toggleSongSelection = (id: string) => {
+    setPlaylistAdded(false);
+    setSelectedSongIds(current => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+  const toggleSelectAll = () => {
+    setPlaylistAdded(false);
+    setSelectedSongIds(current => current.size === songs.length ? new Set() : new Set(songs.map(song => song.id)));
+  };
+  const toTrack = (song: OnlineSong, url: string, preview?: boolean): Track => ({
+    id: onlineTrackId(provider, song.id),
+    name: song.name || t("source.unknownTrack"),
+    artist: song.artist || t("source.unknownArtist"),
+    album: song.album || t("source.unknownAlbum"),
+    coverUrl: song.coverUrl || undefined,
+    duration: song.duration,
+    url,
+    format: onlineTrackFormat(provider),
+    size: 0,
+    onlineSource: preview ? { provider, id: song.id, preview } : { provider, id: song.id }
+  });
+  const addSelectedSongs = () => {
+    const selected = songs.filter(item => selectedSongIds.has(item.id));
+    if (!selected.length) return;
+    // Resolved when each one plays; main refuses an id the provider does not accept.
+    enqueueStreamTracks(selected.map(item => toTrack(item, onlineStreamUrl(provider, item.id))));
+    setPlaylistAdded(true);
+  };
+  const addSong = async (song: OnlineSong, playNow: boolean) => {
+    const sources = window.desktop?.onlineSources;
+    if (!sources) return;
+    if (playNow && currentTrackId === onlineTrackId(provider, song.id)) {
+      setPlaying(!playing);
+      return;
+    }
+    setBusyId(song.id); setError("");
+    const prepared = await sources.prepare(provider, song.id);
+    if (!prepared.ok) {
+      setError(t("source.trackError", { name: song.name || t("source.unknownTrack"), error: errorText(prepared.error) }));
+      setBusyId(null);
+      return;
+    }
+    await enqueueStreamTrack(toTrack(song, prepared.url, prepared.preview), playNow);
+    setBusyId(null);
+  };
+
+  useEffect(() => {
+    if (account.loggedIn && capabilities.library && !playlists.length) void loadPlaylists();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- loads playlists once after logging in, not again whenever the list changes
+  }, [account.loggedIn]);
+
+  const providerClass = `online-provider-content netease-provider stream-source stream-source-${provider}`;
+  const errorBanner = error && <div className="netease-error"><span>{error}</span><button title={t("source.dismiss")} onClick={() => setError("")}>×</button></div>;
+  if (accountLoading) return <div className={`${providerClass} netease-login-gate`}><LoaderCircle className="spinning" /><b>{t("source.login.restoring", { name })}</b></div>;
+  if (!account.loggedIn && capabilities.login.length) return <div className={`${providerClass} netease-login-gate`}>
+    {!loginOpen ? <div className="netease-login-entry">
+      <div className="netease-login-mark"><Cloud /></div>
+      <span>{t(`source.brand.${provider}`)}</span>
+      <h2>{t("source.login.title", { name })}</h2>
+      <p>{t("source.login.intro", { app: appName })}</p>
+      <button onClick={() => { setError(""); setLoginOpen(true); }}><Cloud />{t("source.login.start", { name })}</button>
+      {errorBanner}
+    </div> : <OnlineLoginDialog provider={provider} methods={capabilities.login}
+      onClose={() => { setLoginOpen(false); refreshAccount(); }}
+      onLoggedIn={signedIn => { setAccount(signedIn); setLoginOpen(false); refreshAccount(); }} />}
+  </div>;
+
+  const searchAllowed = capabilities.search && (account.loggedIn || !capabilities.searchRequiresLogin);
+  return <div className={providerClass}>
+    {searchAllowed && <form className="netease-search" onSubmit={event => { event.preventDefault(); void search(); }}>
+      <Search /><input value={query} onChange={event => setQuery(event.target.value)} maxLength={200} placeholder={t("source.search.placeholder", { name })} />
+      <button type="submit" disabled={loading || !query.trim()}>{loading ? <LoaderCircle className="spinning" /> : t("source.search.submit")}</button>
+    </form>}
+    <div className="netease-status"><span><i /> {t("source.status.stream")}</span><b>{t("source.status.handover", { app: appName })}</b></div>
+    {view !== "playlist" && account.loggedIn && <div className="netease-user-toolbar">
+      {account.avatarUrl && <img src={account.avatarUrl} alt="" />}
+      <b>{account.nickname || t("source.account.fallbackName", { name })}</b>
+      {capabilities.library && <button onClick={() => void loadPlaylists()}><ListMusic />{t("source.playlists")}</button>}
+      <button disabled={logoutBusy} onClick={() => void logout()}>{logoutBusy ? <LoaderCircle className="spinning" /> : <LogOut />}{logoutBusy ? t("source.loggingOut") : t("source.logout")}</button>
+    </div>}
+    {errorBanner}
+    <div className="netease-results" ref={resultsRef} onScroll={event => { memory.scrollTop = event.currentTarget.scrollTop; }}>
+      {view === "playlists" && playlists.length > 0 && <div className="netease-playlist-browser">
+        <div className="netease-playlist-stage">
+          {playlists.map((playlist, index) => {
+            const offset = index - playlistFocus;
+            if (Math.abs(offset) > 3) return null;
+            const distance = Math.abs(offset);
+            return <button className={`${offset === 0 ? "focused" : ""} ${playlist.liked ? "liked" : ""}`} style={{ "--playlist-offset": offset, "--playlist-scale": distance === 0 ? 1 : .66, "--playlist-opacity": Math.max(.28, 1 - distance * .24), "--playlist-brightness": distance === 0 ? 1 : .55 } as React.CSSProperties} key={playlist.id} onClick={() => offset === 0 ? void openPlaylist(playlist) : setPlaylistFocus(index)}>
+              <div>{playlist.coverUrl ? <img src={playlist.coverUrl} alt="" /> : playlist.liked ? <Heart /> : <ListMusic />}</div>
+              {playlist.liked && <em>{t("source.liked")}</em>}
+            </button>;
+          })}
+        </div>
+        <div className="netease-playlist-caption"><h2>{playlists[playlistFocus]?.name || t("source.untitledPlaylist")}</h2><span>{t("source.tracksCount", { count: playlists[playlistFocus]?.trackCount || 0 })}{account.nickname ? ` · ${account.nickname}` : ""}</span></div>
+        <div className="netease-carousel-controls"><button disabled={playlistFocus <= 0} onClick={() => setPlaylistFocus(value => Math.max(0, value - 1))}>‹</button><span>{playlistFocus + 1} / {playlists.length}</span><button disabled={playlistFocus >= playlists.length - 1} onClick={() => setPlaylistFocus(value => Math.min(playlists.length - 1, value + 1))}>›</button></div>
+      </div>}
+      {view === "playlist" && selectedPlaylist && <div className="netease-playlist-toolbar">
+        <button className="netease-home-button" onClick={() => { playlistLoad.current++; setLoadingMore(false); setView("playlists"); }}><Home />{t("source.back")}</button>
+        <div><b>{selectedPlaylist.name || t("source.untitledPlaylist")}</b><span>{t("source.playlistSummary", { count: songs.length, selected: selectedSongIds.size })}{loadingMore ? ` · ${t("source.loadingMore")}` : ""}</span></div>
+        <div className="netease-selection-actions">
+          <button onClick={toggleSelectAll}><Check />{selectedSongIds.size === songs.length && songs.length ? t("source.selectNone") : t("source.selectAll")}</button>
+          <button className={playlistAdded ? "added" : ""} disabled={!selectedSongIds.size} onClick={addSelectedSongs}>{playlistAdded ? <Check /> : <ListMusic />}{playlistAdded ? t("source.added") : t("source.addSelected")}</button>
+        </div>
+      </div>}
+      {view !== "playlists" && songs.map((song, index) => {
+        const active = currentTrackId === onlineTrackId(provider, song.id);
+        return <article className={`${active ? "active" : ""} ${view === "playlist" ? "selectable" : ""}`} key={song.id}>
+        {view === "playlist" && <label className="netease-song-check" title={t("source.selectTrack")}><input type="checkbox" checked={selectedSongIds.has(song.id)} onChange={() => toggleSongSelection(song.id)} /><span /></label>}
+        <span className="netease-index">{String(index + 1).padStart(2, "0")}</span>
+        <div className="netease-cover">{song.coverUrl ? <img src={song.coverUrl} alt="" /> : <Cloud />}</div>
+        <div className="netease-song"><b>{song.name || t("source.unknownTrack")}</b><span>{song.artist || t("source.unknownArtist")}</span><small>{active ? `${playing ? t("source.nowPlaying") : t("source.paused")} · ` : ""}{song.album || t("source.unknownAlbum")}</small></div>
+        <time>{formatDuration(song.duration)}</time>
+        <button disabled={busyId === song.id} title={t("source.addToQueue")} onClick={() => void addSong(song, false)}><Plus /></button>
+        {view !== "playlist" && <button className="netease-play" disabled={busyId === song.id} title={active && playing ? t("source.pause") : t("source.playNow")} onClick={() => void addSong(song, true)}>{busyId === song.id ? <LoaderCircle className="spinning" /> : active && playing ? <Pause /> : <Play />}</button>}
+      </article>;})}
+      {view === "search" && searchHasMore && songs.length > 0 && searchOffset <= MAX_OFFSET && <button className="stream-source-more" disabled={loading} onClick={() => void search(true)}>{loading ? <LoaderCircle className="spinning" /> : t("source.search.more")}</button>}
+      {!loading && view !== "playlists" && !songs.length && !error && <div className="netease-empty"><Cloud /><b>{t("source.search.emptyTitle", { name })}</b><span>{t("source.search.empty")}</span></div>}
+    </div>
+  </div>;
+}
+
+/** What the page needs from a provider's capabilities (OnlineProviderInfo["capabilities"]). */
+type OnlineProviderCapabilitiesView = OnlineProviderInfo["capabilities"];
+
+const formatDuration = (seconds: number) => {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "--:--";
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+};

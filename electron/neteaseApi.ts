@@ -239,13 +239,21 @@ const normalizeSong = (song: ExternalJson): NeteaseSearchItem => ({
   duration: Math.max(0, Number(song?.dt || song?.duration || 0) / 1000)
 });
 
-export const searchNetease = async (query: string, limit = 30): Promise<NeteaseSearchItem[]> => {
+/** One page of search results and NetEase's total match count. */
+export const searchNeteasePage = async (query: string, limit = 30, offset = 0): Promise<{ songs: NeteaseSearchItem[]; total: number }> => {
   const keywords = query.trim();
-  if (!keywords) return [];
-  const payload = await requestJson("cloudsearch", { keywords, limit: String(Math.max(1, Math.min(50, limit))), offset: "0" });
+  if (!keywords) return { songs: [], total: 0 };
+  const start = Math.max(0, Math.floor(offset) || 0);
+  const payload = await requestJson("cloudsearch", { keywords, limit: String(Math.max(1, Math.min(50, limit))), offset: String(start) });
   const songs = Array.isArray(payload?.result?.songs) ? payload.result.songs : [];
-  return songs.map(normalizeSong).filter((song: NeteaseSearchItem) => Number.isFinite(song.id));
+  return {
+    songs: songs.map(normalizeSong).filter((song: NeteaseSearchItem) => Number.isFinite(song.id)),
+    total: Math.max(0, Number(payload?.result?.songCount) || 0)
+  };
 };
+
+export const searchNetease = async (query: string, limit = 30): Promise<NeteaseSearchItem[]> =>
+  (await searchNeteasePage(query, limit, 0)).songs;
 
 export const getNeteasePlaylists = async (): Promise<NeteasePlaylistItem[]> => {
   const status = await getNeteaseLoginStatus();
@@ -261,9 +269,10 @@ export const getNeteasePlaylists = async (): Promise<NeteasePlaylistItem[]> => {
   })).filter((playlist: NeteasePlaylistItem) => Number.isFinite(playlist.id));
 };
 
-export const getNeteasePlaylistTracks = async (id: number): Promise<NeteaseSearchItem[]> => {
+export const getNeteasePlaylistTracks = async (id: number, limit = 1000, offset = 0): Promise<NeteaseSearchItem[]> => {
   if (!Number.isFinite(id) || id <= 0) throw new Error("无效的网易云歌单 ID");
-  const payload = await requestJson("playlist_track_all", { id: String(id), limit: "1000", offset: "0", timestamp: Date.now() });
+  const count = Math.max(1, Math.min(1000, Math.floor(limit) || 1000)), start = Math.max(0, Math.floor(offset) || 0);
+  const payload = await requestJson("playlist_track_all", { id: String(id), limit: String(count), offset: String(start), timestamp: Date.now() });
   const songs = Array.isArray(payload?.songs) ? payload.songs : [];
   return songs.map(normalizeSong).filter((song: NeteaseSearchItem) => Number.isFinite(song.id));
 };
@@ -301,6 +310,15 @@ export const resolveNeteaseStream = async (id: number): Promise<string> => {
     }
   }
   throw new Error(lastReason);
+};
+
+/** Synchronised lyrics (LRC) and the translated LRC when NetEase has one; null for none. */
+export const getNeteaseLyrics = async (id: number): Promise<{ lrc: string; translated: string } | null> => {
+  if (!Number.isFinite(id) || id <= 0) throw new Error("无效的网易云曲目 ID");
+  const payload = await requestJson("lyric", { id: String(id), timestamp: Date.now() });
+  const lrc = typeof payload?.lrc?.lyric === "string" ? payload.lrc.lyric : "";
+  const translated = typeof payload?.tlyric?.lyric === "string" ? payload.tlyric.lyric : "";
+  return lrc || translated ? { lrc, translated } : null;
 };
 
 export const createNeteaseTrackUrl = (id: number) => `auralis-netease://stream/${id}`;

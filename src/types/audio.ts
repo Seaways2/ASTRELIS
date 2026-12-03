@@ -1,4 +1,5 @@
 import type { FilmMetadata } from "../../electron/library/media/TmdbClient";
+import type { OnlineProviderId } from "../../electron/online/OnlineProvider";
 export type RepeatMode = "off" | "all" | "one";
 export type VisualizerMode =
   | "waveform"
@@ -83,6 +84,12 @@ export interface Track {
   file?: { size: number; mtimeMs: number; fingerprint?: string };
   /** The file was not found when the queue last tried to play it. */
   missing?: boolean;
+  /**
+   * A track streamed from an online source through auralis-online://. Not
+   * `onlineMedia` (the store's YouTube page state) and not `onlineMetadata`
+   * (film metadata). NetEase tracks keep id "netease-<id>" and format "NETEASE".
+   */
+  onlineSource?: { provider: OnlineProviderId; id: string; preview?: boolean };
   tags?: {
     title?: string;
     artists: Array<{ artistId: string; name: string }>;

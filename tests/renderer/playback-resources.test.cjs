@@ -8,7 +8,9 @@ const root = path.resolve(__dirname, '../..');
 const exportsForTest = {};
 const videoExports={};
 Function('exports',ts.transpileModule(fs.readFileSync(path.join(root,'src/utils/videoTrack.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(videoExports);
-Function('exports','require', ts.transpileModule(fs.readFileSync(path.join(root,'src/utils/playbackResources.ts'),'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(exportsForTest,()=>videoExports);
+const onlineExports={};
+Function('exports',ts.transpileModule(fs.readFileSync(path.join(root,'src/utils/onlineTrack.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(onlineExports);
+Function('exports','require', ts.transpileModule(fs.readFileSync(path.join(root,'src/utils/playbackResources.ts'),'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(exportsForTest,name=>name==='./onlineTrack'?onlineExports:videoExports);
 const {prefetchTarget} = exportsForTest;
 const tracks=[{id:'a',sourcePath:'a.dts',format:'DTS'},{id:'b',sourcePath:'b.flac',format:'FLAC'}];
 test('mixed video queues do not predecode videos as music',()=>{
@@ -27,6 +29,7 @@ test('prefetch selects only the deterministic next local file and respects queue
     assert.equal(prefetchTarget(tracks,0,playing,online,shuffle,'all'),undefined);
   assert.equal(prefetchTarget([tracks[0]],0,true,false,false,'all'),undefined);
   assert.equal(prefetchTarget([tracks[0],{id:'online',format:'NETEASE',sourcePath:'remote'}],0,true,false,false,'all'),undefined);
+  assert.equal(prefetchTarget([tracks[0],{id:'netease-1',format:'MP3',sourcePath:'remote',onlineSource:{provider:'netease',id:'1'}}],0,true,false,false,'all'),undefined,'any online stream, whatever its format label');
 });
 test('hidden status retains transport polling without FFT; hidden canvas stops its animation loop',()=>{
   const app=readAppSource();

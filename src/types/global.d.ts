@@ -122,15 +122,19 @@ declare global {
           release(source: "local" | "netease" | "youtube" | "web-direct", sessionId: string): Promise<{ ok: boolean; stale?: boolean; error?: string }>;
           status(): Promise<{ ok: boolean; route?: unknown }>;
         };
-      netease: {
-        search(query: string): Promise<{ ok: boolean; songs: NeteaseSearchItem[]; error?: string }>;
-        prepare(id: number): Promise<{ ok: boolean; url?: string; error?: string }>;
-        loginStatus(): Promise<{ loggedIn: boolean; userId: number; nickname: string; avatarUrl: string }>;
-        logout(): Promise<{ ok: boolean; loggedOut?: boolean; error?: string }>;
-        playlists(): Promise<{ ok: boolean; playlists: NeteasePlaylistItem[]; error?: string }>;
-        playlistTracks(id: number): Promise<{ ok: boolean; songs: NeteaseSearchItem[]; error?: string }>;
-        createQr(): Promise<{ ok: boolean; key?: string; qrImage?: string; qrUrl?: string; error?: string }>;
-        checkQr(key: string): Promise<{ ok: boolean; code: number; message?: string; loggedIn: boolean; error?: string }>;
+      onlineSources: {
+        list(): Promise<OnlineSourceResult<{ providers: OnlineProviderInfo[] }>>;
+        setEnabled(provider: OnlineProviderId, enabled: boolean): Promise<OnlineSourceResult>;
+        account(provider: OnlineProviderId): Promise<OnlineSourceResult<{ account: OnlineAccount }>>;
+        startLogin(provider: OnlineProviderId, method: OnlineLoginMethod): Promise<OnlineSourceResult<QrLoginTicket>>;
+        pollLogin(ticket: string): Promise<OnlineSourceResult<QrLoginPoll>>;
+        cancelLogin(ticket: string): Promise<OnlineSourceResult>;
+        logout(provider: OnlineProviderId): Promise<OnlineSourceResult>;
+        search(provider: OnlineProviderId, query: string, page?: { limit?: number; offset?: number }): Promise<OnlineSourceResult<{ page: OnlinePage<OnlineSong> }>>;
+        playlists(provider: OnlineProviderId): Promise<OnlineSourceResult<{ playlists: OnlinePlaylist[] }>>;
+        playlistTracks(provider: OnlineProviderId, id: string, page?: { limit?: number; offset?: number }): Promise<OnlineSourceResult<{ page: OnlinePage<OnlineSong> }>>;
+        prepare(provider: OnlineProviderId, id: string): Promise<OnlineSourceResult<{ url: string; preview: boolean }>>;
+        lyrics(provider: OnlineProviderId, id: string): Promise<OnlineSourceResult<{ lyrics: OnlineLyrics | null }>>;
       };
       vst: {
         scan(retryFailures?: boolean): Promise<PluginScanResult>;
@@ -199,21 +203,20 @@ declare global {
     left: Float32Array | ArrayBuffer;
     right: Float32Array | ArrayBuffer;
   }
-  interface NeteaseSearchItem {
-    id: number;
-    name: string;
-    artist: string;
-    album: string;
-    coverUrl: string;
-    duration: number;
-  }
-  interface NeteasePlaylistItem {
-    id: number;
-    name: string;
-    coverUrl: string;
-    trackCount: number;
-    liked: boolean;
-  }
+  // Online sources: the main process's own types (electron/online/OnlineProvider.ts).
+  type OnlineProviderId = import("../../electron/online/OnlineProvider").OnlineProviderId;
+  type OnlineProviderInfo = import("../../electron/online/OnlineProvider").OnlineProviderInfo;
+  type OnlineLoginMethod = import("../../electron/online/OnlineProvider").OnlineLoginMethod;
+  type OnlineAccount = import("../../electron/online/OnlineProvider").OnlineAccount;
+  type QrLoginTicket = import("../../electron/online/OnlineProvider").QrLoginTicket;
+  type QrLoginPoll = import("../../electron/online/OnlineProvider").QrLoginPoll;
+  type OnlineSong = import("../../electron/online/OnlineProvider").OnlineSong;
+  type OnlinePlaylist = import("../../electron/online/OnlineProvider").OnlinePlaylist;
+  type OnlinePage<T> = import("../../electron/online/OnlineProvider").OnlinePage<T>;
+  type OnlineLyrics = import("../../electron/online/OnlineProvider").OnlineLyrics;
+  type OnlineErrorCode = import("../../electron/online/OnlineProvider").OnlineErrorCode;
+  /** Every source:* reply: the fields on success, an error code otherwise. */
+  type OnlineSourceResult<T = object> = ({ ok: true } & T) | ({ ok: false; error: OnlineErrorCode } & Partial<T>);
   type PluginFormat = "VST3" | "VST2" | "CLAP";
   type PluginBusRole = "main" | "aux" | "sidechain";
   type PluginCompatibilityReason = "FORMAT_NOT_AVAILABLE" | "INSTRUMENT_NOT_SUPPORTED" | "MIDI_EFFECT_NOT_SUPPORTED" | "PLUGIN_HAS_NO_AUDIO_OUTPUT" | "NO_MAIN_AUDIO_INPUT" | "NO_MAIN_AUDIO_OUTPUT" | "MONO_INPUT_ONLY" | "MONO_OUTPUT_ONLY" | "STEREO_INPUT_UNSUPPORTED" | "STEREO_OUTPUT_UNSUPPORTED" | "STEREO_INSERT_UNSUPPORTED" | "REQUIRES_UNSUPPORTED_BUS_LAYOUT" | "ARA_NOT_SUPPORTED" | "ARCHITECTURE_MISMATCH";

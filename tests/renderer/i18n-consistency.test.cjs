@@ -30,7 +30,7 @@ test('English and Japanese cover every Chinese key without empty values or misma
   console.log('Reviewed dictionary keys per language:',keys.length);
 });
 test('locale source objects do not silently override duplicate keys',()=>{
-  for(const file of ['index','systemSettings','currentFeatures','video','directOutput','mediaLibrary']) {
+  for(const file of ['index','systemSettings','currentFeatures','video','directOutput','mediaLibrary','onlineSources']) {
     const sf=ts.createSourceFile(file,fs.readFileSync(path.join(base,file+'.ts'),'utf8'),ts.ScriptTarget.Latest,true);
     function visit(n) {
       if(ts.isObjectLiteralExpression(n)) {
@@ -74,7 +74,7 @@ test('invalid persisted language falls back to the system language without crash
  });
 
 test('new media controls use dictionary text rather than hard-coded JSX labels',()=>{
-  for(const file of ['LibraryApiSettings','LibraryBatchMatch','LibraryFilmMatch','LibraryMusicMatch','LibraryMatchDialog','MatchTaskDock','LibraryArtworkDialog','useFolderProtection','VideoView','VideoPanel','VideoChannelStrip']) {
+  for(const file of ['LibraryApiSettings','LibraryBatchMatch','LibraryFilmMatch','LibraryMusicMatch','LibraryMatchDialog','MatchTaskDock','LibraryArtworkDialog','useFolderProtection','VideoView','VideoPanel','VideoChannelStrip','StreamSourceSurface','OnlineLoginDialog','OnlineBrowser']) {
     const source=fs.readFileSync(path.join(base,'../components',file+'.tsx'),'utf8');
     const sf=ts.createSourceFile(file+'.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
     function visit(node) {

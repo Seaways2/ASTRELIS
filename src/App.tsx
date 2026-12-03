@@ -37,7 +37,8 @@ import { useWindowPresence } from "./app/useWindowPresence";
 import { useMeterCrowding } from "./app/useMeterCrowding";
 import { metersShownFor } from "./utils/meterCrowding";
 import { toNativeRackPayload, useVstRackStore } from "./stores/vstRackStore";
-import type { OutputDevice, VisualizerMode } from "./types/audio";
+import type { OutputDevice, Track, VisualizerMode } from "./types/audio";
+import { isOnlineStreamTrack } from "./utils/onlineTrack";
 import { VisualizerCanvas } from "./visualizers/VisualizerCanvas";
 import { resolveVisualizerSettings } from "./utils/visualizerSettings";
 import { useI18n } from "./i18n";
@@ -238,7 +239,7 @@ export default function App() {
   );
   const nativeVstEnabled = useVstRackStore(store => store.nativeEnabled);
   const videoRackItems = useVstRackStore(store => store.videoRack);
-  const playbackBackend = useRef<{ trackId?: string; native: boolean; playbackToken?: string; format?: string }>({ native: false });
+  const playbackBackend = useRef<{ trackId?: string; native: boolean; playbackToken?: string; format?: string; onlineSource?: Track["onlineSource"] }>({ native: false });
   const gpuEffectsRequested = state.uiSettings.gpuAccelerationEnabled
     && !lowPerformanceMode
     && !state.obsMode;
@@ -359,8 +360,8 @@ export default function App() {
   // JUCE's built-in reader must never receive containers it cannot decode
   // (notably WMA). Such tracks are prepared to WAV before native playback.
   const nativeReadable = Boolean(current?.nativePath && /\.(wav|wave|flac|mp3|aiff|aif|ogg)$/i.test(current.nativePath));
-  const neteaseOnlineSource = current?.format === "NETEASE";
-  const onlineDirectSource = onlinePlaybackSession || neteaseOnlineSource;
+  const streamOnlineSource = isOnlineStreamTrack(current);
+  const onlineDirectSource = onlinePlaybackSession || streamOnlineSource;
   const hdmiDirect = state.uiSettings.hdmiDirectEnabled && !onlineDirectSource;
   const nativePlayback = !isVideoTrack(current) && Boolean((hdmiDirect && current) || (state.uiSettings.nativeOutputEnabled && nativeReadable && !onlineDirectSource));
   const lastAudibleVolume = useVolumeRouting({
@@ -777,14 +778,14 @@ export default function App() {
     const resumePosition = usePlayerStore.getState().currentTime;
     // Online tracks are deliberately hard-switched in stable mode.  Preserve
     // the configured transition only when both sides of the handoff are local.
-    const onlineTransition = current.format === "NETEASE" || previousBackend.format === "NETEASE";
+    const onlineTransition = isOnlineStreamTrack(current) || isOnlineStreamTrack(previousBackend);
     const effectiveFadeMs = hdmiDirect || lowPerformanceMode || onlineTransition ? 0 : state.fadeMs;
     const trackTransitionWillFade = switchingTrack && !previousTrackCompleted && state.playing && effectiveFadeMs > 0;
     localTrackTransitionGeneration.current = trackTransitionWillFade ? backendGeneration : 0;
     const finishTrackTransition = () => {
       if (localTrackTransitionGeneration.current === backendGeneration) localTrackTransitionGeneration.current = 0;
     };
-    playbackBackend.current = { trackId: current.id, native: nativePlayback, playbackToken, format: current.format };
+    playbackBackend.current = { trackId: current.id, native: nativePlayback, playbackToken, format: current.format, onlineSource: current.onlineSource };
     const fadeOutPreviousTrack = async () => {
       await videoTransition.current.catch(() => undefined);
       await window.desktop?.video.control("close");
@@ -1064,11 +1065,11 @@ export default function App() {
     }
   }, [state.playing, onlinePlaying, videoActive]);
   useEffect(() => {
-    const fadeMs = lowPerformanceMode || current?.format === "NETEASE" ? 0 : state.fadeMs;
+    const fadeMs = lowPerformanceMode || streamOnlineSource ? 0 : state.fadeMs;
     audioEngine.setFade(fadeMs);
     if (nativePlayback)
       void window.desktop?.nativeAudio.command({ type: "fade", durationMs: fadeMs });
-  }, [lowPerformanceMode, state.fadeMs, current?.format, nativePlayback]);
+  }, [lowPerformanceMode, state.fadeMs, streamOnlineSource, nativePlayback]);
   useEffect(() => {
     audioEngine.setAnalysisDemand(analysisNeeded);
     audioEngine.setAnalysisConfig(lowPerformanceMode ? 512 : state.visualSettings.fftSize, lowPerformanceMode ? .58 : state.visualSettings.smoothing);

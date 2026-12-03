@@ -2,8 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { protocol } from "electron";
-import { resolveNeteaseStream } from "./neteaseApi";
 import { fetchNativeStream } from "./nativeHttpStream";
+import type { OnlineRegistry } from "./online/registry";
+import { createOnlineStreamHandler, parseLegacyNeteaseStreamUrl, parseOnlineStreamUrl } from "./online/streamProtocol";
+import type { StreamUrlCache } from "./online/streamUrlCache";
 import type { LocalMediaAccessPolicy } from "./security/ElectronSecurity";
 
 const mediaMime = (filePath: string) => ({
@@ -17,14 +19,16 @@ const mediaMime = (filePath: string) => ({
 
 export interface MediaProtocolDeps {
   localMediaAccess: LocalMediaAccessPolicy;
+  onlineStreams: { registry: Pick<OnlineRegistry, "streamProvider">; cache: StreamUrlCache };
   writeLog(level: string, message: string): void;
 }
 
 /**
  * auralis-media serves authorised local files with byte ranges;
- * auralis-netease proxies NetEase CDN audio through Node's HTTP stack.
+ * auralis-online (and the older auralis-netease) proxy online-source CDN
+ * audio through Node's HTTP stack.
  */
-export function registerMediaProtocols({ localMediaAccess, writeLog }: MediaProtocolDeps) {
+export function registerMediaProtocols({ localMediaAccess, onlineStreams, writeLog }: MediaProtocolDeps) {
   protocol.handle("auralis-media", async request => {
     try {
       const parsed = new URL(request.url);
@@ -64,56 +68,17 @@ export function registerMediaProtocols({ localMediaAccess, writeLog }: MediaProt
       return new Response(body, { status: 200, headers });
     } catch { return new Response("Invalid media path", { status: 400 }); }
   });
-  protocol.handle("auralis-netease", async request => {
-    try {
-      const parsed = new URL(request.url);
-      const id = Number(parsed.pathname.split("/").filter(Boolean).at(-1));
-      if (parsed.hostname !== "stream" || !Number.isFinite(id))
-        return new Response("Invalid NetEase track", { status: 400 });
-      if (request.method === "OPTIONS") {
-        return new Response(null, {
-          status: 204,
-          headers: {
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
-            "Access-Control-Allow-Headers": "Range"
-          }
-        });
-      }
-      const streamUrl = await resolveNeteaseStream(id);
-      // Do not forward renderer Origin/Referer headers to the NetEase CDN.
-      // Some CDN nodes reject them; seeking only requires the byte range.
-      const upstreamHeaders: Record<string, string> = {};
-      const range = request.headers.get("range");
-      if (range) upstreamHeaders.Range = range;
-      upstreamHeaders.Accept = "audio/*,*/*;q=0.8";
-      upstreamHeaders.Referer = "https://music.163.com/";
-      upstreamHeaders["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36";
-      // Electron's Chromium network service can report ERR_BLOCKED_BY_CLIENT
-      // on some PCs due to filters, proxies, or security software. Stream the
-      // CDN response with Node's native HTTP stack so playback is independent
-      // of browser request blocking while retaining byte-range seeking.
-      const upstream = await fetchNativeStream(streamUrl, request.method === "HEAD" ? "HEAD" : "GET", upstreamHeaders);
-      const responseHeaders = new Headers(upstream.headers);
-      responseHeaders.set("Access-Control-Allow-Origin", "*");
-      responseHeaders.set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
-      responseHeaders.set("Access-Control-Expose-Headers", "Accept-Ranges, Content-Length, Content-Range, Content-Type");
-      if (!responseHeaders.has("Accept-Ranges")) responseHeaders.set("Accept-Ranges", "bytes");
-      const contentType = upstream.headers.get("content-type") || "unknown";
-      const host = (() => { try { return new URL(streamUrl).hostname; } catch { return "unknown"; } })();
-      writeLog(upstream.status >= 200 && upstream.status < 400 ? "INFO" : "ERROR", `NetEase stream ${id}: ${upstream.status} ${contentType} via ${host}${range ? ` ${range}` : ""}`);
-      return new Response(upstream.body, {
-        status: upstream.status,
-        statusText: upstream.statusText,
-        headers: responseHeaders
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "NetEase stream unavailable";
-      writeLog("ERROR", `NetEase stream failed: ${message}`);
-      return new Response(message, {
-        status: 502,
-        headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "text/plain; charset=utf-8" }
-      });
-    }
+  // Electron's Chromium network service can report ERR_BLOCKED_BY_CLIENT on
+  // some PCs due to filters, proxies, or security software. Online audio is
+  // streamed with Node's native HTTP stack so playback is independent of
+  // browser request blocking while retaining byte-range seeking.
+  const onlineStream = createOnlineStreamHandler({
+    streamProvider: provider => onlineStreams.registry.streamProvider(provider),
+    cache: onlineStreams.cache,
+    fetchStream: fetchNativeStream,
+    writeLog
   });
+  protocol.handle("auralis-online", request => onlineStream(request, parseOnlineStreamUrl(request.url)));
+  // 2.18 queued NetEase tracks as auralis-netease://stream/<id>; same handler, provider fixed to netease.
+  protocol.handle("auralis-netease", request => onlineStream(request, parseLegacyNeteaseStreamUrl(request.url)));
 }

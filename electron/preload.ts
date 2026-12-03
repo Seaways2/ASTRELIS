@@ -102,15 +102,20 @@ contextBridge.exposeInMainWorld("desktop", {
     release: (source: "local" | "netease" | "youtube" | "web-direct", sessionId: string) => ipcRenderer.invoke("audio-route:release", source, sessionId),
     status: () => ipcRenderer.invoke("audio-route:status")
   },
-  netease: {
-    search: (query: string) => ipcRenderer.invoke("netease:search", query),
-    prepare: (id: number) => ipcRenderer.invoke("netease:prepare", id),
-    loginStatus: () => ipcRenderer.invoke("netease:login-status"),
-    logout: () => ipcRenderer.invoke("netease:logout"),
-    playlists: () => ipcRenderer.invoke("netease:playlists"),
-    playlistTracks: (id: number) => ipcRenderer.invoke("netease:playlist-tracks", id),
-    createQr: () => ipcRenderer.invoke("netease:qr-create"),
-    checkQr: (key: string) => ipcRenderer.invoke("netease:qr-check", key)
+  // Online music sources (NetEase, YouTube Music, ...); main checks every call comes from this window.
+  onlineSources: {
+    list: () => ipcRenderer.invoke("source:list"),
+    setEnabled: (provider: string, enabled: boolean) => ipcRenderer.invoke("source:set-enabled", provider, enabled),
+    account: (provider: string) => ipcRenderer.invoke("source:account", provider),
+    startLogin: (provider: string, method: string) => ipcRenderer.invoke("source:login-start", provider, method),
+    pollLogin: (ticket: string) => ipcRenderer.invoke("source:login-poll", ticket),
+    cancelLogin: (ticket: string) => ipcRenderer.invoke("source:login-cancel", ticket),
+    logout: (provider: string) => ipcRenderer.invoke("source:logout", provider),
+    search: (provider: string, query: string, page?: { limit?: number; offset?: number }) => ipcRenderer.invoke("source:search", provider, query, page),
+    playlists: (provider: string) => ipcRenderer.invoke("source:playlists", provider),
+    playlistTracks: (provider: string, id: string, page?: { limit?: number; offset?: number }) => ipcRenderer.invoke("source:playlist-tracks", provider, id, page),
+    prepare: (provider: string, id: string) => ipcRenderer.invoke("source:prepare", provider, id),
+    lyrics: (provider: string, id: string) => ipcRenderer.invoke("source:lyrics", provider, id)
   },
   vst: {
     scan: (retryFailures = false) => ipcRenderer.invoke("vst:scan", retryFailures),

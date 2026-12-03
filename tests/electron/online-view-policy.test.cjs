@@ -99,7 +99,7 @@ test("the online view wires the policy, navigation guard and address-bar check",
   assert.doesNotMatch(main, /ipcMain\.on\("browser:navigate"/);
 });
 
-function loadAddressBar() {
+function loadAddressBar({ youtubeEnabled = true } = {}) {
   const ts = require("typescript");
   const vm = require("node:vm");
   const { safeExternalUrl } = require("../../dist-electron/security/ElectronSecurity");
@@ -120,6 +120,7 @@ function loadAddressBar() {
     mainWindow: { webContents: sender },
     onlineView: { webContents: { loadURL: async url => { loaded.push(url); } } },
     onlineNavigationAllowed,
+    youtubeEnabled: () => youtubeEnabled,
     // The real check of what may leave for the system browser; the throttle is not under test.
     openOnlineLinkExternally: url => { if (!safeExternalUrl(url)) return "refused"; external.push(url); return "opened"; }
   };
@@ -164,6 +165,21 @@ test("the address bar never hands a made-up host to the system browser", async (
   assert.deepEqual(bar.external, ["https://example.com/"]);
   assert.deepEqual(await bar.navigate("   "), { ok: false, error: "ONLINE_VIEW_UNAVAILABLE" });
   assert.deepEqual(await bar.navigate(42), { ok: false, error: "UNTRUSTED_SENDER" });
+});
+
+test("a switched-off YouTube Music source is enforced in main, not only by the renderer's tabs", async () => {
+  const off = loadAddressBar({ youtubeEnabled: false });
+  assert.deepEqual(await off.navigate("lofi"), { ok: false, error: "DISABLED" });
+  assert.deepEqual(off.loaded, []);
+  const main = fs.readFileSync(path.resolve(__dirname, "../../electron/main.ts"), "utf8");
+  assert.match(main, /const youtubeEnabled = \(\) => onlineRegistry\.isEnabled\("youtube"\);/);
+  const show = main.slice(main.indexOf('ipcMain.on("browser:show"'), main.indexOf('ipcMain.on("browser:hide"'));
+  assert.ok(show.indexOf("if (!youtubeEnabled())") >= 0 && show.indexOf("if (!youtubeEnabled())") < show.indexOf("ensureOnlineView()"),
+    "the view is never created for a switched-off source");
+  assert.match(main, /ipcMain\.on\("browser:home", \(\) => \{ if \(youtubeEnabled\(\)\) /);
+  assert.match(main, /ipcMain\.on\("browser:reload", \(\) => \{ if \(youtubeEnabled\(\)\) /);
+  const online = fs.readFileSync(path.resolve(__dirname, "../../src/components/OnlineBrowser.tsx"), "utf8");
+  assert.match(online, /provider === "youtube" && info\?\.enabled \? <YouTubeSurface \/>/, "the page mounts only once the list says it is on");
 });
 
 test("the address bar says when a site opened in the system browser, in three languages", () => {

@@ -15,7 +15,7 @@ import { matchingBrowserOutputDevice, type BrowserOutputDevice } from "./outputD
 import { applyNativeWindowOutline, setNativeAccentAcrylic, restoreNativeTransparency } from "./nativeWindowOutline";
 import { onlineVolumeScript } from "./onlineVolume";
 import { onlinePlayerTimelineScript, onlinePlayerSeekScript } from "./onlinePlayerTimeline";
-import { app, BrowserWindow, safeStorage, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, screen, shell, Tray, WebContentsView, type Display, type IpcMainEvent, type WebContents } from "electron";
+import { app, BrowserWindow, safeStorage, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, screen, session, shell, Tray, WebContentsView, type Display, type IpcMainEvent, type WebContents } from "electron";
 import { DisplayLogScheduler, describeDisplays, describeGpuDevices, describeGpuFeatureStatus } from "./displayDiagnostics";
 import { configureNeteaseSession } from "./neteaseApi";
 import fs from "node:fs";
@@ -47,7 +47,9 @@ import { AuthorizedFileStore } from "./security/AuthorizedFileStore";
 import { DesktopMediaKeys, DesktopPreferenceService, defaultDesktopPreferences } from "./desktopPreferences";
 import { AUDIO_EXTENSIONS, externalAudioPaths } from "./externalOpenPaths";
 import { nativePluginHostPath, pluginQuarantinePath, pluginScanCachePath } from "./pluginScanService";
-import { registerNeteaseIpc } from "./ipc/neteaseIpc";
+import { registerOnlineSourceIpc } from "./ipc/onlineSourceIpc";
+import { createDefaultOnlineRegistry } from "./online/registry";
+import { StreamUrlCache } from "./online/streamUrlCache";
 import { registerMediaMetadataIpc } from "./ipc/mediaMetadataIpc";
 import { registerVstPluginIpc } from "./ipc/vstPluginIpc";
 import { registerAudioCacheIpc } from "./ipc/audioCacheIpc";
@@ -77,6 +79,8 @@ const execFileAsync = promisify(execFile);
 const importMusicMetadata = new Function("return import('music-metadata')") as () => Promise<typeof import("music-metadata")>;
 protocol.registerSchemesAsPrivileged([
   { scheme: "auralis-media", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+  { scheme: "auralis-online", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+  // Kept so NetEase tracks queued by 2.18 keep playing; served by the auralis-online handler.
   { scheme: "auralis-netease", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }
 ]);
 
@@ -967,6 +971,21 @@ app.whenReady().then(async () => {
   configureNeteaseSession(path.join(app.getPath("userData"), "netease-session.bin"), path.join(app.getPath("userData"), "netease-session.json"), {
     available: () => safeStorage.isEncryptionAvailable(), encrypt: text => safeStorage.encryptString(text), decrypt: bytes => safeStorage.decryptString(bytes)
   });
+  // Online sources: providers are created on first use, so nothing here loads an API package.
+  const onlineRegistry = createDefaultOnlineRegistry({
+    settingsFile: path.join(app.getPath("userData"), "online-sources.json"),
+    youtube: {
+      // A boolean only: the cookie itself is never read out of the view's session.
+      hasLoginCookie: async () => (await session.fromPartition("persist:auralis-online").cookies.get({ domain: "youtube.com", name: "SAPISID" })).length > 0,
+      openSearch: query => {
+        const target = `https://music.youtube.com/search?q=${encodeURIComponent(query)}`;
+        if (!onlineView || onlineView.webContents.isDestroyed() || !onlineNavigationAllowed(target)) return false;
+        void onlineView.webContents.loadURL(target).catch(() => undefined);
+        return true;
+      }
+    }
+  });
+  const onlineStreamCache = new StreamUrlCache((provider, id) => onlineRegistry.resolveStream(provider, id));
   const folderVisibility = new FolderVisibility(path.join(app.getPath("userData"), "folder-visibility.bin"),
     text => { if (!safeStorage.isEncryptionAvailable()) throw Error("系统密码保护不可用"); return safeStorage.encryptString(text); }, bytes => safeStorage.decryptString(bytes));
   localMediaAccess.blocked = file => folderVisibility.blocked(file);
@@ -1487,7 +1506,7 @@ app.whenReady().then(async () => {
       return (await metadata.parseFile(sourcePath, { duration: false, skipCovers: true })).format.duration;
     }
   });
-  registerMediaProtocols({ localMediaAccess, writeLog });
+  registerMediaProtocols({ localMediaAccess, onlineStreams: { registry: onlineRegistry, cache: onlineStreamCache }, writeLog });
   writeLog("INFO", `ASTRELIS ${app.getVersion()} started`);
   globalShortcut.register("CommandOrControl+Shift+L", () => setClickThrough(!clickThrough));
   ipcMain.on("window:minimize", () => mainWindow?.minimize());
@@ -1635,7 +1654,7 @@ app.whenReady().then(async () => {
     if (event.sender !== mainWindow?.webContents || !rendererPcmCaptureActive) return;
     sendPlaybackPcm(packet || {});
   });
-  registerNeteaseIpc({ writeLog });
+  registerOnlineSourceIpc({ registry: onlineRegistry, streamCache: onlineStreamCache, trustedCacheRequest, writeLog });
   registerLibraryIpc({
     getMainWindow: () => mainWindow, localMediaAccess, folderVisibility, libraryService, libraryScanner,
     libraryDerivedIndexCache, videoLibraryProbe, audioCache, importMusicMetadata, trustedCacheRequest,
@@ -1966,7 +1985,11 @@ app.whenReady().then(async () => {
     if (!mainWindow || !clickThrough) return;
     mainWindow.setIgnoreMouseEvents(!bypassed, { forward: true });
   });
+  // The YouTube Music switch is enforced here too, not only by which tab the
+  // renderer draws: a switched-off source never gets its view created or loaded.
+  const youtubeEnabled = () => onlineRegistry.isEnabled("youtube");
   ipcMain.on("browser:show", (_, bounds: ViewBounds) => {
+    if (!youtubeEnabled()) { onlineView?.setVisible(false); return; }
     const view = ensureOnlineView();
     if (!view) return;
     const safeBounds = clampOnlineViewBounds(bounds);
@@ -1984,6 +2007,7 @@ app.whenReady().then(async () => {
   // opened in the system browser instead of the player's view.
   ipcMain.handle("browser:navigate", (event, input: unknown) => {
     if (event.sender !== mainWindow?.webContents || typeof input !== "string") return { ok: false, error: "UNTRUSTED_SENDER" };
+    if (!youtubeEnabled()) return { ok: false, error: "DISABLED" };
     if (!input.trim() || !onlineView) return { ok: false, error: "ONLINE_VIEW_UNAVAILABLE" };
     const target = onlineAddressTarget(input);
     if (!target) return { ok: false, error: "ONLINE_ADDRESS_INVALID" };
@@ -2001,8 +2025,8 @@ app.whenReady().then(async () => {
   ipcMain.on("browser:forward", () => {
     if (onlineView?.webContents.navigationHistory.canGoForward()) onlineView.webContents.navigationHistory.goForward();
   });
-  ipcMain.on("browser:reload", () => onlineView?.webContents.reload());
-  ipcMain.on("browser:home", () => void onlineView?.webContents.loadURL("https://music.youtube.com/"));
+  ipcMain.on("browser:reload", () => { if (youtubeEnabled()) onlineView?.webContents.reload(); });
+  ipcMain.on("browser:home", () => { if (youtubeEnabled()) void onlineView?.webContents.loadURL("https://music.youtube.com/"); });
   ipcMain.on("browser:volume", (_, volume: number, muted: boolean) => {
     onlineVolume = Math.max(0, Math.min(1, Number(volume) || 0));
     onlineMuted = Boolean(muted);

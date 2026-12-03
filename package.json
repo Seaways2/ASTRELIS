@@ -1,7 +1,7 @@
 {
   "name": "astrelis",
   "productName": "ASTRELIS",
-  "version": "2.18.22",
+  "version": "2.18.23",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Professional futuristic audio workstation and music visualizer for Windows",
@@ -28,10 +28,12 @@
   },
   "dependencies": {
     "@neteasecloudmusicapienhanced/api": "4.36.2",
+    "bgutils-js": "4.0.3",
     "fuse.js": "^7.5.0",
     "lucide-react": "^0.468.0",
     "music-metadata": "^11.9.0",
     "opencc-js": "1.4.2",
+    "youtubei.js": "18.1.0",
     "zustand": "^5.0.2"
   },
   "devDependencies": {

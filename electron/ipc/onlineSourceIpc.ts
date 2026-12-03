@@ -55,6 +55,10 @@ export function registerOnlineSourceIpc({ registry, streamCache, trustedCacheReq
     if (!registry.isValidMediaId(provider, value)) throw new OnlineError("INVALID_INPUT", "invalid media id");
     return value;
   };
+  const playlistId = (provider: OnlineProviderId, value: unknown): string => {
+    if (!registry.isValidPlaylistId(provider, value)) throw new OnlineError("INVALID_INPUT", "invalid playlist id");
+    return value;
+  };
 
   handle("source:list", async () => ({ providers: registry.list() }));
   handle("source:set-enabled", async (provider, enabled) => {
@@ -89,14 +93,15 @@ export function registerOnlineSourceIpc({ registry, streamCache, trustedCacheReq
   handle("source:playlists", async provider => ({ playlists: await registry.playlists(providerId(provider)) }));
   handle("source:playlist-tracks", async (provider, id, page) => {
     const source = providerId(provider);
-    return { page: await registry.playlistTracks(source, mediaId(source, id), parsePage(page, 50)) };
+    return { page: await registry.playlistTracks(source, playlistId(source, id), parsePage(page, 50)) };
   });
   handle("source:prepare", async (provider, id) => {
     const source = providerId(provider), track = mediaId(source, id);
     if (!registry.streamProvider(source)) throw new OnlineError("UNSUPPORTED", `${source} is not a stream source`);
     // Resolving once here proves the track is playable and leaves the URL in
-    // the cache for the media element's first request.
-    const stream = await streamCache.get(source, track);
+    // the cache for the media element's first request. A provider that opens
+    // its streams itself (YouTube) warms its own plan instead.
+    const stream = registry.opensStreams(source) ? await registry.prepareStream(source, track) : await streamCache.get(source, track);
     writeLog("INFO", `Online prepare ${source}/${track}: ready${stream.preview ? " (preview)" : ""}`);
     return { url: createOnlineStreamUrl(source, track), preview: stream.preview };
   });

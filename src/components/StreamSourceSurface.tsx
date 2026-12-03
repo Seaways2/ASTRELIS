@@ -4,6 +4,7 @@ import { Check, Cloud, Heart, Home, ListMusic, LoaderCircle, LogOut, Pause, Play
 import { useI18n } from "../i18n";
 import { usePlayerStore } from "../stores/playerStore";
 import type { Track } from "../types/audio";
+import { hasOwnLogin, onlineErrorKey } from "../utils/onlineLogin";
 import { appendUnique, loadRemainingPages, nextPageOffset } from "../utils/onlinePaging";
 import { onlineStreamUrl, onlineTrackFormat, onlineTrackId } from "../utils/onlineTrack";
 import { OnlineLoginDialog } from "./OnlineLoginDialog";
@@ -45,8 +46,8 @@ const memoryFor = (provider: OnlineProviderId) => {
 };
 
 /**
- * A source whose audio the main process streams into the player (NetEase
- * now). What it offers follows the provider's capabilities. The class names
+ * A source whose audio the main process streams into the player (NetEase,
+ * the YouTube Music stream source). What it offers follows the provider's capabilities. The class names
  * are still the original .netease-* ones the stylesheet and tests know.
  */
 export function StreamSourceSurface({ provider, capabilities }: { provider: OnlineProviderId; capabilities: OnlineProviderCapabilitiesView }) {
@@ -60,6 +61,7 @@ export function StreamSourceSurface({ provider, capabilities }: { provider: Onli
   const setPlaying = usePlayerStore(state => state.setPlaying);
   const resultsRef = useRef<HTMLDivElement>(null);
   const playlistLoad = useRef(0);
+  const playlistsLoading = useRef(false);
   const [query, setQuery] = useState(memory.query);
   const [searchedQuery, setSearchedQuery] = useState(memory.searchedQuery);
   const [songs, setSongs] = useState<OnlineSong[]>(memory.songs);
@@ -81,6 +83,12 @@ export function StreamSourceSurface({ provider, capabilities }: { provider: Onli
   const [playlistAdded, setPlaylistAdded] = useState(false);
   const [selectedSongIds, setSelectedSongIds] = useState<Set<string>>(new Set());
   const errorText = (code: OnlineErrorCode) => t(`source.error.${code}`);
+  // A source whose only sign-in is another tab's web page (the YouTube stream
+  // source reads the embedded YouTube Music tab's session) has no login gate,
+  // no QR dialog and no sign-out of its own; it points at that tab instead.
+  const ownLogin = hasOwnLogin(capabilities.login);
+  const embeddedHint = () => t(onlineErrorKey("LOGIN_REQUIRED", provider, false));
+  const loginRequiredText = (code: OnlineErrorCode) => t(onlineErrorKey(code, provider, ownLogin));
 
   useEffect(() => {
     if (!error) return;
@@ -142,15 +150,31 @@ export function StreamSourceSurface({ provider, capabilities }: { provider: Onli
     setSelectedPlaylist(null); setView("search");
   };
   const loadPlaylists = async () => {
-    const sources = window.desktop?.onlineSources;
-    if (!sources || !account.loggedIn) { setError(errorText("LOGIN_REQUIRED")); return; }
-    playlistLoad.current++;
-    setLoading(true); setError(""); setLoadingMore(false);
-    const result = await sources.playlists(provider);
-    setLoading(false);
-    if (!result.ok) { setError(errorText(result.error)); return; }
-    memory.scrollTop = 0;
-    setPlaylists(result.playlists); setPlaylistFocus(0); setView("playlists"); setSelectedPlaylist(null);
+    // One load at a time: the account update below flips account.loggedIn,
+    // whose effect would otherwise start a second load (and a second walk of
+    // the signed-in library) while this one is still running.
+    if (playlistsLoading.current) return;
+    playlistsLoading.current = true;
+    try {
+      const sources = window.desktop?.onlineSources;
+      let signedIn = account.loggedIn;
+      // Signing in happens in another tab, so ask again rather than trust the state read on mount.
+      if (sources && !signedIn && !ownLogin) {
+        const current = await sources.account(provider).catch(() => null);
+        signedIn = Boolean(current?.ok && current.account.loggedIn);
+        if (current?.ok && signedIn) setAccount(current.account);
+      }
+      if (!sources || !signedIn) { setError(loginRequiredText("LOGIN_REQUIRED")); return; }
+      playlistLoad.current++;
+      setLoading(true); setError(""); setLoadingMore(false);
+      const result = await sources.playlists(provider);
+      setLoading(false);
+      if (!result.ok) { setError(loginRequiredText(result.error)); return; }
+      memory.scrollTop = 0;
+      setPlaylists(result.playlists); setPlaylistFocus(0); setView("playlists"); setSelectedPlaylist(null);
+    } finally {
+      playlistsLoading.current = false;
+    }
   };
   /** Shows the first page at once and appends the rest as it arrives. */
   const openPlaylist = async (playlist: OnlinePlaylist) => {
@@ -161,7 +185,7 @@ export function StreamSourceSurface({ provider, capabilities }: { provider: Onli
     const first = await sources.playlistTracks(provider, playlist.id, { limit: PLAYLIST_PAGE, offset: 0 });
     if (generation !== playlistLoad.current) return;
     setLoading(false);
-    if (!first.ok) { setError(errorText(first.error)); return; }
+    if (!first.ok) { setError(loginRequiredText(first.error)); return; }
     memory.scrollTop = 0;
     setSongs(first.page.items); setSelectedSongIds(new Set()); setPlaylistAdded(false); setView("playlist");
     setLoadingMore(first.page.hasMore && first.page.items.length > 0);
@@ -173,7 +197,7 @@ export function StreamSourceSurface({ provider, capabilities }: { provider: Onli
     if (rest.status === "stale") return;
     setLoadingMore(false);
     // Only a whole list counts as loaded; an interrupted one is reloaded when the page comes back.
-    if (rest.status === "failed") setError(errorText(rest.error));
+    if (rest.status === "failed") setError(loginRequiredText(rest.error));
     else setPlaylistComplete(true);
   };
   // Left while the playlist was still loading (or a page failed): what was
@@ -240,7 +264,7 @@ export function StreamSourceSurface({ provider, capabilities }: { provider: Onli
   const providerClass = `online-provider-content netease-provider stream-source stream-source-${provider}`;
   const errorBanner = error && <div className="netease-error"><span>{error}</span><button title={t("source.dismiss")} onClick={() => setError("")}>×</button></div>;
   if (accountLoading) return <div className={`${providerClass} netease-login-gate`}><LoaderCircle className="spinning" /><b>{t("source.login.restoring", { name })}</b></div>;
-  if (!account.loggedIn && capabilities.login.length) return <div className={`${providerClass} netease-login-gate`}>
+  if (!account.loggedIn && ownLogin) return <div className={`${providerClass} netease-login-gate`}>
     {!loginOpen ? <div className="netease-login-entry">
       <div className="netease-login-mark"><Cloud /></div>
       <span>{t(`source.brand.${provider}`)}</span>
@@ -264,7 +288,11 @@ export function StreamSourceSurface({ provider, capabilities }: { provider: Onli
       {account.avatarUrl && <img src={account.avatarUrl} alt="" />}
       <b>{account.nickname || t("source.account.fallbackName", { name })}</b>
       {capabilities.library && <button onClick={() => void loadPlaylists()}><ListMusic />{t("source.playlists")}</button>}
-      <button disabled={logoutBusy} onClick={() => void logout()}>{logoutBusy ? <LoaderCircle className="spinning" /> : <LogOut />}{logoutBusy ? t("source.loggingOut") : t("source.logout")}</button>
+      {ownLogin && <button disabled={logoutBusy} onClick={() => void logout()}>{logoutBusy ? <LoaderCircle className="spinning" /> : <LogOut />}{logoutBusy ? t("source.loggingOut") : t("source.logout")}</button>}
+    </div>}
+    {view !== "playlist" && !account.loggedIn && !ownLogin && capabilities.library && <div className="netease-user-toolbar stream-source-embedded-login">
+      <b>{embeddedHint()}</b>
+      <button onClick={() => void loadPlaylists()}><ListMusic />{t("source.playlists")}</button>
     </div>}
     {errorBanner}
     <div className="netease-results" ref={resultsRef} onScroll={event => { memory.scrollTop = event.currentTarget.scrollTop; }}>

@@ -17,5 +17,9 @@ export const onlineStreamUrl = (provider: OnlineProviderId, id: string) => `aura
 /** Queue id: "netease-<id>" as before, and the same pattern for later providers. */
 export const onlineTrackId = (provider: OnlineProviderId, id: string) => `${provider}-${id}`;
 
-/** Shown in the format column; NetEase keeps "NETEASE" so saved state reads the same. */
-export const onlineTrackFormat = (provider: OnlineProviderId) => provider.toUpperCase();
+/**
+ * Shown in the format column; NetEase keeps "NETEASE" so saved state reads the
+ * same. The YouTube stream source shows "YOUTUBE": the column names where the
+ * track comes from, and isOnlineStreamTrack goes by onlineSource, not this.
+ */
+export const onlineTrackFormat = (provider: OnlineProviderId) => provider === "youtube-stream" ? "YOUTUBE" : provider.toUpperCase();

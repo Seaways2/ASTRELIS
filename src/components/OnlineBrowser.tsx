@@ -44,15 +44,15 @@ const addressHintText = (language: string, hint: AddressHint) =>
 const PROVIDER_STORAGE_KEY = "auralis.online.provider";
 const storedProvider = localStorage.getItem(PROVIDER_STORAGE_KEY);
 const onlineUiMemory: { provider: OnlineProviderId; providers: OnlineProviderInfo[] | null } = {
-  provider: storedProvider === "netease" || storedProvider === "qq" || storedProvider === "kugou" ? storedProvider : "youtube",
+  provider: storedProvider === "netease" || storedProvider === "youtube-stream" || storedProvider === "qq" || storedProvider === "kugou" ? storedProvider : "youtube",
   providers: null
 };
 
 /**
  * One tab per source the main process registers (source:list), in its
- * order. YouTube Music is an embedded page; every other source is a stream
- * source the player plays itself. A switched-off source asks for consent
- * before it is turned on.
+ * order. YouTube Music is an embedded page; every other source (the YouTube
+ * Music stream source included) is a stream source the player plays itself.
+ * A switched-off source asks for consent before it is turned on.
  */
 export function OnlineBrowser() {
   const { t } = useI18n();
@@ -109,7 +109,7 @@ export function OnlineBrowser() {
         className={`${provider === item.id ? "active" : ""} ${item.enabled ? "" : "disabled"}`}
         title={item.enabled ? undefined : t("source.disabled")}
         onClick={() => item.enabled ? setProvider(item.id) : setConsent(item.id)}>
-        {item.id === "youtube" ? <span>YT</span> : <Cloud />}{t(`source.${item.id}`)}{item.capabilities.playback === "stream" && <i>ALPHA</i>}
+        {item.id === "youtube" || item.id === "youtube-stream" ? <span>YT</span> : <Cloud />}{t(`source.${item.id}`)}{item.capabilities.playback === "stream" && <i>ALPHA</i>}
       </button>)}
     </div>
     {consent ? <div className="online-provider-content netease-provider netease-login-gate">
@@ -117,7 +117,7 @@ export function OnlineBrowser() {
         <div className="netease-login-mark"><ShieldCheck /></div>
         <span>{t("source.unofficialBadge")}</span>
         <h2>{t("source.enableTitle", { name: t(`source.${consent}`) })}</h2>
-        <p>{t("source.enableRisk", { name: t(`source.${consent}`) })}</p>
+        <p>{t(consent === "youtube-stream" ? "source.enableRisk.youtube-stream" : "source.enableRisk", { name: t(`source.${consent}`) })}</p>
         <button onClick={() => void enable(consent)}>{t("source.enableConfirm")}</button>
         <button className="stream-source-consent-cancel" onClick={() => { setConsent(null); setConsentError(""); }}>{t("source.enableCancel")}</button>
         {consentError && <div className="netease-error"><span>{consentError}</span></div>}

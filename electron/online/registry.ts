@@ -20,6 +20,7 @@ import {
 } from "./OnlineProvider";
 import { NETEASE_CAPABILITIES, createNeteaseProvider } from "./providers/netease";
 import { YOUTUBE_CAPABILITIES, createYouTubeProvider, type YouTubeProviderDeps } from "./providers/youtube";
+import { YOUTUBE_STREAM_CAPABILITIES, createYouTubeStreamProvider, type YouTubeStreamProviderDeps } from "./providers/youtubeStream";
 
 /**
  * A provider as the registry knows it before first use: its capabilities are
@@ -43,6 +44,8 @@ export interface OnlineRegistryOptions {
   createTicket?: () => string;
   loginTimeoutMs?: number;
   requestTimeoutMs?: number;
+  /** source:prepare of an openStream provider: its first plan may load a player script and set up BotGuard. */
+  prepareTimeoutMs?: number;
   qrLifetimeMs?: number;
 }
 
@@ -60,6 +63,7 @@ export class OnlineRegistry {
   private readonly createTicket: () => string;
   private readonly loginTimeoutMs: number;
   private readonly requestTimeoutMs: number;
+  private readonly prepareTimeoutMs: number;
   private readonly qrLifetimeMs: number;
 
   constructor(private readonly options: OnlineRegistryOptions) {
@@ -68,6 +72,7 @@ export class OnlineRegistry {
     this.createTicket = options.createTicket ?? (() => crypto.randomBytes(16).toString("hex"));
     this.loginTimeoutMs = options.loginTimeoutMs ?? 20_000;
     this.requestTimeoutMs = options.requestTimeoutMs ?? 30_000;
+    this.prepareTimeoutMs = options.prepareTimeoutMs ?? Math.max(this.requestTimeoutMs, 75_000);
     this.qrLifetimeMs = options.qrLifetimeMs ?? QR_LIFETIME_MS;
   }
 
@@ -98,12 +103,23 @@ export class OnlineRegistry {
     return this.ids().map(id => ({ id, capabilities: this.descriptors.get(id)!.capabilities, enabled: this.isEnabled(id) }));
   }
 
-  /** Persists the switch; turning a source off also ends its pending QR login. */
+  /**
+   * Persists the switch. Turning a source off also ends its pending QR login
+   * and disposes its instance: switching off withdraws the consent an
+   * unofficial client was started under, so nothing of it (YouTube's hidden
+   * sandbox page running BotGuard, cached sessions and signed addresses) may
+   * keep running until the app quits. Switched on again, it is created anew.
+   */
   setEnabled(id: OnlineProviderId, enabled: boolean): boolean {
     if (!this.descriptors.has(id)) throw new OnlineError("INVALID_INPUT", `unknown provider ${id}`);
     const flags = { ...this.loadEnabled(), [id]: enabled };
     this.enabled = flags;
-    if (!enabled) this.endProviderLogins(id);
+    if (!enabled) {
+      this.endProviderLogins(id);
+      const instance = this.instances.get(id);
+      this.instances.delete(id);
+      void instance?.dispose?.().catch(() => undefined);
+    }
     try {
       fs.mkdirSync(path.dirname(this.options.settingsFile), { recursive: true });
       const temporary = `${this.options.settingsFile}.tmp`;
@@ -131,6 +147,27 @@ export class OnlineRegistry {
 
   isValidMediaId(id: OnlineProviderId, mediaId: unknown): mediaId is string {
     return typeof mediaId === "string" && mediaId.length > 0 && mediaId.length <= 200 && this.provider(id).isValidMediaId(mediaId);
+  }
+
+  /** Playlist ids: the provider's own check when its playlists are named differently from its tracks. */
+  isValidPlaylistId(id: OnlineProviderId, playlistId: unknown): playlistId is string {
+    if (typeof playlistId !== "string" || !playlistId.length || playlistId.length > 200) return false;
+    const provider = this.provider(id);
+    return provider.isValidPlaylistId ? provider.isValidPlaylistId(playlistId) : provider.isValidMediaId(playlistId);
+  }
+
+  /** Whether the provider answers stream requests itself (openStream) instead of handing out a CDN URL. */
+  opensStreams(id: OnlineProviderId): boolean {
+    return typeof this.streamProvider(id)?.openStream === "function";
+  }
+
+  /** source:prepare for an openStream provider: plans the track (and fails the same way playback would). */
+  async prepareStream(id: OnlineProviderId, mediaId: string): Promise<{ preview: boolean }> {
+    const provider = this.streamProvider(id);
+    if (!provider?.openStream) throw new OnlineError("UNSUPPORTED", `${id} does not open streams itself`);
+    if (!provider.isValidMediaId(mediaId)) throw new OnlineError("INVALID_INPUT", "invalid media id");
+    if (!provider.prepareStream) return { preview: false };
+    return this.timed(provider.prepareStream(mediaId), this.prepareTimeoutMs);
   }
 
   private timed<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
@@ -242,15 +279,31 @@ export class OnlineRegistry {
 export interface DefaultOnlineRegistryOptions {
   settingsFile: string;
   youtube: YouTubeProviderDeps;
+  /**
+   * Builds the stream source's Electron pieces (network session, sandbox
+   * window) on its first use; until then nothing of it exists.
+   */
+  youtubeStream?: () => YouTubeStreamProviderDeps;
 }
 
-/** NetEase, then YouTube Music. QQ Music and Kugou are not registered in this version. */
-export function createDefaultOnlineRegistry({ settingsFile, youtube }: DefaultOnlineRegistryOptions) {
+/**
+ * NetEase, YouTube Music (the embedded page), then YouTube Music played as a
+ * stream (unofficial client: off until the user accepts the risk). QQ Music
+ * and Kugou are not registered in this version.
+ */
+export function createDefaultOnlineRegistry({ settingsFile, youtube, youtubeStream }: DefaultOnlineRegistryOptions) {
   return new OnlineRegistry({
     settingsFile,
     descriptors: [
       { id: "netease", capabilities: NETEASE_CAPABILITIES, enabledByDefault: true, create: () => createNeteaseProvider() },
-      { id: "youtube", capabilities: YOUTUBE_CAPABILITIES, enabledByDefault: true, create: () => createYouTubeProvider(youtube) }
+      { id: "youtube", capabilities: YOUTUBE_CAPABILITIES, enabledByDefault: true, create: () => createYouTubeProvider(youtube) },
+      {
+        id: "youtube-stream", capabilities: YOUTUBE_STREAM_CAPABILITIES, enabledByDefault: false,
+        create: () => {
+          if (!youtubeStream) throw new OnlineError("UNSUPPORTED", "the YouTube stream source is not wired in this process");
+          return createYouTubeStreamProvider(youtubeStream());
+        }
+      }
     ]
   });
 }

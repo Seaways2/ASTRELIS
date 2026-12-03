@@ -50,6 +50,7 @@ import { nativePluginHostPath, pluginQuarantinePath, pluginScanCachePath } from 
 import { registerOnlineSourceIpc } from "./ipc/onlineSourceIpc";
 import { createDefaultOnlineRegistry } from "./online/registry";
 import { StreamUrlCache } from "./online/streamUrlCache";
+import { createYouTubeStreamHost, type YouTubeStreamHost } from "./online/youtube/electronHost";
 import { registerMediaMetadataIpc } from "./ipc/mediaMetadataIpc";
 import { registerVstPluginIpc } from "./ipc/vstPluginIpc";
 import { registerAudioCacheIpc } from "./ipc/audioCacheIpc";
@@ -131,6 +132,8 @@ const windowResize = new DipWindowResize(() => mainWindow, () => screen.getCurso
   () => Boolean(mainWindow && !mainWindow.isDestroyed() && !mainWindow.isMaximized()
     && !mainWindow.isMinimized() && immersiveActive && !compactActive && !clickThrough));
 let onlineView: WebContentsView | null = null;
+/** The YouTube stream source's network session and sandbox page; created on its first use only. */
+let youtubeStreamHost: YouTubeStreamHost | undefined;
 
 let clickThrough = false;
 let compactPreviousTop = false;
@@ -983,6 +986,15 @@ app.whenReady().then(async () => {
         void onlineView.webContents.loadURL(target).catch(() => undefined);
         return true;
       }
+    },
+    // YouTube Music as a stream (off until the user accepts the risk). Its
+    // sign-in is the embedded tab's: the same SAPISID check; the cookies stay in main.
+    youtubeStream: () => {
+      youtubeStreamHost ??= createYouTubeStreamHost({
+        hasLoginCookie: async () => (await session.fromPartition("persist:auralis-online").cookies.get({ domain: "youtube.com", name: "SAPISID" })).length > 0,
+        writeLog
+      });
+      return youtubeStreamHost.deps();
     }
   });
   const onlineStreamCache = new StreamUrlCache((provider, id) => onlineRegistry.resolveStream(provider, id));
@@ -2208,6 +2220,8 @@ app.on("will-quit", () => {
   authorizedFiles?.flush();
   queueStore?.flush();
   videoPlayer?.dispose();
+  // The hidden sandbox page of the YouTube stream source goes with the app.
+  youtubeStreamHost?.dispose();
   localWaveformService?.cancel();
   globalShortcut.unregisterAll();
   pcmDiagnostics?.stop();

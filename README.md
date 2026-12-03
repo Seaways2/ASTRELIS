@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.22
+# ASTRELIS 2.18.23
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,15 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.23 YouTube Music 直连音源（默认关闭）
+
+（只更新源码，未打安装包。）
+
+- **新音源「YouTube Music · 直连」**：由本应用自己向 YouTube 取音频流（纯音频、原声轨，优先 Opus），用自己的播放链路播放，可以拖动进度；搜索按游客身份，「我的歌单」读取内嵌 YouTube Music 网页标签里的登录。这是非官方客户端，**默认关闭**，开启前会说明可能违反 YouTube 条款、账号或 IP 可能被验证或封禁。原来的 YouTube 网页播放器不受影响。
+- **新依赖**：`youtubei.js` 18.1.0 和 `bgutils-js` 4.0.3（MIT，只在第一次使用这个音源时加载）。已在 Electron 33 自带的 Node 里确认能加载，并以游客身份实际搜索成功。
+- **安全**：YouTube 的播放器代码和 BotGuard 只在一个隐藏、沙箱化、断网的页面里运行；接口请求只发往固定的几个 YouTube / Google 主机，不跟随重定向；音频只从 googlevideo.com 取，每一跳重定向都检查；账号 cookie 只留在主进程、只发往 YouTube；关闭音源时隐藏页面立即关掉；日志抹掉签名地址、PoToken 和 YouTube 的各种 cookie。
+- 移植自 folia-major（AGPL-3.0），见 `THIRD-PARTY-NOTICES.md`。
 
 ## 2.18.22 在线音源统一接口（网易云先接入）
 

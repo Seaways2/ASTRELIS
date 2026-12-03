@@ -41,6 +41,8 @@ export function parseLegacyNeteaseStreamUrl(url: string): OnlineStreamTarget | n
 }
 
 const RANGE = /^bytes=\d*-\d*(?:,\s*\d*-\d*)*$/i;
+/** openStream providers serve one range at a time; a multi-range request gets the whole file (200), as servers may answer. */
+const SINGLE_RANGE = /^bytes=(?:\d+-\d*|-\d+)$/i;
 const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36";
 
 /**
@@ -114,13 +116,44 @@ const STALE_URL_STATUS = new Set([403, 404, 410]);
  */
 export function createOnlineStreamHandler(deps: OnlineStreamDeps) {
   const reportedHosts = new Set<string>();
+  const failed = (label: string, error: unknown) => {
+    const code = (error as { code?: unknown } | null)?.code === "STREAM_HOST_REFUSED" ? "STREAM_HOST_REFUSED" : onlineErrorCode(error);
+    const detail = error instanceof Error ? error.message : String(error);
+    deps.writeLog("ERROR", redactOnlineCredentials(`Online stream ${label} failed (${code}): ${detail}`));
+    return refuse(502, code);
+  };
+  /**
+   * A provider that answers the media element itself (openStream): only the
+   * validated single byte range goes in; its status (200/206/416) and headers
+   * come back with CORS added and cookies removed, like a proxied CDN answer.
+   */
+  const openedStream = async (provider: OnlineProvider, id: string, request: Request, label: string) => {
+    const rawRange = request.headers.get("range")?.trim() ?? null;
+    const range = rawRange && SINGLE_RANGE.test(rawRange) ? rawRange : null;
+    const method = request.method === "HEAD" ? "HEAD" : "GET";
+    try {
+      const answer = await provider.openStream!(id, { method, range });
+      const headers = new Headers(answer.headers);
+      for (const [name, value] of Object.entries(CORS)) headers.set(name, value);
+      headers.set("Access-Control-Expose-Headers", "Accept-Ranges, Content-Length, Content-Range, Content-Type");
+      headers.delete("set-cookie");
+      if (!headers.has("Accept-Ranges") && answer.status !== 416) headers.set("Accept-Ranges", "bytes");
+      deps.writeLog(answer.status >= 200 && answer.status < 400 ? "INFO" : "ERROR",
+        `Online stream ${label}: ${answer.status} ${headers.get("content-type") || "unknown"}${answer.host ? ` via ${answer.host}` : ""}${range ? ` ${range}` : ""}`);
+      if (method === "HEAD" && answer.body) void answer.body.cancel().catch(() => undefined);
+      return new Response(method === "HEAD" ? null : answer.body, { status: answer.status, statusText: answer.statusText, headers });
+    } catch (error) {
+      return failed(label, error);
+    }
+  };
   return async (request: Request, target: OnlineStreamTarget | null): Promise<Response> => {
     const provider = target ? deps.streamProvider(target.provider) : undefined;
-    if (!target || !provider || provider.capabilities.playback !== "stream" || !provider.resolveStream || !provider.isValidMediaId(target.id))
+    if (!target || !provider || provider.capabilities.playback !== "stream" || (!provider.resolveStream && !provider.openStream) || !provider.isValidMediaId(target.id))
       return refuse(400, "Invalid online track");
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (request.method !== "GET" && request.method !== "HEAD") return refuse(405, "Method not allowed");
     const label = `${provider.id}/${target.id}`;
+    if (provider.openStream) return openedStream(provider, target.id, request, label);
     const allowHost = (host: string, protocol: string) => {
       // Whatever the policy, the proxy never reaches this machine or the LAN:
       // a stream URL or CDN redirect must not turn it into a way to read
@@ -169,10 +202,7 @@ export function createOnlineStreamHandler(deps: OnlineStreamDeps) {
       if (method === "HEAD") void answer.body.cancel().catch(() => undefined);
       return new Response(method === "HEAD" ? null : answer.body, { status: answer.status, statusText: answer.statusText, headers: responseHeaders });
     } catch (error) {
-      const code = (error as { code?: unknown } | null)?.code === "STREAM_HOST_REFUSED" ? "STREAM_HOST_REFUSED" : onlineErrorCode(error);
-      const detail = error instanceof Error ? error.message : String(error);
-      deps.writeLog("ERROR", redactOnlineCredentials(`Online stream ${label} failed (${code}): ${detail}`));
-      return refuse(502, code);
+      return failed(label, error);
     }
   };
 }

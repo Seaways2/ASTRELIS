@@ -25,6 +25,45 @@ test("NetEase tracks keep their id, format and a query-free stream address", () 
   assert.equal(online.onlineStreamUrl("qq", "a/b?c"), "auralis-online://qq/a%2Fb%3Fc");
 });
 
+test("YouTube stream tracks: their own id prefix, the YOUTUBE format label, and the stream path", () => {
+  assert.equal(online.onlineTrackId("youtube-stream", "dQw4w9WgXcQ"), "youtube-stream-dQw4w9WgXcQ");
+  assert.equal(online.onlineTrackFormat("youtube-stream"), "YOUTUBE");
+  assert.equal(online.onlineStreamUrl("youtube-stream", "dQw4w9WgXcQ"), "auralis-online://youtube-stream/dQw4w9WgXcQ");
+  assert.equal(online.isOnlineStreamTrack({ format: "YOUTUBE", onlineSource: { provider: "youtube-stream", id: "dQw4w9WgXcQ" } }), true);
+  assert.equal(online.isOnlineStreamTrack({ format: "YOUTUBE" }), false, "the label alone is not what routes a track");
+});
+
+test("a source signed in through the embedded tab: no login gate or sign-out of its own, and its errors point at that tab", () => {
+  const login = {};
+  Function("exports", ts.transpileModule(fs.readFileSync(path.join(root, "src/utils/onlineLogin.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(login);
+  assert.equal(login.hasOwnLogin(["embedded-web"]), false, "youtube-stream");
+  assert.equal(login.hasOwnLogin(["qr"]), true, "netease");
+  assert.equal(login.hasOwnLogin(["embedded-web", "qr"]), true);
+  assert.equal(login.onlineErrorKey("LOGIN_REQUIRED", "youtube-stream", false), "source.embeddedLoginHint.youtube-stream");
+  assert.equal(login.onlineErrorKey("LOGIN_REQUIRED", "netease", true), "source.error.LOGIN_REQUIRED");
+  assert.equal(login.onlineErrorKey("NETWORK", "youtube-stream", false), "source.error.NETWORK");
+
+  // Every source whose only login is the embedded tab has its hint in all three languages.
+  const messages = require("node:vm").runInNewContext(`(${/export const onlineSourceMessages = (\{[\s\S]*?\n\}) as const;/.exec(fs.readFileSync(path.join(root, "src/i18n/onlineSources.ts"), "utf8"))[1]})`);
+  for (const language of ["zh-CN", "en-US", "ja-JP"]) {
+    assert.ok(messages[language]["source.embeddedLoginHint.youtube-stream"], language);
+    assert.equal(messages[language]["source.embeddedLoginHint"], undefined, `${language}: no generic hint naming one tab for every source`);
+  }
+
+  // The page uses them: no gate, no sign-out, the hint bar, and the account read again before LOGIN_REQUIRED.
+  const surface = fs.readFileSync(path.join(root, "src/components/StreamSourceSurface.tsx"), "utf8");
+  assert.match(surface, /const ownLogin = hasOwnLogin\(capabilities\.login\);/);
+  assert.match(surface, /if \(!account\.loggedIn && ownLogin\) return <div className=\{`\$\{providerClass\} netease-login-gate`\}>/);
+  assert.match(surface, /\{ownLogin && <button disabled=\{logoutBusy\}/);
+  assert.match(surface, /!account\.loggedIn && !ownLogin && capabilities\.library && <div className="netease-user-toolbar stream-source-embedded-login">\s*<b>\{embeddedHint\(\)\}<\/b>/);
+  const load = /const loadPlaylists = async \(\) => \{([\s\S]*?)\n {2}\};/.exec(surface)[1];
+  assert.match(load, /if \(playlistsLoading\.current\) return;\s*playlistsLoading\.current = true;/, "one load at a time");
+  assert.ok(load.indexOf("await sources.account(provider)") < load.indexOf('setError(loginRequiredText("LOGIN_REQUIRED"))'), "asks the tab's session before reporting LOGIN_REQUIRED");
+  assert.match(load, /finally \{\s*playlistsLoading\.current = false;/);
+  assert.match(surface, /if \(rest\.status === "failed"\) setError\(loginRequiredText\(rest\.error\)\);/);
+  assert.doesNotMatch(surface, /source\.youtube"/, "the generic page names no particular tab");
+});
+
 test("the player, prefetch and favourites use the shared check", () => {
   const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
   const app = read("src/App.tsx");

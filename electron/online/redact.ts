@@ -9,10 +9,16 @@ const CREDENTIAL_NAMES = [
   "MUSIC_U", "MUSIC_A", "MUSIC_R_U", "__csrf", "NMTID", "__remember_me",
   "qqmusic_key", "qm_keyst", "psrf_qqaccess_token", "psrf_qqrefresh_token", "wxrefresh_token", "musickey", "uin",
   "token", "vip_token", "dfid", "t1", "KUGOU_API_TOKEN",
-  "SAPISID", "__Secure-1PSID", "__Secure-3PSID", "__Secure-1PAPISID", "__Secure-3PAPISID", "SID", "HSID", "SSID", "APISID", "LOGIN_INFO"
+  "SAPISID", "__Secure-1PSID", "__Secure-3PSID", "__Secure-1PAPISID", "__Secure-3PAPISID", "SID", "HSID", "SSID", "APISID", "LOGIN_INFO",
+  // The rest of the youtube.com cookies the stream source's Cookie header may
+  // carry (network.ts YOUTUBE_ACCOUNT_COOKIE), and PoTokens, which youtubei.js
+  // can print outside a URL (po_token in a request body, pot as a parameter).
+  "SIDCC", "VISITOR_INFO1_LIVE", "VISITOR_PRIVACY_METADATA", "YSC", "pot", "po_token", "poToken"
 ];
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
-const namedCredential = new RegExp(`(^|[\\s;,&?{"'(])(${CREDENTIAL_NAMES.map(escapeRegExp).join("|")})(["']?\\s*[=:]\\s*["']?)[^;,&\\s"'})]+`, "gi");
+// Every __Secure-* / __Host-* cookie (__Secure-1PSIDTS, __Secure-3PSIDCC, ...) is a session secret.
+const credentialName = `${CREDENTIAL_NAMES.map(escapeRegExp).join("|")}|__(?:Secure|Host)-[A-Za-z0-9_-]+`;
+const namedCredential = new RegExp(`(^|[\\s;,&?{"'(])(${credentialName})(["']?\\s*[=:]\\s*["']?)[^;,&\\s"'})]+`, "gi");
 
 export function redactOnlineCredentials(text: string): string {
   return String(text)

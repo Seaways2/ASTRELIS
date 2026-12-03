@@ -73,6 +73,8 @@ test("online sources run no local HTTP server and keep cookies out of URLs", () 
     assert.doesNotMatch(source, /cookie=\$\{/i, `${name} puts no cookie into a URL`);
     // Upstream API packages load on first use, never while the main process starts.
     assert.doesNotMatch(source, /^(?:const|let|var) .*= require\(/m, `${name} has no top-level require`);
+    // The YouTube stream source's ESM packages too: only types are imported statically, the code through importEsm.
+    assert.doesNotMatch(source, /^import (?!type )[^;]*from "(?:youtubei\.js|bgutils-js|googlevideo)/m, `${name} imports no YouTube package statically`);
   }
   // The stream address has a provider and an id, nothing else.
   const protocol = fs.readFileSync(path.join(folder, "streamProtocol.ts"), "utf8");

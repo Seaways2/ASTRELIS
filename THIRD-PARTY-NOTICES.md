@@ -89,3 +89,18 @@ This binary also contains FFmpeg/libplacebo and other upstream dependencies. Pub
 - Used locally to compare simplified and traditional Chinese music metadata.
 - Project: https://github.com/nk2028/opencc-js
 - Full licence and data attribution texts are bundled in `resources/licenses/opencc-js`.
+
+## folia-major (YouTube Music stream source)
+
+- Project: https://github.com/chthollyphile/folia-major — AGPL-3.0 (the same licence as ASTRELIS, see `LICENSE`).
+- The "YouTube Music · Stream" source (`youtube-stream`) adapts folia-major's YouTube Music main-process code (`sources/ytm/main/*`): the format choice, the 10 MB ranged audio requests, the BotGuard / PoToken minting run in a hidden sandboxed page, the guest / player session split, the account-header guard (`redirect: "error"`, YouTube origins only) and the InnerTube library parsing.
+- Every file with adapted code says so in its header: `electron/online/youtube/formats.ts`, `network.ts`, `catalog.ts`, `poToken.ts`, `sandbox.ts`, `electronHost.ts`, `electronNet.ts`, and `electron/online/providers/youtubeStream.ts`.
+- Not adapted: folia's SABR (UMP) fallback, its signed-in ("member") playback route, its whole-track buffer and its lyrics. ASTRELIS plays only formats YouTube gives a direct address for; an answer that offers SABR alone is refused as unsupported, which keeps `googlevideo` out of the dependency graph.
+
+Packages the stream source loads at run time (ESM, imported only when the source is first used):
+
+- `youtubei.js` 18.1.0 — MIT — https://github.com/LuanRT/YouTube.js — InnerTube client (search, library, player data, signature deciphering).
+- `bgutils-js` 4.0.3 — MIT — https://github.com/LuanRT/BgUtils — BotGuard challenge and integrity-token helpers.
+- Their runtime dependencies, as resolved in `pnpm-lock.yaml` (2.18.23): `@bufbuild/protobuf` 2.17.0 — Apache-2.0 AND BSD-3-Clause; `meriyah` 7.4.4 — ISC (engines node >= 20); `fflate` 0.8.3 — MIT. `bgutils-js` 4.0.3 has no runtime dependencies. So the new runtime code is not MIT-only.
+- The 203-record production graph count above predates these five packages; regenerate the production licence inventory from the lockfile before the next release.
+- Installed with the project owner's approval on 2026-12-03 (`pnpm add --save-exact youtubei.js@18.1.0 bgutils-js@4.0.3`).

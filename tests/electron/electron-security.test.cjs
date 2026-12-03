@@ -87,6 +87,11 @@ test("a check resolves only the requested path, once; the async check never bloc
     assert.equal(await policy.isAllowedAsync("relative.flac"), false);
     assert.equal(syncLookups, 0, "the async check does no synchronous disk access");
     assert.equal(asyncLookups, 3);
+    // Batches (cover and film matching, up to 1000 tracks) check every path without blocking.
+    assert.equal(await policy.allAllowedAsync([song, song, song]), true);
+    assert.equal(await policy.allAllowedAsync([song, path.join(base, "elsewhere.flac"), song]), false);
+    assert.equal(await policy.allAllowedAsync([]), true);
+    assert.equal(syncLookups, 0);
     policy.blocked = file => file === song;
     assert.equal(await policy.isAllowedAsync(song), false, "hidden folders stay hidden");
   } finally {

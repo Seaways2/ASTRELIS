@@ -30,7 +30,7 @@ export interface LibraryIpcDeps {
   audioCache: AudioCacheMaintenance;
   importMusicMetadata(): Promise<typeof import("music-metadata")>;
   trustedCacheRequest(event: IpcMainInvokeEvent): boolean;
-  authorisedAudio(input: unknown): string;
+  authorisedAudio(input: unknown): Promise<string>;
   prepareLocalSource(source: string): Promise<string>;
   writeLog(level: string, message: string): void;
   /** Settles once the persisted library folders are registered as roots. */
@@ -52,6 +52,25 @@ export async function mapLimited<T, R>(items: readonly T[], limit: number, mappe
     }
   }));
   return results;
+}
+
+/**
+ * open-files' optional `known` list: files the caller already has details for,
+ * keyed by resolved lower-case path. Anything malformed is ignored, so the
+ * file is simply read again.
+ */
+export function parseKnownFiles(input: unknown) {
+  const known = new Map<string, { size: number; mtimeMs?: number }>();
+  if (!Array.isArray(input)) return known;
+  for (const entry of input.slice(0, OPEN_FILES_LIMIT)) {
+    if (!entry || typeof entry !== "object") continue;
+    const { path: filePath, size, mtimeMs } = entry as Record<string, unknown>;
+    if (typeof filePath !== "string" || !filePath || filePath.length > 4096 || !path.isAbsolute(filePath)) continue;
+    if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 0) continue;
+    if (mtimeMs !== undefined && (typeof mtimeMs !== "number" || !Number.isFinite(mtimeMs))) continue;
+    known.set(path.resolve(filePath).toLocaleLowerCase(), { size, ...(mtimeMs === undefined ? {} : { mtimeMs }) });
+  }
+  return known;
 }
 
 /** Media library scanning, persistence, file actions and artwork. */
@@ -186,10 +205,11 @@ export function registerLibraryIpc({
     active.controller.abort();
     return { ok: true };
   });
-  ipcMain.handle("library:open-files", async (_, input: unknown) => {
+  ipcMain.handle("library:open-files", async (_, input: unknown, knownInput?: unknown) => {
     // Queue restore sends every saved local path at once; QueueStore keeps up to
     // 20,000 tracks, so a lower limit here rejected the whole restore.
     const visiblePaths = parsePathList(input, "audio paths", OPEN_FILES_LIMIT).filter(file => !folderVisibility.blocked(file));
+    const known = parseKnownFiles(knownInput);
     // Paths without a grant (e.g. queue entries saved before grants were
     // persisted) are skipped and reported, so one stale entry no longer
     // fails the whole batch. Nothing about them is read or returned.
@@ -209,12 +229,21 @@ export function registerLibraryIpc({
     const sourcePaths = externalAudioPathCandidates(requestedPaths);
     const metadataModule = await importMusicMetadata();
     const errors: string[] = [];
+    const unchanged: string[] = [];
     // A bounded number of files at a time: thousands of parallel parses stalled
     // the main process during queue restore.
     const opened = await mapLimited(sourcePaths, OPEN_FILES_CONCURRENCY, async sourcePath => {
       // A missing path or a folder is skipped, as before, not an error.
       const stat = await fs.promises.stat(sourcePath).catch(() => null);
       if (!stat?.isFile()) return null;
+      // The caller still has this file's details (a restored queue entry) and
+      // it has not changed: reading its tags again (parseFile scans some MP3s
+      // whole, slow on a network drive) would give the same answer.
+      const saved = known.get(sourcePath.toLocaleLowerCase());
+      if (saved && saved.size === stat.size && (saved.mtimeMs === undefined || saved.mtimeMs === stat.mtimeMs)) {
+        unchanged.push(sourcePath);
+        return null;
+      }
       if (videoExtensions.includes(path.extname(sourcePath).slice(1).toLowerCase())) return {
         id: crypto.createHash("sha1").update(sourcePath.toLowerCase()).digest("hex"),
         mediaKind: "video", name: path.basename(sourcePath), artist: "本地视频", album: "", format: path.extname(sourcePath).slice(1).toUpperCase(),
@@ -243,12 +272,13 @@ export function registerLibraryIpc({
         id: crypto.createHash("sha1").update(sourcePath.toLowerCase()).digest("hex"),
         name, artist, album, genre, year, duration, coverUrl,
         format: path.extname(sourcePath).slice(1).toUpperCase(), size: stat.size,
+        file: { size: stat.size, mtimeMs: stat.mtimeMs },
         sourcePath, nativePath: needsDecodedAudio(sourcePath) ? undefined : sourcePath,
         url: mediaUrl(sourcePath), folder: path.dirname(sourcePath)
       };
     });
     const tracks = opened.filter((track): track is NonNullable<typeof track> => track !== null);
-    return { tracks, errors: errors.slice(0, 20), unauthorized };
+    return { tracks, errors: errors.slice(0, 20), unauthorized, unchanged };
   });
   ipcMain.handle("library:file-action", async (event, id: unknown, action: unknown) => {
     if (!trustedCacheRequest(event) || typeof id !== "string" || !["remove", "reveal"].includes(String(action))) return {ok:false,error:"INVALID_FILE_ACTION"};
@@ -256,7 +286,7 @@ export function registerLibraryIpc({
       const current = await libraryService.getSnapshot();
       const track = (current.snapshot?.tracks as Array<Record<string, unknown>> | undefined)?.find(item => item.id === id);
       const file = track && typeof track.sourcePath === "string" ? track.sourcePath : "";
-      if (!current.snapshot || !file || !localMediaAccess?.isAllowed(file)) throw Error("文件不存在于可访问的媒体库");
+      if (!current.snapshot || !file || !(await localMediaAccess?.isAllowedAsync(file))) throw Error("文件不存在于可访问的媒体库");
       if (action === "reveal") { shell.showItemInFolder(file); return {ok:true}; }
       const result = await libraryService.commitLegacySnapshot({tracks:current.snapshot.tracks.filter(item => (item as Record<string, unknown>).id !== id),folders:current.snapshot.folders},
         {requestId:crypto.randomUUID(),expectedRevision:current.snapshot.revision});
@@ -288,7 +318,7 @@ export function registerLibraryIpc({
         await fs.promises.writeFile(target, image); coverUrl = mediaUrl(target);
       } else if (action === "frame") {
         const file = String((track as { sourcePath?: string })?.sourcePath || "");
-        if (!videoExtensions.includes(path.extname(file).slice(1).toLowerCase()) || !localMediaAccess?.isAllowed(file)) throw new Error("无法为该文件截取视频封面");
+        if (!videoExtensions.includes(path.extname(file).slice(1).toLowerCase()) || !(await localMediaAccess?.isAllowedAsync(file))) throw new Error("无法为该文件截取视频封面");
         coverUrl = (await videoLibraryProbe.probe(file, true)).coverUrl;
         if (!coverUrl) throw new Error("未能生成封面，请重试或选择本地图片");
       }
@@ -337,7 +367,7 @@ export function registerLibraryIpc({
   });
   ipcMain.handle("library:prepare", async (_, input: unknown) => {
     try {
-      const source = authorisedAudio(input);
+      const source = await authorisedAudio(input);
       // A moved or deleted file gets a plain answer the queue can act on.
       if (await sourceIsMissing(source)) return missingSourceResult(source);
       return await audioCache.use(async () => {

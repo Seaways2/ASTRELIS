@@ -146,6 +146,9 @@
 .app-shell.theme-light .music-library.library-mosaic-fullscreen:fullscreen .library-preview-breadcrumb > span {
   color: #1b3339 !important;
 }
+.app-shell.theme-light .music-library.library-mosaic-fullscreen:fullscreen .library-preview-breadcrumb > .library-preview-root {
+  color: #4f676d;
+}
 .app-shell.theme-light .music-library.library-mosaic-fullscreen:fullscreen .library-view-toolbar .facet-tabs button.active,
 .app-shell.theme-light .music-library.library-mosaic-fullscreen:fullscreen .library-view-toolbar .facet-tabs button.active span {
   color: color-mix(in srgb, var(--accent) 62%, #163b47) !important;

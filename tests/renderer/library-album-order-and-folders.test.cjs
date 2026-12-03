@@ -127,6 +127,14 @@ test("folders holding other folders list before the album folders, whatever the 
   assert.deepEqual(cached.folderNodes([base], base, "track", true).map(node => [node.path.slice(base.length + 1), node.subfolderCount]), byName);
 });
 
+test("folder names with numbers sort by value (2.18.21)", () => {
+  const base = "D:\\Video\\Show";
+  const names = ["Season 10", "Season 2", "Season 1", "season 3", "CD10", "CD2"];
+  const index = new LibraryIndex(names.map((name, at) => track(`s${at}`, { folder: `${base}\\${name}` })));
+  assert.deepEqual(index.folderNodes([base], base).map(node => node.path.slice(base.length + 1)),
+    ["CD2", "CD10", "Season 1", "Season 2", "season 3", "Season 10"]);
+});
+
 test("a folder whose only subfolders are hidden lists with the album folders", () => {
   const { reusableHiddenFolderIndex } = loadQueryModule();
   const base = "D:\\Music";

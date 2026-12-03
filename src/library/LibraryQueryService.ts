@@ -183,6 +183,9 @@ function intersect(candidate: Set<string> | undefined, values: string[]) {
   return new Set([...candidate].filter(value => allowed.has(value)));
 }
 
+/** Folder paths: numbers by value; case and accents still tell names apart, so the order is stable. */
+let folderNameCollator: Intl.Collator | undefined;
+const folderNameOrder = () => folderNameCollator ||= new Intl.Collator("zh-CN", { numeric: true });
 const collators = new Map<string, Intl.Collator>();
 function trackCollator(locale: string) {
   let collator = collators.get(locale);
@@ -521,7 +524,8 @@ export class LibraryIndex {
           const sizeDifference = (left.node.totalBytes - right.node.totalBytes) * (sortAscending ? 1 : -1);
           if (sizeDifference) return sizeDifference;
         }
-        return left.node.path.localeCompare(right.node.path, "zh-CN");
+        // Numbers by value: "Season 2" before "Season 10", "CD2" before "CD10".
+        return folderNameOrder().compare(left.node.path, right.node.path);
       });
     const page = clampPage(nodes.length, offset, limit);
     return {

@@ -17,13 +17,15 @@ const cases=[
   ['qt','mpeg4','mov'],['tp','mpeg2video','mpegts'],['trp','mpeg2video','mpegts'],
   ['vro','mpeg2video','mpeg'],['mpv','mpeg2video','mpeg2video']
 ];
-for(const [ext,codec,container] of cases){
-  const file=path.join(dir,'测试视频.'+ext);
-  const size=ext==='3gp'||ext==='3g2'?'176x144':'320x180';
-  execFileSync(ffmpeg,['-y','-v','error','-f','lavfi','-i',`testsrc2=size=${size}:rate=24`,'-t','1','-c:v',codec,'-f',container,file],{windowsHide:true});
-  assert.equal(validateVideoFile(file),fs.realpathSync(file),ext);
-  const output=execFileSync(mpv,['--no-config','--vo=null','--ao=null','--frames=1',file],{windowsHide:true,encoding:'utf8'});
-  assert.match(output,/VO: \[null\]/,`mpv decoded frame: ${ext}`);
-  console.log(ext,'decoded');
-}
-console.log('Additional video formats: PASS',dir);
+(async()=>{
+  for(const [ext,codec,container] of cases){
+    const file=path.join(dir,'测试视频.'+ext);
+    const size=ext==='3gp'||ext==='3g2'?'176x144':'320x180';
+    execFileSync(ffmpeg,['-y','-v','error','-f','lavfi','-i',`testsrc2=size=${size}:rate=24`,'-t','1','-c:v',codec,'-f',container,file],{windowsHide:true});
+    assert.equal(await validateVideoFile(file),fs.realpathSync(file),ext);
+    const output=execFileSync(mpv,['--no-config','--vo=null','--ao=null','--frames=1',file],{windowsHide:true,encoding:'utf8'});
+    assert.match(output,/VO: \[null\]/,`mpv decoded frame: ${ext}`);
+    console.log(ext,'decoded');
+  }
+  console.log('Additional video formats: PASS',dir);
+})().catch(error=>{console.error(error);process.exitCode=1;});

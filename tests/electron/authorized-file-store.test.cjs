@@ -115,8 +115,9 @@ test("the store keeps the most recent grants up to its limit and tolerates damag
 
 test("open-files skips paths without a grant instead of failing the whole batch", () => {
   const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../electron/ipc/libraryIpc.ts"), "utf8");
-  const handler = source.slice(source.indexOf('ipcMain.handle("library:open-files"'), source.indexOf('return { tracks, errors: errors.slice(0, 20), unauthorized };'));
-  assert.ok(handler.length > 0);
+  const start = source.indexOf('ipcMain.handle("library:open-files"'), end = source.indexOf('return { tracks, errors: errors.slice(0, 20), unauthorized, unchanged };');
+  assert.ok(start > 0 && end > start);
+  const handler = source.slice(start, end);
   assert.doesNotMatch(handler, /未授权的外部音频路径/);
   // Waits for startup root registration instead of reloading the snapshot per call.
   // The check is asynchronous and bounded: a synchronous one froze the window for
@@ -129,6 +130,22 @@ test("open-files skips paths without a grant instead of failing the whole batch"
   assert.match(handler, /externalAudioPathCandidates\(requestedPaths\)/);
   assert.doesNotMatch(handler, /externalAudioPaths\(|statSync/);
   assert.match(handler, /const stat = await fs\.promises\.stat\(sourcePath\)\.catch\(\(\) => null\);\s*if \(!stat\?\.isFile\(\)\) return null;/);
+  // A file the caller already knows, unchanged, is not parsed again (2.18.21).
+  const skip = handler.indexOf("unchanged.push(sourcePath);");
+  assert.ok(skip > 0 && skip < handler.indexOf("metadataModule.parseFile("));
+  assert.match(handler, /saved\.size === stat\.size && \(saved\.mtimeMs === undefined \|\| saved\.mtimeMs === stat\.mtimeMs\)/);
+  assert.match(handler, /file: \{ size: stat\.size, mtimeMs: stat\.mtimeMs \}/);
+});
+
+test("open-files' known list is validated and keyed by resolved lower-case path", () => {
+  const path = require("node:path");
+  const { parseKnownFiles } = require("../../dist-electron/ipc/libraryIpc.js");
+  const song = path.resolve("Music", "Song.FLAC");
+  const known = parseKnownFiles([{ path: song, size: 10, mtimeMs: 5.5 }, { path: "relative.flac", size: 1 },
+    { path: path.resolve("a.flac"), size: -1 }, { path: path.resolve("b.flac"), size: 1.5 }, { path: path.resolve("c.flac"), size: 1, mtimeMs: "x" }, null, 7]);
+  assert.deepEqual([...known], [[song.toLocaleLowerCase(), { size: 10, mtimeMs: 5.5 }]]);
+  assert.equal(parseKnownFiles(undefined).size, 0);
+  assert.equal(parseKnownFiles("nope").size, 0);
 });
 
 test("command-line paths keep the synchronous existence check; the candidates skip the disk", t => {

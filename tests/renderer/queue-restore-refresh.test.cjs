@@ -94,6 +94,28 @@ test("a refresh that fails or skips entries leaves the saved entries in place", 
   }
 });
 
+test("the refresh tells the main process what it already knows, so unchanged files are not read again", async () => {
+  // Reading tags (parseFile) scans some MP3s whole: slow on a network drive (2.18.21).
+  const files = slowOpenFiles();
+  const known = [];
+  const withDuration = id => ({ ...music(id), duration: 200, size: 4000 });
+  const saved = { kind: "music", tracks: [{ ...withDuration("A"), file: { size: 4100, mtimeMs: 7 } }, music("B"),
+    { ...withDuration("C"), missing: true }, { ...withDuration("V"), sourcePath: "C:/V.mkv", mediaKind: "video" }], selection: { music: "A" }, bookmarks: {} };
+  const openFiles = (paths, list) => { known.push(list); return files.openFiles(paths); };
+  const h = loadPlayerStore({ desktop: { library: { prepare, openFiles }, queue: { load: async () => saved, save() {} } } });
+  const s = () => h.store.getState();
+  await s().restoreQueues();
+  await settle();
+  assert.deepEqual(known[0], [{ path: "C:/A.flac", size: 4100, mtimeMs: 7 }], "the file details win over the displayed size");
+  files.calls[0].resolve({ tracks: [], errors: [], unchanged: ["C:/A.flac"] });
+  await new Promise(resolve => setTimeout(resolve, 1600));
+  // Without a duration, marked missing, or a video: read again.
+  assert.deepEqual(known[1], []);
+  files.calls[1].resolve({ tracks: [], errors: [] });
+  await h.exports.queueRefreshSettled();
+  assert.equal(s().tracks[0].name, "A", "an unchanged entry keeps its saved details");
+});
+
 test("the refresh gives up on a batch that does not answer instead of retrying", () => {
   const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/stores/playerStore.ts"), "utf8");
   assert.match(source, /const QUEUE_REFRESH_TIMEOUT_MS = 10_000;/);

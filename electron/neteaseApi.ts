@@ -74,19 +74,52 @@ export function neteaseModules(): NeteaseModules {
 
 let apiCookie = "";
 let startup: Promise<void> | null = null;
-let sessionFile = "";
 
-export const configureNeteaseSession = (filePath: string) => {
-  sessionFile = filePath;
+/** The system's protected storage (Electron safeStorage: DPAPI on Windows). */
+export interface NeteaseSessionCipher {
+  available(): boolean;
+  encrypt(text: string): Buffer;
+  decrypt(bytes: Buffer): string;
+}
+let session: { file: string; legacyFile: string; cipher: NeteaseSessionCipher } | undefined;
+
+const cookieOf = (text: string) => {
+  const stored = JSON.parse(text);
+  return typeof stored?.cookie === "string" ? stored.cookie : "";
+};
+const removeFile = (file: string) => { try { fs.unlinkSync(file); } catch { /* Already gone. */ } };
+
+/**
+ * The login cookie is a full NetEase account session: it is kept encrypted
+ * with the system's protected storage (`file`), never in plain text. A session
+ * saved in plain text by an older version (`legacyFile`) is read once, moved
+ * into the encrypted file and deleted. Without protected storage the login
+ * lasts until the app quits; a file that cannot be decrypted (another Windows
+ * account) means anonymous mode.
+ */
+export const configureNeteaseSession = (file: string, legacyFile: string, cipher: NeteaseSessionCipher) => {
+  session = { file, legacyFile, cipher };
   try {
-    const stored = JSON.parse(fs.readFileSync(filePath, "utf8"));
-    if (typeof stored?.cookie === "string") apiCookie = stored.cookie;
-  } catch { /* First launch or an invalid session falls back to anonymous mode. */ }
+    if (fs.existsSync(file)) { apiCookie = cookieOf(cipher.decrypt(fs.readFileSync(file))); return; }
+  } catch { return; /* Not ours to read: anonymous until the next login replaces it. */ }
+  try { apiCookie = cookieOf(fs.readFileSync(legacyFile, "utf8")); }
+  catch { return; /* First launch or an invalid session: anonymous mode. */ }
+  if (apiCookie && persistSession()) removeFile(legacyFile);
 };
 
+/** Whether a session (login or anonymous) is loaded. */
+export const hasNeteaseSession = () => Boolean(apiCookie);
+
+/** True when the session is on disk, encrypted. */
 const persistSession = () => {
-  if (!sessionFile || !apiCookie) return;
-  fs.writeFileSync(sessionFile, JSON.stringify({ cookie: apiCookie, updatedAt: Date.now() }), "utf8");
+  if (!session || !apiCookie) return false;
+  try {
+    if (!session.cipher.available()) return false;
+    const temporary = `${session.file}.tmp`;
+    fs.writeFileSync(temporary, session.cipher.encrypt(JSON.stringify({ cookie: apiCookie, updatedAt: Date.now() })));
+    fs.renameSync(temporary, session.file);
+    return true;
+  } catch { return false; }
 };
 
 const ensureNeteaseApi = () => {
@@ -160,7 +193,8 @@ export const checkNeteaseQr = async (key: string) => {
   const code = Number(payload?.code || 0);
   if (code === 803 && typeof payload?.cookie === "string" && payload.cookie) {
     apiCookie = payload.cookie;
-    persistSession();
+    // A plain-text copy from an older version must not outlive a new login.
+    if (persistSession() && session) removeFile(session.legacyFile);
   }
   return {
     code,
@@ -188,9 +222,7 @@ export const getNeteaseLoginStatus = async () => {
 export const logoutNetease = async () => {
   try { await requestJson("logout", { timestamp: Date.now() }); } catch { /* Local cleanup must still complete. */ }
   apiCookie = "";
-  if (sessionFile) {
-    try { fs.unlinkSync(sessionFile); } catch { /* Missing session file is already logged out. */ }
-  }
+  if (session) { removeFile(session.file); removeFile(session.legacyFile); }
   try {
     const response = await neteaseModules().main.register_anonimous!({});
     apiCookie = typeof response?.body?.cookie === "string" ? response.body.cookie : "";

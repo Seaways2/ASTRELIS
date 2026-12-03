@@ -84,7 +84,7 @@ contextBridge.exposeInMainWorld("desktop", {
       ipcRenderer.invoke("library:rescan", { folders, meta }),
     importLegacyState: (tracks: unknown[], folders: string[], meta: { requestId: string; expectedRevision?: number }) =>
       ipcRenderer.invoke("library:import-legacy-state", { tracks, folders, meta }),
-    openFiles: (paths: string[]) => ipcRenderer.invoke("library:open-files", paths),
+    openFiles: (paths: string[], known?: Array<{ path: string; size: number; mtimeMs?: number }>) => ipcRenderer.invoke("library:open-files", paths, known),
     prepare: (filePath: string) => ipcRenderer.invoke("library:prepare", filePath),
     prepareDirect: (filePath: string) => ipcRenderer.invoke("library:prepare-direct", filePath),
     waveform: (filePath: string, requestId?: string) => ipcRenderer.invoke("library:waveform", filePath, requestId),

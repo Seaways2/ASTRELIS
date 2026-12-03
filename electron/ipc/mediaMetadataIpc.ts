@@ -23,6 +23,9 @@ export interface MediaMetadataIpcDeps {
 export function registerMediaMetadataIpc({
   libraryService, videoLibraryProbe, trustedCacheRequest, getLocalMediaAccess, mediaUrl, writeLog
 }: MediaMetadataIpcDeps) {
+  // Batches of up to 1000 tracks, possibly on a network drive: checked without blocking the main process.
+  const allAllowed = async (items: Array<Record<string, unknown>>) =>
+    (await getLocalMediaAccess()?.allAllowedAsync(items.map(item => String(item.sourcePath || "")))) === true;
   const musicBrainz = new MusicBrainzClient(app.getVersion());
   ipcMain.handle("library:musicbrainz", async (event, request: unknown) => {
     if (!trustedCacheRequest(event) || !request || typeof request !== "object") return {ok:false,error:"music.invalidRequest"};
@@ -36,7 +39,7 @@ export function registerMediaMetadataIpc({
         if (!current.snapshot) throw Error("music.libraryUnavailable");
         const tracks = current.snapshot.tracks as Array<Record<string,unknown>>;
         const targets = tracks.filter(item=>ids.has(item.id));
-        if (targets.length !== ids.size || targets.some(item=>!getLocalMediaAccess()?.isAllowed(String(item.sourcePath || "")) || videoExtensions.includes(path.extname(String(item.sourcePath || "")).slice(1).toLowerCase()))) throw Error("music.accessDenied");
+        if (targets.length !== ids.size || targets.some(item=>videoExtensions.includes(path.extname(String(item.sourcePath || "")).slice(1).toLowerCase())) || !await allAllowed(targets)) throw Error("music.accessDenied");
         return {current:current.snapshot, tracks, targets};
       };
       let state = await snapshot();
@@ -91,7 +94,7 @@ export function registerMediaMetadataIpc({
       if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || ids.some(id => typeof id !== "string")) throw new Error("无效的批量范围");
       const targets = tracks.filter(item => ids.includes(item.id));
       if (targets.length !== new Set(ids).size || targets.some(item => !videoExtensions.includes(path.extname(String(item.sourcePath || "")).slice(1).toLowerCase()))) throw new Error("部分视频已移出媒体库，请刷新后重试");
-      if (targets.some(item=>!getLocalMediaAccess()?.isAllowed(String(item.sourcePath || "")))) throw Error("music.accessDenied");
+      if (!await allAllowed(targets)) throw Error("music.accessDenied");
       const eligible = targets.filter(item => !batch || !item.onlineMetadata);
       if (!eligible.length) return { ok: true };
       const track = eligible[0];
@@ -114,7 +117,7 @@ export function registerMediaMetadataIpc({
         const target = path.join(directory, `tmdb-${crypto.createHash("sha256").update(png).digest("hex")}.png`);
         await fs.promises.writeFile(target, png); coverUrl = mediaUrl(target); coverLocked = true;
       }
-      if (targets.some(item=>!getLocalMediaAccess()?.isAllowed(String(item.sourcePath || "")))) throw Error("music.accessDenied");
+      if (!await allAllowed(targets)) throw Error("music.accessDenied");
       const changes = new Map(eligible.map(item => {
         const replace = r.replaceCover === true && metadata.posterPath && (!batch || !item.coverLocked);
         return [item.id, { ...item, name: batch && metadata.mediaType === "tv" ? item.name : metadata.title, year: metadata.year, genre: metadata.genres.join(" / "), onlineMetadata: metadata, coverUrl: localCovers.get(item.id) || (replace ? coverUrl : item.coverUrl), coverLocked: localCovers.has(item.id) ? false : replace ? coverLocked : item.coverLocked }];

@@ -2926,6 +2926,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .library-preview-breadcrumb > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-preview-breadcrumb > svg { width: 12px; flex: 0 0 auto; color: #60777d; }
 .library-preview-breadcrumb .library-preview-parent { color: #b3c4c8; }
+.library-preview-breadcrumb > .library-preview-root { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 2px; color: #82969c; font-style: normal; white-space: nowrap; cursor: default; }
+.library-preview-breadcrumb > .library-preview-root svg { width: 13px; height: 13px; }
 .music-library.library-mosaic-fullscreen:fullscreen { position: fixed; inset: 0; z-index: 10000; box-sizing: border-box; width: 100vw; height: 100vh; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden; padding: 28px 22px 16px; background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 12%, #0a1114), #080e11 72%); color: #c8d5d8; }
 .music-library.library-mosaic-fullscreen:fullscreen > .library-tools-toggle { display: none; }
 .music-library.library-mosaic-fullscreen:fullscreen > .library-header { display: contents; }

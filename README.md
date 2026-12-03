@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.20
+# ASTRELIS 2.18.21
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,16 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.21 网络盘更顺、文件夹按数字排序、网易云登录加密保存
+
+（只更新源码，未打安装包。）
+
+- **不再卡主进程**：播放、预备下一首、HDMI 直通、波形、视频打开、封面/影视匹配、隐藏文件等操作的权限检查都改成异步（2.18.16 只改了恢复队列和媒体协议）。曲库在网络盘上、网络盘反应慢时，窗口不会因为这些检查卡住。
+- **恢复队列更省**：启动后后台补全队列时，文件大小（和修改时间）没变的曲目不再重新读取标签，基本只剩一次查看文件信息，网络盘上流量和时间都少很多。
+- **全屏马赛克的路径条和普通视图一致**：「返回上一级」放在最前、每一层都显示；「媒体中心」只是文字，不能点，避免误操作。
+- **文件夹名按数字大小排序**：「Season 2」排在「Season 10」前面，「CD2」排在「CD10」前面。
+- **网易云登录信息加密保存**：登录 cookie 改用系统安全存储（Windows DPAPI）加密，存在 `netease-session.bin`。旧版本留下的明文 `netease-session.json` 会在第一次启动时自动转成加密文件并删除；系统安全存储不可用时，本次登录只在程序运行期间有效。
 
 ## 2.18.20 修复沉浸式全屏里鼠标和按钮不会自动隐藏
 

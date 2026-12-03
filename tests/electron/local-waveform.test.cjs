@@ -142,7 +142,7 @@ test("waveform IPC accepts only authorized local audio and the main renderer", a
     module: ts.ModuleKind.CommonJS } }).outputText, {
     ipcMain: { handle: (name, handler) => handlers.set(name, handler), on: (name, handler) => handlers.set(name, handler) },
     mainWindow: { webContents: sender }, parseAbsolutePath, path, AUDIO_EXTENSIONS: new Set([".flac"]),
-    localMediaAccess: { isAllowed: file => file === source }, localWaveformService: {
+    localMediaAccess: { isAllowedAsync: async file => file === source }, localWaveformService: {
       request: async (file, id) => { accepted.push([file, id]); return { ok: true, peaks: peakValues(1) }; },
       cancel: (file, id) => cancelled.push([file, id])
     }

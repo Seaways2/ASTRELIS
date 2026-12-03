@@ -524,8 +524,14 @@ const refreshRestoredQueue = async (displayed: Track[]) => {
   // url on the current entry reloads it.
   const shownUrl = new Map(displayed.map(track => [track.id, track.url]));
   const queued = () => { const state = usePlayerStore.getState(); return [...state.tracks, ...state.inactiveTracks]; };
+  // What each audio entry was saved with: the main process skips reading the
+  // tags again when size (and modification time, once known) still match.
+  const knownFile = new Map(displayed.flatMap(track => track.sourcePath && !isVideoTrack(track) && !track.missing
+    && typeof track.duration === "number" && track.duration > 0 && Number.isFinite(track.size)
+    ? [[track.sourcePath, { path: track.sourcePath, size: track.file?.size ?? track.size, mtimeMs: track.file?.mtimeMs }] as const] : []));
   const refresh = async (paths: string[]) => {
-    const result = await withinTimeout(window.desktop!.library.openFiles(paths), QUEUE_REFRESH_TIMEOUT_MS);
+    const known = paths.flatMap(sourcePath => knownFile.get(sourcePath) ?? []);
+    const result = await withinTimeout(window.desktop!.library.openFiles(paths, known), QUEUE_REFRESH_TIMEOUT_MS);
     if (!result) return false;
     const fresh = new Map((result.tracks as Track[]).map(item => [item.sourcePath, item]));
     // Merged by id into the queue as it is now: entries may have been moved,

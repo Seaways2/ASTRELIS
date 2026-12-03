@@ -757,9 +757,12 @@ export const MusicLibrary = memo(function MusicLibrary() {
 
     <div className="library-view-toolbar">
       {previewFullscreen && <div className="library-preview-breadcrumb">
-        <button type="button" onMouseDown={event => onFullscreenBreadcrumbMouseDown(event, () => { setFacet("文件夹"); setFolderPath(""); setValue("全部"); setCategoryId(""); setQuery(""); })} onClick={() => onFullscreenBreadcrumbClick(() => { setFacet("文件夹"); setFolderPath(""); setValue("全部"); setCategoryId(""); setQuery(""); })}><Grid3X3 />{t("library.root")}</button>
-        {facet === "文件夹" && folderPath && <><ChevronRight />{parentFolder && <button type="button" className="library-preview-parent" onMouseDown={event => onFullscreenBreadcrumbMouseDown(event, navigateToParentFolder)} onClick={() => onFullscreenBreadcrumbClick(navigateToParentFolder)}><ArrowUp />{t("library.parent")}</button>}<span title={folderPath}>{folderPath}</span></>}
-        {facet !== "文件夹" && facet !== "收藏" && value !== "全部" && <><ChevronRight /><button type="button" className="library-preview-parent" onClick={() => { setValue("全部"); setCategoryId(""); }}><ArrowUp />{t("common.back")} · {facetLabel}</button><span>{value}</span></>}
+        {/* As in the window (2.18.19): Up one level is the only button, first and in every folder; the root is a label, not a target to misclick. */}
+        {facet === "文件夹" && folderPath && <><button type="button" className="library-preview-parent" onMouseDown={event => onFullscreenBreadcrumbMouseDown(event, navigateToParentFolder)} onClick={() => onFullscreenBreadcrumbClick(navigateToParentFolder)}><ArrowUp />{t("library.parent")}</button><i className="folder-breadcrumb-divider" aria-hidden="true" /></>}
+        {facet !== "文件夹" && facet !== "收藏" && value !== "全部" && <><button type="button" className="library-preview-parent" onClick={() => { setValue("全部"); setCategoryId(""); }}><ArrowUp />{t("common.back")} · {facetLabel}</button><i className="folder-breadcrumb-divider" aria-hidden="true" /></>}
+        <em className="library-preview-root"><Grid3X3 />{t("library.root")}</em>
+        {facet === "文件夹" && folderPath && <><ChevronRight /><span title={folderPath}>{folderPath}</span></>}
+        {facet !== "文件夹" && facet !== "收藏" && value !== "全部" && <><ChevronRight /><span>{value}</span></>}
       </div>}
       <div className="facet-tabs">{facets.filter(item => previewFullscreen ? item === "文件夹" || item === "收藏" : mediaFilter !== "video" || item === "文件夹" || item === "收藏").map(item => <button className={facet === item ? "active" : ""} key={item} onClick={() => { setFacet(item); setValue("全部"); setCategoryId(""); if (item !== "文件夹") setFolderPath(""); }}>{item === "文件夹" ? <FolderOpen /> : item === "收藏" ? <Heart /> : item === "艺术家" ? <UserRound /> : <Album />}<span>{t(`library.${facetTranslationKey(item)}`)}</span></button>)}</div>
       <LibrarySelect className="library-view-select" label={t("library.viewMode")} value={libraryView} options={libraryViews.map(view => ({ value: view.id, label: t(view.labelKey) }))} onChange={setLibraryView} />

@@ -90,8 +90,13 @@ declare global {
         rescan(folders: string[], meta: LibraryCommandMeta): Promise<LibraryScanCommitResponse | null>;
         cancelScan(requestId: string): Promise<{ ok: boolean }>;
         importLegacyState(tracks: unknown[], folders: string[], meta: LibraryCommandMeta): Promise<LegacyLibraryImportResult>;
-        /** `unauthorized`: requested paths skipped because they have no access grant. */
-        openFiles(paths: string[]): Promise<{ tracks: LibraryTrackInfo[]; errors: string[]; unauthorized?: string[] }>;
+        /**
+         * `unauthorized`: requested paths skipped because they have no access grant.
+         * `known`: details the caller already has; a file whose size (and
+         * modification time, when given) still match is listed in `unchanged`
+         * instead of being read again.
+         */
+        openFiles(paths: string[], known?: Array<{ path: string; size: number; mtimeMs?: number }>): Promise<{ tracks: LibraryTrackInfo[]; errors: string[]; unauthorized?: string[]; unchanged?: string[] }>;
         prepare(path: string): Promise<{ ok: boolean; url?: string; path?: string; error?: string; code?: string }>;
         prepareDirect(path: string): Promise<{ ok: boolean; codec?: string; error?: string; code?: string }>;
         waveform(path: string, requestId?: string): Promise<{ ok: boolean; peaks?: number[]; error?: string }>;

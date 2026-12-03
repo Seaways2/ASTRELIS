@@ -126,6 +126,16 @@ export class LocalMediaAccessPolicy {
       settled = this.settle(resolved, await fs.promises.realpath(resolved).catch(() => undefined)) || settled;
     return settled && this.contained(candidate);
   }
+
+  /** Whether every path is allowed, checking at most `concurrency` at a time. */
+  async allAllowedAsync(filePaths: readonly string[], concurrency = 8) {
+    let cursor = 0, allowed = true;
+    await Promise.all(Array.from({ length: Math.min(Math.max(1, concurrency), filePaths.length) }, async () => {
+      while (allowed && cursor < filePaths.length)
+        if (!await this.isAllowedAsync(filePaths[cursor++])) allowed = false;
+    }));
+    return allowed;
+  }
 }
 
 export function safeExternalUrl(value: string) {

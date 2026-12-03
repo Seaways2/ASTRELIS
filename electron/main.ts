@@ -964,7 +964,9 @@ app.whenReady().then(async () => {
   grantedMediaPolicy.onFileAuthorized = file => authorizedFiles?.record(file);
   pcmDiagnostics = new PcmDiagnostics(message => writeLog("AUDIO", message), currentOnlineWindowState);
   pcmDiagnostics.start();
-  configureNeteaseSession(path.join(app.getPath("userData"), "netease-session.json"));
+  configureNeteaseSession(path.join(app.getPath("userData"), "netease-session.bin"), path.join(app.getPath("userData"), "netease-session.json"), {
+    available: () => safeStorage.isEncryptionAvailable(), encrypt: text => safeStorage.encryptString(text), decrypt: bytes => safeStorage.decryptString(bytes)
+  });
   const folderVisibility = new FolderVisibility(path.join(app.getPath("userData"), "folder-visibility.bin"),
     text => { if (!safeStorage.isEncryptionAvailable()) throw Error("系统密码保护不可用"); return safeStorage.encryptString(text); }, bytes => safeStorage.decryptString(bytes));
   localMediaAccess.blocked = file => folderVisibility.blocked(file);
@@ -977,14 +979,14 @@ app.whenReady().then(async () => {
           case "status": break;
           case "hide": {
             const folder = parseAbsolutePath(request.folder, "folder");
-            if (!localMediaAccess?.isAllowed(folder) && !folderVisibility.blocked(folder)) throw Error("请先扫描该文件夹");
+            if (!(await localMediaAccess?.isAllowedAsync(folder)) && !folderVisibility.blocked(folder)) throw Error("请先扫描该文件夹");
             await folderVisibility.hide(folder, request.password); break;
           }
           case "hide-file": {
             const snapshot = await libraryService.getSnapshot();
             const track = (snapshot.snapshot?.tracks as Array<Record<string, unknown>> | undefined)?.find(item => item.id === request.id);
             const file = track && typeof track.sourcePath === "string" ? track.sourcePath : "";
-            if (!file || !localMediaAccess?.isAllowed(file)) throw Error("文件不存在于可访问的媒体库");
+            if (!file || !(await localMediaAccess?.isAllowedAsync(file))) throw Error("文件不存在于可访问的媒体库");
             await folderVisibility.hide(file, request.password); break;
           }
           case "unlock": await folderVisibility.unlock(request.password); break;
@@ -1103,9 +1105,9 @@ app.whenReady().then(async () => {
       throw new Error(`HDMI_PREPARATION_FAILED: 音频准备失败（${failure.code ?? failure.signal ?? "unknown"}），请查看 auralis.log 中的详细原因。`);
     }
   });
-  const authorisedAudio = (input: unknown) => {
+  const authorisedAudio = async (input: unknown) => {
     const source = parseAbsolutePath(input, "audio source");
-    if (!AUDIO_EXTENSIONS.has(path.extname(source).toLowerCase()) || !localMediaAccess?.isAllowed(source))
+    if (!AUDIO_EXTENSIONS.has(path.extname(source).toLowerCase()) || !(await localMediaAccess?.isAllowedAsync(source)))
       throw new Error("音源未授权 / Audio source is not authorised");
     return source;
   };
@@ -1242,7 +1244,7 @@ app.whenReady().then(async () => {
     const picked = await dialog.showOpenDialog(mainWindow!, { properties: ["openFile"], filters: [{ name: "Video", extensions: videoExtensions }] });
     if (picked.canceled || !picked.filePaths[0]) return { ok: true, canceled: true };
     try {
-      const file = validateVideoFile(picked.filePaths[0]);
+      const file = await validateVideoFile(picked.filePaths[0]);
       localMediaAccess?.authorizeFile(file);
       return { ok: true, path: file };
     } catch (error) { return { ok: false, error: String(error) }; }
@@ -1264,8 +1266,10 @@ app.whenReady().then(async () => {
   };
   ipcMain.handle("video:open", async (event, file: unknown, direct: unknown, playbackToken: unknown, rackPlugins: unknown) => {
     if (!trustedCacheRequest(event)) return { ok: false, error: "UNTRUSTED_SENDER" };
+    // Checked before the reservation test: nothing may await between that test and taking the reservation.
+    const allowed = typeof file === "string" && await localMediaAccess?.isAllowedAsync(file) === true;
     if (videoReserved) return { ok: false, error: "VIDEO_ALREADY_ACTIVE" };
-    if (typeof file !== "string" || (!localMediaAccess?.isAllowed(file)) || typeof direct !== "boolean" || typeof playbackToken !== "string") return refuseVideoOpen(playbackToken, "VIDEO_FILE_NOT_AUTHORIZED");
+    if (typeof file !== "string" || !allowed || typeof direct !== "boolean" || typeof playbackToken !== "string") return refuseVideoOpen(playbackToken, "VIDEO_FILE_NOT_AUTHORIZED");
     const requestedRack = rackPlugins !== null && rackPlugins !== undefined;
     if (requestedRack) {
       const rejected = direct ? "DIRECT_OUTPUT_HAS_NO_RACK" : pluginPolicy.checkRack(rackPlugins);
@@ -1287,7 +1291,7 @@ app.whenReady().then(async () => {
       if (requestedRack) {
         // Checked before the native host is touched: a missing file is the file's failure.
         openingFile = true;
-        const rackFile = validateVideoFile(file);
+        const rackFile = await validateVideoFile(file);
         openingFile = false;
         await ensureNativeOutputRestored();
         await sendPlaybackCommand({ type: "pause" });
@@ -1645,7 +1649,7 @@ app.whenReady().then(async () => {
     try {
       const sourcePath = parseAbsolutePath(input, "waveform source");
       if (event.sender !== mainWindow?.webContents || !AUDIO_EXTENSIONS.has(path.extname(sourcePath).toLowerCase())
-        || !localMediaAccess?.isAllowed(sourcePath)) return { ok: false, error: "波形源文件未授权" };
+        || !(await localMediaAccess?.isAllowedAsync(sourcePath))) return { ok: false, error: "波形源文件未授权" };
       if (requestId !== undefined && (typeof requestId !== "string" || !requestId || requestId.length > 200))
         return { ok: false, error: "波形请求标识无效" };
       return await localWaveformService!.request(sourcePath, requestId as string | undefined);
@@ -1758,7 +1762,7 @@ app.whenReady().then(async () => {
       let enriched: Record<string, unknown> = command.type === "editor" ? { ...command, owner: mainWindowHandle() } : { ...command };
       if (command.type === "load" && command.direct === true) {
         const source = parseAbsolutePath(command.sourcePath, "direct audio source");
-        if (!AUDIO_EXTENSIONS.has(path.extname(source).toLowerCase()) || !localMediaAccess?.isAllowed(source))
+        if (!AUDIO_EXTENSIONS.has(path.extname(source).toLowerCase()) || !(await localMediaAccess?.isAllowedAsync(source)))
           return { ok: false, error: "直通音源未授权" };
         const probe = await sendPlaybackCommand({ type: "direct-probe", endpointId: command.endpointId }) as { ok?: boolean; error?: string };
         if (!probe.ok) return probe;

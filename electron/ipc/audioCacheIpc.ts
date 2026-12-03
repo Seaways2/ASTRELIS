@@ -10,7 +10,7 @@ export interface AudioCacheIpcDeps {
   audioCache: AudioCacheMaintenance;
   decodedAudioCache: DecodedAudioCache;
   trustedCacheRequest(event: IpcMainInvokeEvent): boolean;
-  authorisedAudio(input: unknown): string;
+  authorisedAudio(input: unknown): Promise<string>;
   prepareLocalSource(source: string): Promise<string>;
   prepareHdmiSource(source: string): Promise<PreparedHdmiSource>;
 }
@@ -38,7 +38,7 @@ export function registerAudioCacheIpc({
     if (!trustedCacheRequest(event) || prefetchBusy) return { ok: false, busy: true };
     prefetchBusy = true;
     try {
-      const source = authorisedAudio(input);
+      const source = await authorisedAudio(input);
       return await audioCache.use(async () => {
         if (direct === true) {
           const prepared = await prepareHdmiSource(source);
@@ -52,7 +52,7 @@ export function registerAudioCacheIpc({
   });
   ipcMain.handle("library:prepare-direct", async (_, input: unknown) => {
     try {
-      const source = authorisedAudio(input);
+      const source = await authorisedAudio(input);
       if (await sourceIsMissing(source)) return missingSourceResult(source);
       return await audioCache.use(async () => {
         const prepared = await prepareHdmiSource(source);

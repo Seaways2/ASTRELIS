@@ -43,6 +43,44 @@ test("the session cookie reaches the modules parsed like the HTTP server did, va
   assert.deepEqual(neteaseCookieObject(""), {});
 });
 
+test("the login cookie is kept encrypted; an old plain-text session moves into it (2.18.21)", t => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "astrelis-netease-session-"));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const file = path.join(folder, "netease-session.bin"), legacy = path.join(folder, "netease-session.json");
+  const fresh = () => { const id = require.resolve("../../dist-electron/neteaseApi"); delete require.cache[id]; return require(id); };
+  const flip = bytes => Buffer.from(bytes.map(byte => byte ^ 0x5a));
+  const cipher = (available = true) => ({ available: () => available, encrypt: text => flip(Buffer.from(text, "utf8")), decrypt: bytes => flip(bytes).toString("utf8") });
+  const secret = "MUSIC_U=secret-token";
+  fs.writeFileSync(legacy, JSON.stringify({ cookie: secret, updatedAt: 1 }));
+
+  // Without protected storage the old file is used but not moved.
+  let api = fresh();
+  api.configureNeteaseSession(file, legacy, cipher(false));
+  assert.equal(api.hasNeteaseSession(), true);
+  assert.equal(fs.existsSync(file), false);
+  assert.equal(fs.existsSync(legacy), true);
+
+  api = fresh();
+  api.configureNeteaseSession(file, legacy, cipher());
+  assert.equal(api.hasNeteaseSession(), true);
+  assert.equal(fs.existsSync(legacy), false, "the plain-text copy is deleted");
+  assert.ok(!fs.readFileSync(file).includes(Buffer.from("secret-token")), "nothing readable on disk");
+  assert.equal(JSON.parse(cipher().decrypt(fs.readFileSync(file))).cookie, secret);
+  assert.equal(fs.existsSync(`${file}.tmp`), false);
+
+  api = fresh();
+  api.configureNeteaseSession(file, legacy, cipher());
+  assert.equal(api.hasNeteaseSession(), true, "read back from the encrypted file");
+
+  // A file another account encrypted cannot be read: anonymous, nothing thrown.
+  api = fresh();
+  api.configureNeteaseSession(file, legacy, { ...cipher(), decrypt: () => { throw new Error("DPAPI"); } });
+  assert.equal(api.hasNeteaseSession(), false);
+  const source = fs.readFileSync(path.join(root, "electron/neteaseApi.ts"), "utf8");
+  assert.doesNotMatch(source, /writeFileSync\([^,]*,\s*JSON\.stringify/, "the cookie is never written in plain text");
+  assert.match(source, /writeFileSync\(temporary, session\.cipher\.encrypt\(JSON\.stringify\(\{ cookie: apiCookie/);
+});
+
 test("no module starts the package's Express server", () => {
   const source = fs.readFileSync(path.join(root, "electron/neteaseApi.ts"), "utf8");
   assert.doesNotMatch(source, /serveNcmApi|api\/server"|\.listen\(|createServer|fetch\(/);

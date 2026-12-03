@@ -45,6 +45,21 @@ test("the folder breadcrumb: Up one level is its only button, shown in every fol
   assert.match(css, /\.folder-breadcrumb-root \{[^}]*cursor: default;/);
 });
 
+test("the fullscreen mosaic breadcrumb follows the window's: Up one level first, the root a label (2.18.21)", () => {
+  const library = read("src/components/MusicLibrary.tsx");
+  const crumb = library.slice(library.indexOf('<div className="library-preview-breadcrumb">'));
+  const block = crumb.slice(0, crumb.indexOf("</div>"));
+  assert.ok(block.length > 0);
+  // Up one level in every folder (no `parentFolder &&` guard), before the root label.
+  assert.match(block, /\{facet === "文件夹" && folderPath && <><button type="button" className="library-preview-parent" onMouseDown=\{event => onFullscreenBreadcrumbMouseDown\(event, navigateToParentFolder\)\} onClick=\{\(\) => onFullscreenBreadcrumbClick\(navigateToParentFolder\)\}><ArrowUp \/>\{t\("library\.parent"\)\}<\/button><i className="folder-breadcrumb-divider" aria-hidden="true" \/><\/>\}/);
+  assert.doesNotMatch(block, /parentFolder &&/);
+  assert.match(block, /<em className="library-preview-root"><Grid3X3 \/>\{t\("library\.root"\)\}<\/em>/);
+  assert.doesNotMatch(block, /<button[^>]*>\s*<Grid3X3/, "the root is not a button");
+  assert.ok(block.indexOf("library-preview-parent") < block.indexOf("library-preview-root"));
+  const css = read("src/styles/global.css");
+  assert.match(css, /\.library-preview-breadcrumb > \.library-preview-root \{[^}]*cursor: default;/);
+});
+
 test("long names wrap in dialogs and settings instead of running out of their box", () => {
   assert.match(read("src/components/FolderProtection.css"), /\.folder-protection-dialog p\{[^}]*overflow-wrap:anywhere\}/);
   const flow = read("src/components/MediaFlow.css");

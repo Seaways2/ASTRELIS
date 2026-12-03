@@ -35,11 +35,12 @@ export function amplitudePercentToMpvVolume(value: number) {
 export const videoExtensions = ["mp4", "mkv", "mov", "m4v", "webm", "avi", "ts", "m2ts", "mpg", "mpeg", "wmv",
   "asf", "flv", "ogv", "3gp", "3g2", "f4v", "vob", "mxf", "rm", "rmvb", "mts", "m2t", "m1v", "m2v", "divx",
   "mpe", "m2p", "qt", "tp", "trp", "vro", "mpv"];
-export function validateVideoFile(file: unknown) {
+/** The real path of a local video file. Asynchronous: a network drive must not block the main process. */
+export async function validateVideoFile(file: unknown) {
   if (typeof file !== "string" || !path.isAbsolute(file) || !videoExtensions.includes(path.extname(file).slice(1).toLowerCase()))
     throw new Error("VIDEO_FILE_INVALID");
-  const real = fs.realpathSync(file);
-  if (!fs.statSync(real).isFile()) throw new Error("VIDEO_FILE_INVALID");
+  const real = await fs.promises.realpath(file);
+  if (!(await fs.promises.stat(real)).isFile()) throw new Error("VIDEO_FILE_INVALID");
   return real;
 }
 export interface VideoInitialAudio { volume: number; muted: boolean }
@@ -223,7 +224,7 @@ export class VideoPlayer {
     if (direct && rackAudio) throw new Error("VIDEO_RACK_DIRECT_CONFLICT");
     if (this.child) throw new Error("VIDEO_ALREADY_ACTIVE");
     try {
-      file = validateVideoFile(file);
+      file = await validateVideoFile(file);
       if (!fs.existsSync(this.executable)) throw new Error("VIDEO_ENGINE_MISSING");
     } catch (error) {
       // A moved file or an unplugged drive fails before any engine starts;

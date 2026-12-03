@@ -3,17 +3,18 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {VideoPlayer,videoArguments,videoStandaloneArguments,validateVideoFile,videoExtensions,videoExitPatch,emptyVideoState,amplitudePercentToMpvVolume}=require('../../dist-electron/videoPlayer.js');
-test('video paths accept local Unicode files and reject URLs/directories/other extensions',()=>{
+test('video paths accept local Unicode files and reject URLs/directories/other extensions',async()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'astrelis-video-'));
   try {
     const file=path.join(dir,'视频 测试.mkv');fs.writeFileSync(file,'fixture');
-    assert.equal(validateVideoFile(file),fs.realpathSync(file));
+    assert.equal(await validateVideoFile(file),fs.realpathSync(file));
     const wmv=path.join(dir,'测试 视频.WMV');fs.writeFileSync(wmv,'fixture');
-    assert.equal(validateVideoFile(wmv),fs.realpathSync(wmv));
-    assert.throws(()=>validateVideoFile('https://example.com/video.mkv'));
-    assert.throws(()=>validateVideoFile('--script=evil.lua'));
-    assert.throws(()=>validateVideoFile(dir));
-    assert.throws(()=>validateVideoFile(path.join(dir,'test.exe')));
+    assert.equal(await validateVideoFile(wmv),fs.realpathSync(wmv));
+    await assert.rejects(validateVideoFile('https://example.com/video.mkv'));
+    await assert.rejects(validateVideoFile('--script=evil.lua'));
+    await assert.rejects(validateVideoFile(dir));
+    await assert.rejects(validateVideoFile(path.join(dir,'test.exe')));
+    await assert.rejects(validateVideoFile(path.join(dir,'missing.mkv')));
   } finally {fs.rmSync(dir,{recursive:true});}
 });
 test('video formats stay available in the renderer and file picker',()=>{
@@ -301,6 +302,12 @@ test('a failed video:open leaves its reason on the surface and returns the plain
  assert.match(open,/return refuseVideoOpen\(playbackToken, "VIDEO_FILE_NOT_AUTHORIZED"\);/);
  assert.match(open,/return refuseVideoOpen\(playbackToken, "VIDEO_RACK_INVALID"\);/);
  assert.match(open,/if \(videoReserved\) return \{ ok: false, error: "VIDEO_ALREADY_ACTIVE" \};/);
+ // The access check is asynchronous (network drives), so it runs before the
+ // reservation test: no await between the test and taking the reservation.
+ const reservedTest=open.indexOf('if (videoReserved) return'),reserve=open.indexOf('videoReserved = true;');
+ assert.ok(open.indexOf('await localMediaAccess?.isAllowedAsync(file)')<reservedTest);
+ assert.doesNotMatch(open.slice(reservedTest,reserve),/await /);
+ assert.doesNotMatch(main,/\.isAllowed\(/,'no synchronous media access check left in main');
 });
 
 test('only a failure of the file or its engine is shown as an unplayable video',()=>{
@@ -312,7 +319,7 @@ test('only a failure of the file or its engine is shown as an unplayable video',
  const main=fs.readFileSync(path.join(__dirname,'../../electron/main.ts'),'utf8');
  const open=main.slice(main.indexOf('ipcMain.handle("video:open"'),main.indexOf('ipcMain.on("video:bounds"'));
  const body=open.slice(open.indexOf('let openingFile = false;'),open.lastIndexOf('} catch (error) {'));
- const fileCheck=body.indexOf('const rackFile = validateVideoFile(file);');
+ const fileCheck=body.indexOf('const rackFile = await validateVideoFile(file);');
  assert.ok(fileCheck>0 && body.lastIndexOf('openingFile = true;',fileCheck)>0 && body.indexOf('openingFile = false;',fileCheck)>fileCheck,'checking the file blames the file');
  const afterCheck=body.indexOf('openingFile = false;',fileCheck);
  for(const step of ['await ensureNativeOutputRestored();','await switchVstProfile("video");','"VIDEO_RACK_LOAD_FAILED"','"VST_STATE_SAVE_FAILED"'])

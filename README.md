@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.27
+# ASTRELIS 2.18.28
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,12 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.28 在线歌单标题栏变窄
+
+（只更新源码，未打安装包。）
+
+- 打开歌单后，顶部固定的那条标题栏（返回首页 / 歌单名 / 列表拼图切换 / 全选 / 加入播放列表）太高，挡住下面的歌曲和拼图（用户反馈）。现在是一行：按钮从 42 像素降到 30 像素，整条从 64 像素以上降到约 42 像素，两边按钮按文字宽度排，阴影变淡。列表和拼图两种显示都一样。在内置浏览器里量过；真实界面没看。
 
 ## 2.18.27 在线歌单 3D 封面流和歌曲拼图
 

@@ -962,17 +962,18 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .netease-playlists b { align-self: end; color: #c4d1d4; font-size: 8px; }
 .netease-playlists span { align-self: start; color: #5f7378; font-size: 6px; }
 .netease-playlists em { position: absolute; left: 5px; top: 5px; padding: 2px 4px; color: #fff; background: rgba(225,49,73,.84); font: normal 5px "Yu Gothic UI", sans-serif; }
-.netease-playlist-toolbar { position: sticky; z-index: 8; top: 0; min-height: 64px; display: grid; grid-template-columns: 170px minmax(0,1fr) 300px; align-items: center; gap: 16px; padding: 8px 12px; border: 1px solid rgba(126,169,176,.16); background: rgba(7,14,17,.96); box-shadow: 0 10px 30px rgba(0,0,0,.22); }
-.netease-playlist-toolbar > div { min-width: 0; display: grid; justify-items: center; gap: 4px; }
+/* Sticky over the songs, so it stays one slim row: controls are 30px tall and the sides take only what they need. */
+.netease-playlist-toolbar { position: sticky; z-index: 8; top: 0; min-height: 0; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 5px 8px; border: 1px solid rgba(126,169,176,.16); background: rgba(7,14,17,.96); box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+.netease-playlist-toolbar > div { min-width: 0; display: grid; justify-items: center; gap: 1px; }
 .netease-playlist-toolbar > div b { max-width: 100%; overflow: hidden; color: #d3dfe1; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .netease-playlist-toolbar > div span { color: #60757a; font-size: 8px; }
-.netease-playlist-toolbar > button { height: 42px; display: flex; align-items: center; justify-content: center; gap: 9px; color: #9db0b4; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font: 9px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
-.netease-playlist-toolbar > button svg { width: 16px; }
+.netease-playlist-toolbar > button { height: 30px; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 9px; color: #9db0b4; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font: 9px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.netease-playlist-toolbar > button svg { width: 14px; }
 .netease-playlist-toolbar > button:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 7%, rgba(12,22,26,.8)); }
 .netease-playlist-toolbar > div.netease-selection-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.netease-selection-actions button { height: 42px; min-width: 112px; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; color: #9db0b4; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font: 8px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.netease-selection-actions button { height: 30px; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; color: #9db0b4; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font: 8px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
 .netease-selection-actions button svg { width: 14px; }
-.netease-selection-actions button:last-child { min-width: 150px; color: #061013; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+.netease-selection-actions button:last-child { min-width: 112px; color: #061013; background: var(--accent); border-color: var(--accent); font-weight: 700; }
 .netease-selection-actions button:disabled { opacity: .32; cursor: default; }
 .netease-selection-actions button:last-child.added { color: #b7c8cb; background: rgba(13,26,29,.88); border-color: rgba(126,169,176,.24); }
 .netease-provider:not(.netease-login-gate) .netease-results article.selectable { grid-template-columns: 27px 32px 50px minmax(0,1fr) 58px 34px 38px; }

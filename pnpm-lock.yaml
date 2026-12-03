@@ -17,6 +17,9 @@ importers:
       fuse.js:
         specifier: ^7.5.0
         version: 7.5.0
+      kugoumusicapi:
+        specifier: https://codeload.github.com/MakcRe/KuGouMusicApi/tar.gz/43136d7efbdecf46db9f15669237f082a70e2e6d
+        version: https://codeload.github.com/MakcRe/KuGouMusicApi/tar.gz/43136d7efbdecf46db9f15669237f082a70e2e6d(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       lucide-react:
         specifier: ^0.468.0
         version: 0.468.0(react@18.3.1)
@@ -947,6 +950,10 @@ packages:
   bgutils-js@4.0.3:
     resolution: {integrity: sha512-nvhrzqRYqFcC3AJbf1fENc/jzyMk95wH9UC9ruQzTZCq+itYWuHi2a9leK/bC1lLfi+R4a28wJZxpD5KiTFf+w==}
 
+  big-integer@1.6.52:
+    resolution: {integrity: sha512-QxD8cf2eVqJOOz63z6JIN9BzvVs/dlySa5HGSBH5xtR8dPteIRQnBxxKqkNTiT6jbDTF6jAfrd4oMcND9RGbQg==}
+    engines: {node: '>=0.6'}
+
   bluebird@3.7.2:
     resolution: {integrity: sha512-XpNj6GDQzdfW+r2Wnn7xiSAd7TM3jzkxGXBGTtWKuSXv1xUV+azxAm8jdWZN06QTQk+2N2XB9jRDkvbmQmcRtg==}
 
@@ -1850,6 +1857,12 @@ packages:
   keyv@4.5.4:
     resolution: {integrity: sha512-oxVHkHR/EJf2CNXnWxRLW6mg7JyCCUcG0DtEGmL2ctUo1PNTin1PUil+r/+4r5MpVgC/fn1kjsx7mjSujKqIpw==}
 
+  kugoumusicapi@https://codeload.github.com/MakcRe/KuGouMusicApi/tar.gz/43136d7efbdecf46db9f15669237f082a70e2e6d:
+    resolution: {gitHosted: true, integrity: sha512-orMa9RFElrIhIZvAQwisFMbU0key+2rrP1HCFfsA0gEMgszARK5PbDwBEIbvREXlvRFACbIsoEpHjYYqmVJJOQ==, tarball: https://codeload.github.com/MakcRe/KuGouMusicApi/tar.gz/43136d7efbdecf46db9f15669237f082a70e2e6d}
+    version: 1.6.3
+    engines: {node: '>=12'}
+    hasBin: true
+
   lazy-val@1.0.5:
     resolution: {integrity: sha512-0/BnGCCfyUMkBpeDgWihanIAF9JmZhHBgUhEqzvf+adhNGLoP6TaiI5oF8oyb3I45P+PcnrqihSf01M0l0G5+Q==}
 
@@ -2047,6 +2060,10 @@ packages:
     resolution: {integrity: sha512-LarFH0+6VfriEhqMMcLX2F7SwSXeWwnEAJEsYm5QKWchiVYVvJyV9v7UDvUv+w5HO23ZpQTXDv/GxdDdMyOuoQ==}
     engines: {node: '>= 6.13.0'}
 
+  node-forge@1.4.4:
+    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+    engines: {node: '>= 6.13.0'}
+
   node-gyp@12.4.0:
     resolution: {integrity: sha512-OMcPNvqTCFUnNaBlmdgq+lfNqY7gTiSmNRDjY3uAXRyudeKZEZxu3CLtjMQrx4zZxCX2b/mpNqTtwuCJgXhHkw==}
     engines: {node: ^20.17.0 || >=22.9.0}
@@ -2127,6 +2144,9 @@ packages:
   pac-resolver@7.0.1:
     resolution: {integrity: sha512-5NPgf87AT2STgwa2ntRMr45jTKrYBGkVU36yT0ig/n/GMAa3oPqhZfIQ2kMEimReg0+t9kZViDVZ83qfVUlckg==}
     engines: {node: '>= 14'}
+
+  pako@2.2.0:
+    resolution: {integrity: sha512-zJq6RP/5q+TO2OpFV3FHzlPnFjmkb7Nc99a5SNjJE+uu/PkpChs+NIZSSzbBoD+6kjiISXjfYdwj1ZRQ81dz/w==}
 
   parent-module@1.0.1:
     resolution: {integrity: sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g==}
@@ -2242,6 +2262,9 @@ packages:
 
   pump@3.0.4:
     resolution: {integrity: sha512-VS7sjc6KR7e1ukRFhQSY5LM2uBWAUPiOPa/A3mkKmiMwSmRFUITt0xuj+/lesgnCv+dPIEYlkzrcyXgquIHMcA==}
+
+  punycode@1.4.1:
+    resolution: {integrity: sha512-jmYNElW7yvO7TV33CjSmvSiE2yco3bV2czu/OzDKdMNVZQWfxCblURLhf+47syQRBntjfLdd/H0egrzIG+oaFQ==}
 
   punycode@2.3.1:
     resolution: {integrity: sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==}
@@ -2697,6 +2720,10 @@ packages:
 
   uri-js@4.4.1:
     resolution: {integrity: sha512-7rKUyy33Q1yc98pQ1DAmLtwX109F7TIfWlW1Ydo8Wl1ii1SeHieeh0HHfPeL2fMXK6z0s8ecKs9frCuLJvndBg==}
+
+  url@0.11.4:
+    resolution: {integrity: sha512-oCwdVC7mTuWiPyjLUz/COz5TLk6wgp0RCsN+wHZ2Ekneac9w8uuV0njcbbie2ME+Vs+d6duwmYuR3HgQXs1fOg==}
+    engines: {node: '>= 0.4'}
 
   utf8-byte-length@1.0.5:
     resolution: {integrity: sha512-Xn0w3MtiQ6zoz2vFyUVruaCL53O/DwUvkEeOvj+uulMm0BkUGYWmBYVyElqZaSLhY6ZD0ulfU3aBra2aVT4xfA==}
@@ -3799,6 +3826,8 @@ snapshots:
 
   bgutils-js@4.0.3: {}
 
+  big-integer@1.6.52: {}
+
   bluebird@3.7.2: {}
 
   body-parser@1.20.6(supports-color@8.1.1):
@@ -4872,6 +4901,23 @@ snapshots:
     dependencies:
       json-buffer: 3.0.1
 
+  kugoumusicapi@https://codeload.github.com/MakcRe/KuGouMusicApi/tar.gz/43136d7efbdecf46db9f15669237f082a70e2e6d(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1):
+    dependencies:
+      axios: 1.18.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      big-integer: 1.6.52
+      crypto-js: 4.2.0
+      dotenv: 16.6.1
+      express: 4.22.2(supports-color@8.1.1)
+      form-data: 4.0.6
+      node-forge: 1.4.4
+      pako: 2.2.0
+      qrcode: 1.5.4
+      safe-decode-uri-component: 1.2.1
+      url: 0.11.4
+    transitivePeerDependencies:
+      - debug
+      - supports-color
+
   lazy-val@1.0.5: {}
 
   leven@2.1.0: {}
@@ -5028,6 +5074,8 @@ snapshots:
 
   node-forge@1.4.0: {}
 
+  node-forge@1.4.4: {}
+
   node-gyp@12.4.0:
     dependencies:
       env-paths: 2.2.1
@@ -5119,6 +5167,8 @@ snapshots:
     dependencies:
       degenerator: 5.0.1
       netmask: 2.1.1
+
+  pako@2.2.0: {}
 
   parent-module@1.0.1:
     dependencies:
@@ -5239,6 +5289,8 @@ snapshots:
     dependencies:
       end-of-stream: 1.4.5
       once: 1.4.0
+
+  punycode@1.4.1: {}
 
   punycode@2.3.1: {}
 
@@ -5756,6 +5808,11 @@ snapshots:
   uri-js@4.4.1:
     dependencies:
       punycode: 2.3.1
+
+  url@0.11.4:
+    dependencies:
+      punycode: 1.4.1
+      qs: 6.15.3
 
   utf8-byte-length@1.0.5: {}
 

@@ -20,15 +20,17 @@ test("requiring the registry and listing sources loads no upstream API package",
     youtube: { hasLoginCookie: async () => false, openSearch: () => false }
   });
   const list = registry.list();
-  assert.deepEqual(list.map(item => item.id), ["netease", "youtube", "youtube-stream"], "NetEase, YouTube Music, then its stream source; QQ and Kugou are not registered");
+  assert.deepEqual(list.map(item => item.id), ["netease", "youtube", "youtube-stream", "kugou"], "NetEase, YouTube Music, its stream source, then Kugou; QQ is not registered");
   assert.equal(list.find(item => item.id === "netease").capabilities.playback, "stream");
   assert.equal(list.find(item => item.id === "youtube").capabilities.playback, "embedded");
   assert.equal(list.find(item => item.id === "youtube-stream").capabilities.playback, "stream");
-  assert.deepEqual(list.filter(item => item.enabled).map(item => item.id), ["netease", "youtube"], "the stream source starts switched off");
+  assert.equal(list.find(item => item.id === "kugou").capabilities.searchRequiresLogin, true);
+  assert.deepEqual(list.filter(item => item.enabled).map(item => item.id), ["netease", "youtube"], "the unofficial sources start switched off");
+  assert.throws(() => registry.provider("kugou"), error => error.code === "DISABLED");
   registry.provider("netease");
   registry.provider("youtube");
-  const loaded = Object.keys(require.cache).filter(file => /@neteasecloudmusicapienhanced|[\\/](youtubei\.js|bgutils-js|googlevideo)[\\/]/.test(file));
-  assert.deepEqual(loaded, [], "the NetEase and YouTube packages load only when a request needs them");
+  const loaded = Object.keys(require.cache).filter(file => /@neteasecloudmusicapienhanced|[\\/](youtubei\.js|bgutils-js|googlevideo|kugoumusicapi)[\\/]/.test(file));
+  assert.deepEqual(loaded, [], "the NetEase, YouTube and Kugou packages load only when a request needs them");
 });
 
 const capabilities = (overrides = {}) => ({

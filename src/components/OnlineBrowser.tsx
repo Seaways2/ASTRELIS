@@ -40,6 +40,9 @@ const addressHints: Record<"zh-CN" | "en-US" | "ja-JP", Record<AddressHint, stri
 const addressHintText = (language: string, hint: AddressHint) =>
   (addressHints[language as keyof typeof addressHints] ?? addressHints["en-US"])[hint];
 
+// Sources whose consent dialog names their own risks (source.enableRisk.<id>); the rest use the shared text.
+const SOURCE_RISK_TEXT: ReadonlySet<OnlineProviderId> = new Set(["youtube-stream", "kugou"]);
+
 // The last source shown; any provider id may be stored, the list decides whether it is offered.
 const PROVIDER_STORAGE_KEY = "auralis.online.provider";
 const storedProvider = localStorage.getItem(PROVIDER_STORAGE_KEY);
@@ -117,7 +120,7 @@ export function OnlineBrowser() {
         <div className="netease-login-mark"><ShieldCheck /></div>
         <span>{t("source.unofficialBadge")}</span>
         <h2>{t("source.enableTitle", { name: t(`source.${consent}`) })}</h2>
-        <p>{t(consent === "youtube-stream" ? "source.enableRisk.youtube-stream" : "source.enableRisk", { name: t(`source.${consent}`) })}</p>
+        <p>{t(SOURCE_RISK_TEXT.has(consent) ? `source.enableRisk.${consent}` : "source.enableRisk", { name: t(`source.${consent}`) })}</p>
         <button onClick={() => void enable(consent)}>{t("source.enableConfirm")}</button>
         <button className="stream-source-consent-cancel" onClick={() => { setConsent(null); setConsentError(""); }}>{t("source.enableCancel")}</button>
         {consentError && <div className="netease-error"><span>{consentError}</span></div>}

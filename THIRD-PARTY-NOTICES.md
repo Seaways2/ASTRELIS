@@ -104,3 +104,10 @@ Packages the stream source loads at run time (ESM, imported only when the source
 - Their runtime dependencies, as resolved in `pnpm-lock.yaml` (2.18.23): `@bufbuild/protobuf` 2.17.0 — Apache-2.0 AND BSD-3-Clause; `meriyah` 7.4.4 — ISC (engines node >= 20); `fflate` 0.8.3 — MIT. `bgutils-js` 4.0.3 has no runtime dependencies. So the new runtime code is not MIT-only.
 - The 203-record production graph count above predates these five packages; regenerate the production licence inventory from the lockfile before the next release.
 - Installed with the project owner's approval on 2026-12-03 (`pnpm add --save-exact youtubei.js@18.1.0 bgutils-js@4.0.3`).
+
+## KuGouMusicApi (Kugou Music stream source, 2.18.24)
+
+- Project: https://github.com/MakcRe/KuGouMusicApi — MIT. Not published on npm; installed from the GitHub tarball of commit `43136d7efbdecf46db9f15669237f082a70e2e6d` (package version 1.6.3), whose integrity hash is pinned in `pnpm-lock.yaml`. Installed with the project owner's approval on 2026-12-03.
+- An unofficial client for Kugou's private APIs. ASTRELIS loads its library entry (`main.js`) lazily in the main process, only when the switched-off-by-default Kugou source is first used; the package's Express server (`startService`) is never called and its `dotenv` is replaced by an inert module before loading (see `electron/online/kugou/loader.ts`).
+- The source also adapts folia-major's Kugou code (AGPL-3.0, see above): the concept-client ("lite") session, the QR login states, the VIP token renewal and the order of audio-address fallbacks. Files with adapted code say so in their header: `electron/online/providers/kugou.ts`, `electron/online/kugou/normalize.ts`.
+- Runtime dependencies new to the graph with it, as resolved in `pnpm-lock.yaml` (2.18.24): `big-integer` 1.6.52 — Unlicense; `node-forge` 1.4.4 — BSD-3-Clause OR GPL-2.0 (used under BSD-3-Clause); `pako` 2.2.0 — MIT AND Zlib; `punycode` 1.4.1 — MIT; `url` 0.11.4 — MIT. Its other dependencies (`axios`, `crypto-js`, `dotenv`, `express`, `form-data`, `qrcode`, `safe-decode-uri-component`) were already in the graph through `NeteaseCloudMusicApi`.

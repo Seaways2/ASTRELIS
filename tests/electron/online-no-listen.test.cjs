@@ -29,6 +29,15 @@ const loaders = {
     const { importEsm } = require("../../dist-electron/online/esmImport");
     if (installed("youtubei.js")) assert.equal(typeof (await importEsm("youtubei.js")).Innertube?.create, "function");
     if (installed("bgutils-js")) assert.equal(typeof (await importEsm("bgutils-js/botguard")).getChallenge, "function");
+  },
+  kugou: () => {
+    // KuGouMusicApi's library entry requires its server.js (Express) too; startService is never called.
+    const api = require("../../dist-electron/online/kugou/loader").loadKugouApi();
+    assert.equal(typeof api.search, "function", "the package really loaded");
+    assert.equal(typeof api.startService, "function", "the server entry exists and stays unused");
+    require("../../dist-electron/online/providers/kugou").createKugouProvider({
+      loadApi: () => api, session: { load: () => null, save: () => false, clear: () => {} }
+    });
   }
 };
 

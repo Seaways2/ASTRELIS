@@ -9,6 +9,8 @@ const CREDENTIAL_NAMES = [
   "MUSIC_U", "MUSIC_A", "MUSIC_R_U", "__csrf", "NMTID", "__remember_me",
   "qqmusic_key", "qm_keyst", "psrf_qqaccess_token", "psrf_qqrefresh_token", "wxrefresh_token", "musickey", "uin",
   "token", "vip_token", "dfid", "t1", "KUGOU_API_TOKEN",
+  // Kugou's device ids (KuGouMusicApi's cookie object), a fingerprint of this install.
+  "KUGOU_API_GUID", "KUGOU_API_MID", "KUGOU_API_DEV", "KUGOU_API_MAC", "KUGOU_API_WEBGL",
   "SAPISID", "__Secure-1PSID", "__Secure-3PSID", "__Secure-1PAPISID", "__Secure-3PAPISID", "SID", "HSID", "SSID", "APISID", "LOGIN_INFO",
   // The rest of the youtube.com cookies the stream source's Cookie header may
   // carry (network.ts YOUTUBE_ACCOUNT_COOKIE), and PoTokens, which youtubei.js

@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.23
+# ASTRELIS 2.18.24
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,16 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.24 酷狗音乐音源（默认关闭）
+
+（只更新源码，未打安装包。）
+
+- **新音源「酷狗音乐」**：扫码登录后可以搜索、看「我的歌单」和歌单曲目、播放、显示歌词，用本应用自己的播放链路播放。这是非官方接口，**默认关闭**，开启前会说明风险：设备可能被要求验证或封禁、酷狗改接口后会失效、建议用小号；非会员大多只能拿到试听片段或标准音质，加密格式（kgm / mflac 等）无法播放。
+- **取音频的顺序**：会员先用会员接口取无损；不行再依次试无损、320K、128K；再试旧版接口；都拿不到完整版才播放试听片段。显示的音质按实际拿到的文件判断。
+- **新依赖**：`KuGouMusicApi` 1.6.3（MIT，不在 npm 上，从 GitHub 固定提交安装，锁文件记录了校验值），只在第一次使用酷狗音源时加载；它自带的本地 HTTP 服务不会启动，也不会读取当前目录下的 `.env`。
+- **安全**：登录信息和设备号用系统加密存储（`online-sessions\kugou.bin`），日志里会抹掉 token、设备号和签名地址。KuGouMusicApi 原本用 http 发送的两个带 token 的接口（续期会员凭证、会员取流）改走酷狗的 https 网关；每个请求 10 秒超时。关掉音源后，还在路上的请求不会再改写登录信息。酷狗的音频 CDN 本身常是 http，目前只记日志不拦截。
+- 部分做法参考 folia-major（AGPL-3.0），见 `THIRD-PARTY-NOTICES.md`。
 
 ## 2.18.23 YouTube Music 直连音源（默认关闭）
 

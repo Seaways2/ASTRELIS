@@ -51,6 +51,9 @@ import { registerOnlineSourceIpc } from "./ipc/onlineSourceIpc";
 import { createDefaultOnlineRegistry } from "./online/registry";
 import { StreamUrlCache } from "./online/streamUrlCache";
 import { createYouTubeStreamHost, type YouTubeStreamHost } from "./online/youtube/electronHost";
+import { EncryptedSessionFile } from "./online/EncryptedSessionFile";
+import { loadKugouApi } from "./online/kugou/loader";
+import { validateKugouSession } from "./online/providers/kugou";
 import { registerMediaMetadataIpc } from "./ipc/mediaMetadataIpc";
 import { registerVstPluginIpc } from "./ipc/vstPluginIpc";
 import { registerAudioCacheIpc } from "./ipc/audioCacheIpc";
@@ -995,7 +998,16 @@ app.whenReady().then(async () => {
         writeLog
       });
       return youtubeStreamHost.deps();
-    }
+    },
+    // Kugou (off until the user accepts the risk). Its device ids and login
+    // stay in main, encrypted with safeStorage; without it, memory only.
+    kugou: () => ({
+      loadApi: loadKugouApi,
+      session: new EncryptedSessionFile(path.join(app.getPath("userData"), "online-sessions", "kugou.bin"), {
+        available: () => safeStorage.isEncryptionAvailable(), encrypt: text => safeStorage.encryptString(text), decrypt: bytes => safeStorage.decryptString(bytes)
+      }, validateKugouSession),
+      writeLog
+    })
   });
   const onlineStreamCache = new StreamUrlCache((provider, id) => onlineRegistry.resolveStream(provider, id));
   const folderVisibility = new FolderVisibility(path.join(app.getPath("userData"), "folder-visibility.bin"),

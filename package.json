@@ -1,7 +1,7 @@
 {
   "name": "astrelis",
   "productName": "ASTRELIS",
-  "version": "2.18.23",
+  "version": "2.18.24",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Professional futuristic audio workstation and music visualizer for Windows",
@@ -30,6 +30,7 @@
     "@neteasecloudmusicapienhanced/api": "4.36.2",
     "bgutils-js": "4.0.3",
     "fuse.js": "^7.5.0",
+    "kugoumusicapi": "https://codeload.github.com/MakcRe/KuGouMusicApi/tar.gz/43136d7efbdecf46db9f15669237f082a70e2e6d",
     "lucide-react": "^0.468.0",
     "music-metadata": "^11.9.0",
     "opencc-js": "1.4.2",

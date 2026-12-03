@@ -21,6 +21,7 @@ import {
 import { NETEASE_CAPABILITIES, createNeteaseProvider } from "./providers/netease";
 import { YOUTUBE_CAPABILITIES, createYouTubeProvider, type YouTubeProviderDeps } from "./providers/youtube";
 import { YOUTUBE_STREAM_CAPABILITIES, createYouTubeStreamProvider, type YouTubeStreamProviderDeps } from "./providers/youtubeStream";
+import { KUGOU_CAPABILITIES, createKugouProvider, type KugouProviderDeps } from "./providers/kugou";
 
 /**
  * A provider as the registry knows it before first use: its capabilities are
@@ -79,7 +80,7 @@ export class OnlineRegistry {
   /** Registered ids, in display order. */
   ids(): OnlineProviderId[] { return [...this.descriptors.keys()]; }
 
-  /** Only registered ids pass; "qq" and "kugou" are valid type values but not registered yet. */
+  /** Only registered ids pass; "qq" is a valid type value but not registered yet. */
   has(id: unknown): id is OnlineProviderId { return isOnlineProviderId(id) && this.descriptors.has(id); }
 
   private loadEnabled() {
@@ -284,14 +285,16 @@ export interface DefaultOnlineRegistryOptions {
    * window) on its first use; until then nothing of it exists.
    */
   youtubeStream?: () => YouTubeStreamProviderDeps;
+  /** Kugou's package loader and encrypted session file, built on its first use. */
+  kugou?: () => KugouProviderDeps;
 }
 
 /**
- * NetEase, YouTube Music (the embedded page), then YouTube Music played as a
- * stream (unofficial client: off until the user accepts the risk). QQ Music
- * and Kugou are not registered in this version.
+ * NetEase, YouTube Music (the embedded page), YouTube Music played as a
+ * stream, then Kugou. The last two are unofficial clients: off until the user
+ * accepts the risk. QQ Music is not registered in this version.
  */
-export function createDefaultOnlineRegistry({ settingsFile, youtube, youtubeStream }: DefaultOnlineRegistryOptions) {
+export function createDefaultOnlineRegistry({ settingsFile, youtube, youtubeStream, kugou }: DefaultOnlineRegistryOptions) {
   return new OnlineRegistry({
     settingsFile,
     descriptors: [
@@ -302,6 +305,13 @@ export function createDefaultOnlineRegistry({ settingsFile, youtube, youtubeStre
         create: () => {
           if (!youtubeStream) throw new OnlineError("UNSUPPORTED", "the YouTube stream source is not wired in this process");
           return createYouTubeStreamProvider(youtubeStream());
+        }
+      },
+      {
+        id: "kugou", capabilities: KUGOU_CAPABILITIES, enabledByDefault: false,
+        create: () => {
+          if (!kugou) throw new OnlineError("UNSUPPORTED", "the Kugou source is not wired in this process");
+          return createKugouProvider(kugou());
         }
       }
     ]

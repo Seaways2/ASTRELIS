@@ -94,7 +94,15 @@ test("MediaFlow sizes cards through flowCardHeight and follows display scale cha
   assert.match(flowSource, /const compact = cardHeight < FLOW_COMPACT_CARD_HEIGHT;/);
   assert.match(flowSource, /matchMedia\(`\(resolution: \$\{devicePixelRatio\}dppx\)`\)/);
   assert.match(flowSource, /scale\?\.removeEventListener\("change", rescale\)/);
-  assert.match(flowSource, /\}, \[navigationKey, zoom\]\);/);
+  assert.match(flowSource, /\}, \[navigationKey, zoom, artAspect\]\);/);
+});
+
+test("MediaFlow keeps 2:3 posters by default; other hosts may ask for another artwork shape", () => {
+  assert.match(flowSource, /export const FLOW_POSTER_ASPECT = 2 \/ 3;/);
+  assert.match(flowSource, /aspect = FLOW_POSTER_ASPECT/);
+  assert.match(flowSource, /const cardWidth = \(cardHeight - \(compact \? 88 : 126\)\) \* artAspect \+ 18;/);
+  // The media centre passes no aspect, so its posters are unchanged.
+  assert.doesNotMatch(read("src/components/MusicLibrary.tsx"), /<MediaFlow[^>]*\baspect=/);
 });
 
 const flowCss = stripComments(read("src/components/MediaFlow.css"));

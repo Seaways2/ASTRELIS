@@ -28,7 +28,8 @@ const metricsFor = (view: VirtualLibraryView, width: number) => {
   return { columns: Math.max(1, Math.floor((Math.max(1, width) + gap) / (minWidth + gap))), rowHeight, gap };
 };
 
-export function useVirtualLibraryGrid(total: number, view: VirtualLibraryView, resetKey: string, session?: { scrollTop: number }, fullscreen = false) {
+/** `scrollerSelector`: the scrolling ancestor outside fullscreen (the media centre scrolls its page; the online page scrolls its result list). */
+export function useVirtualLibraryGrid(total: number, view: VirtualLibraryView, resetKey: string, session?: { scrollTop: number }, fullscreen = false, scrollerSelector = ".page-content") {
   const containerRef = useRef<HTMLDivElement>(null);
   const activeScroller = useRef<HTMLElement | null>(null);
   const previousResetKey = useRef(resetKey);
@@ -45,7 +46,7 @@ export function useVirtualLibraryGrid(total: number, view: VirtualLibraryView, r
     const container = containerRef.current;
     const scroller = fullscreen
       ? container?.closest<HTMLElement>(".library-fullscreen-scroll")
-      : container?.closest<HTMLElement>(".page-content");
+      : container?.closest<HTMLElement>(scrollerSelector);
     if (!container || !scroller) return;
     if (activeScroller.current && activeScroller.current !== scroller) {
       if (session) session.scrollTop = activeScroller.current.scrollTop;
@@ -94,20 +95,20 @@ export function useVirtualLibraryGrid(total: number, view: VirtualLibraryView, r
       scroller.removeEventListener("scroll", onScroll);
       resizeObserver.disconnect();
     };
-  }, [resetKey, total, view, session, fullscreen]);
+  }, [resetKey, total, view, session, fullscreen, scrollerSelector]);
 
   // Wait for the virtual body height to commit before restoring its scroll offset.
   useLayoutEffect(() => {
     const container = containerRef.current;
     const scroller = fullscreen
       ? container?.closest<HTMLElement>(".library-fullscreen-scroll")
-      : container?.closest<HTMLElement>(".page-content");
+      : container?.closest<HTMLElement>(scrollerSelector);
     if (!scroller || metrics.key !== resetKey || restoreScroll.current === null) return;
     scroller.scrollTop = restoreScroll.current;
     restoreScroll.current = null;
     if (session) session.scrollTop = scroller.scrollTop;
     scroller.dispatchEvent(new Event("scroll"));
-  }, [metrics.key, metrics.totalHeight, resetKey, session, fullscreen]);
+  }, [metrics.key, metrics.totalHeight, resetKey, session, fullscreen, scrollerSelector]);
 
   useEffect(() => {
     const container = containerRef.current;

@@ -1022,22 +1022,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .netease-provider:not(.netease-login-gate) .netease-song span { font-size: 9px; }
 .netease-provider:not(.netease-login-gate) .netease-song small { font-size: 8px; }
 .netease-provider:not(.netease-login-gate) .netease-results article > button { width: 31px; height: 31px; }
-.netease-playlist-browser { position: relative; height: 100%; min-height: 420px; overflow: hidden; }
-.netease-playlist-stage { position: absolute; inset: 8px 0 92px; display: grid; place-items: center; perspective: 1100px; }
-.netease-playlist-stage > button { position: absolute; width: clamp(180px, 28vh, 310px); aspect-ratio: 1; padding: 0; transform: translateX(calc(var(--playlist-offset) * clamp(190px, 27vw, 340px))) scale(var(--playlist-scale)); opacity: var(--playlist-opacity); background: transparent; transition: transform .42s cubic-bezier(.2,.8,.2,1), opacity .42s ease, filter .42s ease; filter: brightness(var(--playlist-brightness)); }
-.netease-playlist-stage > button.focused { z-index: 4; filter: none; }
-.netease-playlist-stage > button > div { width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; border: 1px solid rgba(126,169,176,.22); border-radius: 8px; color: var(--accent); background: #0a1114; box-shadow: 0 22px 55px rgba(0,0,0,.55); }
-.netease-playlist-stage > button.focused > div { border-color: color-mix(in srgb, var(--accent) 45%, transparent); box-shadow: 0 28px 75px rgba(0,0,0,.62), 0 0 42px color-mix(in srgb, var(--accent) 8%, transparent); }
-.netease-playlist-stage img { width: 100%; height: 100%; object-fit: cover; }
-.netease-playlist-stage svg { width: 34%; }
-.netease-playlist-stage em { position: absolute; left: 10px; top: 10px; padding: 5px 8px; color: #fff; background: rgba(222,48,72,.9); font: normal 7px "Yu Gothic UI", sans-serif; }
-.netease-playlist-caption { position: absolute; z-index: 6; left: 50%; bottom: 35px; min-width: 360px; display: grid; justify-items: center; transform: translateX(-50%); }
-.netease-playlist-caption h2 { max-width: 520px; margin: 0 0 5px; overflow: hidden; color: #e0e8ea; font-size: 18px; text-overflow: ellipsis; white-space: nowrap; }
-.netease-playlist-caption span { color: #667a7f; font-size: 8px; }
-.netease-carousel-controls { position: absolute; z-index: 7; right: 15px; bottom: 14px; display: flex; align-items: center; gap: 8px; }
-.netease-carousel-controls button { width: 28px; height: 28px; color: #b8c7ca; border: 1px solid rgba(126,169,176,.2); border-radius: 50%; background: rgba(8,15,18,.75); font-size: 18px; }
-.netease-carousel-controls button:disabled { opacity: .25; }
-.netease-carousel-controls span { color: #5f7277; font: 7px "JetBrains Mono"; }
 .spinning { animation: browser-spin .8s linear infinite; }
 @keyframes browser-spin { to { transform: rotate(360deg); } }
 
@@ -1281,8 +1265,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .theme-light .meters { background: color-mix(in srgb, #e6f0f2 calc(var(--window-opacity) * 65%), transparent); }
 .theme-light .library-art,
 .theme-light .cover-fallback,
-.theme-light .netease-cover,
-.theme-light .netease-playlist-stage > button > div { background: radial-gradient(circle, color-mix(in srgb, var(--accent) 10%, #f7fbfb), #dce9eb); }
+.theme-light .netease-cover { background: radial-gradient(circle, color-mix(in srgb, var(--accent) 10%, #f7fbfb), #dce9eb); }
 .theme-light .online-browser,
 .theme-light .online-provider-tabs,
 .theme-light .browser-toolbar,
@@ -1305,8 +1288,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .theme-light .netease-playlist-toolbar > button,
 .theme-light .netease-selection-actions button,
 .theme-light .netease-results article > button,
-.theme-light .netease-song-check span,
-.theme-light .netease-carousel-controls button {
+.theme-light .netease-song-check span {
   color: #334f56;
   background: rgba(247, 252, 252, .86);
   border-color: rgba(48, 91, 101, .2);
@@ -1427,10 +1409,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .theme-light .netease-song small,
 .theme-light .netease-index,
 .theme-light .netease-results time { color: #607a80; }
-.theme-light .netease-playlist-toolbar > div b,
-.theme-light .netease-playlist-caption h2 { color: #173139; }
-.theme-light .netease-playlist-toolbar > div span,
-.theme-light .netease-playlist-caption span { color: #536f76; }
+.theme-light .netease-playlist-toolbar > div b { color: #173139; }
+.theme-light .netease-playlist-toolbar > div span { color: #536f76; }
 
 /* In light mode the opacity control also shades the frosted surface. Mica is
    often bright by itself, so alpha-only changes would otherwise be invisible. */

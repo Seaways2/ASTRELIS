@@ -1,0 +1,42 @@
+/* The online page's covers (StreamSourceSurface): playlists in the media
+   centre's 3D cover flow, a playlist's songs in its mosaic. The cards and
+   tiles keep the media centre's class names; the glass and motion switches in
+   MediaFlow.css reach them through .media-flow-host. This file loads with the
+   online page, after global.css. */
+
+/* The flow fills the result list's height; the list itself does not scroll. */
+.netease-results:has(> .online-flow) { overflow: hidden; }
+.online-flow { height: 100%; min-height: 320px; display: flex; flex-direction: column; }
+.online-flow > .media-flow { flex: 1 1 0; min-height: 0; }
+.online-flow .media-flow-stage { min-height: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.online-flow .media-flow-navigation { flex: 0 0 42px; background: transparent; }
+.online-cover-entry { cursor: pointer; }
+.media-flow-item:not(.selected) .online-cover-entry .library-entry-actions { visibility: hidden; }
+.online-liked-badge svg { fill: currentColor; }
+
+/* A cover: the image, or a placeholder in the title's colour with an icon (the card shows the title). */
+.online-cover-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.online-cover-placeholder {
+  position: absolute; inset: 0; display: grid; place-items: center; color: #eef6f8;
+  background: linear-gradient(135deg, hsl(var(--placeholder-hue, 190) 42% 36%), hsl(calc(var(--placeholder-hue, 190) + 40) 46% 15%));
+}
+.online-cover-placeholder svg { width: 26%; max-width: 72px; height: auto; margin: 0; opacity: .72; }
+.library-view-mosaic .online-cover-placeholder { padding-bottom: 22%; }
+
+/* List / mosaic for a playlist's songs. */
+.online-track-layout { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid rgba(126,169,176,.2); border-radius: 6px; }
+.netease-playlist-toolbar .online-track-layout button {
+  display: grid; place-items: center; width: 30px; min-width: 30px; height: 28px; min-height: 28px; padding: 0;
+  color: #9fb3b8; background: transparent; border: 0; border-radius: 4px;
+}
+.netease-playlist-toolbar .online-track-layout button[aria-pressed=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.online-track-layout svg { width: 15px; height: 15px; }
+.theme-light .netease-playlist-toolbar .online-track-layout button { color: #46616c; }
+.theme-light .netease-playlist-toolbar .online-track-layout button[aria-pressed=true] { color: var(--accent); }
+
+/* The song mosaic: the media centre's board; the selection box sits top right, clear of the buttons. */
+.online-song-mosaic { margin-top: 6px; }
+.online-song-tile { cursor: default; }
+.online-song-tile.active { box-shadow: inset 0 0 0 1px var(--accent); }
+.online-song-tile .online-tile-select { left: auto; right: 7px; z-index: 4; }
+.online-song-tile .library-artwork-trigger svg { width: 13px; height: 13px; }

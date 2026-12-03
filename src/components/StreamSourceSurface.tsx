@@ -1,15 +1,26 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Check, Cloud, Heart, Home, ListMusic, LoaderCircle, LogOut, Pause, Play, Plus, Search } from "lucide-react";
+import { Check, Cloud, Grid3X3, Home, List, ListMusic, LoaderCircle, LogOut, Pause, Play, Plus, Search } from "lucide-react";
 
+import { useVirtualLibraryGrid } from "../hooks/useVirtualLibraryGrid";
 import { useI18n } from "../i18n";
 import { usePlayerStore } from "../stores/playerStore";
 import type { Track } from "../types/audio";
 import { hasOwnLogin, onlineErrorKey } from "../utils/onlineLogin";
 import { appendUnique, loadRemainingPages, nextPageOffset } from "../utils/onlinePaging";
 import { onlineStreamUrl, onlineTrackFormat, onlineTrackId } from "../utils/onlineTrack";
+import { MediaFlow } from "./MediaFlow";
+import { OnlineCoverReflection, OnlinePlaylistCard, OnlineSongTile } from "./OnlineCoverCard";
 import { OnlineLoginDialog } from "./OnlineLoginDialog";
 
 type View = "search" | "playlists" | "playlist";
+/** A playlist's songs as the table or as the media centre's mosaic; remembered per source. */
+type TrackLayout = "list" | "mosaic";
+const trackLayoutKey = (provider: OnlineProviderId) => `auralis.online.trackLayout.${provider}`;
+const storedTrackLayout = (provider: OnlineProviderId): TrackLayout => {
+  try { return localStorage.getItem(trackLayoutKey(provider)) === "mosaic" ? "mosaic" : "list"; } catch { return "list"; }
+};
+/** Cover-flow cards mounted on each side of the selected playlist (MediaFlow shows three). */
+const FLOW_RADIUS = 4;
 const SEARCH_PAGE = 30;
 const PLAYLIST_PAGE = 50;
 /** Main refuses offsets past this; a longer playlist shows its first 5000 tracks. */
@@ -91,6 +102,13 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [playlistAdded, setPlaylistAdded] = useState(false);
   const [selectedSongIds, setSelectedSongIds] = useState<Set<string>>(new Set());
+  const [trackLayout, setTrackLayoutState] = useState<TrackLayout>(() => storedTrackLayout(provider));
+  const setTrackLayout = (next: TrackLayout) => {
+    try { localStorage.setItem(trackLayoutKey(provider), next); } catch { /* Not remembered. */ }
+    memory.scrollTop = 0;
+    if (resultsRef.current) resultsRef.current.scrollTop = 0;
+    setTrackLayoutState(next);
+  };
   const errorText = (code: OnlineErrorCode) => t(`source.error.${code}`);
   // A source whose only sign-in is a web page (the YouTube stream source reads
   // the embedded YouTube Music browser's session) has no login gate and no QR
@@ -315,30 +333,44 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
     </div>}
     {errorBanner}
     <div className="netease-results" ref={resultsRef} onScroll={event => { memory.scrollTop = event.currentTarget.scrollTop; }}>
-      {view === "playlists" && playlists.length > 0 && <div className="netease-playlist-browser">
-        <div className="netease-playlist-stage">
-          {playlists.map((playlist, index) => {
-            const offset = index - playlistFocus;
-            if (Math.abs(offset) > 3) return null;
-            const distance = Math.abs(offset);
-            return <button className={`${offset === 0 ? "focused" : ""} ${playlist.liked ? "liked" : ""}`} style={{ "--playlist-offset": offset, "--playlist-scale": distance === 0 ? 1 : .66, "--playlist-opacity": Math.max(.28, 1 - distance * .24), "--playlist-brightness": distance === 0 ? 1 : .55 } as React.CSSProperties} key={playlist.id} onClick={() => offset === 0 ? void openPlaylist(playlist) : setPlaylistFocus(index)}>
-              <div>{playlist.coverUrl ? <img src={playlist.coverUrl} alt="" /> : playlist.liked ? <Heart /> : <ListMusic />}</div>
-              {playlist.liked && <em>{t("source.liked")}</em>}
-            </button>;
-          })}
-        </div>
-        <div className="netease-playlist-caption"><h2>{playlists[playlistFocus]?.name || t("source.untitledPlaylist")}</h2><span>{t("source.tracksCount", { count: playlists[playlistFocus]?.trackCount || 0 })}{account.nickname ? ` · ${account.nickname}` : ""}</span></div>
-        <div className="netease-carousel-controls"><button disabled={playlistFocus <= 0} onClick={() => setPlaylistFocus(value => Math.max(0, value - 1))}>‹</button><span>{playlistFocus + 1} / {playlists.length}</span><button disabled={playlistFocus >= playlists.length - 1} onClick={() => setPlaylistFocus(value => Math.min(playlists.length - 1, value + 1))}>›</button></div>
-      </div>}
+      {view === "playlists" && playlists.length > 0 && (() => {
+        // The media centre's 3D cover flow with square covers; only the cards near the selected one mount.
+        const focus = Math.max(0, Math.min(playlistFocus, playlists.length - 1));
+        const offset = Math.max(0, focus - FLOW_RADIUS);
+        const shown = playlists.slice(offset, focus + FLOW_RADIUS + 1);
+        const pixels = flowArtPixels();
+        const titleOf = (playlist: OnlinePlaylist) => playlist.name || t("source.untitledPlaylist");
+        return <div className="online-flow media-flow-host">
+          <MediaFlow navigationKey={`${provider}-playlists`} count={playlists.length} selected={focus} offset={offset} aspect={1} label={t("source.playlists")}
+            onSelect={setPlaylistFocus} onActivate={() => { const playlist = playlists[focus]; if (playlist) void openPlaylist(playlist); }}
+            reflections={shown.map(playlist => <OnlineCoverReflection key={playlist.id} url={playlist.coverUrl} devicePixels={pixels} title={titleOf(playlist)} />)}>
+            {shown.map(playlist => <OnlinePlaylistCard key={playlist.id} playlist={playlist} devicePixels={pixels} title={titleOf(playlist)}
+              detail={`${t("source.tracksCount", { count: playlist.trackCount || 0 })}${account.nickname ? ` · ${account.nickname}` : ""}`}
+              likedText={t("source.liked")} openLabel={t("source.openPlaylist")} onOpen={() => void openPlaylist(playlist)} />)}
+          </MediaFlow>
+        </div>;
+      })()}
       {view === "playlist" && selectedPlaylist && <div className="netease-playlist-toolbar">
         <button className="netease-home-button" onClick={() => { playlistLoad.current++; setLoadingMore(false); setView("playlists"); }}><Home />{t("source.back")}</button>
         <div><b>{selectedPlaylist.name || t("source.untitledPlaylist")}</b><span>{t("source.playlistSummary", { count: songs.length, selected: selectedSongIds.size })}{loadingMore ? ` · ${t("source.loadingMore")}` : ""}</span></div>
         <div className="netease-selection-actions">
+          <div className="online-track-layout" role="group" aria-label={t("source.layout")}>
+            <button aria-pressed={trackLayout === "list"} title={t("source.layout.list")} aria-label={t("source.layout.list")} onClick={() => setTrackLayout("list")}><List /></button>
+            <button aria-pressed={trackLayout === "mosaic"} title={t("source.layout.mosaic")} aria-label={t("source.layout.mosaic")} onClick={() => setTrackLayout("mosaic")}><Grid3X3 /></button>
+          </div>
           <button onClick={toggleSelectAll}><Check />{selectedSongIds.size === songs.length && songs.length ? t("source.selectNone") : t("source.selectAll")}</button>
           <button className={playlistAdded ? "added" : ""} disabled={!selectedSongIds.size} onClick={addSelectedSongs}>{playlistAdded ? <Check /> : <ListMusic />}{playlistAdded ? t("source.added") : t("source.addSelected")}</button>
         </div>
       </div>}
-      {view !== "playlists" && songs.map((song, index) => {
+      {view === "playlist" && selectedPlaylist && trackLayout === "mosaic" && songs.length > 0 && <OnlineSongMosaic songs={songs} resetKey={`${provider}-${selectedPlaylist.id}`} session={memory}
+        renderTile={song => {
+          const active = currentTrackId === onlineTrackId(provider, song.id);
+          return <OnlineSongTile song={song} devicePixels={mosaicArtPixels()} title={song.name || t("source.unknownTrack")} artist={song.artist || t("source.unknownArtist")}
+            active={active} playing={playing} busy={busyId === song.id} selected={selectedSongIds.has(song.id)}
+            labels={{ queue: t("source.queueShort"), play: t("source.playNow"), pause: t("source.pause"), select: t("source.selectTrack") }}
+            onPlay={() => void addSong(song, true)} onQueue={() => void addSong(song, false)} onToggle={() => toggleSongSelection(song.id)} />;
+        }} />}
+      {view !== "playlists" && !(view === "playlist" && trackLayout === "mosaic") && songs.map((song, index) => {
         const active = currentTrackId === onlineTrackId(provider, song.id);
         return <article className={`${active ? "active" : ""} ${view === "playlist" ? "selectable" : ""}`} key={song.id}>
         {view === "playlist" && <label className="netease-song-check" title={t("source.selectTrack")}><input type="checkbox" checked={selectedSongIds.has(song.id)} onChange={() => toggleSongSelection(song.id)} /><span /></label>}
@@ -351,6 +383,32 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
       </article>;})}
       {view === "search" && searchHasMore && songs.length > 0 && searchOffset <= MAX_OFFSET && <button className="stream-source-more" disabled={loading} onClick={() => void search(true)}>{loading ? <LoaderCircle className="spinning" /> : t("source.search.more")}</button>}
       {!loading && view !== "playlists" && !songs.length && !error && <div className="netease-empty"><Cloud /><b>{t("source.search.emptyTitle", { name })}</b><span>{t("source.search.empty")}</span></div>}
+    </div>
+  </div>;
+}
+
+/** Device pixels for a cover-flow cover: MediaFlow cards are at most 660 CSS px tall. */
+const flowArtPixels = () => Math.round(Math.min(560, window.innerHeight * .55) * (window.devicePixelRatio || 1));
+/** Device pixels for a mosaic tile: most tiles are one or two cells of a board about as wide as the page. */
+const mosaicArtPixels = () => Math.round(Math.min(480, window.innerWidth / 4) * (window.devicePixelRatio || 1));
+
+/**
+ * A playlist's songs as the media centre's mosaic: boards of ten tiles in
+ * virtual rows (useVirtualLibraryGrid), scrolling inside the result list.
+ */
+function OnlineSongMosaic({ songs, resetKey, session, renderTile }: { songs: OnlineSong[]; resetKey: string; session: { scrollTop: number }; renderTile(song: OnlineSong): ReactNode }) {
+  const virtual = useVirtualLibraryGrid(songs.length, "mosaic", resetKey, session, false, ".netease-results");
+  const shown = songs.slice(virtual.offset, virtual.offset + virtual.limit);
+  const rows: { row: number; top: number; songs: OnlineSong[] }[] = [];
+  for (let index = 0; index < shown.length; index += virtual.columns) {
+    const row = Math.floor((virtual.offset + index) / virtual.columns);
+    rows.push({ row, top: row * (virtual.rowHeight + virtual.gap), songs: shown.slice(index, index + virtual.columns) });
+  }
+  return <div className="library-grid advanced virtualized library-view-mosaic online-song-mosaic">
+    <div className="library-virtual-body" ref={virtual.containerRef} style={{ height: virtual.totalHeight }}>
+      {rows.map(row => <div className="library-virtual-row library-mosaic-row" key={row.row} style={{ top: row.top, height: virtual.rowHeight, gap: virtual.gap }}>
+        <div className="library-mosaic-board">{row.songs.map((song, index) => <div className={`library-mosaic-tile mosaic-slot-${index + 1}`} key={song.id}>{renderTile(song)}</div>)}</div>
+      </div>)}
     </div>
   </div>;
 }

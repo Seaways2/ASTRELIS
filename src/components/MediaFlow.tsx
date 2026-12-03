@@ -16,8 +16,13 @@ export function flowCardHeight(height: number, zoom: number, devicePixelRatio: n
   const cap = Math.max(660, Math.min(660 * (ratio - 1), 2160 / ratio));
   return Math.max(150, Math.round(Math.max(180, Math.min(cap, height - 68)) * zoom));
 }
-/** `reflections[i]` is the artwork mirrored under card i (none when it is null). */
-export function MediaFlow({ count, selected, offset, navigationKey, zoom = 1, visibleRadius = 3, onSelect, onActivate, onItemContextMenu, children, reflections }: { navigationKey: string; count: number; selected: number; offset: number; zoom?: number; visibleRadius?: number; onSelect(index: number): void; onActivate(): void; onItemContextMenu?(index: number, event: MouseEvent): void; children: ReactNode[]; reflections?: ReactNode[] }) {
+/** Artwork width over height: the media centre's posters are 2:3; album covers are square (1). */
+export const FLOW_POSTER_ASPECT = 2 / 3;
+/** `reflections[i]` is the artwork mirrored under card i (none when it is null). Outside the
+ *  media centre the host element carries `media-flow-host`, so the glass and motion rules in
+ *  MediaFlow.css reach these cards too. */
+export function MediaFlow({ count, selected, offset, navigationKey, zoom = 1, visibleRadius = 3, aspect = FLOW_POSTER_ASPECT, label = "MediaFlow", onSelect, onActivate, onItemContextMenu, children, reflections }: { navigationKey: string; count: number; selected: number; offset: number; zoom?: number; visibleRadius?: number; aspect?: number; label?: string; onSelect(index: number): void; onActivate(): void; onItemContextMenu?(index: number, event: MouseEvent): void; children: ReactNode[]; reflections?: ReactNode[] }) {
+  const artAspect = Number.isFinite(aspect) && aspect > 0 ? Math.min(2, Math.max(.4, aspect)) : FLOW_POSTER_ASPECT;
   const root = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const element = root.current;
@@ -27,7 +32,7 @@ export function MediaFlow({ count, selected, offset, navigationKey, zoom = 1, vi
       const cardHeight = flowCardHeight(element.clientHeight, zoom, devicePixelRatio);
       const compact = cardHeight < FLOW_COMPACT_CARD_HEIGHT;
       element.classList.toggle("flow-compact", compact);
-      const cardWidth = (cardHeight - (compact ? 88 : 126)) * 2 / 3 + 18;
+      const cardWidth = (cardHeight - (compact ? 88 : 126)) * artAspect + 18;
       element.style.setProperty("--flow-card-height", `${cardHeight}px`);
       element.style.setProperty("--flow-card-width", `${cardWidth}px`);
       element.style.setProperty("--flow-cover-height", `${cardHeight - 100}px`);
@@ -56,7 +61,7 @@ export function MediaFlow({ count, selected, offset, navigationKey, zoom = 1, vi
     const rescale = () => { watchScale(); resize(); };
     watchScale();
     return () => { observer.disconnect(); scale?.removeEventListener("change", rescale); };
-  }, [navigationKey, zoom]);
+  }, [navigationKey, zoom, artAspect]);
   const gesture = useRef<{ x: number; index: number; time: number }>();
   const wheelMotion = useRef(new CoverFlowWheel());
   const wheelIndex = useRef(selected);
@@ -78,7 +83,7 @@ export function MediaFlow({ count, selected, offset, navigationKey, zoom = 1, vi
     element?.addEventListener("wheel", wheel, { passive: false });
     return () => element?.removeEventListener("wheel", wheel);
   }, [count, onSelect]);
-  return <section ref={root} className="media-flow" tabIndex={0} aria-label="MediaFlow" onKeyDown={e => {
+  return <section ref={root} className="media-flow" tabIndex={0} aria-label={label} onKeyDown={e => {
     if ((e.target as HTMLElement).closest("input,select")) return;
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); select(selected + (e.key === "ArrowRight" ? 1 : -1)); }
     if (e.key === "Enter" && e.target === e.currentTarget) { e.preventDefault(); onActivate(); }
@@ -103,6 +108,6 @@ export function MediaFlow({ count, selected, offset, navigationKey, zoom = 1, vi
             compositor frame (6-18 MB at 300%, 18 fps in fullscreen). */}
         {reflections?.[i] ? <div className="media-flow-reflection" aria-hidden="true" {...{ inert: "" }}><div>{reflections[i]}</div></div> : null}</div>;
     })}</div>
-    <div className="media-flow-navigation"><input className="media-flow-slider" type="range" min={0} max={Math.max(0, count - 1)} step={1} value={selected} disabled={count < 2} aria-label="MediaFlow" aria-valuetext={`${count ? selected + 1 : 0} / ${count}`} onChange={e => select(Number(e.target.value))} /><span>{count ? selected + 1 : 0} / {count}</span></div>
+    <div className="media-flow-navigation"><input className="media-flow-slider" type="range" min={0} max={Math.max(0, count - 1)} step={1} value={selected} disabled={count < 2} aria-label={label} aria-valuetext={`${count ? selected + 1 : 0} / ${count}`} onChange={e => select(Number(e.target.value))} /><span>{count ? selected + 1 : 0} / {count}</span></div>
   </section>;
 }

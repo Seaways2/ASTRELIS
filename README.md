@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.29
+# ASTRELIS 2.18.30
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,12 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.30 「返回首页」按钮发光
+
+（只更新源码，未打安装包。）
+
+- 打开在线歌单后，标题栏左边的「返回首页」改成主题色：文字、边框和图标带一圈柔和的光，鼠标移上去更亮（用户要求）。不闪、不做动画。浅色主题里全局按钮样式会固定文字色和底色，这里只加边框和外发光。在内置浏览器里看过；真实界面没看。
 
 ## 2.18.29 在线页搜索和账号合成一行
 

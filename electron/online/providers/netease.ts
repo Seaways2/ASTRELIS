@@ -143,7 +143,13 @@ export function createNeteaseProvider(api: NeteaseApi = neteaseApi, now: () => n
       return { items: songs.map(song), offset, hasMore: songs.length >= limit };
     },
     async resolveStream(id) {
-      const url = await api.resolveNeteaseStream(requireMediaId(id));
+      let url: string;
+      try { url = await api.resolveNeteaseStream(requireMediaId(id)); }
+      catch (error) {
+        // Only a trial clip (an account without VIP or the purchase): said so, not played as the song.
+        if (error instanceof Error && error.name === "NeteasePreviewOnlyError") throw new OnlineError("PREVIEW_ONLY");
+        throw error;
+      }
       return { url, headers: { ...STREAM_HEADERS }, preview: false };
     },
     async lyrics(id) {

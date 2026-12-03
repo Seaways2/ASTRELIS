@@ -108,3 +108,23 @@ test("streams resolve with NetEase's referer, as full songs; lyrics and logout p
 test("the wrapper loads without the NetEase package", () => {
   assert.deepEqual(Object.keys(require.cache).filter(file => file.includes("@neteasecloudmusicapienhanced")), []);
 });
+
+// After the test above: neteaseApi.js is required here.
+test("a trial clip (freeTrialInfo) is not played as the song: PREVIEW_ONLY", async () => {
+  const { isNeteaseTrialClip, NeteasePreviewOnlyError } = require("../../dist-electron/neteaseApi");
+  assert.equal(isNeteaseTrialClip({ url: "https://m701.music.126.net/a.mp3", freeTrialInfo: { start: 0, end: 30 } }), true);
+  assert.equal(isNeteaseTrialClip({ url: "https://m701.music.126.net/a.mp3", freeTrialInfo: null }), false);
+  assert.equal(isNeteaseTrialClip({ url: "https://m701.music.126.net/a.mp3" }), false);
+  assert.equal(isNeteaseTrialClip(null), false);
+
+  const provider = createNeteaseProvider(fakeApi({ resolveNeteaseStream: async () => { throw new NeteasePreviewOnlyError(); } }).api);
+  await assert.rejects(provider.resolveStream("186016"), error => error.code === "PREVIEW_ONLY");
+  const failing = createNeteaseProvider(fakeApi({ resolveNeteaseStream: async () => { throw new Error("版权限制"); } }).api);
+  await assert.rejects(failing.resolveStream("186016"), error => error.code !== "PREVIEW_ONLY");
+
+  // Both endpoints check the clip before taking an address.
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../electron/neteaseApi.ts"), "utf8");
+  const body = source.slice(source.indexOf("export const resolveNeteaseStream"), source.indexOf("export const getNeteaseLyrics"));
+  assert.equal(body.match(/if \(url && isNeteaseTrialClip\(item\)\) \{ trialOnly = true; break; \}\s+if \(url\) return url;/g)?.length, 2);
+  assert.match(body, /if \(trialOnly\) throw new NeteasePreviewOnlyError\(\);/);
+});

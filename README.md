@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.24
+# ASTRELIS 2.18.25
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,12 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.25 网易云试听片段不再当整首播放
+
+（只更新源码，未打安装包。）
+
+- 没有会员或没买的网易云歌曲，网易云只给 30 秒左右的试听片段（返回里带 `freeTrialInfo`）。以前会把它当整首歌播放，没有任何提示；现在不播放，提示「只能试听片段」。这一判断按网易云接口公开的字段写成，**没有用真实的会员歌曲验证过**（未登录时网易云不给任何地址）。
 
 ## 2.18.24 酷狗音乐音源（默认关闭）
 

@@ -277,11 +277,25 @@ export const getNeteasePlaylistTracks = async (id: number, limit = 1000, offset 
   return songs.map(normalizeSong).filter((song: NeteaseSearchItem) => Number.isFinite(song.id));
 };
 
+/**
+ * NetEase marks the 30-odd-second clip it gives an account without the
+ * right to the song (VIP or paid) with freeTrialInfo: `{ start, end }`; a
+ * full track has null there. Such an address is not taken for the song.
+ */
+export const isNeteaseTrialClip = (item: ExternalJson) =>
+  Boolean(item && typeof item === "object" && item.freeTrialInfo && typeof item.freeTrialInfo === "object");
+
+/** Only a trial clip of the song was offered (see isNeteaseTrialClip). */
+export class NeteasePreviewOnlyError extends Error {
+  constructor() { super("NetEase offers only a trial clip of this song"); this.name = "NeteasePreviewOnlyError"; }
+}
+
 export const resolveNeteaseStream = async (id: number): Promise<string> => {
   if (!Number.isFinite(id) || id <= 0) throw new Error("无效的网易云曲目 ID");
   await ensureNeteaseApi();
   const { main } = neteaseModules();
   let lastReason = "该曲目需要登录、会员权限，或受版权区域限制";
+  let trialOnly = false;
   // A device/account may not have access to the preferred quality. Falling
   // back here keeps a playable song playable instead of failing the track.
   for (const level of ["exhigh", "higher", "standard"]) {
@@ -290,6 +304,8 @@ export const resolveNeteaseStream = async (id: number): Promise<string> => {
       const payload = response?.body;
       const item = payload?.data?.[0];
       const url = typeof item?.url === "string" ? item.url.trim() : "";
+      // A trial clip at one level is the same at every level: the other endpoint may still have the song.
+      if (url && isNeteaseTrialClip(item)) { trialOnly = true; break; }
       if (url) return url;
       lastReason = String(item?.message || item?.msg || lastReason);
     } catch (error) {
@@ -303,12 +319,15 @@ export const resolveNeteaseStream = async (id: number): Promise<string> => {
       const response = await main.song_url!({ id: String(id), br, cookie: apiCookie });
       const item = response?.body?.data?.[0];
       const url = typeof item?.url === "string" ? item.url.trim() : "";
+      if (url && isNeteaseTrialClip(item)) { trialOnly = true; break; }
       if (url) return url;
       lastReason = String(item?.message || item?.msg || lastReason);
     } catch (error) {
       lastReason = error instanceof Error ? error.message : String(error);
     }
   }
+  // The page says "only a preview" instead of playing 30 s as if it were the song.
+  if (trialOnly) throw new NeteasePreviewOnlyError();
   throw new Error(lastReason);
 };
 

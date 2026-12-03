@@ -172,14 +172,55 @@ test("a switched-off YouTube Music source is enforced in main, not only by the r
   assert.deepEqual(await off.navigate("lofi"), { ok: false, error: "DISABLED" });
   assert.deepEqual(off.loaded, []);
   const main = fs.readFileSync(path.resolve(__dirname, "../../electron/main.ts"), "utf8");
-  assert.match(main, /const youtubeEnabled = \(\) => onlineRegistry\.isEnabled\("youtube"\);/);
-  const show = main.slice(main.indexOf('ipcMain.on("browser:show"'), main.indexOf('ipcMain.on("browser:hide"'));
-  assert.ok(show.indexOf("if (!youtubeEnabled())") >= 0 && show.indexOf("if (!youtubeEnabled())") < show.indexOf("ensureOnlineView()"),
-    "the view is never created for a switched-off source");
+  // One YouTube Music tab: either source on lets the view open (the stream source signs in through it).
+  assert.match(main, /const youtubeEnabled = \(\) => onlineRegistry\.isEnabled\("youtube"\) \|\| onlineRegistry\.isEnabled\("youtube-stream"\);/);
+  const shows = main.slice(main.indexOf("const showOnlineView = "), main.indexOf('ipcMain.on("browser:hide"'));
+  assert.ok(shows.indexOf("if (!youtubeEnabled())") >= 0 && shows.indexOf("if (!youtubeEnabled())") < shows.indexOf("openOnlineView(mode)"),
+    "the view is never created with both sources off");
+  for (const channel of ["browser:show", "browser:show-login"]) {
+    const handler = shows.slice(shows.indexOf(`ipcMain.on("${channel}"`));
+    assert.ok(handler.indexOf("if (!youtubeEnabled())") >= 0 && handler.indexOf("if (!youtubeEnabled())") < handler.indexOf("showOnlineView("), channel);
+  }
+  // Only the main window opens the sign-in view or closes the view.
+  assert.match(shows, /ipcMain\.on\("browser:show-login", \(event, bounds: ViewBounds\) => \{\s*if \(event\.sender !== mainWindow\?\.webContents\) return;/);
+  assert.match(shows, /ipcMain\.on\("browser:destroy", event => \{\s*if \(event\.sender !== mainWindow\?\.webContents\) return;\s*destroyOnlineView\(\);/);
   assert.match(main, /ipcMain\.on\("browser:home", \(\) => \{ if \(youtubeEnabled\(\)\) /);
   assert.match(main, /ipcMain\.on\("browser:reload", \(\) => \{ if \(youtubeEnabled\(\)\) /);
+  // Both switched off: the view is closed too, not only refused next time.
+  assert.match(main, /onEnabledChanged: \(\) => \{ if \(!youtubeEnabled\(\)\) destroyOnlineView\(\); \}/);
   const online = fs.readFileSync(path.resolve(__dirname, "../../src/components/OnlineBrowser.tsx"), "utf8");
-  assert.match(online, /provider === "youtube" && info\?\.enabled \? <YouTubeSurface \/>/, "the page mounts only once the list says it is on");
+  assert.match(online, /provider === "youtube" && tab\?\.enabled \? <YouTubeMusicTab /, "the page mounts only once the list says it is on");
+  assert.match(online, /if \(!streamOn \|\| webMode\) \{[\s\S]*?return <YouTubeSurface modeAction=\{action\} \/>;/, "the web player when the stream source is off or chosen");
+});
+
+test("sign-in view: muted, its playback never reaches the player, closed once signed in", () => {
+  const main = fs.readFileSync(path.resolve(__dirname, "../../electron/main.ts"), "utf8");
+  const view = main.slice(main.indexOf("function ensureOnlineView()"), main.indexOf("// Keep Canvas/WebAudio rendering active"));
+  assert.match(view, /contents\.setAudioMuted\(onlineViewMode === "login"\);\s*void contents\.loadURL\(onlineViewMode === "login" \? YOUTUBE_SIGN_IN_URL : "https:\/\/music\.youtube\.com\/"\)\.catch\(\(\) => undefined\);/);
+  // Switching an open web player to sign-in pauses, mutes and clears its report.
+  const open = view.slice(view.indexOf("function openOnlineView("), view.indexOf("function destroyOnlineView()"));
+  assert.match(open, /contents\.setAudioMuted\(mode === "login"\);/);
+  assert.match(open, /sendToMainWindow\("browser:media", null\);/);
+  // Its page reports are dropped while it is a sign-in view.
+  assert.match(main, /if \(event\.sender !== onlineView\?\.webContents \|\| onlineViewMode !== "web"\) return false;/);
+  // Signed in = back on music.youtube.com AND the cookie is there (it is set halfway through the redirects).
+  const check = view.slice(view.indexOf("async function checkOnlineSignIn()"), view.indexOf("function watchOnlineSignIn()"));
+  assert.match(check, /if \(host !== "music\.youtube\.com" \|\| !\(await youtubeSignedIn\(\)\.catch\(\(\) => false\)\)\) return;/);
+  // Closing the view clears the player bar's web state.
+  const destroy = view.slice(view.indexOf("function destroyOnlineView()"), view.indexOf("async function checkOnlineSignIn()"));
+  assert.match(destroy, /removeChildView\(view\)/);
+  assert.match(destroy, /view\.webContents\.close\(\)/);
+  assert.match(destroy, /sendToMainWindow\("browser:media", null\);/);
+  // The sign-in URL goes to Google, then back to YouTube Music; both are allowed hosts.
+  const { onlineNavigationAllowed } = require("../../dist-electron/security/OnlineViewPolicy");
+  assert.equal(onlineNavigationAllowed("https://accounts.google.com/ServiceLogin"), true);
+  assert.match(main, /const YOUTUBE_SIGN_IN_URL = `https:\/\/accounts\.google\.com\/ServiceLogin\?service=youtube/);
+  // Sign-in addresses are not logged.
+  assert.match(view, /if \(onlineViewMode === "login"\) \{ try \{ loaded = new URL\(loaded\)\.origin; \}/);
+  // The page closes the overlay only after the stream source agrees.
+  const online = fs.readFileSync(path.resolve(__dirname, "../../src/components/OnlineBrowser.tsx"), "utf8");
+  assert.match(online, /browser\.onSignedIn\(\(\) => \{[\s\S]*?sources\.account\("youtube-stream"\)\.then\(result => \{\s*if \(active && result\.ok && result\.account\.loggedIn\) onDone\(\);/);
+  assert.match(online, /const show = \(bounds: BrowserBounds\) => mode === "login" \? browser\.showLogin\(bounds\) : browser\.show\(bounds\);/);
 });
 
 test("the address bar says when a site opened in the system browser, in three languages", () => {

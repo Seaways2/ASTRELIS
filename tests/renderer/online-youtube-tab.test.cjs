@@ -1,0 +1,59 @@
+// YouTube Music is one tab for two sources: the stream source and the
+// embedded web player, which also hosts the Google sign-in.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const ts = require("typescript");
+
+const root = path.resolve(__dirname, "../..");
+const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
+const tabs = {};
+Function("exports", ts.transpileModule(read("src/utils/onlineTabs.ts"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(tabs);
+
+const info = (id, enabled, playback = "stream") => ({ id, enabled, capabilities: { playback } });
+
+test("the two YouTube sources are one tab, on when either is", () => {
+  const list = (web, stream) => [info("netease", true), info("youtube", web, "embedded-web"), info("youtube-stream", stream), info("kugou", false)];
+  assert.deepEqual(tabs.onlineTabsOf(list(true, false)).map(tab => [tab.id, tab.enabled, tab.stream]),
+    [["netease", true, true], ["youtube", true, false], ["kugou", false, true]]);
+  assert.deepEqual(tabs.onlineTabsOf(list(false, true)).find(tab => tab.id === "youtube"), { id: "youtube", enabled: true, stream: true });
+  assert.deepEqual(tabs.onlineTabsOf(list(false, false)).find(tab => tab.id === "youtube"), { id: "youtube", enabled: false, stream: false });
+  // Without the web source registered the stream source keeps its own tab.
+  assert.deepEqual(tabs.onlineTabsOf([info("youtube-stream", true)]), [{ id: "youtube-stream", enabled: true, stream: true }]);
+  assert.equal(tabs.consentFor("youtube"), "youtube-stream", "a switched-off tab asks about the stream");
+  assert.equal(tabs.consentFor("kugou"), "kugou");
+});
+
+test("the tab's mode: remembered, and the old web tab keeps the web player", () => {
+  assert.equal(tabs.youtubeWebModeFrom("web", null), true);
+  assert.equal(tabs.youtubeWebModeFrom("stream", "youtube"), false, "a stored mode wins");
+  assert.equal(tabs.youtubeWebModeFrom(null, "youtube"), true, "the old YouTube web tab was open");
+  assert.equal(tabs.youtubeWebModeFrom(null, "youtube-stream"), false);
+  assert.equal(tabs.youtubeWebModeFrom("junk", null), false);
+  const store = read("src/stores/playerStore.ts");
+  assert.match(store, /youtubeWebMode: storedYoutubeWebMode\(\),/);
+  assert.match(store, /localStorage\.setItem\(YOUTUBE_MODE_STORAGE_KEY, youtubeWebMode \? "web" : "stream"\)/);
+});
+
+test("the tab: stream page with a sign-in overlay, web player only in web mode or with the stream off", () => {
+  const page = read("src/components/OnlineBrowser.tsx");
+  assert.match(page, /if \(!streamOn \|\| webMode\) \{[\s\S]*?return <YouTubeSurface modeAction=\{action\} \/>;/);
+  assert.match(page, /<StreamSourceSurface key="youtube-stream" provider="youtube-stream"/);
+  assert.match(page, /\{signingIn && <YouTubeSignIn /);
+  // The overlay closes only when the stream source agrees it is signed in, and the view goes with it.
+  const signIn = page.slice(page.indexOf("function YouTubeSignIn"), page.indexOf("function useEmbeddedBrowserView"));
+  assert.match(signIn, /useEmbeddedBrowserView\(surfaceRef, "login", setState\)/);
+  assert.match(signIn, /onSignedIn\([\s\S]*?if \(checking \|\| !sources\) return;[\s\S]*?account\("youtube-stream"\)[\s\S]*?if \(active && result\.ok && result\.account\.loggedIn\) onDone\(\);/);
+  assert.match(signIn, /return \(\) => \{ active = false; off\?\.\(\); \};/, "no confirmation after the overlay is gone");
+  assert.match(signIn, /useEffect\(\(\) => \(\) => window\.desktop\?\.browser\.destroy\(\), \[\]\);/, "leaving halfway closes the sign-in view");
+  assert.match(page, /const endSignIn = useCallback\(\(\) => \{[\s\S]*?browser\.destroy\(\);/);
+  // Back to the stream (or the stream turned on from web mode): the web player closes at once.
+  assert.match(page, /const toStream = \(\) => \{[\s\S]*?window\.desktop\?\.browser\.destroy\(\);\s*setWebMode\(false\);/);
+  assert.match(page, /if \(id === "youtube-stream"\) \{ window\.desktop\?\.browser\.destroy\(\); setYoutubeWebMode\(false\); \}/);
+  // With the stream off the tab is the web player, so the mode (and the player bar) says web.
+  assert.match(page, /useEffect\(\(\) => \{ if \(!streamOn && !webMode\) setWebMode\(true\); \}, \[streamOn, webMode, setWebMode\]\);/);
+  // The player bar only takes web controls while the web page plays or the tab is in web mode.
+  const app = read("src/App.tsx");
+  assert.match(app, /state\.youtubeWebMode/);
+});

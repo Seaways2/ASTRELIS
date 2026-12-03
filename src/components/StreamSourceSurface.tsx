@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Cloud, Heart, Home, ListMusic, LoaderCircle, LogOut, Pause, Play, Plus, Search } from "lucide-react";
 
 import { useI18n } from "../i18n";
@@ -50,7 +50,16 @@ const memoryFor = (provider: OnlineProviderId) => {
  * the YouTube Music stream source). What it offers follows the provider's capabilities. The class names
  * are still the original .netease-* ones the stylesheet and tests know.
  */
-export function StreamSourceSurface({ provider, capabilities }: { provider: OnlineProviderId; capabilities: OnlineProviderCapabilitiesView }) {
+export function StreamSourceSurface({ provider, capabilities, embeddedActions, embeddedSignOut = false, accountVersion = 0 }: {
+  provider: OnlineProviderId;
+  capabilities: OnlineProviderCapabilitiesView;
+  /** For a source signed in through another page (embedded-web): the buttons that sign in there, shown in the account bar. */
+  embeddedActions?: ReactNode;
+  /** That page can be signed out from here (the provider implements logout). */
+  embeddedSignOut?: boolean;
+  /** Bumped by the parent when the account may have changed elsewhere: it is read again. */
+  accountVersion?: number;
+}) {
   const { t, appName } = useI18n();
   const memory = memoryFor(provider);
   const name = t(`source.${provider}`);
@@ -83,9 +92,9 @@ export function StreamSourceSurface({ provider, capabilities }: { provider: Onli
   const [playlistAdded, setPlaylistAdded] = useState(false);
   const [selectedSongIds, setSelectedSongIds] = useState<Set<string>>(new Set());
   const errorText = (code: OnlineErrorCode) => t(`source.error.${code}`);
-  // A source whose only sign-in is another tab's web page (the YouTube stream
-  // source reads the embedded YouTube Music tab's session) has no login gate,
-  // no QR dialog and no sign-out of its own; it points at that tab instead.
+  // A source whose only sign-in is a web page (the YouTube stream source reads
+  // the embedded YouTube Music browser's session) has no login gate and no QR
+  // dialog; the parent gives it the buttons that open that page (embeddedActions).
   const ownLogin = hasOwnLogin(capabilities.login);
   const embeddedHint = () => t(onlineErrorKey("LOGIN_REQUIRED", provider, false));
   const loginRequiredText = (code: OnlineErrorCode) => t(onlineErrorKey(code, provider, ownLogin));
@@ -104,8 +113,9 @@ export function StreamSourceSurface({ provider, capabilities }: { provider: Onli
       setAccountLoading(false);
     }, () => setAccountLoading(false));
   };
-  // Read once per source (the page is keyed by provider); the dialog and logout update it afterwards.
-  useEffect(refreshAccount, [provider]);
+  // Read once per source (the page is keyed by provider); the dialog and logout update it afterwards,
+  // and the parent asks again after a sign-in or sign-out in the embedded browser.
+  useEffect(refreshAccount, [provider, accountVersion]);
   // A playlist still loading pages stops when the page goes away.
   useEffect(() => () => { playlistLoad.current++; }, []);
 
@@ -126,8 +136,12 @@ export function StreamSourceSurface({ provider, capabilities }: { provider: Onli
     const result = await sources.logout(provider);
     setLogoutBusy(false);
     if (!result.ok) { setError(errorText(result.error)); return; }
-    playlistLoad.current++;
     setAccount(signedOut);
+    clearSignedInPage();
+  };
+  /** What was read with the account (playlists, an open playlist, results) goes when it does. */
+  const clearSignedInPage = () => {
+    playlistLoad.current++;
     memory.scrollTop = 0;
     setPlaylists([]); setSongs([]); setSearchHasMore(false); setSearchOffset(0); setSelectedPlaylist(null); setPlaylistComplete(true); setView("search"); setLoginOpen(false);
   };
@@ -258,8 +272,10 @@ export function StreamSourceSurface({ provider, capabilities }: { provider: Onli
 
   useEffect(() => {
     if (account.loggedIn && capabilities.library && !playlists.length) void loadPlaylists();
+    // Signed out in the embedded browser (or its cookie went): the page read with that account is cleared.
+    else if (!account.loggedIn && !accountLoading && !ownLogin && playlists.length) clearSignedInPage();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- loads playlists once after logging in, not again whenever the list changes
-  }, [account.loggedIn]);
+  }, [account.loggedIn, accountLoading]);
 
   const providerClass = `online-provider-content netease-provider stream-source stream-source-${provider}`;
   const errorBanner = error && <div className="netease-error"><span>{error}</span><button title={t("source.dismiss")} onClick={() => setError("")}>×</button></div>;
@@ -289,10 +305,13 @@ export function StreamSourceSurface({ provider, capabilities }: { provider: Onli
       <b>{account.nickname || t("source.account.fallbackName", { name })}</b>
       {capabilities.library && <button onClick={() => void loadPlaylists()}><ListMusic />{t("source.playlists")}</button>}
       {ownLogin && <button disabled={logoutBusy} onClick={() => void logout()}>{logoutBusy ? <LoaderCircle className="spinning" /> : <LogOut />}{logoutBusy ? t("source.loggingOut") : t("source.logout")}</button>}
+      {!ownLogin && embeddedSignOut && <button disabled={logoutBusy} title={t("source.embeddedLogoutHint")} onClick={() => void logout()}>{logoutBusy ? <LoaderCircle className="spinning" /> : <LogOut />}{logoutBusy ? t("source.loggingOut") : t("source.logout")}</button>}
+      {embeddedActions}
     </div>}
     {view !== "playlist" && !account.loggedIn && !ownLogin && capabilities.library && <div className="netease-user-toolbar stream-source-embedded-login">
       <b>{embeddedHint()}</b>
       <button onClick={() => void loadPlaylists()}><ListMusic />{t("source.playlists")}</button>
+      {embeddedActions}
     </div>}
     {errorBanner}
     <div className="netease-results" ref={resultsRef} onScroll={event => { memory.scrollTop = event.currentTarget.scrollTop; }}>

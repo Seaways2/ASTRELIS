@@ -152,6 +152,10 @@ declare global {
       };
       browser: {
         show(bounds: BrowserBounds): void;
+        /** The same view for Google sign-in only: muted, its playback not reported. */
+        showLogin(bounds: BrowserBounds): void;
+        /** Closes the embedded view (its last playback report is cleared too). */
+        destroy(): void;
         hide(): void;
         setBounds(bounds: BrowserBounds): void;
         navigate(url: string): Promise<{ ok: boolean; external?: "opened" | "throttled"; error?: string }>;
@@ -166,9 +170,14 @@ declare global {
         fade(target: number, durationMs: number, pauseAfter: boolean, fromZero: boolean, restoreVolume: number): Promise<{ ok: boolean }>;
         setAnalysisConfig(config: { enabled: boolean; fftSize: number; sampleRate: number }): void;
         onState(listener: (state: BrowserState) => void): () => void;
-        onMedia(listener: (state: OnlineMediaState) => void): () => void;
+        /** null: the view closed; nothing plays there any more. */
+        onMedia(listener: (state: OnlineMediaState | null) => void): () => void;
         onAnalysis(listener: (frame: OnlineAnalysisFrame) => void): () => void;
         onAnalysisReset(listener: () => void): () => void;
+        /** The sign-in view is back on music.youtube.com with the sign-in cookie. */
+        onSignedIn(listener: () => void): () => void;
+        /** The YouTube sign-in cookie appeared or went. */
+        onAccountChanged(listener: () => void): () => void;
         onPlayIntent(listener: () => void): () => void;
         onBoundsSync(listener: () => void): () => void;
       };

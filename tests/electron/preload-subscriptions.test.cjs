@@ -24,7 +24,9 @@ test('preload subscriptions forward only payloads and unsubscribe independently'
     [desktop.nativeAudio.onSafetyFallback,'audio:safety-fallback'],
     [desktop.vst.onScanProgress,'vst:scan-progress'],
     [desktop.browser.onState,'browser:state'],
-    [desktop.browser.onMedia,'browser:media']
+    [desktop.browser.onMedia,'browser:media'],
+    [desktop.browser.onSignedIn,'browser:signed-in'],
+    [desktop.browser.onAccountChanged,'browser:account-changed']
   ];
   for (const [subscribe,channel] of subscriptions) {
     const received=[], peer=[];

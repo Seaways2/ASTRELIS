@@ -88,6 +88,8 @@ export interface YouTubeStreamProviderDeps {
   accountCookies(): Promise<{ name: string; value: string }[]>;
   /** The User-Agent the embedded tab signed in with: the cookies belong to that browser. */
   accountUserAgent(): string;
+  /** Signs the embedded browser out (its session cleared); without it there is no sign-out here. */
+  signOut?(): Promise<void>;
   writeLog(level: string, message: string): void;
   now?: () => number;
   /** Tests inject a minter; the default runs BotGuard in the sandbox. */
@@ -576,6 +578,13 @@ export function createYouTubeStreamProvider(deps: YouTubeStreamProviderDeps): On
     allowStreamHost: isGoogleVideoHost,
     streamHostPolicy: "enforce",
     account,
+    async logout() {
+      if (!deps.signOut) throw new OnlineError("UNSUPPORTED", "no sign-out for the embedded browser");
+      await deps.signOut();
+      // What was read with the account goes with it; guest search and playback stay.
+      lists.clear();
+      webSession.reset();
+    },
     search,
     playlists,
     playlistTracks,

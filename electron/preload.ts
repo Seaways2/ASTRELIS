@@ -133,6 +133,8 @@ contextBridge.exposeInMainWorld("desktop", {
   },
   browser: {
     show: (bounds: { x: number; y: number; width: number; height: number }) => ipcRenderer.send("browser:show", bounds),
+    showLogin: (bounds: { x: number; y: number; width: number; height: number }) => ipcRenderer.send("browser:show-login", bounds),
+    destroy: () => ipcRenderer.send("browser:destroy"),
     hide: () => ipcRenderer.send("browser:hide"),
     setBounds: (bounds: { x: number; y: number; width: number; height: number }) => ipcRenderer.send("browser:bounds", bounds),
     navigate: (url: string) => ipcRenderer.invoke("browser:navigate", url),
@@ -153,6 +155,8 @@ contextBridge.exposeInMainWorld("desktop", {
     onMedia: (listener: (state: unknown) => void) => subscribe("browser:media", listener),
     onAnalysis: (listener: (frame: unknown) => void) => subscribe("browser:analysis", listener),
     onAnalysisReset: (listener: () => void) => subscribe("browser:analysis-reset", listener),
+    onSignedIn: (listener: () => void) => subscribe("browser:signed-in", listener),
+    onAccountChanged: (listener: () => void) => subscribe("browser:account-changed", listener),
     onPlayIntent: (listener: () => void) => {
       const handler = () => listener();
       ipcRenderer.on("browser:play-intent", handler);

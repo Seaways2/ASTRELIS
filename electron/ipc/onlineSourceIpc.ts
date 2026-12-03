@@ -11,6 +11,8 @@ export interface OnlineSourceIpcDeps {
   streamCache: Pick<StreamUrlCache, "get" | "clear">;
   trustedCacheRequest(event: Electron.IpcMainInvokeEvent): boolean;
   writeLog(level: string, message: string): void;
+  /** After a switch changed (main closes the embedded YouTube view when both YouTube switches are off). */
+  onEnabledChanged?(provider: OnlineProviderId, enabled: boolean): void;
 }
 
 /**
@@ -26,7 +28,7 @@ type Channel = typeof ONLINE_SOURCE_CHANNELS[number];
 // Expected outcomes the renderer explains itself; everything else is worth a log line.
 const QUIET: ReadonlySet<OnlineErrorCode> = new Set(["INVALID_INPUT", "DISABLED", "UNSUPPORTED", "LOGIN_REQUIRED"]);
 
-export function registerOnlineSourceIpc({ registry, streamCache, trustedCacheRequest, writeLog }: OnlineSourceIpcDeps) {
+export function registerOnlineSourceIpc({ registry, streamCache, trustedCacheRequest, writeLog, onEnabledChanged }: OnlineSourceIpcDeps) {
   /**
    * Every source:* channel goes through here. Only the main window's top frame
    * may use them (an embedded page or a sub-frame cannot), and replies carry an
@@ -65,6 +67,7 @@ export function registerOnlineSourceIpc({ registry, streamCache, trustedCacheReq
     const id = providerId(provider), on = parseBoolean(enabled);
     registry.setEnabled(id, on);
     if (!on) streamCache.clear(id);
+    onEnabledChanged?.(id, on);
     return {};
   });
   handle("source:account", async provider => ({ account: await registry.account(providerId(provider)) }));

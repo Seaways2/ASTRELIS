@@ -870,6 +870,19 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .online-provider-tabs button > i { color: #49df9a; font: normal 7px "JetBrains Mono"; }
 .online-provider-content { min-width: 0; min-height: 0; }
 .youtube-provider { display: grid; grid-template-rows: 43px minmax(0, 1fr); }
+/* The YouTube Music tab: the stream page, with Google sign-in laid over it while it runs. */
+.youtube-music-tab { position: relative; min-width: 0; min-height: 0; display: grid; }
+.youtube-music-tab > .stream-source { min-height: 0; }
+.youtube-sign-in { position: absolute; inset: 0; z-index: 4; display: grid; grid-template-rows: 43px minmax(0, 1fr); background: #080d10; }
+.browser-toolbar.youtube-sign-in-bar { grid-template-columns: auto minmax(0, 1fr) auto; }
+.youtube-sign-in-title { min-width: 0; display: flex; align-items: center; gap: 9px; color: #c8d5d8; font-size: 10px; }
+.youtube-sign-in-title svg { width: 14px; flex: none; color: #45e397; }
+.youtube-sign-in-title span { overflow: hidden; color: #66787d; font-size: 9px; white-space: nowrap; text-overflow: ellipsis; }
+.youtube-sign-in-close, .youtube-mode-switch { height: 29px; padding: 0 12px; display: flex; align-items: center; gap: 6px; color: #9db0b4; background: transparent; border: 1px solid rgba(126,169,176,.18); font: 9px "JetBrains Mono", "Yu Gothic UI", sans-serif; white-space: nowrap; }
+.youtube-sign-in-close svg, .youtube-mode-switch svg { width: 13px; }
+.youtube-sign-in-close:hover, .youtube-mode-switch:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.netease-user-toolbar button.youtube-mode-switch { margin-left: auto; color: #8a9da1; background: transparent; border-color: rgba(126,169,176,.16); }
+.browser-toolbar.with-mode { grid-template-columns: auto minmax(220px, 1fr) 112px auto; }
 .browser-toolbar { z-index: 2; display: grid; grid-template-columns: auto minmax(220px, 1fr) 112px; align-items: center; gap: 10px; padding: 0 9px; background: #0b1316; border-bottom: 1px solid rgba(126,169,176,.14); }
 .browser-nav { display: flex; gap: 2px; }
 .browser-nav button { width: 29px; height: 29px; display: grid; place-items: center; background: transparent; color: #7b8c90; border-radius: 3px; }
@@ -3712,6 +3725,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 /* Give embedded web content the usable height on laptop/high-DPI layouts. */
 .app-shell .native-browser-page .workspace-page { min-width: 0; }
 .app-shell .native-browser-page .browser-toolbar { grid-template-columns: auto minmax(0,1fr) 112px; }
+.app-shell .native-browser-page .browser-toolbar.with-mode { grid-template-columns: auto minmax(0,1fr) 112px auto; }
+.app-shell .native-browser-page .browser-toolbar.youtube-sign-in-bar { grid-template-columns: auto minmax(0,1fr) auto; }
 @media (max-height: 720px) {
   .app-shell .native-browser-page .workspace-page { padding: 8px 10px; grid-template-rows: 36px minmax(0,1fr); }
   .app-shell .native-browser-page .workspace-page > header { padding-bottom: 6px; gap: 8px; }
@@ -3723,5 +3738,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   .app-shell .native-browser-page .workspace-online .online-provider-tabs { padding: 3px 8px; }
   .app-shell .native-browser-page .workspace-online .online-provider-tabs button { min-height: 30px; min-width: 0; padding-inline: 12px; }
   .app-shell .native-browser-page .youtube-provider { grid-template-rows: 34px minmax(0,1fr); }
+  .app-shell .native-browser-page .youtube-sign-in { grid-template-rows: 34px minmax(0,1fr); }
 }
 .app-shell .native-browser-page .page-content { padding-top: 0; overflow: hidden; mask-image: none; -webkit-mask-image: none; }

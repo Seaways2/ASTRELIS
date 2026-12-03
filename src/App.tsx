@@ -104,8 +104,10 @@ export default function App() {
   const interfaceAccent = useMemo(() => lightTheme ? readableAccent(state.accent, lightSurface) : state.accent,
     [lightTheme, state.accent, lightSurface]);
   const current = state.tracks[state.currentIndex];
+  // The web player's state counts while it plays, or while it is the YouTube tab's mode;
+  // a page loaded only to sign in (or left behind) does not take over the player bar.
   const onlinePlaybackSession = Boolean(state.onlineMedia && (state.onlineMedia.playing
-    || (!state.playing && (state.activePage === "online" || audioEngine.analysisMode === "online"))));
+    || (state.youtubeWebMode && !state.playing && (state.activePage === "online" || audioEngine.analysisMode === "online"))));
   const videoActive = isVideoTrack(current) && !onlinePlaybackSession;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed to the track id and play request: the track object changes identity on unrelated metadata updates
   useEffect(() => { if (current || onlinePlaybackSession) setVideoLanding(false); }, [current?.id, state.localPlayRequest, onlinePlaybackSession]);
@@ -129,7 +131,14 @@ export default function App() {
   // online page must make the footer control YouTube, but it must not tear down
   // a still-playing local VST backend until the user actually starts YouTube.
 
-  const onlineSession = Boolean(state.onlineMedia && (onlinePlaybackSession || state.activePage === "online"));
+  const onlineSession = Boolean(state.onlineMedia && (onlinePlaybackSession || (state.youtubeWebMode && state.activePage === "online")));
+  // The player bar's way back to the web player: the YouTube Music tab, in web mode.
+  const openYouTubeWebPlayer = () => {
+    state.setYoutubeWebMode(true);
+    try { localStorage.setItem("auralis.online.provider", "youtube"); } catch { /* The page falls back to its last tab. */ }
+    window.dispatchEvent(new CustomEvent("auralis:online-tab", { detail: "youtube" }));
+    state.setActivePage("online");
+  };
   const onlinePlaying = Boolean(onlineSession && state.onlineMedia?.playing);
   const displayName = onlineSession ? state.onlineMedia!.title : current?.name;
   const displayArtist = onlineSession ? (state.onlineMedia!.artist || "YouTube Music") : current?.artist ? tm(current.artist) : undefined;
@@ -435,7 +444,7 @@ export default function App() {
         && (!native || (localNativeReady.current && routeSessionId === localRouteSession.current));
     };
     return playbackExclusion.current.run(valid, async () => {
-      if (usePlayerStore.getState().onlineMedia) {
+      if (usePlayerStore.getState().onlineMedia?.playing) {
         const result = await window.desktop?.browser.mediaAction("pause");
         if (!result?.ok) throw new Error(result?.error || "无法暂停 YouTube");
       }
@@ -1301,7 +1310,9 @@ export default function App() {
 
   useEffect(() => window.desktop?.browser.onMedia((media) => {
     const latest = usePlayerStore.getState();
-    if (media.playing && (!latest.onlineMedia?.playing || latest.playing || latest.hasPendingPlay())) {
+    // The view closed: nothing plays there any more (the route and analysis follow the falling edge).
+    if (!media) { latest.setOnlineMedia(null); return; }
+    if (media.playing &&(!latest.onlineMedia?.playing || latest.playing || latest.hasPendingPlay())) {
       void stopLocalSourceForOnline().catch(error => {
         void window.desktop?.browser.mediaAction("pause");
         setDeviceError(error instanceof Error ? error.message : "无法暂停其他声源");
@@ -1739,7 +1750,7 @@ export default function App() {
       </div>
       <div className="transport-console">
         <div className="controls">
-          {onlineSession ? <button style={{ width: "auto", padding: "0 16px", whiteSpace: "nowrap" }} onClick={() => state.setActivePage("online")}>{t("online.openYoutube")}</button> : <>
+          {onlineSession ? <button style={{ width: "auto", padding: "0 16px", whiteSpace: "nowrap" }} onClick={openYouTubeWebPlayer}>{t("online.openYoutube")}</button> : <>
           <button className={!onlineSession && state.shuffle ? "active" : ""} title={t("common.shuffle")} onClick={toggleShuffle}><Shuffle /></button>
           <button title={t("common.previous")} onClick={previous}><SkipBack /></button>
           <button disabled={!current && !onlineSession} title={t(onlineSession ? "common.pause" : "common.stop")} onClick={stopPlayback}><CircleStop /></button>

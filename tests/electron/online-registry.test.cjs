@@ -192,6 +192,8 @@ test("YouTube Music: login state is a boolean from the view's cookie jar; search
   for (const id of ["short", "dQw4w9WgXcQx", "dQw4w9WgX/Q", ""]) assert.equal(isYouTubeVideoId(id), false, id);
   // main.ts asks the session for SAPISID and answers only whether it exists.
   const main = fs.readFileSync(path.join(__dirname, "../../electron/main.ts"), "utf8");
-  assert.match(main, /hasLoginCookie: async \(\) => \(await session\.fromPartition\("persist:auralis-online"\)\.cookies\.get\(\{ domain: "youtube\.com", name: "SAPISID" \}\)\)\.length > 0/);
+  assert.match(main, /const youtubeSignedIn = async \(\) => \(await session\.fromPartition\(ONLINE_PARTITION\)\.cookies\.get\(\{ domain: "youtube\.com", name: "SAPISID" \}\)\)\.length > 0;/);
+  assert.match(main, /const ONLINE_PARTITION = "persist:auralis-online";/);
+  assert.equal(main.match(/hasLoginCookie: youtubeSignedIn,/g)?.length, 2, "both YouTube sources ask the same question");
   assert.match(main, /if \(!onlineView \|\| onlineView\.webContents\.isDestroyed\(\) \|\| !onlineNavigationAllowed\(target\)\) return false;/);
 });

@@ -135,6 +135,19 @@ const windowResize = new DipWindowResize(() => mainWindow, () => screen.getCurso
   () => Boolean(mainWindow && !mainWindow.isDestroyed() && !mainWindow.isMaximized()
     && !mainWindow.isMinimized() && immersiveActive && !compactActive && !clickThrough));
 let onlineView: WebContentsView | null = null;
+/**
+ * What the embedded YouTube view is for: the web player ("web"), or only the
+ * Google sign-in the stream source reads its cookies from ("login": muted,
+ * its playback reports dropped, closed once signed in).
+ */
+let onlineViewMode: "web" | "login" = "web";
+let onlineCookieWatch = false;
+const ONLINE_PARTITION = "persist:auralis-online";
+// YouTube Music's own "Sign in" link: Google's sign-in, then back to music.youtube.com.
+const YOUTUBE_SIGN_IN_URL = `https://accounts.google.com/ServiceLogin?service=youtube&passive=true&continue=${encodeURIComponent(
+  `https://www.youtube.com/signin?action_handle_signin=true&app=desktop&next=${encodeURIComponent("https://music.youtube.com/")}`)}`;
+/** A boolean only: the cookie itself is never read out of the view's session here. */
+const youtubeSignedIn = async () => (await session.fromPartition(ONLINE_PARTITION).cookies.get({ domain: "youtube.com", name: "SAPISID" })).length > 0;
 /** The YouTube stream source's network session and sandbox page; created on its first use only. */
 let youtubeStreamHost: YouTubeStreamHost | undefined;
 
@@ -471,6 +484,9 @@ function ensureOnlineView() {
   contents.on("did-start-loading", emitBrowserState);
   contents.on("did-stop-loading", emitBrowserState);
   contents.on("did-navigate", emitBrowserState);
+  // Back on music.youtube.com with the sign-in cookie: the sign-in has finished.
+  contents.on("did-navigate", () => void checkOnlineSignIn());
+  contents.on("did-stop-loading", () => void checkOnlineSignIn());
   contents.on("did-navigate-in-page", emitBrowserState);
   contents.on("page-title-updated", emitBrowserState);
   contents.on("render-process-gone", (_event, details) =>
@@ -479,12 +495,83 @@ function ensureOnlineView() {
     if(mainWindow&&!mainWindow.isDestroyed())contents.setZoomFactor(mainWindow.webContents.getZoomFactor());
     void applyOnlineOutputSelection(contents, onlineOutputLabel, onlineOutputLabel === "default", false).catch(() => undefined);
     void contents.executeJavaScript(onlineVolumeScript(onlineVolume, onlineMuted)).catch(() => undefined);
-    writeLog("AUDIO", `Render owner discovery: mainRendererPid=${mainWindow?.webContents.getOSProcessId() || 0}; onlineRendererPid=${contents.getOSProcessId()}; url=${contents.getURL()}`);
+    // Sign-in pages carry account hints in their addresses: only the origin is logged.
+    let loaded = contents.getURL();
+    if (onlineViewMode === "login") { try { loaded = new URL(loaded).origin; } catch { loaded = ""; } }
+    writeLog("AUDIO", `Render owner discovery: mainRendererPid=${mainWindow?.webContents.getOSProcessId() || 0}; onlineRendererPid=${contents.getOSProcessId()}; url=${loaded}`);
     void contents.executeJavaScript(onlinePlayerTimelineScript()).catch(() => undefined);
     contents.send("online:analysis-config", onlineAnalysisConfig);
   });
-  void contents.loadURL("https://music.youtube.com/");
+  watchOnlineSignIn();
+  // A view opened only to sign in never makes a sound (setAudioMuted holds across page loads).
+  contents.setAudioMuted(onlineViewMode === "login");
+  void contents.loadURL(onlineViewMode === "login" ? YOUTUBE_SIGN_IN_URL : "https://music.youtube.com/").catch(() => undefined);
   return onlineView;
+}
+
+/**
+ * The embedded view for the web player or for signing in. Switching an open
+ * view to sign-in pauses and mutes it and leaves its page; switching back to
+ * the web player unmutes it and goes back to music.youtube.com. Asking for
+ * sign-in again on a sign-in view checks whether it already finished.
+ */
+function openOnlineView(mode: "web" | "login") {
+  const existing = onlineView && !onlineView.webContents.isDestroyed() ? onlineView : null;
+  const previous = onlineViewMode;
+  onlineViewMode = mode;
+  const view = ensureOnlineView();
+  if (!view || !existing) return view;
+  if (previous === mode) {
+    if (mode === "login") void checkOnlineSignIn();
+    return view;
+  }
+  const contents = view.webContents;
+  contents.setAudioMuted(mode === "login");
+  if (mode === "login") {
+    void contents.executeJavaScript("document.querySelectorAll('video, audio').forEach(media => media.pause())").catch(() => undefined);
+    sendToMainWindow("browser:media", null);
+    void contents.loadURL(YOUTUBE_SIGN_IN_URL).catch(() => undefined);
+  } else void contents.loadURL("https://music.youtube.com/").catch(() => undefined);
+  return view;
+}
+
+/**
+ * Closes the embedded view for good: after a sign-in when the web player is
+ * not in use (an open YouTube page keeps rotating the account cookies the
+ * stream source sends), on sign-out, and when YouTube is switched off. The
+ * page's last playback report would otherwise stay in the player bar.
+ */
+function destroyOnlineView() {
+  const view = onlineView;
+  onlineView = null;
+  onlineViewMode = "web";
+  if (view) {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.contentView.removeChildView(view);
+    if (!view.webContents.isDestroyed()) view.webContents.close();
+  }
+  sendToMainWindow("browser:media", null);
+  sendToMainWindow("browser:analysis-reset");
+}
+
+/** Tells the page the sign-in finished: on music.youtube.com again, and the sign-in cookie is there. */
+async function checkOnlineSignIn() {
+  if (onlineViewMode !== "login" || !onlineView || onlineView.webContents.isDestroyed()) return;
+  let host = "";
+  try { host = new URL(onlineView.webContents.getURL()).hostname; } catch { return; }
+  // SAPISID is written halfway through Google's redirects; the page is not done until it is back.
+  if (host !== "music.youtube.com" || !(await youtubeSignedIn().catch(() => false))) return;
+  if (onlineViewMode === "login") sendToMainWindow("browser:signed-in");
+}
+
+/** One watcher on the sign-in cookie: the page re-reads the account when it appears or goes. */
+function watchOnlineSignIn() {
+  if (onlineCookieWatch) return;
+  onlineCookieWatch = true;
+  session.fromPartition(ONLINE_PARTITION).cookies.on("changed", (_event, cookie) => {
+    if (cookie.name !== "SAPISID" || !/(^|\.)youtube\.com$/i.test(cookie.domain ?? "")) return;
+    sendToMainWindow("browser:account-changed");
+    void checkOnlineSignIn();
+  });
 }
 
 // Keep Canvas/WebAudio rendering active while OBS covers or backgrounds the window.
@@ -981,8 +1068,7 @@ app.whenReady().then(async () => {
   const onlineRegistry = createDefaultOnlineRegistry({
     settingsFile: path.join(app.getPath("userData"), "online-sources.json"),
     youtube: {
-      // A boolean only: the cookie itself is never read out of the view's session.
-      hasLoginCookie: async () => (await session.fromPartition("persist:auralis-online").cookies.get({ domain: "youtube.com", name: "SAPISID" })).length > 0,
+      hasLoginCookie: youtubeSignedIn,
       openSearch: query => {
         const target = `https://music.youtube.com/search?q=${encodeURIComponent(query)}`;
         if (!onlineView || onlineView.webContents.isDestroyed() || !onlineNavigationAllowed(target)) return false;
@@ -991,10 +1077,17 @@ app.whenReady().then(async () => {
       }
     },
     // YouTube Music as a stream (off until the user accepts the risk). Its
-    // sign-in is the embedded tab's: the same SAPISID check; the cookies stay in main.
+    // sign-in is the embedded view's: the same SAPISID check; the cookies stay in main.
     youtubeStream: () => {
       youtubeStreamHost ??= createYouTubeStreamHost({
-        hasLoginCookie: async () => (await session.fromPartition("persist:auralis-online").cookies.get({ domain: "youtube.com", name: "SAPISID" })).length > 0,
+        hasLoginCookie: youtubeSignedIn,
+        // Signing out is the embedded browser's: its view closes and its whole session is cleared.
+        signOut: async () => {
+          destroyOnlineView();
+          watchOnlineSignIn();
+          await session.fromPartition(ONLINE_PARTITION).clearStorageData();
+          writeLog("INFO", "YouTube sign-out: the embedded session was cleared");
+        },
         writeLog
       });
       return youtubeStreamHost.deps();
@@ -1605,7 +1698,8 @@ app.whenReady().then(async () => {
     writeLog("INFO", `External open completed: ${Math.max(0, Number(opened) || 0)} audio file(s), playing=${Boolean(playing)}`);
   });
   const trustedOnlineIpcSender = (event: IpcMainEvent) => {
-    if (event.sender !== onlineView?.webContents) return false;
+    // A view open only to sign in plays nothing here: its reports never reach the player.
+    if (event.sender !== onlineView?.webContents || onlineViewMode !== "web") return false;
     const senderFrame = event.senderFrame;
     if (!senderFrame) return false;
     try { return new URL(senderFrame.url).origin === "https://music.youtube.com"; }
@@ -1678,7 +1772,11 @@ app.whenReady().then(async () => {
     if (event.sender !== mainWindow?.webContents || !rendererPcmCaptureActive) return;
     sendPlaybackPcm(packet || {});
   });
-  registerOnlineSourceIpc({ registry: onlineRegistry, streamCache: onlineStreamCache, trustedCacheRequest, writeLog });
+  registerOnlineSourceIpc({
+    registry: onlineRegistry, streamCache: onlineStreamCache, trustedCacheRequest, writeLog,
+    // Both YouTube switches off: the embedded view goes too, not only its next show.
+    onEnabledChanged: () => { if (!youtubeEnabled()) destroyOnlineView(); }
+  });
   registerLibraryIpc({
     getMainWindow: () => mainWindow, localMediaAccess, folderVisibility, libraryService, libraryScanner,
     libraryDerivedIndexCache, videoLibraryProbe, audioCache, importMusicMetadata, trustedCacheRequest,
@@ -2009,18 +2107,33 @@ app.whenReady().then(async () => {
     if (!mainWindow || !clickThrough) return;
     mainWindow.setIgnoreMouseEvents(!bypassed, { forward: true });
   });
-  // The YouTube Music switch is enforced here too, not only by which tab the
-  // renderer draws: a switched-off source never gets its view created or loaded.
-  const youtubeEnabled = () => onlineRegistry.isEnabled("youtube");
-  ipcMain.on("browser:show", (_, bounds: ViewBounds) => {
+  // The YouTube Music switches are enforced here too, not only by which tab the
+  // renderer draws: with both off the view is never created or loaded. One
+  // tab shows both: the stream source signs in through this view, the web player is it.
+  const youtubeEnabled = () => onlineRegistry.isEnabled("youtube") || onlineRegistry.isEnabled("youtube-stream");
+  const showOnlineView = (mode: "web" | "login", bounds: ViewBounds) => {
     if (!youtubeEnabled()) { onlineView?.setVisible(false); return; }
-    const view = ensureOnlineView();
+    const view = openOnlineView(mode);
     if (!view) return;
     const safeBounds = clampOnlineViewBounds(bounds);
     if (!safeBounds) return;
     view.setBounds(safeBounds);
     view.setVisible(true);
     emitBrowserState();
+  };
+  ipcMain.on("browser:show", (_, bounds: ViewBounds) => {
+    if (!youtubeEnabled()) { onlineView?.setVisible(false); return; }
+    showOnlineView("web", bounds);
+  });
+  // Google sign-in in the same view, muted; the page closes it on browser:signed-in.
+  ipcMain.on("browser:show-login", (event, bounds: ViewBounds) => {
+    if (event.sender !== mainWindow?.webContents) return;
+    if (!youtubeEnabled()) { onlineView?.setVisible(false); return; }
+    showOnlineView("login", bounds);
+  });
+  ipcMain.on("browser:destroy", event => {
+    if (event.sender !== mainWindow?.webContents) return;
+    destroyOnlineView();
   });
   ipcMain.on("browser:hide", () => onlineView?.setVisible(false));
   ipcMain.on("browser:bounds", (_, bounds: ViewBounds) => {
@@ -2079,7 +2192,8 @@ app.whenReady().then(async () => {
     return run;
   });
   ipcMain.handle("browser:media-action", async (_, action: string, value?: number) => {
-    if (!onlineView || onlineView.webContents.isDestroyed()) return { ok: false, error: "在线播放器尚未启动" };
+    // No page, nothing playing: a pause asked before local playback has nothing to stop.
+    if (!onlineView || onlineView.webContents.isDestroyed()) return action === "pause" ? { ok: true } : { ok: false, error: "在线播放器尚未启动" };
     if (action !== "pause") return { ok: false, error: "请使用 YouTube 网页播放控件" };
     const safeAction = JSON.stringify(action);
     const safeValue = Number.isFinite(value) ? Number(value) : 0;

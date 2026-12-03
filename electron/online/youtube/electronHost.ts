@@ -25,6 +25,8 @@ const SANDBOX_PARTITION = "auralis-youtube-sandbox";
 export interface YouTubeStreamHostOptions {
   /** The embedded tab's SAPISID check, shared with the "youtube" provider. */
   hasLoginCookie(): Promise<boolean>;
+  /** Signs the embedded browser out: its view closes and its session is cleared. */
+  signOut(): Promise<void>;
   writeLog(level: string, message: string): void;
 }
 
@@ -34,7 +36,7 @@ export interface YouTubeStreamHost {
   dispose(): void;
 }
 
-export function createYouTubeStreamHost({ hasLoginCookie, writeLog }: YouTubeStreamHostOptions): YouTubeStreamHost {
+export function createYouTubeStreamHost({ hasLoginCookie, signOut, writeLog }: YouTubeStreamHostOptions): YouTubeStreamHost {
   let closed = false;
   let proxied: Promise<void> | null = null;
   const networkSession = () => session.fromPartition(NETWORK_PARTITION, { cache: false });
@@ -114,6 +116,7 @@ export function createYouTubeStreamHost({ hasLoginCookie, writeLog }: YouTubeStr
       sandbox,
       streamFetch: (url, method, headers, options) => streamFetch(url, method, headers, options),
       hasLoginCookie,
+      signOut,
       // Read here, in main, for library requests only; the provider never returns or logs them.
       accountCookies: async () => (await embeddedSession().cookies.get({ domain: "youtube.com" })).map(({ name, value }) => ({ name, value })),
       accountUserAgent: () => embeddedSession().getUserAgent(),

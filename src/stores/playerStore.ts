@@ -2,6 +2,7 @@ import { loadFolderVisibility, isFolderLocked } from "./folderVisibilityStore";
 import { create } from "zustand";
 import { isVideoFile, isVideoTrack } from "../utils/videoTrack";
 import { isOnlineStreamTrack } from "../utils/onlineTrack";
+import { youtubeWebModeFrom } from "../utils/onlineTabs";
 import { parseBlob } from "music-metadata";
 import { mergeScannedLibrary, sanitizeLibraryFolders } from "../utils/libraryCoverMerge";
 import { refreshLibraryThumbnails } from "../utils/libraryThumbnailRefresh";
@@ -170,6 +171,8 @@ interface PlayerState {
   uiSettings: UiSettings;
   obsMode: boolean;
   onlineMedia: OnlineMediaState | null;
+  /** The YouTube Music tab shows the embedded web player (else the stream source). Remembered. */
+  youtubeWebMode: boolean;
   fadeMs: number;
   libraryFolders: string[];
   libraryRevision: number;
@@ -230,7 +233,8 @@ interface PlayerState {
   setAccent: (accent: string) => void;
   setUiSetting: <K extends keyof UiSettings>(key: K, value: UiSettings[K]) => void;
   setObsMode: (enabled: boolean) => void;
-  setOnlineMedia: (media: OnlineMediaState) => void;
+  setOnlineMedia: (media: OnlineMediaState | null) => void;
+  setYoutubeWebMode: (webMode: boolean) => void;
   setFadeMs: (fadeMs: number) => void;
 }
 
@@ -600,6 +604,17 @@ if (typeof window !== "undefined") {
   window.addEventListener?.("pagehide", flushPersistedVolume);
 }
 
+const YOUTUBE_MODE_STORAGE_KEY = "auralis.online.youtubeMode";
+function storedYoutubeWebMode() {
+  try {
+    const stored = localStorage.getItem(YOUTUBE_MODE_STORAGE_KEY);
+    const web = youtubeWebModeFrom(stored, localStorage.getItem("auralis.online.provider"));
+    // Migrated once: the merged tab writes "youtube" to the old key whenever it is opened.
+    if (stored !== "web" && stored !== "stream") localStorage.setItem(YOUTUBE_MODE_STORAGE_KEY, web ? "web" : "stream");
+    return web;
+  } catch { return false; }
+}
+
 export const usePlayerStore = create<PlayerState>((set, get) => ({
   tracks: [],
   inactiveTracks: [],
@@ -732,6 +747,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   uiSettings: storedUiSettings,
   obsMode: false,
   onlineMedia: null,
+  youtubeWebMode: storedYoutubeWebMode(),
   fadeMs: Number(localStorage.getItem("auralis.fx.fadeMs") || 350),
   libraryFolders: [],
   libraryRevision: 0,
@@ -1179,6 +1195,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     activePage: obsMode ? "nowPlaying" : state.activePage
   })),
   setOnlineMedia: (onlineMedia) => set({ onlineMedia }),
+  setYoutubeWebMode: (youtubeWebMode) => {
+    try { localStorage.setItem(YOUTUBE_MODE_STORAGE_KEY, youtubeWebMode ? "web" : "stream"); } catch { /* Not remembered. */ }
+    set({ youtubeWebMode });
+  },
   setFadeMs: (fadeMs) => {
     localStorage.setItem("auralis.fx.fadeMs", String(fadeMs));
     set({ fadeMs });

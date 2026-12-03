@@ -39,6 +39,8 @@ function loadPlayerStore({ desktop, parseBlob = async () => ({ common: {} }), in
   Function("exports", ts.transpileModule(fs.readFileSync(path.join(root, "src/utils/relocateTrack.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(relocateTrack.exports);
   const onlineTrack = { exports: {} };
   Function("exports", ts.transpileModule(fs.readFileSync(path.join(root, "src/utils/onlineTrack.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(onlineTrack.exports);
+  const onlineTabs = { exports: {} };
+  Function("exports", ts.transpileModule(fs.readFileSync(path.join(root, "src/utils/onlineTabs.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(onlineTabs.exports);
   const visualizerMode = { exports: {} };
   Function("exports", ts.transpileModule(fs.readFileSync(path.join(root, "src/utils/visualizerMode.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(visualizerMode.exports);
   const requireModule = name => name === "./folderVisibilityStore" ? visibility.exports : name === "../utils/videoTrack" ? helper.exports : name === "music-metadata" ? { parseBlob }
@@ -47,6 +49,7 @@ function loadPlayerStore({ desktop, parseBlob = async () => ({ common: {} }), in
     : name === "../utils/visualizerMode" ? visualizerMode.exports
     : name === "../utils/relocateTrack" ? relocateTrack.exports
     : name === "../utils/onlineTrack" ? onlineTrack.exports
+    : name === "../utils/onlineTabs" ? onlineTabs.exports
     : require(name);
   Function("exports", "module", "require", "localStorage", "window", "URL", javascript)(
     module.exports, module, requireModule, localStorage, { desktop, clearTimeout() {}, setTimeout(fn) { savedCallback = fn; return 1; }, addEventListener(name, fn) { events[name] = fn; } }, URL);

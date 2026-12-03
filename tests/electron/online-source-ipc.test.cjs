@@ -80,7 +80,7 @@ test("every source:* channel refuses a sender that is not the main window's top 
   assert.equal(source.match(/ipcMain\.handle\(/g).length, 1);
   assert.match(source, /ipcMain\.handle\(channel, async \(event, \.\.\.args: unknown\[\]\) => \{\s*if \(!trustedCacheRequest\(event\)\) return \{ ok: false, error: "UNTRUSTED_SENDER" \};/);
   const main = fs.readFileSync(path.join(root, "electron/main.ts"), "utf8");
-  assert.match(main, /registerOnlineSourceIpc\(\{ registry: onlineRegistry, streamCache: onlineStreamCache, trustedCacheRequest, writeLog \}\);/);
+  assert.match(main, /registerOnlineSourceIpc\(\{\s*registry: onlineRegistry, streamCache: onlineStreamCache, trustedCacheRequest, writeLog,/);
 });
 
 test("input is validated before a provider sees it", async t => {

@@ -380,6 +380,20 @@ test("search: songs only, mapped without account data, continued by token for la
   assert.equal(calls.cookieReads, 0, "the account is not read for a search");
 });
 
+test("sign-out is the embedded browser's: its session is cleared through main; without that, none here", async () => {
+  let signOuts = 0;
+  const { deps } = fakeDeps({ loggedIn: true });
+  const provider = createYouTubeStreamProvider({ ...deps, signOut: async () => { signOuts++; } });
+  await provider.logout();
+  assert.equal(signOuts, 1);
+  await assert.rejects(createYouTubeStreamProvider(fakeDeps().deps).logout(), error => error.code === "UNSUPPORTED");
+  // main: the view closes and the whole embedded session is cleared.
+  const main = fs.readFileSync(path.join(root, "electron/main.ts"), "utf8");
+  assert.match(main, /signOut: async \(\) => \{\s*destroyOnlineView\(\);\s*watchOnlineSignIn\(\);\s*await session\.fromPartition\(ONLINE_PARTITION\)\.clearStorageData\(\);/);
+  const host = fs.readFileSync(path.join(root, "electron/online/youtube/electronHost.ts"), "utf8");
+  assert.match(host, /hasLoginCookie,\s*signOut,/);
+});
+
 test("library: read as the embedded tab's account; the cookie stays in main and only goes to YouTube", async () => {
   const signedIn = { responseContext: { serviceTrackingParams: [{ service: "GFEEDBACK", params: [{ key: "logged_in", value: "1" }] }] } };
   const card = (browseId, title, count) => ({ musicTwoRowItemRenderer: {

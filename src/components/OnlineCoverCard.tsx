@@ -3,6 +3,7 @@ import { Heart, ListMusic, LoaderCircle, Pause, Play } from "lucide-react";
 
 import { loadCorsBitmap, readableCoverUrl, useFaceObjectPosition } from "../utils/faceFraming";
 import { placeholderHue, sizedArtworkUrl } from "../utils/onlineArtwork";
+import { NowPlayingBars } from "./NowPlayingBars";
 import "./OnlineCovers.css";
 
 /**
@@ -61,6 +62,7 @@ export function OnlineSongTile({ song, devicePixels, title, artist, active, play
     role="button" tabIndex={0} onDoubleClick={onPlay} onKeyDown={event => { if (event.key === "Enter" && event.target === event.currentTarget) onPlay(); }}>
     <div className="library-entry-media online-cover-media">
       <OnlineCover url={song.coverUrl} devicePixels={devicePixels} title={title} fallback={<ListMusic />} faceFocus />
+      {active && <NowPlayingBars state={playing ? "playing" : "paused"} className="now-playing-mark" />}
       <label className="favorite-select-action online-tile-select" title={labels.select} onClick={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>
         <input type="checkbox" checked={selected} onChange={onToggle} />
       </label>

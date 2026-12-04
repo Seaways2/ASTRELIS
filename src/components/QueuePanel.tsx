@@ -6,6 +6,7 @@ import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../stores/playerStore";
 import { useI18n } from "../i18n";
 import { useVirtualQueueRows } from "../hooks/useVirtualQueueRows";
+import { NowPlayingBars } from "./NowPlayingBars";
 
 function QueueTitle({ text }: { text: string }) {
   const ref = useRef<HTMLElement>(null);
@@ -23,8 +24,8 @@ function QueueTitle({ text }: { text: string }) {
 }
 
 export const QueuePanel = memo(function QueuePanel({ onClose, video = false }: { onClose(): void; video?: boolean }) {
-  const { tracks, currentIndex, removeTrack, current, viewedKind, sameQueue } = usePlayerStore(useShallow(store => ({
-    tracks: store.viewedQueueKind === store.queueKind ? store.tracks : store.inactiveTracks, currentIndex: store.viewedQueueKind === store.queueKind ? store.currentIndex : -1, removeTrack: store.removeTrack, current: store.tracks[store.currentIndex], viewedKind: store.viewedQueueKind, sameQueue: store.viewedQueueKind === store.queueKind
+  const { tracks, currentIndex, playing, removeTrack, current, viewedKind, sameQueue } = usePlayerStore(useShallow(store => ({
+    tracks: store.viewedQueueKind === store.queueKind ? store.tracks : store.inactiveTracks, currentIndex: store.viewedQueueKind === store.queueKind ? store.currentIndex : -1, playing: store.playing, removeTrack: store.removeTrack, current: store.tracks[store.currentIndex], viewedKind: store.viewedQueueKind, sameQueue: store.viewedQueueKind === store.queueKind
   })));
   const { t, tm } = useI18n();
   const rowHeight = 56;
@@ -43,7 +44,7 @@ export const QueuePanel = memo(function QueuePanel({ onClose, video = false }: {
         return <div className={`queue-row ${index === currentIndex ? "active" : ""} ${track.missing ? "missing" : ""}`} key={track.id} title={track.missing ? t("queue.missingHint") : undefined}
           style={{ position: "absolute", top: index * rowHeight, left: 0, right: 0, height: rowHeight, minHeight: 0 }}
           onDoubleClick={() => void usePlayerStore.getState().playQueuedTrack(track.id)}>
-        <span className="track-number">{String(index + 1).padStart(2, "0")}</span>
+        <span className="track-number">{index === currentIndex ? <NowPlayingBars state={playing ? "playing" : "paused"} /> : String(index + 1).padStart(2, "0")}</span>
         <div><QueueTitle text={track.name} /><small>{track.missing && <em className="missing-tag">{t("queue.missing")}</em>}{tm(track.artist)} · {track.format}</small></div>
         <button onDoubleClick={event => event.stopPropagation()} onClick={() => removeTrack(track.id)} title={t("queue.remove")}><Trash2 size={15} /></button>
       </div>;})}

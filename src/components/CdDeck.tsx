@@ -9,10 +9,14 @@ import { ScrollingTitle } from "./ScrollingTitle";
 type PlaybackState = "playing" | "paused" | "stopped";
 const BAR_COUNT = 22;
 const BAR_REST = .04;
-/** Steps written to CSS and the shortest gap between writes: every write repaints the deck. */
+/**
+ * Steps written to CSS and the gap between samples (the old 14 Hz cadence; the
+ * bars' 70 ms transform transition fills in between). The glow is only an
+ * opacity on its own halo layer, so a write never re-rasters the disc.
+ */
 const PULSE_STEPS = 40;
 const BAR_STEPS = 16;
-const MIN_WRITE_MS = 30;
+const WRITE_MS = 66;
 /** ECO keeps only the glow, refreshed slowly (its bars, radar and arm are hidden). */
 const ECO_INTERVAL_MS = 280;
 /** Turn time at full speed; matches the old CSS cd-spin. */
@@ -39,7 +43,7 @@ function useReducedMotion() {
 /**
  * The optical deck beside the visualizer. Nothing here re-renders while music
  * plays: the glow (--pulse*) and the 22 bars (--bar) are written straight to
- * the elements from one animation-frame loop, in steps and at most every 30 ms.
+ * the elements from one animation-frame loop, in steps and only every 66 ms.
  * The glow follows the song against its own recent level plus its kicks
  * (ReflectionPulse), so a loud master no longer keeps it lit. The disc is a
  * Web Animation whose rate ramps up on play and coasts down on pause or stop,
@@ -113,7 +117,6 @@ export const CdDeck = memo(function CdDeck({ coverUrl, name, artist, playbackSta
       if (stepped === shown.pulse) return;
       shown.pulse = stepped;
       section.style.setProperty("--pulse", stepped.toFixed(3));
-      section.style.setProperty("--pulse-size", `${(stepped * 24).toFixed(1)}px`);
       section.style.setProperty("--pulse-scale", (1 + stepped * .06).toFixed(4));
     };
     const writeBars = () => bars.forEach((bar, index) => {
@@ -150,11 +153,15 @@ export const CdDeck = memo(function CdDeck({ coverUrl, name, artist, playbackSta
       slow();
       return () => clearTimeout(timer);
     }
+    // rAF (paused with the window) but sampled only every WRITE_MS; the skipped frames do nothing.
     const tick = (now: number) => {
+      if (now - writtenAt < WRITE_MS) { frame = requestAnimationFrame(tick); return; }
+      writtenAt = now;
       const { frequency, value } = sample(now);
       advanceBars(frequency);
       if (!playing && settled()) { writePulse(0); writeBars(); return; }
-      if (now - writtenAt >= MIN_WRITE_MS) { writtenAt = now; writePulse(value); writeBars(); }
+      writePulse(value);
+      writeBars();
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);

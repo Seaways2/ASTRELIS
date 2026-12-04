@@ -64,8 +64,13 @@ test("glow and bars are written to the elements in steps, without React state", 
   assert.match(deck, /pulse\.update\(frequency, audioEngine\.analysisSampleRate, now \/ 1000, dt\)/);
   assert.match(deck, /section\.style\.setProperty\("--pulse", stepped\.toFixed\(3\)\)/);
   assert.match(deck, /bar\.style\.setProperty\("--bar", stepped\.toFixed\(4\)\)/);
-  assert.match(deck, /if \(now - writtenAt >= MIN_WRITE_MS\)/);
-  assert.match(deck, /const MIN_WRITE_MS = 30;/);
+  // Sampled at the old 14 Hz cadence, not at 30 ms (that repainted 2.3 times as often).
+  assert.match(deck, /if \(now - writtenAt < WRITE_MS\) \{ frame = requestAnimationFrame\(tick\); return; \}/);
+  assert.match(deck, /const WRITE_MS = 66;/);
+  // The glow is a fixed-blur halo whose opacity follows --pulse: the disc is never re-rastered for it.
+  assert.doesNotMatch(deck, /--pulse-size/);
+  assert.match(css, /\.cd-deck \.cd-disc \{ box-shadow: 0 8px 30px rgba\(0,0,0,\.6\), 0 0 calc\(10px \* var\(--glow-strength\)\) /);
+  assert.match(css, /\.cd-deck \.cd-scene::before,\n\.cd-deck \.laser-arm::before \{[^}]*opacity: var\(--pulse\);\n\s*will-change: opacity;/);
   // Bars scale instead of changing height (no layout per write).
   assert.match(css, /\.cd-spectrum i \{\n\s*--bar: \.04;\n\s*height: 16px;\n\s*transform: scaleY\(max\(\.125, var\(--bar\)\)\);/);
   // The glow no longer follows absolute levels.

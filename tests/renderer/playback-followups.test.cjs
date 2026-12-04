@@ -103,7 +103,8 @@ test("App stops on a lost host once, reloads on Play and never treats a missing 
   // {ok:false} from "play" is a failed start that carries its reply.
   assert.match(app, /if \(!result\?\.ok\) throw Object\.assign\(new Error\(result\?\.error \|\| "原生播放失败"\), \{ nativeReply: result \}\);/);
   assert.match(app, /\}\)\(\)\.catch\(error => handleNativePlayFailure\(playToken, error\)\);/);
-  assert.match(app, /<Volume2 \/><div><b>\{t\("native\.outputNotice"\)\}<\/b><span>\{outputNotice\.text\}<\/span>/);
+  // 2.18.40: the text is a ToastText (clamped, full text as tooltip, click to expand).
+  assert.match(app, /<Volume2 \/><div><b>\{t\("native\.outputNotice"\)\}<\/b><ToastText text=\{outputNotice\.text\} \/>/);
 });
 
 test("a native source that cannot be loaded skips on auto-advance and is reported again on Play (LA06)", () => {

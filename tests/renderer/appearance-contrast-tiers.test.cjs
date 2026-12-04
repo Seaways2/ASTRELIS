@@ -87,3 +87,14 @@ test("chrome and transport: meta lines use the secondary ink, labels the tertiar
   assert.match(css, /\.transport-status-card span \{ color: var\(--ink-tertiary\); font-size: 10px;/);
   assert.match(css, /\/\* Readability pass: retain dense instrumentation without sub-10px desktop text\. \*\/[\s\S]*?\.loopback-status \{\n  font-size: 10px;/);
 });
+
+test("meters and now playing: scale ticks and deck state use the tertiary ink, labels the secondary ink", () => {
+  assert.match(css, /\.scale \{ [^}]*color: var\(--ink-tertiary\); font: 10px "JetBrains Mono"; \}/);
+  assert.match(css, /\.readouts span, \.data-panel dt \{ display: block; color: var\(--ink-secondary\); font: 10px "JetBrains Mono";/);
+  assert.match(css, /\.energy small \{ font: 10px "JetBrains Mono"; color: var\(--ink-secondary\);/);
+  assert.match(css, /\.cd-deck-head b \{ color: var\(--ink-tertiary\); font: 10px "JetBrains Mono"; \}/);
+  const nowPlaying = read("src/styles/appearance/nowplaying.css");
+  // The artist line is not dimmed below the secondary ink any more.
+  assert.match(nowPlaying, /\.cd-track-artist \{[^}]*font-size: 10px;[^}]*\}/);
+  assert.doesNotMatch(nowPlaying.match(/\.cd-track-artist \{[^}]*\}/)[0], /opacity/);
+});

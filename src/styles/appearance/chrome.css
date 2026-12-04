@@ -88,9 +88,13 @@
   justify-content: flex-start;
 }
 /* The slot (queue notice) is always the last child, so "newest" is the last card in
-   source order: a card followed by another card, or by a filled slot, is hidden. */
-.app-shell.compact-mode .toast-stack > :not(.toast-stack-slot):has(~ :not(.toast-stack-slot)),
-.app-shell.compact-mode .toast-stack:has(> .toast-stack-slot > *) > :not(.toast-stack-slot),
+   source order: a card followed by another card, or by a filled slot, is hidden.
+   A playback error always wins: it auto-hides sooner (4.5 s) than VST (6.5-12 s)
+   and output notices (8 s), so behind them it would never be seen. */
+.app-shell.compact-mode .toast-stack:not(:has(> .error-toast)) > :not(.toast-stack-slot):has(~ :not(.toast-stack-slot)),
+.app-shell.compact-mode .toast-stack:not(:has(> .error-toast)):has(> .toast-stack-slot > *) > :not(.toast-stack-slot),
+.app-shell.compact-mode .toast-stack:has(> .error-toast) > :not(.error-toast, .toast-stack-slot),
+.app-shell.compact-mode .toast-stack:has(> .error-toast) > .toast-stack-slot > *,
 .app-shell.compact-mode .toast-stack-slot > :not(:last-child) { display: none; }
 .app-shell.compact-mode .toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) {
   min-height: 0;
@@ -100,7 +104,7 @@
 }
 .app-shell.compact-mode .toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) b { display: none; }
 .app-shell.compact-mode .toast-stack :is(.vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) > svg { width: 14px; }
-.app-shell.compact-mode .toast-stack :is(.toast-text:not(.expanded), .vst-notice-toast span, .library-queue-notice span, .online-rack-demo-toast span) {
+.app-shell.compact-mode .toast-stack :is(.toast-text:not(.expanded), .vst-notice-toast span:not(.toast-text), .library-queue-notice span, .online-rack-demo-toast span) {
   display: block;
   overflow: hidden;
   white-space: nowrap;
@@ -233,4 +237,14 @@
 .app-shell.low-performance-mode .compact-cover-tint { display: none; }
 /* The title glides only when it does not fit; without motion it ends in an ellipsis. */
 .app-shell.compact-mode .now-status .queue-scrolling-title { min-width: 0; }
+/* The title's inner span is not the "NOW PLAYING" eyebrow: undo the eyebrow rules
+   that also match it (global.css `.compact-mode .now-status span { display: none }`,
+   the 9px grey mono `.now-status span` and its light-theme colours). */
+.app-shell.compact-mode .now-status .now-status-copy > .queue-scrolling-title > span {
+  display: inline-block;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
 .app-shell:is(.animations-off, .low-performance-mode) .now-status .queue-scrolling-title > span { display: inline; animation: none; }
+.app-shell.compact-mode:is(.animations-off, .low-performance-mode) .now-status .now-status-copy > .queue-scrolling-title > span { display: inline; animation: none; }

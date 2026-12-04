@@ -42,3 +42,16 @@ test("the old hard-coded offsets are gone and the stack covers compact and light
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.toast-stack > \*/);
   assert.doesNotMatch(css, /\.toast-stack[^{]*\{[^}]*backdrop-filter: blur/);
 });
+
+test("the compact window puts an error before every other notice and lets the output notice expand", () => {
+  const css = read("src/styles/appearance/chrome.css");
+  // "Newest card wins" only applies when there is no error ...
+  assert.match(css, /\.app-shell\.compact-mode \.toast-stack:not\(:has\(> \.error-toast\)\) > :not\(\.toast-stack-slot\):has\(~ :not\(\.toast-stack-slot\)\),/);
+  assert.match(css, /\.app-shell\.compact-mode \.toast-stack:not\(:has\(> \.error-toast\)\):has\(> \.toast-stack-slot > \*\) > :not\(\.toast-stack-slot\),/);
+  // ... otherwise the error hides the others, the queue notice in the slot included.
+  assert.match(css, /\.app-shell\.compact-mode \.toast-stack:has\(> \.error-toast\) > :not\(\.error-toast, \.toast-stack-slot\),/);
+  assert.match(css, /\.app-shell\.compact-mode \.toast-stack:has\(> \.error-toast\) > \.toast-stack-slot > \*,/);
+  assert.doesNotMatch(css, /\.app-shell\.compact-mode \.toast-stack > :not\(\.toast-stack-slot\):has/);
+  // The one-line strip rule must not catch an expanded ToastText inside the output notice.
+  assert.match(css, /:is\(\.toast-text:not\(\.expanded\), \.vst-notice-toast span:not\(\.toast-text\), /);
+});

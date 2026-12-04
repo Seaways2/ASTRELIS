@@ -27,6 +27,7 @@ const REVOKE_DELAY_MS = 3000;
 // How long a new picture waits for its faces before it shows centred.
 const FACE_WAIT_MS = 1500;
 const BLUR_SETTLE_MS = 250;
+const PREPARE_TIMEOUT_MS = 15000;
 
 const prepared = new Map<string, Promise<Prepared>>();
 const settled = new Map<string, Prepared>();
@@ -64,7 +65,12 @@ function backgroundWorker() {
       if (done) done(data);
       else data.face?.close();
     };
-    worker.onerror = event => console.warn("[background] worker failed:", event.message);
+    worker.onerror = event => {
+      console.warn("[background] worker failed:", event.message);
+      // Nothing more will come back: the waiting pictures show their originals.
+      waiting.forEach((done, id) => done({ id, blob: null, width: 0, height: 0, error: "worker failed" }));
+      waiting.clear();
+    };
   } catch (error) {
     console.warn("[background] showing pictures unprocessed:", error);
     worker = null;
@@ -88,7 +94,12 @@ async function prepare(url: string, blur: number): Promise<Prepared> {
       screenCssWidth: screen.width, screenCssHeight: screen.height
     };
     const result = await new Promise<BackgroundImageResult>(resolve => {
-      waiting.set(id, resolve);
+      // A picture that takes this long (or never answers) shows unprocessed.
+      const timer = window.setTimeout(() => {
+        if (!waiting.delete(id)) return;
+        resolve({ id, blob: null, width: 0, height: 0, error: "timed out" });
+      }, PREPARE_TIMEOUT_MS);
+      waiting.set(id, value => { window.clearTimeout(timer); resolve(value); });
       active.postMessage(request);
     });
     if (result.error || !(result.width > 0)) {

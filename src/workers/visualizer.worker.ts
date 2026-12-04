@@ -18,6 +18,7 @@ interface Surface {
   options?: VisualizerSceneOptions;
   layout?: VisualizerLayout;
   lens?: ImageBitmap;
+  lensFocus?: { x: number; y: number };
   running: boolean;
   /** The scene has come to rest after a pause (VisualizerScene.resting); the page was told. */
   resting: boolean;
@@ -78,6 +79,7 @@ const buildScene = (surface: Surface, id: number) => {
     fps => scope.postMessage({ type: "fps", id, fps }), surface.scene?.carry());
   if (surface.layout) surface.scene.resize(surface.layout);
   surface.scene.setLensImage(surface.lens);
+  if (surface.lensFocus) surface.scene.setLensFocus(surface.lensFocus.x, surface.lensFocus.y);
   wakeSurface(surface, id);
 };
 
@@ -122,6 +124,11 @@ scope.onmessage = ({ data }) => {
       surface.lens?.close();
       surface.lens = data.image;
       surface.scene?.setLensImage(data.image);
+      wakeSurface(surface, data.id);
+      break;
+    case "lensFocus":
+      surface.lensFocus = { x: data.x, y: data.y };
+      surface.scene?.setLensFocus(data.x, data.y);
       wakeSurface(surface, data.id);
       break;
     case "stop":

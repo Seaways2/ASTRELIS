@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { audioEngine } from "./audio/AudioEngine";
 import { BackgroundSlideshow } from "./components/BackgroundSlideshow";
+import { useCustomBackground } from "./app/useCustomBackground";
+import { nextBackgroundIndex } from "./utils/backgroundDisplay";
 import { PlaybackExclusion } from "./utils/playbackExclusion";
 import { MeterPanel } from "./components/MeterPanel";
 import { QueuePanel } from "./components/QueuePanel";
@@ -124,7 +126,7 @@ export default function App() {
     const s=usePlayerStore.getState(), images=s.uiSettings.backgroundImages;
     if(images.length<2) return;
     const index=images.findIndex(image=>image.url===s.uiSettings.customBackgroundUrl);
-    const image=images[(index+1)%images.length];
+    const image=images[nextBackgroundIndex(images.length,index,s.uiSettings.backgroundOrder)];
     s.setUiSetting("customBackgroundPath",image.path);
     s.setUiSetting("customBackgroundUrl",image.url);
     setBackgroundMenu(null);
@@ -134,6 +136,8 @@ export default function App() {
     const timer=window.setInterval(nextBackground,state.uiSettings.backgroundInterval*1000);
     return ()=>clearInterval(timer);
   },[customBackgroundActive,state.uiSettings.backgroundImages,state.uiSettings.backgroundInterval,state.uiSettings.customBackgroundUrl,nextBackground]);
+  // Prepared once per picture and blur (scaled, blurred) and framed; the lens gets the same picture.
+  const customBackground=useCustomBackground(customBackgroundActive ? state.uiSettings.customBackgroundUrl : "",state.uiSettings.blurStrength,state.uiSettings.backgroundFraming);
   // Keep playback ownership separate from the control target. Opening the
   // online page must make the footer control YouTube, but it must not tear down
   // a still-playing local VST backend until the user actually starts YouTube.
@@ -1566,8 +1570,11 @@ export default function App() {
       "--meter-peak": contrastPeakColor(state.accent),
       "--window-opacity": lowPerformanceMode ? 1 : state.uiSettings.windowOpacity,
       "--custom-background-brightness": 1,
+      "--custom-background-opacity": state.uiSettings.backgroundOpacity,
       "--light-surface": lightSurface,
-      "--window-blur": lowPerformanceMode || state.uiSettings.glassMaterial === "none" ? "0px" : `${state.uiSettings.blurStrength}px`,
+      // blurStrength now blurs the custom background itself (prepared once per
+      // picture); the window's own backdrop blur keeps the 18px it always had.
+      "--window-blur": lowPerformanceMode || state.uiSettings.glassMaterial === "none" ? "0px" : "18px",
       "--glow-strength": effectiveGlowStrength,
       "--corner-radius": "0px"
     } as React.CSSProperties}
@@ -1610,9 +1617,9 @@ export default function App() {
       accent={interfaceAccent} light={lightTheme} lightSurface={lightSurface}
       opacity={state.uiSettings.windowOpacity} customBackground={customBackgroundActive}
       gpu={gpuEffectsActive} quality={gpuEffectsQuality} />
-    {customBackgroundActive && <BackgroundSlideshow url={state.uiSettings.customBackgroundUrl} />}
-    {backgroundMenu && <div style={{position:"fixed",inset:0,zIndex:9999}} onClick={()=>setBackgroundMenu(null)} onContextMenu={e=>{e.preventDefault();setBackgroundMenu(null);}}>
-      <button role="menuitem" autoFocus style={{position:"absolute",left:backgroundMenu.x,top:backgroundMenu.y,padding:"12px 18px",borderRadius:8,background:"#16262e",border:"1px solid #3b535d"}} onKeyDown={e=>{if(e.key==="Escape")setBackgroundMenu(null);}} onClick={nextBackground}>{t("background.next")}</button>
+    {customBackgroundActive && <BackgroundSlideshow url={customBackground.url} position={customBackground.position} />}
+    {backgroundMenu && <div className="background-menu-backdrop" onClick={()=>setBackgroundMenu(null)} onContextMenu={e=>{e.preventDefault();setBackgroundMenu(null);}}>
+      <button className="background-menu-item" role="menuitem" autoFocus style={{left:backgroundMenu.x,top:backgroundMenu.y}} onKeyDown={e=>{if(e.key==="Escape")setBackgroundMenu(null);}} onClick={nextBackground}>{t("background.next")}</button>
     </div>}
     <AtmosphereLayer accent={state.accent} cover={displayCover} trackKey={`${onlineSession ? displayName : current?.id || ""}|${displayCover || ""}`}
       playing={playbackActive} disabled={videoActive || lowPerformanceMode || state.obsMode || compactMode || immersiveMode}
@@ -1702,7 +1709,7 @@ export default function App() {
         </div>
         <div className={`visual-area visual-mode-${state.visualizer} visual-transition-${state.uiSettings.visualTransition} ${visualStopped ? "visual-stopped" : ""} ${visualSwitchPhase === "idle" ? "" : `visual-switch-${visualSwitchPhase}`}`}>
           {videoLanding ? <div className="video-empty-mode"><Film /><h2>{t("video.title")}</h2><p>{t("video.empty")}</p><div><button className="import-button" onClick={() => fileRef.current?.click()}><Import />{t("common.importFiles")}</button><button onClick={() => { setVideoLanding(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("nowPlaying"); }}>{t("video.return")}</button></div></div> : videoActive ? <VideoView preparing={videoPreparing} onFullscreen={()=>void detachVideo()} windowBusy={videoWindowBusy} onBack={() => { if (current) setLastVideoId(current.id); state.setPlaying(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("library"); }} state={videoState} direct={videoDirect} setDirect={setVideoDirect} rackEnabled={videoRackEnabled} setRackEnabled={setVideoRack} visible={pageVisible && !windowBackgrounded && !channelStripOpen && !dragging && !compactMode} /> : <div className="visualizer-transition-layer" key={`${state.visualizer}-${immersiveMode}`}>
-            <VisualizerCanvas mode={state.visualizer} accent={state.accent} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive ? state.uiSettings.customBackgroundUrl : undefined} backgroundBrightness={1} backgroundOpacity={1 - state.uiSettings.windowOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
+            <VisualizerCanvas mode={state.visualizer} accent={state.accent} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive && customBackground.url ? customBackground.url : undefined} backgroundFocusX={customBackground.position.x} backgroundFocusY={customBackground.position.y} backgroundBrightness={1} backgroundOpacity={state.uiSettings.backgroundOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
           </div>}
           {!videoActive && visualSettingsOpen && <VisualTuningPanel onClose={() => setVisualSettingsOpen(false)} />}
           {immersiveMode && <div

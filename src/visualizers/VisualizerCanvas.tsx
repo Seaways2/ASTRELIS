@@ -22,6 +22,9 @@ interface VisualizerCanvasProps {
   calm?: boolean;
   /** The visual quality level's resolution and particle budget (see visualizerBudgetOf). */
   budget?: VisualizerBudget;
+  /** The wallpaper's crop (background-position, percentages), so the lens re-samples the same spot. */
+  backgroundFocusX?: number;
+  backgroundFocusY?: number;
   /** Hover and press effects (see VisualizerPointer); the page turns them off for ECO, OBS and reduced motion. */
   interactive?: boolean;
   /** The page shows this canvas inverted, as ink (the light theme); see VisualizerSceneOptions.ink. */
@@ -43,6 +46,8 @@ export function VisualizerCanvas({
   backgroundOpacity = 1,
   calm = false,
   budget = DEFAULT_VISUALIZER_BUDGET,
+  backgroundFocusX = 50,
+  backgroundFocusY = 50,
   interactive = false,
   ink = false
 }: VisualizerCanvasProps) {
@@ -99,6 +104,12 @@ export function VisualizerCanvas({
   useEffect(() => {
     host.current?.setBackground(backgroundUrl);
   }, [backgroundUrl, canvasGeneration]);
+
+  // The crop moves with face framing and window resizes: it only updates the
+  // lens, so the stars and smoothing are not reset.
+  useEffect(() => {
+    host.current?.setBackgroundFocus(backgroundFocusX, backgroundFocusY);
+  }, [backgroundFocusX, backgroundFocusY, canvasGeneration]);
 
   // The scene gets the pointer as fractions of the canvas box: moves at most
   // once a frame, every press at once. Only the primary button presses;

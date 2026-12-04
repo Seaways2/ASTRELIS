@@ -67,6 +67,7 @@ export class VisualizerHost {
   private layout?: VisualizerLayout;
   /** Page-side lens image; the worker keeps its own transferred copy. */
   private lens?: ImageBitmap;
+  private lensFocus = { x: 50, y: 50 };
   private lensRequest = 0;
   private frame = 0;
   private resizeFrame = 0;
@@ -104,6 +105,7 @@ export class VisualizerHost {
     else if (!this.scene?.update(options)) {
       this.scene = createVisualizerScene(this.canvas, options, fps => this.onFps?.(fps), this.scene?.carry());
       this.scene.setLensImage(this.lens);
+      this.scene.setLensFocus(this.lensFocus.x, this.lensFocus.y);
       if (this.layout) this.scene.resize(this.layout);
     }
     this.syncLayout();
@@ -144,6 +146,18 @@ export class VisualizerHost {
         else this.applyLens(bitmap);
       })
       .catch(() => undefined);
+  }
+
+  /** The wallpaper's crop (background-position, percentages); updates the lens without rebuilding the scene. */
+  setBackgroundFocus(x: number, y: number) {
+    if (x === this.lensFocus.x && y === this.lensFocus.y) return;
+    this.lensFocus = { x, y };
+    if (this.worker) this.post({ type: "lensFocus", id: this.id, x, y });
+    else {
+      this.scene?.setLensFocus(x, y);
+      // A resting scene redraws once with the new crop.
+      this.resumeTick();
+    }
   }
 
   dispose() {

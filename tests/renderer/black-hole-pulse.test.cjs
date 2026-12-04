@@ -31,7 +31,8 @@ test("Black Hole Pulse adds shockwaves and gravitational lensing", () => {
 
 test("Black Hole Pulse refracts the custom wallpaper through concentric lens rings", () => {
   const app = readAppSource();
-  assert.match(app, /backgroundUrl=\{customBackgroundActive \? state\.uiSettings\.customBackgroundUrl : undefined\}/);
+  // The lens gets the same prepared (scaled, blurred) picture the window shows (useCustomBackground).
+  assert.match(app, /backgroundUrl=\{customBackgroundActive && customBackground\.url \? customBackground\.url : undefined\}/);
   const host = fs.readFileSync(path.join(root, "src/visualizers/visualizerHost.ts"), "utf8");
   // The page decodes the wallpaper and hands the scene (in the worker) a bitmap.
   assert.match(host, /image\.decode\(\)\s*\.then\(\(\) => createImageBitmap\(image\)\)/);

@@ -13,18 +13,22 @@ import "./OnlineCovers.css";
  * media centre's DVD crop is for local video sleeves.
  */
 export function OnlineCover({ url, devicePixels, title, fallback, faceFocus = false }: { url?: string; devicePixels: number; title: string; fallback: ReactNode; faceFocus?: boolean }) {
-  const source = sizedArtworkUrl(url, devicePixels);
-  const [failed, setFailed] = useState("");
+  const sized = sizedArtworkUrl(url, devicePixels);
+  const [failed, setFailed] = useState<readonly string[]>([]);
+  // The size parameters were not checked on every image host: a resized
+  // address the CDN refuses falls back once to the address as given (sized is
+  // "" unless url is https, so the fallback is https too).
+  const source = [sized, sized && url !== sized ? url ?? "" : ""].find(candidate => candidate && !failed.includes(candidate)) ?? "";
   const image = useRef<HTMLImageElement>(null);
   // A cropped cover (the mosaic) keeps its faces in view. Only covers whose CDN
   // allows reading the pixels; the analysis reads its own CORS copy of the
   // same address, so the shown <img> never depends on CORS.
-  const readable = faceFocus && Boolean(source) && failed !== source && readableCoverUrl(source);
+  const readable = faceFocus && Boolean(source) && readableCoverUrl(source);
   const facePosition = useFaceObjectPosition(image, readable ? source : undefined, readable, () => loadCorsBitmap(source), source);
   // The card or tile shows the title itself; the placeholder is its colour and an icon.
-  if (!source || failed === source) return <div className="online-cover-placeholder" style={{ "--placeholder-hue": placeholderHue(title) } as CSSProperties}>{fallback}</div>;
+  if (!source) return <div className="online-cover-placeholder" style={{ "--placeholder-hue": placeholderHue(title) } as CSSProperties}>{fallback}</div>;
   return <img ref={image} className="online-cover-image" src={source} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false}
-    style={facePosition ? { objectPosition: facePosition } : undefined} onError={() => setFailed(source)} />;
+    style={facePosition ? { objectPosition: facePosition } : undefined} onError={() => setFailed(current => current.includes(source) ? current : [...current, source])} />;
 }
 
 /** One playlist in the 3D cover flow (MediaFlow): the media centre's card layout with a square cover. */

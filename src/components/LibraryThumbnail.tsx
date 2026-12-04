@@ -250,6 +250,9 @@ export const LibraryThumbnail = memo(function LibraryThumbnail({ source, coverFl
     return known ? { source, focusY: known.focusY } : undefined;
   });
   const [refreshVersion, setRefreshVersion] = useState(0);
+  // A cover already decoded in the cache shows at once; one that arrives after
+  // mount fades in (styles/appearance/library.css) instead of popping in.
+  const [fadeIn] = useState(() => !readyThumbnailFor(source, lastTierBySource.get(source) ?? (highResolution ? 512 : 256)));
   const [tier, setTier] = useState<ThumbnailSize>();
   const fitting = useRef<ThumbnailFitting>();
   const currentFraming = framing.source === source ? framing : framingFor(source);
@@ -413,9 +416,13 @@ export const LibraryThumbnail = memo(function LibraryThumbnail({ source, coverFl
   // thumbnail is a same-origin blob, read straight from the shown <img>.
   const facePosition = useFaceObjectPosition(image, smartFocus ? source : undefined, smartFocus && !coverFlow, current => loadShownBitmap(current, source), displayUrl);
   const focusY = smartFraming?.source === source ? smartFraming.focusY : 50;
-  return <img draggable={false} ref={image} className={coverFlow ? `library-thumbnail-flow${currentFraming.crop ? " library-thumbnail-flow-cropped" : ""}` : undefined}
+  const flowClass = coverFlow ? `library-thumbnail-flow${currentFraming.crop ? " library-thumbnail-flow-cropped" : ""}` : "";
+  const imageClass = `${flowClass}${fadeIn ? `${flowClass ? " " : ""}library-thumbnail-fade` : ""}`;
+  return <img draggable={false} ref={image} className={imageClass || undefined}
     style={coverFlow ? { objectPosition: `${currentFraming.position}% center` } : smartFocus ? { objectPosition: facePosition ?? `50% ${focusY}%` } : undefined}
     onLoad={event => {
+      // Set on the element, not in state: one load must not re-render the whole mosaic tile.
+      if (fadeIn) event.currentTarget.dataset.ready = "";
       const ratio = event.currentTarget.naturalHeight ? event.currentTarget.naturalWidth / event.currentTarget.naturalHeight : 1;
       rememberSourceValue(dimensions, source, ratio);
       setFraming({ source, ratio, position: getCoverFlowPosition(source, ratio), crop: shouldAutoCropCoverFlow(ratio) || hasCustomCoverFlowPosition(source) });

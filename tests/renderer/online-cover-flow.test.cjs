@@ -93,7 +93,9 @@ test("a mosaic song's play button is a big round one in the middle, on hover", (
 test("online covers are plain lazy images without a referrer, and fall back to a placeholder", () => {
   const card = read("src/components/OnlineCoverCard.tsx");
   assert.match(card, /<img ref=\{image\} className="online-cover-image" src=\{source\} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"/);
-  assert.match(card, /onError=\{\(\) => setFailed\(source\)\}/);
-  assert.match(card, /if \(!source \|\| failed === source\) return <div className="online-cover-placeholder"/);
+  // 2.18.40: a refused resized address falls back once to the original before the placeholder.
+  assert.match(card, /onError=\{\(\) => setFailed\(current => current\.includes\(source\) \? current : \[\.\.\.current, source\]\)\}/);
+  assert.match(card, /const source = \[sized, sized && url !== sized \? url \?\? "" : ""\]\.find\(candidate => candidate && !failed\.includes\(candidate\)\) \?\? "";/);
+  assert.match(card, /if \(!source\) return <div className="online-cover-placeholder"/);
   assert.doesNotMatch(card, /LibraryThumbnail|coverFlow|fetch\(/, "no media-centre thumbnail loader and no DVD crop");
 });

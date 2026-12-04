@@ -9,7 +9,7 @@ import { hasOwnLogin, onlineErrorKey } from "../utils/onlineLogin";
 import { appendUnique, loadRemainingPages, nextPageOffset } from "../utils/onlinePaging";
 import { onlineStreamUrl, onlineTrackFormat, onlineTrackId } from "../utils/onlineTrack";
 import { MediaFlow } from "./MediaFlow";
-import { OnlineCoverReflection, OnlinePlaylistCard, OnlineSongTile } from "./OnlineCoverCard";
+import { OnlineCover, OnlineCoverReflection, OnlinePlaylistCard, OnlineSongTile } from "./OnlineCoverCard";
 import { OnlineLoginDialog } from "./OnlineLoginDialog";
 
 type View = "search" | "playlists" | "playlist";
@@ -324,6 +324,7 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
   </form>;
   // Inside a playlist the search box moves into the playlist's own bar, so there is one row, not two.
   const playlistOpen = view === "playlist" && Boolean(selectedPlaylist);
+  const listArtPixels = rowArtPixels();
   return <div className={providerClass}>
     {((searchAllowed && !playlistOpen) || accountShown) && <div className={`netease-user-toolbar stream-source-topbar${accountShown && !account.loggedIn ? " stream-source-embedded-login" : ""}`}>
       {!playlistOpen && searchForm}
@@ -386,7 +387,7 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
         return <article className={`${active ? "active" : ""} ${view === "playlist" ? "selectable" : ""}`} key={song.id}>
         {view === "playlist" && <label className="netease-song-check" title={t("source.selectTrack")}><input type="checkbox" checked={selectedSongIds.has(song.id)} onChange={() => toggleSongSelection(song.id)} /><span /></label>}
         <span className="netease-index">{String(index + 1).padStart(2, "0")}</span>
-        <div className="netease-cover">{song.coverUrl ? <img src={song.coverUrl} alt="" /> : <Cloud />}</div>
+        <div className="netease-cover">{song.coverUrl ? <OnlineCover url={song.coverUrl} devicePixels={listArtPixels} title={song.name || ""} fallback={<Cloud />} /> : <Cloud />}</div>
         <div className="netease-song"><b>{song.name || t("source.unknownTrack")}</b><span>{song.artist || t("source.unknownArtist")}</span><small>{active ? `${playing ? t("source.nowPlaying") : t("source.paused")} · ` : ""}{song.album || t("source.unknownAlbum")}</small></div>
         <time>{formatDuration(song.duration)}</time>
         <button disabled={busyId === song.id} title={t("source.addToQueue")} onClick={() => void addSong(song, false)}><Plus /></button>
@@ -398,6 +399,8 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
   </div>;
 }
 
+/** Device pixels for a list row's cover (46 CSS px, .netease-cover): a thumbnail, not the original artwork. */
+const rowArtPixels = () => Math.round(46 * (window.devicePixelRatio || 1));
 /** Device pixels for a cover-flow cover: MediaFlow cards are at most 660 CSS px tall. */
 const flowArtPixels = () => Math.round(Math.min(560, window.innerHeight * .55) * (window.devicePixelRatio || 1));
 /** Device pixels for a mosaic tile: most tiles are one or two cells of a board about as wide as the page. */

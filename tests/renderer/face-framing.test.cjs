@@ -152,7 +152,8 @@ test("wiring: main window only, mosaic tiles only, faces before the brightness g
   const online = main.slice(main.indexOf("onlineView = new WebContentsView"), main.indexOf("onlineView.webContents.setBackgroundThrottling"));
   assert.doesNotMatch(online, /enableBlinkFeatures/, "never the online view");
   const card = read("src/components/OnlineCoverCard.tsx");
-  assert.match(card, /const readable = faceFocus && Boolean\(source\) && failed !== source && readableCoverUrl\(source\);/);
+  // 2.18.40: a failed address is never the source any more (it falls back or shows the placeholder).
+  assert.match(card, /const readable = faceFocus && Boolean\(source\) && readableCoverUrl\(source\);/);
   assert.match(card, /<OnlineCover url=\{song\.coverUrl\}[^\n]*fallback=\{<ListMusic \/>\} faceFocus \/>/);
   assert.equal(card.match(/faceFocus \/>/g).length, 1, "only the mosaic tile, not the square cards");
   const thumbnail = read("src/components/LibraryThumbnail.tsx");

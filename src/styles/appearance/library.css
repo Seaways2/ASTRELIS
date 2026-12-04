@@ -1,1 +1,16 @@
 /* Styles for the 2.18.40 appearance upgrades (library). Loaded after the other stylesheets. */
+
+/* Media-centre covers that arrive after their card mounted fade in over the
+   card's gradient instead of popping in (LibraryThumbnail.tsx sets data-ready
+   on load). Covers already in the cache never get the class. Opacity only, so
+   the compositor runs it; no fade with reduced motion, animations off or the
+   global low-performance mode. */
+.library-thumbnail-fade { opacity: 0; transition: opacity .2s ease-out; }
+.library-thumbnail-fade[data-ready] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .library-thumbnail-fade { opacity: 1; transition: none; } }
+.animations-off .library-thumbnail-fade,
+.low-performance-mode .library-thumbnail-fade { opacity: 1; transition: none; }
+
+/* Online list rows show the same lazy, resized cover as the tiles (OnlineCover). */
+.netease-cover { position: relative; }
+.netease-cover .online-cover-placeholder svg { width: 15px; opacity: .8; }

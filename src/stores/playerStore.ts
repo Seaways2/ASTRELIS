@@ -273,7 +273,7 @@ export interface UiSettings {
   backgroundInterval: number;
 }
 
-const defaultUiSettings: UiSettings = {
+export const defaultUiSettings: UiSettings = {
   startupPage: "nowPlaying",
   colorMode: "dark",
   windowOpacity: .94,

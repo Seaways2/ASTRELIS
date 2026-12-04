@@ -117,3 +117,26 @@
   background: var(--menu-surface) !important;
   border-color: var(--library-control-border) !important;
 }
+
+/* ---- Appearance page: music response sliders, full tuning, reset (VisualReactionSliders, AppearanceReset) ---- */
+.app-shell .appearance-layout .visual-reaction-sliders { display: grid; gap: 0; margin-top: 2px; }
+.app-shell .appearance-layout .visual-reaction-sliders .atmosphere-strength .setting-title { min-width: 0; }
+.app-shell .appearance-layout :is(.appearance-full-tuning, .appearance-reset) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  justify-self: start;
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+  color: var(--accent);
+  background: var(--library-control-fill);
+  border: 1px solid var(--library-control-border);
+  border-radius: var(--radius-control, 6px);
+  cursor: pointer;
+}
+.app-shell .appearance-layout :is(.appearance-full-tuning, .appearance-reset) svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.app-shell .appearance-layout :is(.appearance-full-tuning, .appearance-reset):hover { background: var(--library-control-hover); border-color: var(--accent); }
+.app-shell .appearance-layout .appearance-full-tuning { margin-top: 8px; }
+.app-shell .appearance-layout .appearance-reset-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 2px 4px; }
+.app-shell .appearance-layout .appearance-reset-row small { min-width: 0; flex: 1 1 260px; color: var(--setting-label-ink, #96a9b2); font-size: 12px; line-height: 1.5; opacity: .8; }

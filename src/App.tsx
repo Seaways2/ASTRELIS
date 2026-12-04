@@ -42,6 +42,7 @@ import { isOnlineStreamTrack } from "./utils/onlineTrack";
 import { ONLINE_RACK_DEMO_FALLBACK, markOnlineRackDemoFallback, onlineRackDemoNeedsPrepare, onlineRackDemoReady, withoutOnlineRackDemo } from "./features/onlineRackDemo/onlineRackDemo"; // ONLINE-RACK-DEMO
 import { OnlineRackDemoToast } from "./features/onlineRackDemo/OnlineRackDemoToast"; // ONLINE-RACK-DEMO
 import { ToastStack, ToastText } from "./components/ToastStack";
+import { useVisualTuningRequest } from "./stores/visualTuningRequestStore";
 import { OnlineRackDemoOffer } from "./features/onlineRackDemo/OnlineRackDemoOffer"; // ONLINE-RACK-DEMO
 import { VisualizerCanvas } from "./visualizers/VisualizerCanvas";
 import { resolveVisualizerSettings } from "./utils/visualizerSettings";
@@ -1369,6 +1370,14 @@ export default function App() {
       window.removeEventListener("drop", clearDragState);
     };
   }, []);
+  // The appearance page's "full visual tuning" button: go to Now Playing and open the popover.
+  const visualTuningRequest = useVisualTuningRequest(store => store.request);
+  useEffect(() => {
+    if (!visualTuningRequest) return;
+    usePlayerStore.getState().setActivePage("nowPlaying");
+    setQueueOpen(false);
+    setVisualSettingsOpen(true);
+  }, [visualTuningRequest]);
   useEffect(() => {
     if (!queueOpen && !videoVolumeOpen && !visualSettingsOpen) return;
     const closePopoversOutside = (event: globalThis.PointerEvent) => {

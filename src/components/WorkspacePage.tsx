@@ -17,6 +17,8 @@ import { audioEngine } from "../audio/AudioEngine";
 import { AtmosphereSettings } from "./AtmosphereSettings";
 import { VisualQualitySetting } from "./VisualQualitySetting";
 import { UiScaleSetting } from "./UiScaleSetting";
+import { VisualReactionSliders } from "./VisualReactionSliders";
+import { AppearanceReset, FullVisualTuningButton } from "./AppearanceReset";
 import { probeGpuVisualCapabilities, type GpuVisualQuality } from "../visualizers/gpuVisualRuntime";
 
 // Pages off the startup path load on first visit, keeping them out of the main bundle.
@@ -531,7 +533,9 @@ export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, 
     </section>
     <section className="appearance-section panel"><SectionHeading icon={Music2}>{t("appearance.group.music")}</SectionHeading>
     <AtmosphereSettings section="music" lowPerformance={lowPerformanceMode} />
+    <div className="appearance-effects visual-reaction-sliders"><VisualReactionSliders variant="appearance" /><FullVisualTuningButton /></div>
     </section>
+    <AppearanceReset />
     </div>
   </Page>;
 

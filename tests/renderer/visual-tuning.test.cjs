@@ -66,8 +66,12 @@ test("the four values reach the scene: the canvas passes them on and restarts it
 
 test("the tuning panel has the four sliders with copy in every language", () => {
   const app = read("src/app/VisualTuningPanel.tsx");
-  for (const key of ["flashStrength", "glintAmount", "accentShare", "pointerStrength"])
-    assert.match(app, new RegExp(`state\\.setVisualSetting\\("${key}", Number\\(e\\.target\\.value\\)\\)`), key);
+  assert.match(app, new RegExp(`state\\.setVisualSetting\\("pointerStrength", Number\\(e\\.target\\.value\\)\\)`), "pointerStrength");
+  // 2.18.40: flash, glints and accent share are one component shared with the appearance page.
+  assert.match(app, /<VisualReactionSliders variant="panel" \/>/);
+  const shared = read("src/components/VisualReactionSliders.tsx");
+  for (const key of ["flashStrength", "glintAmount", "accentShare"]) assert.ok(shared.includes(`key: "${key}"`), key);
+  assert.match(shared, /onChange=\{event => setVisualSetting\(key, Number\(event\.target\.value\)\)\}/);
   assert.match(app, /disabled=\{!state\.visualSettings\.pointerInteraction\} value=\{state\.visualSettings\.pointerStrength\}/);
   const i18n = read("src/i18n/index.ts");
   for (const key of ["visual.flash", "visual.glints", "visual.accentShare", "visual.pointerStrength"])

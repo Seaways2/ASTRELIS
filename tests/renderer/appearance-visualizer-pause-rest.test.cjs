@@ -90,7 +90,8 @@ test("every mode comes to rest after a pause and stops drawing until something w
     assert.equal(scene.resting(), false);
     let waited = 0;
     while (!scene.resting() && waited < 12) { clock = run(scene, .25, clock, false); waited += .25; }
-    const limit = ["waveform", "particles", "pulse"].includes(mode) ? 3.5 : 8.5;
+    // The galaxy also lets a beat density wave that was running at the pause finish (up to ~4 s).
+    const limit = mode === "waveform" ? 5.5 : ["particles", "pulse"].includes(mode) ? 3.5 : 8.5;
     assert.ok(scene.resting() && waited <= limit, `${mode}: rests after ${waited} s`);
     counter.frames = 0;
     clock = run(scene, 2, clock, false);
@@ -130,6 +131,13 @@ test("ECO (drawn as paused) still plays on, and rests when the music stops; the 
   pointed.counter.frames = 0;
   run(pointed.scene, 1, clock, false);
   assert.ok(pointed.counter.frames > 0, "and it draws the press");
+});
+
+test("a galaxy density wave running at the pause finishes before the scene rests, instead of freezing as a lit ring", () => {
+  const scene = read("src/visualizers/visualizerScene.ts");
+  assert.match(scene, /const still = [^;]*&& galaxyWaveProgress >= 1;/);
+  // The wave never stops on its own speed (it does not follow the motion easing), so it always finishes.
+  assert.match(scene, /galaxyWaveProgress \+= deltaSeconds \* \(\.24 \+ settings\.animationSpeed \* \.13\);/);
 });
 
 test("the worker skips resting scenes and tells the page; the page stops and restarts its loop", () => {

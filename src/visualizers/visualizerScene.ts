@@ -66,8 +66,8 @@ export interface VisualizerBudget {
   glintScale: number;
 }
 
-/** The medium level's budget: the canvas as it was before levels set one. */
-export const DEFAULT_VISUALIZER_BUDGET: VisualizerBudget = { maxBackingRatio: 1.6, maxBackingPixels: 6_000_000, particleScale: 1, glintScale: 1 };
+/** The medium level's budget: the canvas as it was before levels set one (at most 1.6×, no pixel cap). */
+export const DEFAULT_VISUALIZER_BUDGET: VisualizerBudget = { maxBackingRatio: 1.6, maxBackingPixels: Number.POSITIVE_INFINITY, particleScale: 1, glintScale: 1 };
 
 /** Calm visuals: the beat flash is capped at this gain and all motion runs at this share of its speed. */
 const CALM_FLASH_GAIN = .35;
@@ -258,9 +258,14 @@ export function logSpectrumLevels(data: ArrayLike<number>, bars: number, sampleR
   return out;
 }
 
-/** A theme colour change fades over this long, in this many steps (colours step, they are not recomputed every frame). */
+/**
+ * A theme colour change fades over this long. The colour strings are rebuilt
+ * in this many steps (about every 50 ms, small enough to read as a smooth
+ * fade, without rebuilding them every frame); the galaxy's cross-fade between
+ * its old and new arm textures is only an alpha and moves every frame.
+ */
 const ACCENT_FADE_SECONDS = 1.2;
-const ACCENT_FADE_STEPS = 8;
+const ACCENT_FADE_STEPS = 24;
 
 /**
  * Builds one visualizer: its particle populations, smoothing state and frame
@@ -835,6 +840,9 @@ export function createVisualizerScene(
   const stepAccentFade = (deltaSeconds: number) => {
     if (accentFade >= 1) return;
     accentFade = Math.min(1, accentFade + deltaSeconds / ACCENT_FADE_SECONDS);
+    // The arm texture cross-fade is just an alpha: follow the fade every frame
+    // (only while there are outgoing textures; a resize mid-fade drops them).
+    galaxyLayerMix = fadingGalaxyLayers ? accentFade * accentFade * (3 - 2 * accentFade) : 1;
     const step = Math.floor(accentFade * ACCENT_FADE_STEPS);
     if (step === accentFadeStep) return;
     accentFadeStep = step;
@@ -842,7 +850,6 @@ export function createVisualizerScene(
     const mix = progress * progress * (3 - 2 * progress);
     if (step >= ACCENT_FADE_STEPS) setAccentColor(accentTo, accentToCss);
     else setAccentColor(accentFrom.map((value, index) => Math.round(value + (accentTo[index] - value) * mix)) as unknown as Rgb);
-    galaxyLayerMix = mix;
     if (step >= ACCENT_FADE_STEPS) {
       fadingGalaxyLayers = undefined;
       fadingGalaxyFogLayer = undefined;
@@ -969,7 +976,8 @@ export function createVisualizerScene(
       // soft band nudges the stars it passes outwards, so the field ripples
       // without a visible edge. Their light follows the ripple: stars bunch up
       // and brighten just ahead of the front, and thin out and dim behind it.
-      for (const press of presses) {
+      // Calm: no density waves, from a press either (the gravity well stays).
+      for (const press of calm ? [] : presses) {
         galaxyPressWaves.push({ x: press.x * width, y: press.y * height, age: 0 });
         if (galaxyPressWaves.length > 4) galaxyPressWaves.shift();
       }
@@ -1745,7 +1753,8 @@ export function createVisualizerScene(
       const steerEase = 1 - Math.exp(-deltaSeconds / .45);
       starfieldSteerX += ((pointer.x - .5) * pointerPresence * Math.min(1.5, pointerGain) - starfieldSteerX) * steerEase;
       starfieldSteerY += ((pointer.y - .5) * pointerPresence * Math.min(1.5, pointerGain) - starfieldSteerY) * steerEase;
-      const warp = pointerHold;
+      // Calm: a held press only nudges the flight instead of warping it.
+      const warp = pointerHold * (calm ? .3 : 1);
       const cx = width / 2 + starfieldSteerX * width * .5, cy = height / 2 + starfieldSteerY * height * .5;
       const perspective = Math.min(width, height) * .64;
       // The same kick detector as the galaxy and black hole. The old one
@@ -2061,7 +2070,10 @@ export function createVisualizerScene(
       const still = barsStill && motion === 0 && accentFade >= 1 && !galaxyLayersStale && music.beat < .01
         && pointerHold < .01 && Math.abs(pointerPresence - (pointerActive ? 1 : 0)) < .01
         && Math.abs(pulseLens.velocityX) + Math.abs(pulseLens.velocityY) < .001
-        && !pulseShockwaves.length && !pulseInfall.length && !galaxyPressWaves.length;
+        && !pulseShockwaves.length && !pulseInfall.length && !galaxyPressWaves.length
+        // A beat density wave still running out through the arms (it does not
+        // follow the motion easing) finishes first, or it would freeze as a lit ring.
+        && galaxyWaveProgress >= 1;
       if (!still) stillSince = -1;
       else if (stillSince < 0) stillSince = now;
       if ((stillSince >= 0 && now - stillSince >= REST_AFTER_STILL_MS) || now - pausedAt >= REST_LATEST_MS) resting = true;

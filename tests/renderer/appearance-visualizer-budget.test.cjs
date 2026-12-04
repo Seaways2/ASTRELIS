@@ -34,9 +34,11 @@ test("the budgets step down with the level, and medium is the canvas as before",
   const { high, medium, low, eco } = quality.VISUALIZER_BUDGETS;
   assert.deepEqual(medium, sceneModule.DEFAULT_VISUALIZER_BUDGET);
   assert.equal(medium.maxBackingRatio, 1.6, "medium keeps the old 1.6 cap");
-  assert.ok(high.maxBackingRatio <= 2 && high.maxBackingPixels <= 8_000_000, "high stays within 2× and 8 M pixels");
-  for (const key of ["maxBackingRatio", "maxBackingPixels", "particleScale", "glintScale"])
+  assert.equal(medium.maxBackingPixels, Number.POSITIVE_INFINITY, "medium had no pixel cap before, and has none now");
+  assert.ok(high.maxBackingRatio <= 2 && high.maxBackingPixels <= 3840 * 2160, "high stays within 2× and one 4K frame");
+  for (const key of ["maxBackingRatio", "particleScale", "glintScale"])
     assert.ok(high[key] >= medium[key] && medium[key] >= low[key], key);
+  assert.ok(high.maxBackingPixels >= low.maxBackingPixels && low.maxBackingPixels >= eco.maxBackingPixels);
   assert.ok(low.maxBackingRatio < medium.maxBackingRatio && eco.maxBackingRatio <= low.maxBackingRatio);
 });
 
@@ -63,9 +65,17 @@ test("the backing ratio honours the level's cap and pixel budget, never below on
   assert.equal(ratioOf(2.25, 1707, 960, low), 1.25);
   assert.equal(ratioOf(2.25, 1707, 960, eco), 1);
   assert.equal(ratioOf(2.25, 1707, 960), 1.6, "no budget: medium");
-  // A canvas that would pass 8 M pixels at 2× gets a lower ratio...
+  // A canvas that would pass one 4K frame at 2× gets a lower ratio...
   const big = ratioOf(2, 2560, 1440, high);
-  assert.ok(big < 2 && Math.round(2560 * big) * Math.round(1440 * big) <= 8_000_000 * 1.001, `ratio ${big.toFixed(3)}`);
+  assert.ok(big < 2 && Math.round(2560 * big) * Math.round(1440 * big) <= 3840 * 2160 * 1.001, `ratio ${big.toFixed(3)}`);
+  // ...and on a 4K display high never draws less than medium, which has no pixel cap
+  // (4K at 150 %: a 2560×1440 CSS window, 1.5 on both, as before levels set a budget).
+  assert.equal(ratioOf(1.5, 2560, 1440, medium), 1.5);
+  assert.equal(ratioOf(1.5, 2560, 1440, high), 1.5);
+  for (const scaling of [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3]) {
+    const [w, h] = [3840 / scaling, 2160 / scaling];
+    assert.ok(ratioOf(scaling, w, h, high) >= ratioOf(scaling, w, h, medium) - 1e-9, `4K at ${scaling * 100} %`);
+  }
   // ...but never below one device pixel per CSS pixel, nor above the display's own ratio.
   assert.equal(ratioOf(2, 3840, 2160, high), 1);
   assert.equal(ratioOf(1, 1707, 960, high), 1);

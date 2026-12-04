@@ -114,8 +114,10 @@ test("a theme colour change steps to the new colour over about a second", () => 
       clock = play(scene, 1 / 60, clock);
       frames.push(seen);
     }
+    // Fine enough steps to read as a fade (8 showed visible jumps), yet the
+    // colour strings are not rebuilt on every frame of the 1.2 s (72 frames).
     const steps = new Set(frames.flatMap(colours => [...colours].filter(colour => /^rgb\(/.test(colour))));
-    assert.ok(steps.size >= 4 && steps.size <= 8, `${mode}: ${steps.size} in-between colours`);
+    assert.ok(steps.size >= 16 && steps.size <= 24, `${mode}: ${steps.size} in-between colours`);
     assert.ok(!frames[0].has("#ff3366") && frames[0].has("#38d3e1"), `${mode}: the change must not jump at once`);
     assert.ok(frames.slice(-10).every(colours => colours.has("#ff3366")), `${mode}: the new colour should have arrived after 1.5 s`);
   }
@@ -137,6 +139,42 @@ test("the galaxy's arm textures cross-fade, so the light does not dip when the c
   for (let index = 240; index < 360; index++) frame(index);
   const steps = lights.slice(236, 360).map((light, index, all) => index ? Math.abs(light / all[index - 1] - 1) : 0);
   assert.ok(Math.max(...steps) < .05, `largest frame-to-frame light change ${Math.max(...steps).toFixed(3)}`);
+});
+
+test("the galaxy's arm textures cross-fade a little every frame, not in a few jumps", () => {
+  installCanvasGlobals();
+  const draws = [];
+  const gradient = { addColorStop() {} };
+  const context = new Proxy({}, {
+    get: (target, key) => key in target ? target[key]
+      : key === "drawImage" ? image => { draws.push({ image, alpha: target.globalAlpha ?? 1 }); }
+      : key === "createLinearGradient" || key === "createRadialGradient" ? () => gradient
+      : () => undefined,
+    set: (target, key, value) => { target[key] = value; return true; }
+  });
+  const options = baseOptions("waveform");
+  const scene = createVisualizerScene({ width: 300, height: 150, getContext: () => context }, options);
+  scene.resize(layoutOf(1280, 720));
+  let clock = play(scene, .5);
+  draws.length = 0;
+  clock = play(scene, 1 / 60, clock);
+  const oldLayers = new Set(draws.map(draw => draw.image));
+  scene.update({ ...options, accent: "#ff3366" });
+  // The new textures are drawn first, then the outgoing ones: their alphas give the mix.
+  const mixes = [];
+  for (let index = 0; index < 72; index++) {
+    draws.length = 0;
+    clock = play(scene, 1 / 60, clock);
+    const outgoing = draws.findIndex((draw, at) => at > 0 && oldLayers.has(draw.image) && !oldLayers.has(draws[at - 1].image));
+    if (outgoing < 0) break;
+    const incoming = draws[outgoing - 1].alpha, fading = draws[outgoing].alpha;
+    mixes.push(incoming / (incoming + fading));
+  }
+  assert.ok(mixes.length >= 60, `the cross-fade ran for ${mixes.length} frames`);
+  const moves = mixes.slice(1).map((mix, index) => mix - mixes[index]);
+  assert.ok(moves.every(move => move >= 0), "the mix only goes one way");
+  assert.ok(moves.filter(move => move > 0).length >= moves.length - 2, "it moves on every frame");
+  assert.ok(Math.max(...moves) < .04, `largest frame-to-frame mix change ${Math.max(...moves).toFixed(3)}`);
 });
 
 test("the page and the worker update the running scene and rebuild it only after a structural change has rested", () => {

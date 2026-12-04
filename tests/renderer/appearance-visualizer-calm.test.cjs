@@ -72,6 +72,10 @@ test("calm: no shockwaves and no density waves are launched, the beat envelope r
   assert.match(scene, /if \(!calm && !pulseShockwaves\.some\(\(wave\) => wave\.progress < 1\)\)/);
   assert.match(scene, /if \(!calm && !pulseShockwaves\.some\(wave => wave\.progress < \.3\)\)/);
   assert.match(scene, /if \(!calm\) \{\s*(\/\/[^\n]*\s*)?if \(music\.beatHit && galaxyWaveProgress >= 1\) galaxyWaveProgress = 0;/);
+  // The pointer stays live with only the animations switch off: a press sends
+  // no galaxy density wave, and a held press only nudges the starfield.
+  assert.match(scene, /for \(const press of calm \? \[\] : presses\) \{\s*galaxyPressWaves\.push/);
+  assert.match(scene, /const warp = pointerHold \* \(calm \? \.3 : 1\);/);
   assert.match(scene, /flashGain = Math\.min\(CALM_FLASH_GAIN, flashGain\);/);
   // The envelope after one kick: calm stays lower at first and lingers a little longer.
   const envelope = calm => {

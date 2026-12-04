@@ -14,3 +14,20 @@
 
 /* The accent source row sits under the colour mode row, one row gap apart. */
 .appearance-controls.accent-source-controls { margin-top: 12px; }
+
+/* Switching between dark and light (useThemeFade): for 320 ms the colours,
+   backgrounds and borders ease over instead of cutting. Plain colour
+   transitions only (no filter, no snapshot, no shadow), once per switch;
+   canvases and video are left alone. App.tsx sets the attribute only with
+   animations on, outside ECO and without reduced motion. */
+.app-shell[data-theme-fade="true"],
+.app-shell[data-theme-fade="true"] :not(canvas, video, iframe) {
+  transition-property: background-color, border-color, color, fill, stroke, outline-color !important;
+  transition-duration: 320ms !important;
+  transition-timing-function: ease-in-out !important;
+  transition-delay: 0s !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell[data-theme-fade="true"],
+  .app-shell[data-theme-fade="true"] :not(canvas, video, iframe) { transition: none !important; }
+}

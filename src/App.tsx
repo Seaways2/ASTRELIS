@@ -50,6 +50,7 @@ import { DARK_THEME_SURFACE, contrastPeakColor, coverAccent, readableAccent } fr
 import { useCoverPalette } from "./app/useCoverPalette";
 import { useSteppedColors } from "./app/useSteppedColors";
 import { useSystemAccent } from "./app/useSystemAccent";
+import { useThemeFade } from "./app/useThemeFade";
 import { amplitudeToFaderPercent } from "./utils/volumeFaderScale";
 import { nativeStatusCompletesTrack, nextQueueIndex, nextQueueIndexAfterEnd, PlaybackEndLatch } from "./utils/playbackEndLatch";
 import { bindWebPlaybackEvents } from "./utils/webPlaybackEvents";
@@ -91,6 +92,8 @@ export default function App() {
     media.addEventListener("change", change);
     return () => media.removeEventListener("change", change);
   }, []);
+  // A short colour cross-fade when the window switches between dark and light.
+  const themeFading = useThemeFade(lightTheme, motionEnabled && !reducedMotion);
   const visualizerInteractive = state.visualSettings.pointerInteraction && !lowPerformanceMode && !reducedMotion && !state.obsMode;
   const effectiveGlowStrength = lowPerformanceMode ? 0 : state.uiSettings.glowStrength;
   const customBackgroundActive = Boolean(
@@ -1582,6 +1585,7 @@ export default function App() {
       "--glow-strength": effectiveGlowStrength,
       "--corner-radius": "0px"
     } as React.CSSProperties}
+    data-theme-fade={themeFading ? "true" : undefined}
     onDragEnter={(event) => {
       if (!isAudioFileDrag(event.dataTransfer)) return;
       event.preventDefault();

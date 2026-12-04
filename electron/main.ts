@@ -1,4 +1,4 @@
-import { centredDefaultBounds, fillsDisplay, fitWindowBounds, fittedUiZoom, isCollapsedCornerBounds, restorableNormalBounds } from "./windowFit";
+import { centredDefaultBounds, fillsDisplay, fitWindowBounds, isCollapsedCornerBounds, restorableNormalBounds, scaledUiZoom } from "./windowFit";
 import { WindowStateMachine, maximizeToggleRestores, type WindowSnapshot } from "./windowStateMachine";
 import { FolderVisibility } from "./FolderVisibility";
 import { restoreVisibleLibrary } from "./library/migration/RestoreVisibleLibrary";
@@ -627,7 +627,8 @@ function syncWindowFit(clamp = false, restoreSize = false) {
     windowFitTimer=undefined;
     if(target!==mainWindow||target.isDestroyed())return;
     const [width,height]=target.getContentSize();
-    const zoom=fittedUiZoom(width,height,compactActive||immersiveActive);
+    // The appearance page's interface size multiplies the fitted zoom (not in the compact window).
+    const zoom=scaledUiZoom(width,height,desktopPreferences.get().preferences.uiScale,compactActive?"compact":immersiveActive?"immersive":"normal");
     target.webContents.setZoomFactor(zoom);
     if(onlineView&&!onlineView.webContents.isDestroyed())onlineView.webContents.setZoomFactor(zoom);
     scheduleOnlineBoundsResync();
@@ -728,7 +729,9 @@ function createWindow() {
       // machine by Windows.Media.FaceAnalysis, nothing is sent anywhere. Chromium 130
       // names the feature "FaceDetector": "ShapeDetection" no longer exposes it
       // (checked in Electron 33.4.11 on 2026-12-05).
-      enableBlinkFeatures: "FaceDetector"
+      enableBlinkFeatures: "FaceDetector",
+      // The first paint already uses the interface size; syncWindowFit refines it after load.
+      zoomFactor: scaledUiZoom(saved.width, saved.height, desktopPreferences.get().preferences.uiScale)
     }
   });
 
@@ -1696,8 +1699,10 @@ app.whenReady().then(async () => {
   ipcMain.handle("desktop-preferences:update", (event, patch: unknown) => {
     if (!trustedPreferencesSender(event))
       return { ok: false, preferences: { ...defaultDesktopPreferences }, error: "不允许更改桌面设置" };
+    const previousScale = desktopPreferences.get().preferences.uiScale;
     const result = desktopPreferences.update(patch);
     publishDesktopPreferences();
+    if (result.preferences.uiScale !== previousScale) syncWindowFit();
     return result;
   });
   ipcMain.on("window:always-on-top", (event, enabled: unknown) => {

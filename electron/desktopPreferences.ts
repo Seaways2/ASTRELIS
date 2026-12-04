@@ -1,11 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
+import { normalizeUiScale, UI_SCALES } from "./windowFit";
 
 export interface DesktopPreferences {
   alwaysOnTop: boolean;
   rememberWindowState: boolean;
   mediaKeysEnabled: boolean;
   closeBehavior: "tray" | "quit";
+  /** Interface size on the appearance page (windowFit.ts UI_SCALES); applied by main before the first paint. */
+  uiScale: number;
 }
 
 export interface DesktopPreferencesResult {
@@ -18,7 +21,8 @@ export const defaultDesktopPreferences: Readonly<DesktopPreferences> = Object.fr
   alwaysOnTop: false,
   rememberWindowState: true,
   mediaKeysEnabled: true,
-  closeBehavior: "tray"
+  closeBehavior: "tray",
+  uiScale: 1
 });
 
 export function normalizeDesktopPreferences(value: unknown): DesktopPreferences {
@@ -28,7 +32,8 @@ export function normalizeDesktopPreferences(value: unknown): DesktopPreferences 
     alwaysOnTop: typeof input.alwaysOnTop === "boolean" ? input.alwaysOnTop : false,
     rememberWindowState: typeof input.rememberWindowState === "boolean" ? input.rememberWindowState : true,
     mediaKeysEnabled: typeof input.mediaKeysEnabled === "boolean" ? input.mediaKeysEnabled : true,
-    closeBehavior: input.closeBehavior === "quit" ? "quit" : "tray"
+    closeBehavior: input.closeBehavior === "quit" ? "quit" : "tray",
+    uiScale: normalizeUiScale(input.uiScale)
   };
 }
 
@@ -42,6 +47,9 @@ export function validateDesktopPreferencesPatch(value: unknown): Partial<Desktop
     } else if (key === "alwaysOnTop" || key === "rememberWindowState" || key === "mediaKeysEnabled") {
       if (typeof item !== "boolean") throw new Error(`桌面设置 ${key} 必须为开关值`);
       patch[key] = item;
+    } else if (key === "uiScale") {
+      if (typeof item !== "number" || !UI_SCALES.some(scale => Math.abs(scale - item) < .001)) throw new Error("界面大小无效");
+      patch.uiScale = normalizeUiScale(item);
     } else throw new Error(`不支持的桌面设置：${key}`);
   }
   return patch;

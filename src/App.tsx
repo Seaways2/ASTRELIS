@@ -23,6 +23,7 @@ import { VideoChannelStrip } from "./components/VideoChannelStrip";
 import { WorkspacePage } from "./components/WorkspacePage";
 import { WaveformTimeline } from "./components/WaveformTimeline";
 import { AtmosphereLayer } from "./components/AtmosphereLayer";
+import { NowPlayingCaption } from "./components/NowPlayingCaption";
 import { AmbientBackground } from "./components/AmbientBackground";
 import { ChannelStripPopover } from "./components/ChannelStripPopover";
 import { VolumeLevelIcon } from "./components/VolumeLevelIcon";
@@ -1699,6 +1700,9 @@ export default function App() {
             <VisualizerCanvas mode={state.visualizer} accent={state.accent} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive ? state.uiSettings.customBackgroundUrl : undefined} backgroundBrightness={1} backgroundOpacity={1 - state.uiSettings.windowOpacity} interactive={visualizerInteractive} ink={visualizerInk} />
           </div>}
           {!videoActive && visualSettingsOpen && <VisualTuningPanel onClose={() => setVisualSettingsOpen(false)} />}
+          {/* Immersive and fullscreen hide the player bar: a card names the track after each change. Not in OBS output. */}
+          {immersiveMode && !state.obsMode && !videoActive && <NowPlayingCaption trackKey={onlineSession ? `online|${displayName}` : current?.id || ""}
+            title={displayName} artist={displayArtist} cover={displayCover} wake={immersiveControlsVisible} />}
           {immersiveMode && <div
             className="immersive-actions-sensor"
             aria-label={t("visual.sensor")}

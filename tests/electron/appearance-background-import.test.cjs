@@ -57,14 +57,26 @@ test("the target just covers the widest and the tallest display", () => {
   assert.equal(downscaleSize(1920, 1080, { width: 3840, height: 2160 }), null, "never scaled up");
 });
 
-test("pictures unsafe to re-encode are copied unchanged", () => {
+test("pictures unsafe to re-encode are copied unchanged", async () => {
   const need = { width: 1920, height: 1080 };
-  assert.equal(resizeBackgroundImage(jpeg(6000, 4000, [exif(6)]), ".jpg", need), null, "EXIF rotation would be lost");
-  assert.equal(resizeBackgroundImage(png(6000, 4000, [chunk("acTL", Buffer.alloc(8))]), ".png", need), null, "animated PNG");
-  assert.equal(resizeBackgroundImage(png(10000, 10000), ".png", need), null, `over ${MAX_DECODE_PIXELS} pixels`);
-  assert.equal(resizeBackgroundImage(png(1920, 1080), ".png", need), null, "small enough");
-  assert.equal(resizeBackgroundImage(png(6000, 4000), ".webp", need), null, "WebP, BMP and GIF are not re-encoded here");
-  assert.equal(resizeBackgroundImage(Buffer.from("not an image"), ".jpg", need), null);
+  assert.equal(await resizeBackgroundImage(jpeg(6000, 4000, [exif(6)]), ".jpg", need), null, "EXIF rotation would be lost");
+  assert.equal(await resizeBackgroundImage(png(6000, 4000, [chunk("acTL", Buffer.alloc(8))]), ".png", need), null, "animated PNG");
+  assert.equal(await resizeBackgroundImage(png(10000, 10000), ".png", need), null, `over ${MAX_DECODE_PIXELS} pixels`);
+  assert.equal(await resizeBackgroundImage(png(1920, 1080), ".png", need), null, "small enough");
+  assert.equal(await resizeBackgroundImage(png(6000, 4000), ".webp", need), null, "WebP, BMP and GIF are not re-encoded here");
+  assert.equal(await resizeBackgroundImage(Buffer.from("not an image"), ".jpg", need), null);
+});
+
+test("the main process gets a turn of the event loop between the nativeImage steps", () => {
+  const module = fs.readFileSync(path.join(__dirname, "../../electron/backgroundImport.ts"), "utf8").replace(/\r\n/g, "\n");
+  const body = module.slice(module.indexOf("export async function resizeBackgroundImage"), module.indexOf("export async function copyBackgroundImage"));
+  const decode = body.indexOf("nativeImage.createFromBuffer"), resize = body.indexOf("image.resize("), encode = body.indexOf("resized.toPNG()");
+  assert.ok(decode > 0 && resize > decode && encode > resize);
+  assert.ok(body.slice(0, decode).includes("await yieldToEventLoop();"), "before the decode");
+  assert.ok(body.slice(decode, resize).includes("await yieldToEventLoop();"), "before the resize");
+  assert.ok(body.slice(resize, encode).includes("await yieldToEventLoop();"), "before the encode");
+  assert.match(body, /quality: "better"/);
+  assert.match(module, /await resizeBackgroundImage\(data, extension, displayNeed\(screen\.getAllDisplays\(\)\)\)/);
 });
 
 test("both import paths go through the downscaling copy and keep originals", () => {

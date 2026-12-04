@@ -115,21 +115,35 @@ export function downscaleSize(width: number, height: number, need: PixelSize): P
   return { width: Math.max(1, Math.round(width * factor)), height: Math.max(1, Math.round(height * factor)) };
 }
 
+/**
+ * Lets the main process answer IPC, media requests and window moves between
+ * the synchronous nativeImage steps. nativeImage is only available on the
+ * main thread (not in a utility process or worker thread), so the work is
+ * split into decode, resize and encode with a turn of the event loop between
+ * them and between pictures: no single block lasts the whole picture.
+ */
+const yieldToEventLoop = () => new Promise<void>(resolve => setImmediate(resolve));
+
 /** The downscaled file contents, or null when the picture should be copied unchanged. */
-export function resizeBackgroundImage(data: Buffer, extension: string, need: PixelSize): Buffer | null {
+export async function resizeBackgroundImage(data: Buffer, extension: string, need: PixelSize): Promise<Buffer | null> {
   if (extension !== ".png" && extension !== ".jpg" && extension !== ".jpeg") return null;
   const header = readImageHeader(data);
   if (!header || header.animated || header.orientation !== 1) return null;
   if (header.width * header.height > MAX_DECODE_PIXELS) return null;
   const size = downscaleSize(header.width, header.height, need);
   if (!size) return null;
+  await yieldToEventLoop();
   const image = nativeImage.createFromBuffer(data);
   if (image.isEmpty()) return null;
   // The decoder must agree with the header; anything else (a rotation applied
   // by the decoder, a multi-frame file) keeps the original.
   const decoded = image.getSize();
   if (decoded.width !== header.width || decoded.height !== header.height) return null;
-  const resized = image.resize({ width: size.width, height: size.height, quality: "best" });
+  await yieldToEventLoop();
+  // "better" is plenty for a reduction to no less than the screen, and
+  // cheaper than the Lanczos "best" on a large photo.
+  const resized = image.resize({ width: size.width, height: size.height, quality: "better" });
+  await yieldToEventLoop();
   const encoded = extension === ".png" ? resized.toPNG() : resized.toJPEG(90);
   return encoded.length > 0 ? encoded : null;
 }
@@ -140,7 +154,7 @@ export async function copyBackgroundImage(source: string, target: string): Promi
   if (extension === ".png" || extension === ".jpg" || extension === ".jpeg") {
     try {
       const data = await fs.promises.readFile(source);
-      const resized = resizeBackgroundImage(data, extension, displayNeed(screen.getAllDisplays()));
+      const resized = await resizeBackgroundImage(data, extension, displayNeed(screen.getAllDisplays()));
       if (resized) {
         await fs.promises.writeFile(target, resized);
         return;

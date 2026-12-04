@@ -1,6 +1,9 @@
 import { CoverFlowWheel } from "../utils/coverFlowWheel";
+import { sampleCoverWash, showCoverWash } from "../utils/coverWash";
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type MouseEvent } from "react";
 import "./MediaFlow.css";
+/** The backdrop wash follows the focused cover once paging settles, not every card passed on the way. */
+const COVER_WASH_DELAY = 150;
 /** Below this card height the selected card keeps one title line (the text rows are sized in CSS px). */
 export const FLOW_COMPACT_CARD_HEIGHT = 340;
 /** Card height outside the artwork row: 2 border + 16 padding + rows 40/18/32 + 3 gaps of 6. */
@@ -69,6 +72,34 @@ export function MediaFlow({ count, selected, offset, navigationKey, zoom = 1, vi
   useEffect(() => { wheelMotion.current = new CoverFlowWheel(); }, [navigationKey]);
   const suppressClick = useRef(false);
   const select = (n: number) => onSelect(Math.max(0, Math.min(count - 1, n)));
+  // A soft colour wash behind the stage, taken from the focused card's cover
+  // (coverWash.ts). It sits outside the 3D stage so it is never part of the
+  // card compositing, and the global low-performance mode hides it.
+  const wash = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = root.current, layers = wash.current;
+    if (!element || !layers) return;
+    let cancelled = false, timer = 0;
+    const read = () => {
+      timer = 0;
+      if (element.closest(".low-performance-mode")) return;
+      const card = element.querySelector(".media-flow-item.selected > div:first-child");
+      if (!card) return;
+      const image = card.querySelector<HTMLImageElement>(".library-entry-media img");
+      if (!image) { showCoverWash(layers, null); return; }
+      // undefined: the cover is still on its way; its load event asks again.
+      void sampleCoverWash(image).then(result => { if (!cancelled && result !== undefined) showCoverWash(layers, result); });
+    };
+    const schedule = () => { window.clearTimeout(timer); timer = window.setTimeout(read, COVER_WASH_DELAY); };
+    schedule();
+    // Thumbnails arrive (or step up a tier) after the card mounts: look again when the focused cover loads.
+    const loaded = (event: Event) => {
+      const target = event.target;
+      if (target instanceof HTMLImageElement && target.closest(".media-flow-item.selected") && !target.closest(".media-flow-reflection")) schedule();
+    };
+    element.addEventListener("load", loaded, true);
+    return () => { cancelled = true; window.clearTimeout(timer); element.removeEventListener("load", loaded, true); };
+  }, [selected, offset, navigationKey]);
   useEffect(() => {
     const element = root.current;
     const wheel = (e: WheelEvent) => {
@@ -94,6 +125,7 @@ export function MediaFlow({ count, selected, offset, navigationKey, zoom = 1, vi
   onPointerUp={e => { const start = gesture.current; gesture.current = undefined; if (start && Math.abs(e.clientX - start.x) > 35) { suppressClick.current = true; const delta = start.x - e.clientX; const momentum = Math.max(-180, Math.min(180, delta / Math.max(80, Date.now() - start.time) * 100)); select(start.index + Math.round((delta + momentum) / 90)); } }}
   onClickCapture={e => { if (suppressClick.current) { e.stopPropagation(); e.preventDefault(); suppressClick.current = false; } }}
   onPointerCancel={() => { gesture.current = undefined; }}>
+    <div className="media-flow-wash" ref={wash} aria-hidden="true"><i /><i /></div>
     <div className="media-flow-stage">{children.map((child, i) => {
       const index = offset + i, distance = index - selected;
       return <div className={`media-flow-item ${distance === 0 ? "selected" : ""}`} key={index} aria-hidden={Math.abs(distance) > visibleRadius}

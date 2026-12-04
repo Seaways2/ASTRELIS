@@ -11,6 +11,31 @@
 .animations-off .library-thumbnail-fade,
 .low-performance-mode .library-thumbnail-fade { opacity: 1; transition: none; }
 
+/* Cover-flow backdrop wash (MediaFlow.tsx, coverWash.ts): two layers of soft
+   radial gradients in the focused cover's colours (the accent when there is
+   none), outside the 3D stage and under it. A change paints the hidden layer
+   once and cross-fades opacity; nothing is blurred or filtered, and nothing
+   repaints per frame. Light theme: paler, less saturated colours. */
+.media-flow { position: relative; }
+.media-flow-wash { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.media-flow-wash > i {
+  position: absolute; inset: 0; opacity: 0; transition: opacity .45s ease;
+  background:
+    radial-gradient(ellipse 44% 58% at 50% 42%, color-mix(in srgb, var(--wash-a, var(--accent)) 20%, transparent), transparent 72%),
+    radial-gradient(ellipse 34% 46% at 20% 70%, color-mix(in srgb, var(--wash-b, var(--accent)) 12%, transparent), transparent 74%),
+    radial-gradient(ellipse 34% 46% at 80% 70%, color-mix(in srgb, var(--wash-b, var(--accent)) 10%, transparent), transparent 74%);
+}
+.media-flow-wash > i.shown { opacity: 1; }
+.app-shell.theme-light .media-flow-wash > i {
+  background:
+    radial-gradient(ellipse 44% 58% at 50% 42%, color-mix(in srgb, color-mix(in srgb, var(--wash-a, var(--accent)) 55%, #f4f8fa) 30%, transparent), transparent 72%),
+    radial-gradient(ellipse 34% 46% at 20% 70%, color-mix(in srgb, color-mix(in srgb, var(--wash-b, var(--accent)) 55%, #f4f8fa) 18%, transparent), transparent 74%),
+    radial-gradient(ellipse 34% 46% at 80% 70%, color-mix(in srgb, color-mix(in srgb, var(--wash-b, var(--accent)) 55%, #f4f8fa) 15%, transparent), transparent 74%);
+}
+@media (prefers-reduced-motion: reduce) { .media-flow-wash > i { transition: none; } }
+.animations-off .media-flow-wash > i { transition: none; }
+.low-performance-mode .media-flow-wash { display: none; }
+
 /* Online list rows show the same lazy, resized cover as the tiles (OnlineCover). */
 .netease-cover { position: relative; }
 .netease-cover .online-cover-placeholder svg { width: 15px; opacity: .8; }

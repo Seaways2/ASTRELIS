@@ -43,6 +43,7 @@ import { ONLINE_RACK_DEMO_FALLBACK, markOnlineRackDemoFallback, onlineRackDemoNe
 import { OnlineRackDemoToast } from "./features/onlineRackDemo/OnlineRackDemoToast"; // ONLINE-RACK-DEMO
 import { ToastStack, ToastText } from "./components/ToastStack";
 import { useVisualTuningRequest } from "./stores/visualTuningRequestStore";
+import { clearNativeOutputFormat, reportNativeOutputFormat } from "./stores/outputFormatStore";
 import { OnlineRackDemoOffer } from "./features/onlineRackDemo/OnlineRackDemoOffer"; // ONLINE-RACK-DEMO
 import { VisualizerCanvas } from "./visualizers/VisualizerCanvas";
 import { resolveVisualizerSettings } from "./utils/visualizerSettings";
@@ -1125,6 +1126,8 @@ export default function App() {
     return () => { removeFrame?.(); removeReset?.(); };
   }, []);
 
+  // The meters' stream data shows the native output's format only while it plays.
+  useEffect(() => { if (!nativePlayback || videoActive) clearNativeOutputFormat(); }, [nativePlayback, videoActive]);
   useEffect(() => {
     if (videoActive) return;
     if (nativePlayback) {
@@ -1176,6 +1179,7 @@ export default function App() {
           return;
         }
         statusFailures = 0;
+        reportNativeOutputFormat(status);
         // A missing, stalled or substituted output device is reported beside
         // ok:true: the backend is fine and main reopens the device when it
         // returns, so it is a notice, never markNativeUnavailable.

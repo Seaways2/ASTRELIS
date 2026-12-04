@@ -165,3 +165,42 @@
 @container appearance-page (max-width: 560px) {
   .app-shell .appearance-layout .visual-quality-summary { padding-left: 0; }
 }
+/* ---- Channel meter peak hold (MeterPanel writes --meter-hold and data-clip) ----
+   One LED cell at the held peak, lit with the meter's own colour ramp and
+   snapped to whole cells like the level; it holds, then falls softly. Near
+   0 dBFS the last cell lights in the clip colour and fades out after 1.5 s. */
+.meter-track .meter-hold {
+  position: absolute;
+  inset: 1px;
+  z-index: 2;
+  pointer-events: none;
+  clip-path: inset(0 calc(100% - round(down, var(--meter-hold, 0%), var(--led-pitch))) 0 calc(round(down, var(--meter-hold, 0%), var(--led-pitch)) - var(--led-pitch)));
+  background:
+    repeating-linear-gradient(to right, transparent 0 var(--led-cell), var(--led-lit-gap) var(--led-cell) var(--led-pitch)),
+    linear-gradient(90deg, var(--accent) 0 78%, var(--meter-warning) 87%, var(--meter-danger) 96%, var(--meter-clip) 100%);
+  opacity: .9;
+}
+.meter-track::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: 3;
+  pointer-events: none;
+  clip-path: inset(0 calc(100% - round(down, 100%, var(--led-pitch))) 0 calc(round(down, 100%, var(--led-pitch)) - var(--led-pitch)));
+  background: var(--meter-clip);
+  opacity: 0;
+  transition: opacity .6s ease-out;
+}
+.meter-track[data-clip="true"]::before { opacity: 1; transition-duration: .15s; }
+.app-shell.low-performance-mode .meter-track::before, .app-shell.animations-off .meter-track::before { transition: none; }
+@media (prefers-reduced-motion: reduce) { .meter-track::before { transition: none; } }
+
+/* Stream data rows that describe the native output carry a small tag. */
+.data-panel .data-output dt em {
+  margin-left: 4px;
+  padding: 0 3px;
+  font-style: normal;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 2px;
+}

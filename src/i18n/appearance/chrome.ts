@@ -24,7 +24,8 @@ export const appearanceChromeMessages: Record<"zh-CN" | "en-US" | "ja-JP", Recor
     "appearance.qualityValue.gpuQuality.cosmic": "宇宙级",
     "appearance.qualitySummary.eco": "暂停 VST、毛玻璃、背景图和全部光效，只保留基础播放",
     "appearance.qualitySummary.nearest": "最接近「{level}」：",
-    "appearance.qualitySummary.presetValue": "这一档是 {value}"
+    "appearance.qualitySummary.presetValue": "这一档是 {value}",
+    "meter.outputTag": "输出"
   },
   "en-US": {
     "appearance.uiScale": "Interface size",
@@ -50,7 +51,8 @@ export const appearanceChromeMessages: Record<"zh-CN" | "en-US" | "ja-JP", Recor
     "appearance.qualityValue.gpuQuality.cosmic": "cosmic",
     "appearance.qualitySummary.eco": "Pauses VST, glass, background images and all lighting; basic playback only",
     "appearance.qualitySummary.nearest": "Closest to \"{level}\":",
-    "appearance.qualitySummary.presetValue": "That level uses {value}"
+    "appearance.qualitySummary.presetValue": "That level uses {value}",
+    "meter.outputTag": "OUT"
   },
   "ja-JP": {
     "appearance.uiScale": "画面の大きさ",
@@ -76,6 +78,7 @@ export const appearanceChromeMessages: Record<"zh-CN" | "en-US" | "ja-JP", Recor
     "appearance.qualityValue.gpuQuality.cosmic": "宇宙級",
     "appearance.qualitySummary.eco": "VST、ガラス、背景画像、すべてのライティングを停止し、基本の再生だけを残します",
     "appearance.qualitySummary.nearest": "「{level}」に最も近い：",
-    "appearance.qualitySummary.presetValue": "この画質では {value}"
+    "appearance.qualitySummary.presetValue": "この画質では {value}",
+    "meter.outputTag": "出力"
   }
 };

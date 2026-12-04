@@ -46,7 +46,7 @@ import { VisualizerCanvas } from "./visualizers/VisualizerCanvas";
 import { resolveVisualizerSettings } from "./utils/visualizerSettings";
 import { useI18n } from "./i18n";
 import type { PageId } from "./types/audio";
-import { contrastPeakColor, readableAccent } from "./utils/color";
+import { DARK_THEME_SURFACE, contrastPeakColor, readableAccent } from "./utils/color";
 import { amplitudeToFaderPercent } from "./utils/volumeFaderScale";
 import { nativeStatusCompletesTrack, nextQueueIndex, nextQueueIndexAfterEnd, PlaybackEndLatch } from "./utils/playbackEndLatch";
 import { bindWebPlaybackEvents } from "./utils/webPlaybackEvents";
@@ -101,10 +101,11 @@ export default function App() {
     const channel = (dim: number, bright: number) => Math.round(dim + (bright - dim) * mix);
     return `rgb(${channel(178, 239)} ${channel(198, 247)} ${channel(202, 248)})`;
   }, [state.uiSettings.windowOpacity]);
-  // The light theme reads the accent as text and icons on a pale window: a pale
-  // accent is deepened just enough to be legible there. Visualizers and the
-  // swatches keep the colour as chosen.
-  const interfaceAccent = useMemo(() => lightTheme ? readableAccent(state.accent, lightSurface) : state.accent,
+  // The interface reads the accent as text and icons: a pale accent is darkened
+  // on the light window and a deep one lifted on the dark window, just enough
+  // to be legible (OKLCH lightness only). Visualizers and the swatches keep the
+  // colour as chosen.
+  const interfaceAccent = useMemo(() => readableAccent(state.accent, lightTheme ? lightSurface : DARK_THEME_SURFACE),
     [lightTheme, state.accent, lightSurface]);
   const current = state.tracks[state.currentIndex];
   // The web player's state counts while it plays, or while it is the YouTube tab's mode;

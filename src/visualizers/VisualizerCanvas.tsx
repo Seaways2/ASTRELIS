@@ -62,7 +62,9 @@ export function VisualizerCanvas({
     };
   }, [canvasGeneration]);
 
-  // Only the fields the scene reads restart it.
+  // Only the fields the scene reads are sent. A change reaches the running
+  // scene in place (VisualizerScene.update); only a new particle population
+  // builds a new one, so pausing, sliders and colour changes never restart it.
   const { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
     flashStrength, glintAmount, accentShare, pointerStrength } = settings;
   useEffect(() => {

@@ -76,11 +76,12 @@ export class VisualizerHost {
     window.addEventListener("resize", this.syncLayout);
   }
 
+  /** New options for the scene; the running scene takes them in place unless they change its structure. */
   configure(options: VisualizerSceneOptions) {
     this.options = options;
     if (this.worker) this.post({ type: "configure", id: this.id, options });
-    else {
-      this.scene = createVisualizerScene(this.canvas, options, fps => this.onFps?.(fps));
+    else if (!this.scene?.update(options)) {
+      this.scene = createVisualizerScene(this.canvas, options, fps => this.onFps?.(fps), this.scene?.carry());
       this.scene.setLensImage(this.lens);
       if (this.layout) this.scene.resize(this.layout);
     }
@@ -91,11 +92,11 @@ export class VisualizerHost {
     if (!this.frame) this.frame = requestAnimationFrame(this.tick);
   }
 
+  /** Stops drawing; the scene is kept, so the next configure continues where it left off. */
   stop() {
     cancelAnimationFrame(this.frame);
     this.frame = 0;
     if (this.worker) this.post({ type: "stop", id: this.id });
-    else this.scene = undefined;
   }
 
   /** The pointer over the canvas, for scenes configured as interactive. */
@@ -123,6 +124,7 @@ export class VisualizerHost {
 
   dispose() {
     this.stop();
+    this.scene = undefined;
     this.disposed = true;
     this.observer.disconnect();
     window.removeEventListener("resize", this.syncLayout);

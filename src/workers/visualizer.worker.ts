@@ -1,6 +1,8 @@
 import type { MeterSnapshot } from "../types/audio";
 import type { VisualizerWorkerEvent, VisualizerWorkerRequest } from "../visualizers/visualizerProtocol";
-import { createVisualizerScene, type VisualizerAudioSource, type VisualizerLayout, type VisualizerScene } from "../visualizers/visualizerScene";
+import {
+  createVisualizerScene, type VisualizerAudioSource, type VisualizerLayout, type VisualizerScene, type VisualizerSceneOptions
+} from "../visualizers/visualizerScene";
 
 // The app's shared TS configuration includes DOM rather than WebWorker types.
 interface VisualizerWorkerScope {
@@ -13,10 +15,16 @@ const scope = globalThis as unknown as VisualizerWorkerScope;
 interface Surface {
   canvas: OffscreenCanvas;
   scene?: VisualizerScene;
+  options?: VisualizerSceneOptions;
   layout?: VisualizerLayout;
   lens?: ImageBitmap;
   running: boolean;
+  /** A rebuild for a structural change, held back while a slider is still moving. */
+  rebuild?: ReturnType<typeof setTimeout>;
 }
+
+/** A structural change (bar count, ECO) rebuilds the scene once the slider has rested this long. */
+const REBUILD_DELAY_MS = 150;
 
 const surfaces = new Map<number, Surface>();
 const silentMeters: MeterSnapshot = { left: 0, right: 0, peak: 0, rms: 0, low: 0, mid: 0, high: 0, sampleRate: 48000 };
@@ -44,6 +52,17 @@ const wake = () => {
   if (!frame) frame = scope.requestAnimationFrame(tick);
 };
 
+/** A new scene for the surface's options, continuing from the one it replaces. */
+const buildScene = (surface: Surface, id: number) => {
+  clearTimeout(surface.rebuild);
+  surface.rebuild = undefined;
+  if (!surface.options) return;
+  surface.scene = createVisualizerScene(surface.canvas, surface.options,
+    fps => scope.postMessage({ type: "fps", id, fps }), surface.scene?.carry());
+  if (surface.layout) surface.scene.resize(surface.layout);
+  surface.scene.setLensImage(surface.lens);
+};
+
 scope.onmessage = ({ data }) => {
   if (data.type === "audio") {
     latest.frequency = data.frequency;
@@ -61,9 +80,18 @@ scope.onmessage = ({ data }) => {
   }
   switch (data.type) {
     case "configure":
-      surface.scene = createVisualizerScene(surface.canvas, data.options, fps => scope.postMessage({ type: "fps", id: data.id, fps }));
-      if (surface.layout) surface.scene.resize(surface.layout);
-      surface.scene.setLensImage(surface.lens);
+      surface.options = data.options;
+      // Most changes reach the running scene; only a new mode or particle
+      // population needs a new one, and that waits for the slider to rest.
+      if (!surface.scene) buildScene(surface, data.id);
+      else if (surface.scene.update(data.options)) {
+        clearTimeout(surface.rebuild);
+        surface.rebuild = undefined;
+      } else {
+        clearTimeout(surface.rebuild);
+        const id = data.id;
+        surface.rebuild = setTimeout(() => { if (surfaces.get(id) === surface) buildScene(surface, id); }, REBUILD_DELAY_MS);
+      }
       surface.running = true;
       wake();
       break;
@@ -83,6 +111,7 @@ scope.onmessage = ({ data }) => {
       surface.scene?.pointer(data.pointer);
       break;
     case "detach":
+      clearTimeout(surface.rebuild);
       surface.lens?.close();
       surfaces.delete(data.id);
       break;

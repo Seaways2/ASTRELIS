@@ -109,7 +109,17 @@ export class MusicDynamics {
   private attackUntil = -10;
   private attackPeak = 0;
 
-  constructor(private readonly settings: MusicDynamicsSettings) {}
+  constructor(private settings: MusicDynamicsSettings) {}
+
+  /**
+   * Takes over another tracker's levels and beat history, keeping this one's
+   * settings: a scene rebuilt for new options goes on finding the same kicks.
+   */
+  continueFrom(previous: MusicDynamics) {
+    const settings = this.settings;
+    Object.assign(this, previous);
+    this.settings = settings;
+  }
 
   update(data: Uint8Array, sampleRate: number, now: number, dt: number) {
     const sensitivity = this.settings.sensitivity / 255;

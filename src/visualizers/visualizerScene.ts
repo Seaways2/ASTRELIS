@@ -1,6 +1,6 @@
 import type { MeterSnapshot, VisualizerMode, VisualizerRenderSettings } from "../types/audio";
 import { frameIsDue, nextFrameDue } from "./framePacing";
-import { galaxyPalette, rgba } from "./galaxyPalette";
+import { galaxyPalette, rgba, type Rgb } from "./galaxyPalette";
 import { MusicDynamics } from "./musicDynamics";
 
 // Bar count above which particle effects stop growing (the default bar count).
@@ -76,6 +76,38 @@ export interface VisualizerScene {
   setLensImage(image: ImageBitmap | undefined): void;
   draw(now: number, audio: VisualizerAudioSource): void;
   pointer(state: VisualizerPointer): void;
+  /**
+   * Applies new options to the running scene: the galaxy keeps its angle, the
+   * stars their places and the beat tracker its history. Returns false when
+   * the change needs a new scene (see visualizerSceneStructure).
+   */
+  update(options: VisualizerSceneOptions): boolean;
+  /** What a scene rebuilt for new options takes over from this one. */
+  carry(): VisualizerSceneCarry | undefined;
+}
+
+/** State a rebuilt scene continues from, so a rebuild does not restart the motion or the beat learning. */
+export interface VisualizerSceneCarry {
+  music: MusicDynamics;
+  galaxyLayerAngles: number[];
+  galaxyCorePhase: number;
+  galaxyRotationVelocity: number;
+  starfieldPace: number;
+}
+
+const PARTICLE_MODES: readonly VisualizerMode[] = ["waveform", "particles", "pulse"];
+
+/**
+ * The options a scene is built around: its mode and particle populations.
+ * Every other option reaches a running scene through update().
+ */
+export function visualizerSceneStructure(options: VisualizerSceneOptions) {
+  const particles = PARTICLE_MODES.includes(options.mode);
+  return [
+    options.mode,
+    Boolean(options.settings.lowPerformance),
+    particles ? Math.min(options.settings.barCount, PARTICLE_EFFECT_UNIT_CAP) : 0
+  ].join("|");
 }
 
 export function visualizerTargetFps(options: Pick<VisualizerSceneOptions, "playbackActive" | "settings">) {
@@ -86,6 +118,29 @@ const createLayer = (): VisualizerSurface => typeof OffscreenCanvas === "functio
   ? new OffscreenCanvas(1, 1)
   : document.createElement("canvas");
 
+/** Small seeded generator: the galaxy's cached dust is rebaked (new colour, new size) with the same stars. */
+const seededRandom = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) >>> 0;
+  let value = seed;
+  value = Math.imul(value ^ (value >>> 15), value | 1);
+  value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+  return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+};
+
+/** A theme colour (#rgb, #rrggbb or rgb()) as RGB; anything else falls back to the default cyan. */
+const parseAccent = (value: string): Rgb => {
+  const functional = /^rgba?\(\s*(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)/i.exec(value.trim());
+  if (functional) return [1, 2, 3].map(index => Math.max(0, Math.min(255, Math.round(Number(functional[index]))))) as unknown as Rgb;
+  const hex = value.replace("#", "");
+  const expanded = hex.length === 3 ? hex.split("").map(digit => digit + digit).join("") : hex;
+  const parsed = /^[0-9a-f]{6}$/i.test(expanded) ? Number.parseInt(expanded, 16) : Number.NaN;
+  return Number.isFinite(parsed) ? [(parsed >> 16) & 255, (parsed >> 8) & 255, parsed & 255] : [48, 211, 225];
+};
+
+/** A theme colour change fades over this long, in this many steps (colours step, they are not recomputed every frame). */
+const ACCENT_FADE_SECONDS = 1.2;
+const ACCENT_FADE_STEPS = 8;
+
 /**
  * Builds one visualizer: its particle populations, smoothing state and frame
  * pacing. It only draws; the caller supplies layout, audio data and the frame
@@ -93,14 +148,18 @@ const createLayer = (): VisualizerSurface => typeof OffscreenCanvas === "functio
  */
 export function createVisualizerScene(
   canvas: VisualizerSurface,
-  options: VisualizerSceneOptions,
-  onFps?: (fps: number) => void
+  initialOptions: VisualizerSceneOptions,
+  onFps?: (fps: number) => void,
+  carried?: VisualizerSceneCarry
 ): VisualizerScene {
-  const { mode, accent, settings, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity } = options;
-  const interactive = Boolean(options.interactive);
+  let options = initialOptions;
+  const { mode } = options;
+  // A copy that update() writes new slider values into; MusicDynamics reads it live.
+  const settings: VisualizerSceneSettings = { ...options.settings };
+  let interactive = Boolean(options.interactive);
   // Both canvas kinds expose the same 2D API for everything drawn here.
   const context = canvas.getContext("2d", { alpha: true }) as unknown as CanvasRenderingContext2D | null;
-  if (!context) return { resize() {}, setLensImage() {}, draw() {}, pointer() {} };
+  if (!context) return { resize() {}, setLensImage() {}, draw() {}, pointer() {}, update: () => true, carry: () => undefined };
   let lensBackground: ImageBitmap | undefined;
   let layout: VisualizerLayout = {
     width: 1, height: 1, ratio: 1, left: 0, top: 0, cssWidth: 1, cssHeight: 1, viewportWidth: 1, viewportHeight: 1
@@ -109,17 +168,20 @@ export function createVisualizerScene(
   /** A tuning-panel value, or its default when missing or invalid; clamped to the slider's range. */
   const tuning = (value: number | undefined, fallback: number, minimum: number, maximum: number) =>
     Number.isFinite(value) ? Math.min(maximum, Math.max(minimum, value as number)) : fallback;
-  const flashGain = tuning(settings.flashStrength, 1, 0, 2);
-  const accentShare = tuning(settings.accentShare, .65, .3, .95);
-  const pointerGain = tuning(settings.pointerStrength, 1, .25, 2);
-  const accentHex = accent.replace("#", "");
-  const expandedAccent = accentHex.length === 3
-    ? accentHex.split("").map(value => value + value).join("")
-    : accentHex;
-  const parsedAccent = Number.parseInt(expandedAccent, 16);
-  const accentRed = Number.isFinite(parsedAccent) ? (parsedAccent >> 16) & 255 : 48;
-  const accentGreen = Number.isFinite(parsedAccent) ? (parsedAccent >> 8) & 255 : 211;
-  const accentBlue = Number.isFinite(parsedAccent) ? parsedAccent & 255 : 225;
+  // Tuning amounts; update() re-reads them (see readTuning).
+  let flashGain = 1;
+  let accentShare = .65;
+  let pointerGain = 1;
+  const readTuning = () => {
+    flashGain = tuning(settings.flashStrength, 1, 0, 2);
+    accentShare = tuning(settings.accentShare, .65, .3, .95);
+    pointerGain = tuning(settings.pointerStrength, 1, .25, 2);
+  };
+  readTuning();
+  // The colour on screen. A theme colour change steps it towards the new one
+  // (see startAccentFade); the CSS string is the theme value once it arrives.
+  let accent = options.accent;
+  let [accentRed, accentGreen, accentBlue] = parseAccent(accent);
   const galaxyAccent = (alpha: number) => `rgba(${accentRed},${accentGreen},${accentBlue},${alpha})`;
   // Galaxy colours: blue-white arms, a warm bulge and a few jewel stars in the
   // opposite hue, all derived from the accent (see galaxyPalette).
@@ -139,7 +201,7 @@ export function createVisualizerScene(
   // galaxy and black hole drew ~78% more particles and visibly stuttered.
   const particleUnits = Math.min(settings.barCount, PARTICLE_EFFECT_UNIT_CAP);
   const starCount = Math.max(96, Math.round(particleUnits * starsPerEffectUnit));
-  const starEffectSize = .5 + settings.lineWidth / 3;
+  let starEffectSize = .5 + settings.lineWidth / 3;
   // Thumbnails keep the same distributions with a thinner population.
   const particleCount = starCount;
   const particles = Array.from({ length: particleCount }, (_, index) => ({
@@ -203,9 +265,9 @@ export function createVisualizerScene(
     stars: galaxyLiveStars.filter(star => star.tint === tint)
   }));
   const galaxyBackgroundGroups = [
-    { color: rgba(palette.ice, 1), stars: particles.filter((_, index) => index % 10 < 6) },
-    { color: rgba(palette.warm, 1), stars: particles.filter((_, index) => index % 10 >= 6 && index % 10 < 9) },
-    { color: accent, stars: particles.filter((_, index) => index % 10 === 9) }
+    { tint: "ice" as GalaxyTint, color: rgba(palette.ice, 1), stars: particles.filter((_, index) => index % 10 < 6) },
+    { tint: "warm" as GalaxyTint, color: rgba(palette.warm, 1), stars: particles.filter((_, index) => index % 10 >= 6 && index % 10 < 9) },
+    { tint: "accent" as GalaxyTint, color: accent, stars: particles.filter((_, index) => index % 10 === 9) }
   ];
   const galaxyOrbitMoteCount = settings.lowPerformance
     ? Math.max(42, Math.round(particleUnits * .9))
@@ -282,8 +344,19 @@ export function createVisualizerScene(
       : (Math.random() < .6 ? "accent" : "ice");
     moteTintGroups[starTints.indexOf(tint)].motes.push(mote);
   });
-  const galaxyLayers = Array.from({ length: 3 }, createLayer);
-  const galaxyFogLayer = createLayer();
+  let galaxyLayers = Array.from({ length: 3 }, createLayer);
+  let galaxyFogLayer = createLayer();
+  /** The previous colour's arm textures while a theme colour change fades them out. */
+  let fadingGalaxyLayers: VisualizerSurface[] | undefined;
+  let fadingGalaxyFogLayer: VisualizerSurface | undefined;
+  /** How far the arm textures have faded to the current set (1 when no change is under way). */
+  let galaxyLayerMix = 1;
+  /** A setting baked into the arm textures changed; they are rebaked at most a few times a second. */
+  let galaxyLayersStale = false;
+  let galaxyLayersBakedAt = 0;
+  /** The arms were rebaked (resized) during a colour fade, in the colour shown at that moment. */
+  let galaxyBakedMidFade = false;
+  const galaxyLayerSeed = mode === "waveform" ? Math.floor(Math.random() * 4294967296) : 0;
   let galaxyLayerSize = 0;
   let frame = 0;
   let lastDraw = 0;
@@ -293,6 +366,7 @@ export function createVisualizerScene(
   const displayedBars: number[] = [];
   // Beat, band and per-bin levels for the galaxy, starfield and black hole.
   const music = new MusicDynamics(settings);
+  if (carried) music.continueFrom(carried.music);
   let displayedPulseEnergy = 0;
   let pulseMidLevel = 0;
   let pulseHighLevel = 0;
@@ -303,10 +377,10 @@ export function createVisualizerScene(
   let galaxyLow = 0;
   let galaxyMid = 0;
   let galaxyHigh = 0;
-  let galaxyCorePhase = 0;
-  let starfieldPace = .13;
-  let galaxyRotationVelocity = .055 * settings.animationSpeed;
-  const galaxyLayerAngles = [0, .73, 1.41];
+  let galaxyCorePhase = carried?.galaxyCorePhase ?? 0;
+  let starfieldPace = carried?.starfieldPace ?? .13;
+  let galaxyRotationVelocity = carried?.galaxyRotationVelocity ?? .055 * settings.animationSpeed;
+  const galaxyLayerAngles = carried ? [...carried.galaxyLayerAngles] : [0, .73, 1.41];
   let galaxyWaveProgress = 2;
   let galaxyWaveStrength = 0;
   const peakBars: number[] = [];
@@ -367,11 +441,22 @@ export function createVisualizerScene(
     }
   };
 
-  const rebuildGalaxyLayers = () => {
+  const rebuildGalaxyLayers = (force = false) => {
     if (mode !== "waveform") return;
     const nextSize = Math.max(96, Math.ceil(Math.min(size.width, size.height) * 1.16));
-    if (nextSize === galaxyLayerSize) return;
+    if (nextSize === galaxyLayerSize && !force) return;
+    if (nextSize !== galaxyLayerSize) {
+      // A colour fade's outgoing textures have the old size; their part of the fade ends here.
+      fadingGalaxyLayers = undefined;
+      fadingGalaxyFogLayer = undefined;
+      galaxyLayerMix = 1;
+      if (accentFade < 1) galaxyBakedMidFade = true;
+    }
     galaxyLayerSize = nextSize;
+    galaxyLayersStale = false;
+    // The same dust every time: a rebake for a new colour or effect size
+    // changes how the stars look, never where they are.
+    const layerRandom = seededRandom(galaxyLayerSeed);
     const layerRanges = [[.04, .42], [.27, .73], [.56, 1]] as const;
     const layerWeights = [.3, .38, .32];
     const maximumRadius = nextSize * .43;
@@ -455,20 +540,20 @@ export function createVisualizerScene(
       // arms, instead of soft coloured blotches.
       const jewelShare = layerIndex === 0 ? 0 : settings.lowPerformance ? .008 : .016;
       for (let index = 0; index < count; index++) {
-        const normalizedRadius = fromRadius + Math.pow(Math.random(), .76) * (toRadius - fromRadius);
+        const normalizedRadius = fromRadius + Math.pow(layerRandom(), .76) * (toRadius - fromRadius);
         const arm = index % 4;
-        const armScatter = (Math.random() + Math.random() + Math.random() - 1.5) * (.1 + normalizedRadius * .16);
+        const armScatter = (layerRandom() + layerRandom() + layerRandom() - 1.5) * (.1 + normalizedRadius * .16);
         const ridgeBand = Math.min(1, Math.max(0, (normalizedRadius - .2) / .05))
           * Math.min(1, Math.max(0, (.85 - normalizedRadius) / .05));
         const ridgeCenter = Math.max(0, 1 - Math.abs(armScatter) / (.05 + normalizedRadius * .045));
         const ridgeLift = 1 + ridgeBand * ridgeCenter * .16;
         const angle = arm * Math.PI / 2 + normalizedRadius * 5.65 + armScatter;
-        const radius = maximumRadius * (normalizedRadius + (Math.random() - .5) * (.025 + normalizedRadius * .05));
+        const radius = maximumRadius * (normalizedRadius + (layerRandom() - .5) * (.025 + normalizedRadius * .05));
         const x = nextSize / 2 + Math.cos(angle) * radius;
         const y = nextSize / 2 + Math.sin(angle) * radius;
-        const jewel = Math.random() < jewelShare;
-        const brightNode = jewel || Math.random() > .94;
-        const dotSize = Math.max(jewel ? 1.1 : .45, (.35 + Math.random() * (brightNode ? 1.35 : .62)) * starEffectSize);
+        const jewel = layerRandom() < jewelShare;
+        const brightNode = jewel || layerRandom() > .94;
+        const dotSize = Math.max(jewel ? 1.1 : .45, (.35 + layerRandom() * (brightNode ? 1.35 : .62)) * starEffectSize);
         if (brightNode) {
           // Bright stars, blue-white or jewel-coloured, get a small soft halo.
           layerContext.fillStyle = jewel ? jewelStyle : tintStyles.ice;
@@ -476,8 +561,8 @@ export function createVisualizerScene(
           layerContext.beginPath();
           layerContext.arc(x, y, dotSize * (jewel ? 2.6 : 2.4), 0, Math.PI * 2);
           layerContext.fill();
-        } else layerContext.fillStyle = tintStyles[pickGalaxyTint(normalizedRadius)];
-        layerContext.globalAlpha = (jewel ? .9 : brightNode ? .34 : .065 + Math.random() * .13) * ridgeLift;
+        } else layerContext.fillStyle = tintStyles[pickGalaxyTint(normalizedRadius, layerRandom())];
+        layerContext.globalAlpha = (jewel ? .9 : brightNode ? .34 : .065 + layerRandom() * .13) * ridgeLift;
         layerContext.fillRect(x - dotSize / 2, y - dotSize / 2, dotSize, dotSize);
       }
     });
@@ -486,8 +571,9 @@ export function createVisualizerScene(
   // Four-point glints on the brightest stars of the moment: the galaxy's arms
   // carry the most, the starfield and black hole somewhat fewer. The tuning
   // panel scales the count.
-  const glintLimit = settings.lowPerformance ? 0
+  const glintLimitFor = () => settings.lowPerformance ? 0
     : Math.round((mode === "waveform" ? 14 : mode === "particles" ? 10 : 8) * tuning(settings.glintAmount, 1, 0, 2));
+  let glintLimit = glintLimitFor();
   const glintColors = { ice: rgba(palette.ice, 1), warm: rgba(palette.warm, 1) };
   /**
    * Keeps the strongest glints, not the first found: filling the slots in
@@ -520,6 +606,91 @@ export function createVisualizerScene(
     });
   };
 
+  /** Shows `rgb` everywhere the scene draws a theme-derived colour; `css` is the exact theme value once a fade arrives. */
+  const setAccentColor = (rgb: Rgb, css = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`) => {
+    [accentRed, accentGreen, accentBlue] = rgb;
+    accent = css;
+    Object.assign(palette, galaxyPalette(rgb));
+    galaxyLiveStarGroups.forEach(group => { group.color = rgba(palette[group.tint], 1); });
+    galaxyBackgroundGroups.forEach(group => { group.color = group.tint === "accent" ? accent : rgba(palette[group.tint], 1); });
+    starTintColors.warm = rgba(palette.warm, 1);
+    starTintColors.ice = rgba(palette.ice, 1);
+    starTintColors.accent = accent;
+    starTintColors.jewel = rgba(palette.nebula, 1);
+    fieldTintGroups.forEach(group => { group.color = starTintColors[group.tint]; });
+    moteTintGroups.forEach(group => { group.color = starTintColors[group.tint]; });
+    glintColors.ice = rgba(palette.ice, 1);
+    glintColors.warm = rgba(palette.warm, 1);
+  };
+  // A theme colour change (with cover colours, every song) fades over
+  // ACCENT_FADE_SECONDS in ACCENT_FADE_STEPS steps. The galaxy's cached arm
+  // textures are baked once in the new colour and cross-faded with the old.
+  let accentFrom: Rgb = [accentRed, accentGreen, accentBlue];
+  let accentTo: Rgb = accentFrom;
+  let accentToCss = accent;
+  let accentFade = 1;
+  let accentFadeStep = ACCENT_FADE_STEPS;
+  const startAccentFade = (css: string) => {
+    const target = parseAccent(css);
+    const shown: Rgb = [accentRed, accentGreen, accentBlue];
+    const shownCss = accent;
+    accentToCss = css;
+    // Nothing to fade from yet (the galaxy bakes its arms on its first layout).
+    if (target.every((value, index) => value === shown[index]) || (mode === "waveform" && !galaxyLayerSize)) {
+      accentFade = 1;
+      accentFadeStep = ACCENT_FADE_STEPS;
+      setAccentColor(target, css);
+      if (fadingGalaxyLayers) {
+        fadingGalaxyLayers = fadingGalaxyFogLayer = undefined;
+        galaxyLayerMix = 1;
+        galaxyLayersStale = true;
+      }
+      return;
+    }
+    if (mode === "waveform" && galaxyLayerSize) {
+      // The set that is more visible right now keeps showing and fades out;
+      // the other is rebaked in the new colour.
+      const keepCurrent = !fadingGalaxyLayers || galaxyLayerMix >= .5;
+      if (keepCurrent) {
+        const spareLayers = fadingGalaxyLayers ?? Array.from({ length: 3 }, createLayer);
+        const spareFog = fadingGalaxyFogLayer ?? createLayer();
+        fadingGalaxyLayers = galaxyLayers;
+        fadingGalaxyFogLayer = galaxyFogLayer;
+        galaxyLayers = spareLayers;
+        galaxyFogLayer = spareFog;
+      }
+      // Bake in the target colour, then go back to the colour on screen.
+      setAccentColor(target, css);
+      rebuildGalaxyLayers(true);
+      setAccentColor(shown, shownCss);
+      galaxyLayerMix = 0;
+    }
+    accentFrom = shown;
+    accentTo = target;
+    accentFade = 0;
+    accentFadeStep = 0;
+  };
+  const stepAccentFade = (deltaSeconds: number) => {
+    if (accentFade >= 1) return;
+    accentFade = Math.min(1, accentFade + deltaSeconds / ACCENT_FADE_SECONDS);
+    const step = Math.floor(accentFade * ACCENT_FADE_STEPS);
+    if (step === accentFadeStep) return;
+    accentFadeStep = step;
+    const progress = step / ACCENT_FADE_STEPS;
+    const mix = progress * progress * (3 - 2 * progress);
+    if (step >= ACCENT_FADE_STEPS) setAccentColor(accentTo, accentToCss);
+    else setAccentColor(accentFrom.map((value, index) => Math.round(value + (accentTo[index] - value) * mix)) as unknown as Rgb);
+    galaxyLayerMix = mix;
+    if (step >= ACCENT_FADE_STEPS) {
+      fadingGalaxyLayers = undefined;
+      fadingGalaxyFogLayer = undefined;
+      galaxyLayerMix = 1;
+      // Arms rebaked mid-fade (a resize) hold an in-between colour.
+      if (galaxyBakedMidFade) galaxyLayersStale = true;
+      galaxyBakedMidFade = false;
+    }
+  };
+
   let fieldTintsAssigned = false;
   const resize = (next: VisualizerLayout) => {
     layout = next;
@@ -533,11 +704,18 @@ export function createVisualizerScene(
   };
 
   const draw = (now: number, audio: VisualizerAudioSource) => {
+    const { glowStrength, playbackActive, backgroundBrightness, backgroundOpacity } = options;
     const frameInterval = 1000 / visualizerTargetFps(options);
     // (Re)start the schedule after a pause or a stall instead of catching up.
     if (nextDue === 0 || now - nextDue > frameInterval) nextDue = now;
     if (!frameIsDue(now, nextDue)) return;
     const deltaSeconds = Math.min(.1, Math.max(.001, (now - lastDraw) / 1000));
+    stepAccentFade(deltaSeconds);
+    // An effect-size change rebakes the arms, at most a few times a second while a slider moves.
+    if (galaxyLayersStale && galaxyLayerSize && accentFade >= 1 && now - galaxyLayersBakedAt > 250) {
+      galaxyLayersBakedAt = now;
+      rebuildGalaxyLayers(true);
+    }
     const visualDecaySpeed = settings.decaySpeed * (playbackActive ? 1 : .28);
     lastDraw = now;
     nextDue = nextFrameDue(now, nextDue, frameInterval);
@@ -748,14 +926,19 @@ export function createVisualizerScene(
       context.fill();
       context.restore();
 
+      // During a theme colour change the outgoing textures fade out as the new ones fade in (lighter adds them up).
+      const fogAlpha = Math.min(.46, (.34 + galaxyMid * .13 + galaxySceneFlash * .09 + galaxyGlow * .022) * barOpacity);
       if (galaxyLayerSize) {
         context.save();
         context.translate(cx, cy);
         context.scale(1, .68);
         context.rotate(galaxyLayerAngles[1]);
-        context.globalAlpha = Math.min(.46,
-          (.34 + galaxyMid * .13 + galaxySceneFlash * .09 + galaxyGlow * .022) * barOpacity);
+        context.globalAlpha = fogAlpha * galaxyLayerMix;
         context.drawImage(galaxyFogLayer, -galaxyLayerSize / 2, -galaxyLayerSize / 2);
+        if (fadingGalaxyFogLayer) {
+          context.globalAlpha = fogAlpha * (1 - galaxyLayerMix);
+          context.drawImage(fadingGalaxyFogLayer, -galaxyLayerSize / 2, -galaxyLayerSize / 2);
+        }
         context.restore();
       }
 
@@ -767,8 +950,14 @@ export function createVisualizerScene(
         context.translate(cx, cy);
         context.scale(1, .68);
         context.rotate(galaxyLayerAngles[layerIndex]);
-        context.globalAlpha = Math.min(1, (.58 + galaxyMid * .22 + galaxySceneFlash * .16 - layerIndex * .055) * barOpacity);
+        const layerAlpha = Math.min(1, (.58 + galaxyMid * .22 + galaxySceneFlash * .16 - layerIndex * .055) * barOpacity);
+        context.globalAlpha = layerAlpha * galaxyLayerMix;
         context.drawImage(layer, -galaxyLayerSize / 2, -galaxyLayerSize / 2);
+        const fading = fadingGalaxyLayers?.[layerIndex];
+        if (fading) {
+          context.globalAlpha = layerAlpha * (1 - galaxyLayerMix);
+          context.drawImage(fading, -galaxyLayerSize / 2, -galaxyLayerSize / 2);
+        }
         context.restore();
       });
 
@@ -1568,10 +1757,41 @@ export function createVisualizerScene(
     frame++;
   };
 
+  const update = (next: VisualizerSceneOptions) => {
+    if (visualizerSceneStructure(next) !== visualizerSceneStructure(options)) return false;
+    const previous = options;
+    options = next;
+    const lineWidthChanged = next.settings.lineWidth !== settings.lineWidth;
+    const accentShareChanged = next.settings.accentShare !== settings.accentShare;
+    Object.assign(settings, next.settings);
+    readTuning();
+    glintLimit = glintLimitFor();
+    starEffectSize = .5 + settings.lineWidth / 3;
+    interactive = Boolean(next.interactive);
+    if (!interactive) {
+      pointer.inside = false;
+      pointer.pressed = false;
+      pendingPresses.length = 0;
+    }
+    // The galaxy's dust is baked at the effect size; the black hole's warm zone and the starfield's colour mix are assigned.
+    if (lineWidthChanged) galaxyLayersStale = true;
+    if ((lineWidthChanged || accentShareChanged) && fieldTintsAssigned) assignFieldTints();
+    if (next.accent !== previous.accent) startAccentFade(next.accent);
+    return true;
+  };
+
   return {
     resize,
     setLensImage: image => { lensBackground = image; },
     draw,
-    pointer: pointerState
+    pointer: pointerState,
+    update,
+    carry: () => ({
+      music,
+      galaxyLayerAngles: [...galaxyLayerAngles],
+      galaxyCorePhase,
+      galaxyRotationVelocity,
+      starfieldPace
+    })
   };
 }

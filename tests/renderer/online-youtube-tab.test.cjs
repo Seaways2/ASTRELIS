@@ -36,6 +36,15 @@ test("the tab's mode: remembered, and the old web tab keeps the web player", () 
   assert.match(store, /localStorage\.setItem\(YOUTUBE_MODE_STORAGE_KEY, youtubeWebMode \? "web" : "stream"\)/);
 });
 
+test("a tab that is on closes another source's consent dialog; the highlight follows the dialog", () => {
+  const page = read("src/components/OnlineBrowser.tsx");
+  // Clicking YouTube (already the current tab) under QQ's consent dialog did nothing before 2.18.35.
+  assert.match(page, /const pickTab = [\s\S]*?if \(!item\.enabled\) \{ setConsent\(consentFor\(item\.id\)\); return; \}\s*setConsent\(null\);\s*setProvider\(item\.id\);/);
+  assert.match(page, /onClick=\{\(\) => pickTab\(item\)\}/);
+  assert.match(page, /const shownTab = consent \? \(consent === "youtube-stream" \? "youtube" : consent\) : provider;/);
+  assert.match(page, /aria-selected=\{shownTab === item\.id\}/);
+});
+
 test("the tab: stream page with a sign-in overlay, web player only in web mode or with the stream off", () => {
   const page = read("src/components/OnlineBrowser.tsx");
   assert.match(page, /if \(!streamOn \|\| webMode\) \{[\s\S]*?return <YouTubeSurface modeAction=\{action\} \/>;/);

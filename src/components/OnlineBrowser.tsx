@@ -114,8 +114,17 @@ export function OnlineBrowser() {
     if (id === "youtube-stream") { window.desktop?.browser.destroy(); setYoutubeWebMode(false); }
     setProvider(id === "youtube-stream" ? "youtube" : id);
   };
+  // A tab that is on closes an open consent dialog (for another source) and shows that tab.
+  const pickTab = (item: { id: OnlineProviderId; enabled: boolean }) => {
+    setConsentError("");
+    if (!item.enabled) { setConsent(consentFor(item.id)); return; }
+    setConsent(null);
+    setProvider(item.id);
+  };
   const tabs = tabsOf(providers ?? []);
   const tab = tabs.find(item => item.id === provider);
+  // The highlighted tab is the one on screen: the source a consent dialog asks about, else the current tab.
+  const shownTab = consent ? (consent === "youtube-stream" ? "youtube" : consent) : provider;
   const info = providers?.find(item => item.id === provider);
   // Nothing mounts until the list says the source is on: the YouTube tab's
   // first browser.show would otherwise create and load the embedded page of
@@ -125,10 +134,10 @@ export function OnlineBrowser() {
       : <div className="online-provider-content netease-provider netease-login-gate"><LoaderCircle className="spinning" /></div>;
   return <div className="online-browser online-multi workspace-online">
     <div className="online-provider-tabs" role="tablist">
-      {tabs.map(item => <button key={item.id} role="tab" aria-selected={provider === item.id}
-        className={`${provider === item.id ? "active" : ""} ${item.enabled ? "" : "disabled"}`}
+      {tabs.map(item => <button key={item.id} role="tab" aria-selected={shownTab === item.id}
+        className={`${shownTab === item.id ? "active" : ""} ${item.enabled ? "" : "disabled"}`}
         title={item.enabled ? undefined : t("source.disabled")}
-        onClick={() => item.enabled ? setProvider(item.id) : setConsent(consentFor(item.id))}>
+        onClick={() => pickTab(item)}>
         {item.id === "youtube" ? <span>YT</span> : <Cloud />}{t(`source.${item.id}`)}{item.stream && <i>ALPHA</i>}
       </button>)}
     </div>

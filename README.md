@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.34
+# ASTRELIS 2.18.35
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,13 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.35 在线页的启用确认框可以点别的标签关掉
+
+（只更新源码，未打安装包。）
+
+- 点了没开启的音源（比如 QQ 音乐）弹出启用确认框后，再点已开启的标签（比如 YouTube Music）没反应，只能点「取消」（用户发现）。现在点已开启的标签会关掉确认框、切到那个标签。
+- 确认框开着时，高亮的标签改成确认框问的那个音源，不再亮着原来的标签。
 
 ## 2.18.34 VST 提示里可以直接把在线歌曲送进机架
 

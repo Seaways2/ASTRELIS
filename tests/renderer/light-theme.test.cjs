@@ -46,11 +46,14 @@ test("the accent keeps its hue and is only deepened as far as needed", () => {
 // Since 2.18.40 the dark theme corrects too (a deep blue is lifted); see appearance-color-oklch.test.cjs.
 test("the interface uses the readable accent against the theme's surface; visualizers keep the chosen colour", () => {
   const app = read("src/App.tsx");
-  // 2.18.40: the accent may follow the cover or Windows (effectiveAccent / accentTarget,
-  // both state.accent with the default manual source); see appearance-color-accent-source.test.cjs.
-  assert.match(app, /const interfaceAccent = useMemo\(\(\) => readableAccent\(effectiveAccent, lightTheme \? lightSurface : DARK_THEME_SURFACE\),/);
-  assert.match(app, /"--accent": interfaceAccent,\s*"--accent-raw": effectiveAccent,/);
-  assert.match(app, /<VisualizerCanvas mode=\{state\.visualizer\} accent=\{accentTarget\}/);
+  // 2.18.40: the accent may follow the cover or Windows (accentTarget / visualizerAccent,
+  // both state.accent with the default manual source), and useSteppedAccent writes
+  // --accent (readable) and --accent-raw (as chosen) onto the shell; see
+  // appearance-color-accent-source.test.cjs.
+  assert.match(app, /const interfaceAccent = useMemo\(\(\) => readableAccent\(accentTarget, accentSurface\),/);
+  const hook = read("src/app/useSteppedAccent.ts");
+  assert.match(hook, /setProperty\("--accent", readableAccent\(raw, surface\)\);\n\s*node\.style\.setProperty\("--accent-raw", raw\);/);
+  assert.match(app, /<VisualizerCanvas mode=\{state\.visualizer\} accent=\{visualizerAccent\}/);
 });
 
 test("in the light theme the visualizers are drawn as ink, with no stage or edge", () => {

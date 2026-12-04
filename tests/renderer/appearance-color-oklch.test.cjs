@@ -98,6 +98,9 @@ test("OKLab mixing and artwork accents", () => {
 
 test("the app corrects the accent in both themes", () => {
   const app = read("src/App.tsx");
-  assert.match(app, /readableAccent\(effectiveAccent, lightTheme \? lightSurface : DARK_THEME_SURFACE\)/);
-  assert.match(app, /readableAccent\(accentTarget, lightTheme \? lightSurface : DARK_THEME_SURFACE\)/);
+  assert.match(app, /const accentSurface = lightTheme \? lightSurface : DARK_THEME_SURFACE;/);
+  assert.match(app, /const interfaceAccent = useMemo\(\(\) => readableAccent\(accentTarget, accentSurface\), \[accentTarget, accentSurface\]\);/);
+  // The stepped shell variables are corrected against the same surface.
+  assert.match(app, /useSteppedAccent\(shellRef, accentTarget, accentSurface,/);
+  assert.match(read("src/app/useSteppedAccent.ts"), /readableAccent\(raw, surface\)/);
 });

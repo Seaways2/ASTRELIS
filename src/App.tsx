@@ -46,9 +46,9 @@ import { VisualizerCanvas } from "./visualizers/VisualizerCanvas";
 import { resolveVisualizerSettings } from "./utils/visualizerSettings";
 import { useI18n } from "./i18n";
 import type { PageId } from "./types/audio";
-import { DARK_THEME_SURFACE, contrastPeakColor, coverAccent, readableAccent } from "./utils/color";
+import { DARK_THEME_SURFACE, coverAccent, readableAccent } from "./utils/color";
 import { useCoverPalette } from "./app/useCoverPalette";
-import { useSteppedColors } from "./app/useSteppedColors";
+import { useSteppedAccent } from "./app/useSteppedAccent";
 import { useSystemAccent } from "./app/useSystemAccent";
 import { useThemeFade } from "./app/useThemeFade";
 import { amplitudeToFaderPercent } from "./utils/volumeFaderScale";
@@ -154,19 +154,33 @@ export default function App() {
   const accentSource = state.uiSettings.accentSource;
   const systemAccent = useSystemAccent(accentSource === "system");
   const coverAccentColors = useCoverPalette(displayCover, accentSource === "cover");
-  const accentTarget = accentSource === "system" ? systemAccent ?? state.accent
-    : accentSource === "cover" ? (coverAccentColors && coverAccent(coverAccentColors)) ?? state.accent
-    : state.accent;
-  const [effectiveAccent] = useSteppedColors([accentTarget], accentSource !== "manual" && motionEnabled && !reducedMotion);
+  const dynamicAccent = accentSource === "system" ? systemAccent
+    : accentSource === "cover" ? (coverAccentColors && coverAccent(coverAccentColors)) ?? undefined
+    : undefined;
+  const accentTarget = dynamicAccent ?? state.accent;
+  // The first dynamic colour after launch is shown at once: easing from the
+  // chosen colour to it on every start would only look like a change.
+  const [dynamicAccentSettled, setDynamicAccentSettled] = useState(false);
+  useEffect(() => { if (dynamicAccent) setDynamicAccentSettled(true); }, [dynamicAccent]);
   // The interface reads the accent as text and icons: a pale accent is darkened
   // on the light window and a deep one lifted on the dark window, just enough
-  // to be legible (OKLCH lightness only). Visualizers and the swatches keep the
-  // colour as chosen. The ambient backing is redrawn by a worker, so it takes
-  // the final colour once instead of every step.
-  const interfaceAccent = useMemo(() => readableAccent(effectiveAccent, lightTheme ? lightSurface : DARK_THEME_SURFACE),
-    [lightTheme, effectiveAccent, lightSurface]);
-  const ambientAccent = useMemo(() => readableAccent(accentTarget, lightTheme ? lightSurface : DARK_THEME_SURFACE),
+  // to be legible (OKLCH lightness only). useSteppedAccent writes --accent,
+  // --accent-raw and --meter-peak onto the shell in a few steps without
+  // re-rendering it; everything else takes the final colour once.
+  const accentSurface = lightTheme ? lightSurface : DARK_THEME_SURFACE;
+  const shellRef = useRef<HTMLElement>(null);
+  useSteppedAccent(shellRef, accentTarget, accentSurface,
+    accentSource !== "manual" && dynamicAccentSettled && motionEnabled && !reducedMotion);
+  const interfaceAccent = useMemo(() => readableAccent(accentTarget, accentSurface), [accentTarget, accentSurface]);
+  // The ambient backing keeps the colour as chosen on the dark window (it is no
+  // text) and is only deepened on the light one, as before.
+  const ambientAccent = useMemo(() => lightTheme ? readableAccent(accentTarget, lightSurface) : accentTarget,
     [lightTheme, accentTarget, lightSurface]);
+  // The visualizer scene bakes the accent into its stars and layers, so a new
+  // accent rebuilds it (new stars, reset peaks). Follow-cover would do that on
+  // every track; there the visualizer keeps the chosen colour. The Windows
+  // accent changes rarely and is remembered across launches (useSystemAccent).
+  const visualizerAccent = accentSource === "cover" ? state.accent : accentTarget;
   // Only whether playback has moved off zero matters here; the position itself
   // is rendered by WithDisplayTime so ticks do not re-render the shell.
   const hasPlaybackProgress = usePlayerStore(store => (onlineSession ? store.onlineMedia?.currentTime ?? 0 : store.currentTime) > .05);
@@ -1573,11 +1587,9 @@ export default function App() {
   // scene paints what must stay dark to match. Not over a custom background or in OBS.
   const visualizerInk = lightTheme && !customBackgroundActive && !state.obsMode;
   return <main
+    ref={shellRef}
     className={`app-shell ${videoSidebarMode ? `video-layout ${queueOpen ? "video-queue-open" : ""} ${videoVolumeOpen ? "video-volume-open" : ""}` : ""} ${visualsVisible ? "" : "visuals-suspended"} ${lightTheme ? "theme-light" : "theme-dark"} ${maximized ? "maximized" : ""} ${titlebarHoldsForDoubleClick ? "popover-open" : ""} ${dragging ? "dragging" : ""} ${state.obsMode ? "obs-mode" : ""} ${!state.obsMode && !lowPerformanceMode && state.uiSettings.glassMaterial !== "none" ? (!customBackgroundActive ? "native-glass" : "css-glass") : "glass-off"} ${immersiveMode ? "immersive-mode" : ""} ${immersiveMode && immersiveFullscreen ? "immersive-fullscreen" : ""} ${immersiveCursorHidden ? "immersive-cursor-hidden" : ""} ${compactMode ? "compact-mode" : ""} ${customBackgroundActive ? "has-custom-background" : ""} ${motionEnabled ? "" : "animations-off"} ${lowPerformanceMode ? "low-performance-mode" : ""} ${gpuEffectsActive ? `gpu-effects-on gpu-effects-${gpuEffectsQuality}` : ""}`}
     style={{
-      "--accent": interfaceAccent,
-      "--accent-raw": effectiveAccent,
-      "--meter-peak": contrastPeakColor(effectiveAccent),
       "--window-opacity": lowPerformanceMode ? 1 : state.uiSettings.windowOpacity,
       "--custom-background-brightness": 1,
       "--light-surface": lightSurface,
@@ -1717,7 +1729,7 @@ export default function App() {
         </div>
         <div className={`visual-area visual-mode-${state.visualizer} visual-transition-${state.uiSettings.visualTransition} ${visualStopped ? "visual-stopped" : ""} ${visualSwitchPhase === "idle" ? "" : `visual-switch-${visualSwitchPhase}`}`}>
           {videoLanding ? <div className="video-empty-mode"><Film /><h2>{t("video.title")}</h2><p>{t("video.empty")}</p><div><button className="import-button" onClick={() => fileRef.current?.click()}><Import />{t("common.importFiles")}</button><button onClick={() => { setVideoLanding(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("nowPlaying"); }}>{t("video.return")}</button></div></div> : videoActive ? <VideoView preparing={videoPreparing} onFullscreen={()=>void detachVideo()} windowBusy={videoWindowBusy} onBack={() => { if (current) setLastVideoId(current.id); state.setPlaying(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("library"); }} state={videoState} direct={videoDirect} setDirect={setVideoDirect} rackEnabled={videoRackEnabled} setRackEnabled={setVideoRack} visible={pageVisible && !windowBackgrounded && !channelStripOpen && !dragging && !compactMode} /> : <div className="visualizer-transition-layer" key={`${state.visualizer}-${immersiveMode}`}>
-            <VisualizerCanvas mode={state.visualizer} accent={accentTarget} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive ? state.uiSettings.customBackgroundUrl : undefined} backgroundBrightness={1} backgroundOpacity={1 - state.uiSettings.windowOpacity} interactive={visualizerInteractive} ink={visualizerInk} />
+            <VisualizerCanvas mode={state.visualizer} accent={visualizerAccent} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive ? state.uiSettings.customBackgroundUrl : undefined} backgroundBrightness={1} backgroundOpacity={1 - state.uiSettings.windowOpacity} interactive={visualizerInteractive} ink={visualizerInk} />
           </div>}
           {!videoActive && visualSettingsOpen && <VisualTuningPanel onClose={() => setVisualSettingsOpen(false)} />}
           {immersiveMode && <div

@@ -23,15 +23,35 @@ test("the app derives the accent without writing it back", () => {
   const app = read("src/App.tsx");
   assert.match(app, /const systemAccent = useSystemAccent\(accentSource === "system"\);/);
   assert.match(app, /const coverAccentColors = useCoverPalette\(displayCover, accentSource === "cover"\);/);
-  assert.match(app, /const accentTarget = accentSource === "system" \? systemAccent \?\? state\.accent\n\s*: accentSource === "cover" \? \(coverAccentColors && coverAccent\(coverAccentColors\)\) \?\? state\.accent\n\s*: state\.accent;/);
-  // Stepped only for a dynamic source and with motion allowed.
-  assert.match(app, /useSteppedColors\(\[accentTarget\], accentSource !== "manual" && motionEnabled && !reducedMotion\)/);
-  assert.doesNotMatch(app, /setAccent\((effectiveAccent|accentTarget|systemAccent)/);
-  // Workers and the visualizer scene take the final colour once, not every step.
+  assert.match(app, /const dynamicAccent = accentSource === "system" \? systemAccent\n\s*: accentSource === "cover" \? \(coverAccentColors && coverAccent\(coverAccentColors\)\) \?\? undefined\n\s*: undefined;\n\s*const accentTarget = dynamicAccent \?\? state\.accent;/);
+  // Stepped only for a dynamic source, with motion allowed, and not for the
+  // first dynamic colour after launch (that would morph on every start).
+  assert.match(app, /useEffect\(\(\) => \{ if \(dynamicAccent\) setDynamicAccentSettled\(true\); \}, \[dynamicAccent\]\);/);
+  assert.match(app, /useSteppedAccent\(shellRef, accentTarget, accentSurface,\n\s*accentSource !== "manual" && dynamicAccentSettled && motionEnabled && !reducedMotion\);/);
+  assert.match(app, /<main\n\s*ref=\{shellRef\}/);
+  assert.doesNotMatch(app, /setAccent\((accentTarget|systemAccent|dynamicAccent)/);
+  // The steps are written onto the shell, not through the style prop (no shell re-render per step).
+  assert.doesNotMatch(app, /"--accent(-raw)?":|"--meter-peak":/);
+  // Workers take the final colour once, not every step; the ambient backing is
+  // only corrected on the light window, as before.
+  assert.match(app, /const ambientAccent = useMemo\(\(\) => lightTheme \? readableAccent\(accentTarget, lightSurface\) : accentTarget,/);
   assert.match(app, /<AmbientBackground[^>]*\n\s*accent=\{ambientAccent\}/);
-  assert.match(app, /<VisualizerCanvas mode=\{state\.visualizer\} accent=\{accentTarget\}/);
   assert.match(app, /<AtmosphereLayer accent=\{accentTarget\}/);
-  assert.match(app, /"--meter-peak": contrastPeakColor\(effectiveAccent\),/);
+  // The visualizer scene is rebuilt by an accent change, so it does not follow the cover.
+  assert.match(app, /const visualizerAccent = accentSource === "cover" \? state\.accent : accentTarget;/);
+  assert.match(app, /<VisualizerCanvas mode=\{state\.visualizer\} accent=\{visualizerAccent\}/);
+});
+
+test("the shell's accent variables step from a timer, not through React state", () => {
+  const hook = read("src/app/useSteppedAccent.ts");
+  assert.match(hook, /useLayoutEffect\(/);
+  assert.doesNotMatch(hook, /useState/);
+  assert.match(hook, /node\.style\.setProperty\("--accent", readableAccent\(raw, surface\)\);/);
+  assert.match(hook, /node\.style\.setProperty\("--accent-raw", raw\);/);
+  assert.match(hook, /node\.style\.setProperty\("--meter-peak", contrastPeakColor\(raw\)\);/);
+  assert.match(hook, /colorStepFrames\(\[from\], \[target\], COLOR_STEPS\)/);
+  assert.match(hook, /window\.setTimeout\(tick, COLOR_STEP_MS\)/);
+  assert.match(hook, /return \(\) => window\.clearTimeout\(timer\);/);
 });
 
 test("the setting row sits on the theme card in all three languages", () => {
@@ -55,4 +75,7 @@ test("the Windows accent comes from a sender-checked bridge and follows changes"
   const hook = read("src/app/useSystemAccent.ts");
   assert.match(hook, /\/\^#\[0-9a-f\]\{6\}\$\/i\.test\(value\)/);
   assert.match(hook, /return \(\) => \{ live = false; unsubscribe\(\); \};/);
+  // A launch starts in the last Windows accent seen instead of switching to it a moment later.
+  assert.match(hook, /useState<string \| undefined>\(rememberedAccent\)/);
+  assert.match(hook, /localStorage\.setItem\(SYSTEM_ACCENT_STORAGE_KEY, next\)/);
 });

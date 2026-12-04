@@ -3,6 +3,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { app, dialog, ipcMain, type BrowserWindow } from "electron";
 import { mediaUrl } from "../mediaUrls";
+import { copyBackgroundImage } from "../backgroundImport";
 
 export const customBackgroundExtensions = new Set([".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"]);
 export function customBackgroundDirectory() { return path.join(app.getPath("userData"), "custom-background"); }
@@ -53,7 +54,8 @@ export function registerAppearanceIpc({ getMainWindow }: AppearanceIpcDeps) {
       const directory = customBackgroundDirectory();
       await fs.promises.mkdir(directory, { recursive: true });
       temporaryPath = path.join(directory, `.incoming-${crypto.randomUUID()}${extension}`);
-      await fs.promises.copyFile(sourcePath, temporaryPath);
+      // Scaled down to the screens when that is safe; the original stays as it is.
+      await copyBackgroundImage(sourcePath, temporaryPath);
       await clearCustomBackgroundFiles(temporaryPath);
       const targetPath = path.join(directory, `background-${crypto.randomUUID()}${extension}`);
       await fs.promises.rename(temporaryPath, targetPath);
@@ -81,7 +83,7 @@ export function registerAppearanceIpc({ getMainWindow }: AppearanceIpcDeps) {
         if(stat.size>64*1024*1024) continue;
         const target=path.join(directory,`background-${crypto.randomUUID()}${path.extname(entry.name).toLowerCase()}`);
         copied.push({path:target,url:mediaUrl(target)});
-        await fs.promises.copyFile(source,target);
+        await copyBackgroundImage(source,target);
       }
       if(!copied.length) return {ok:false,error:"图片均超过 64 MB，请选择较小的图片"};
       // Commit only after every new image has been copied; originals are untouched.

@@ -3,7 +3,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 /**
  * Face-aware framing for covers shown cropped (object-fit: cover) in the
  * mosaics. Chromium's FaceDetector (Shape Detection API; the main window
- * turns it on with enableBlinkFeatures "ShapeDetection", and on Windows it
+ * turns it on with enableBlinkFeatures "FaceDetector", and on Windows it
  * runs Windows.Media.FaceAnalysis in a utility process, on this machine)
  * finds the faces once per cover. The crop then keeps them in view at any
  * tile shape. Without the API, for a cover the page may not read (a CDN that

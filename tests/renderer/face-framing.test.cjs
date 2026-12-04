@@ -147,7 +147,8 @@ test("only CDNs that send Access-Control-Allow-Origin are read; QQ's is not", ()
 test("wiring: main window only, mosaic tiles only, faces before the brightness guess", () => {
   const main = read("electron/main.ts");
   assert.equal(main.match(/enableBlinkFeatures/g).length, 1);
-  assert.match(main, /preload: path\.join\(__dirname, "preload\.js"\),[\s\S]{0,400}?enableBlinkFeatures: "ShapeDetection"/);
+  // "ShapeDetection" left FaceDetector undefined in Electron 33 (2.18.37); "FaceDetector" exposes it.
+  assert.match(main, /preload: path\.join\(__dirname, "preload\.js"\),[\s\S]{0,600}?enableBlinkFeatures: "FaceDetector"/);
   const online = main.slice(main.indexOf("onlineView = new WebContentsView"), main.indexOf("onlineView.webContents.setBackgroundThrottling"));
   assert.doesNotMatch(online, /enableBlinkFeatures/, "never the online view");
   const card = read("src/components/OnlineCoverCard.tsx");

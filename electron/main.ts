@@ -725,8 +725,10 @@ function createWindow() {
       backgroundThrottling: false,
       // FaceDetector for the mosaics' face-aware crop (src/utils/faceFraming.ts). Our own
       // page only, never the online view; on Windows the faces are found on this
-      // machine by Windows.Media.FaceAnalysis, nothing is sent anywhere.
-      enableBlinkFeatures: "ShapeDetection"
+      // machine by Windows.Media.FaceAnalysis, nothing is sent anywhere. Chromium 130
+      // names the feature "FaceDetector": "ShapeDetection" no longer exposes it
+      // (checked in Electron 33.4.11 on 2026-12-05).
+      enableBlinkFeatures: "FaceDetector"
     }
   });
 

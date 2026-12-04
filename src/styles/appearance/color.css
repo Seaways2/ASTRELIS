@@ -15,13 +15,17 @@
 /* The accent source row sits under the colour mode row, one row gap apart. */
 .appearance-controls.accent-source-controls { margin-top: 12px; }
 
-/* Switching between dark and light (useThemeFade): for 320 ms the colours,
-   backgrounds and borders ease over instead of cutting. Plain colour
-   transitions only (no filter, no snapshot, no shadow), once per switch;
-   canvases and video are left alone. App.tsx sets the attribute only with
-   animations on, outside ECO and without reduced motion. */
+/* Switching between dark and light (useThemeFade): for 320 ms the window and
+   its main surfaces (titlebar, sidebar, player bar, page panels, meters) ease
+   their colours, backgrounds and borders over instead of cutting; text that
+   inherits its colour follows them. Plain colour transitions only (no filter,
+   no snapshot, no shadow), once per switch. Only these few large surfaces:
+   every row and card fading under the glass would repaint the blurred
+   backdrops all at once, and would cut short their own hover and open
+   transitions. App.tsx sets the attribute only with animations on, outside
+   ECO and without reduced motion. */
 .app-shell[data-theme-fade="true"],
-.app-shell[data-theme-fade="true"] :not(canvas, video, iframe) {
+.app-shell[data-theme-fade="true"] :is(.titlebar, .sidebar, .transport, .workspace, .meters, .panel, .setting-card, .device-card, .theme-card, .playlist-table, .library-command, .online-browser, .vst-browser, .vst-chain, .video-sidebar) {
   transition-property: background-color, border-color, color, fill, stroke, outline-color !important;
   transition-duration: 320ms !important;
   transition-timing-function: ease-in-out !important;
@@ -29,5 +33,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .app-shell[data-theme-fade="true"],
-  .app-shell[data-theme-fade="true"] :not(canvas, video, iframe) { transition: none !important; }
+  .app-shell[data-theme-fade="true"] :is(.titlebar, .sidebar, .transport, .workspace, .meters, .panel, .setting-card, .device-card, .theme-card, .playlist-table, .library-command, .online-browser, .vst-browser, .vst-chain, .video-sidebar) { transition: none !important; }
 }

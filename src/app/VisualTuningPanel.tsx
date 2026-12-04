@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useI18n } from "../i18n";
 import { usePlayerStore } from "../stores/playerStore";
 import { Hint } from "../components/Hint";
+import { usePrefersReducedMotion, visualizerCalm } from "../visualizers/visualizerCalm";
 
 /**
  * The 可视化调校 popover: analyser settings and how strongly the particle
@@ -13,8 +14,13 @@ export function VisualTuningPanel({ onClose }: { onClose: () => void }) {
   const setVisualSetting = usePlayerStore(store => store.setVisualSetting);
   const resetVisualSettings = usePlayerStore(store => store.resetVisualSettings);
   const state = { visualSettings, setVisualSetting, resetVisualSettings };
+  // Calm visuals are on: say why the flashes and waves are softer than the sliders suggest.
+  const animations = usePlayerStore(store => store.uiSettings.animations);
+  const obsMode = usePlayerStore(store => store.obsMode);
+  const calm = visualizerCalm(animations, usePrefersReducedMotion(), obsMode);
   return <div className="visual-settings-panel panel">
     <div className="visual-settings-title"><div><span className="eyebrow">VISUAL ENGINE</span><b>{t("visual.tune")}</b></div><button onClick={onClose}><X /></button></div>
+    {calm && <p className="visual-calm-note">{t("visual.calmNote")}</p>}
     <label><span>{t("visual.fftSize")} <b>{state.visualSettings.fftSize}</b></span><select value={state.visualSettings.fftSize} onChange={(e) => state.setVisualSetting("fftSize", Number(e.target.value) as 512 | 1024 | 2048 | 4096 | 8192)}>{[512, 1024, 2048, 4096, 8192].map((size) => <option key={size}>{size}</option>)}</select></label>
     <label><span>{t("visual.smoothing")} <b>{state.visualSettings.smoothing.toFixed(2)}</b></span><input type="range" min="0" max=".98" step=".01" value={state.visualSettings.smoothing} onDoubleClick={() => state.setVisualSetting("smoothing", .76)} onChange={(e) => state.setVisualSetting("smoothing", Number(e.target.value))} /></label>
     <label><span>{t("visual.sensitivity")} <b>{state.visualSettings.sensitivity.toFixed(2)}×</b></span><input type="range" min=".5" max="2" step=".05" value={state.visualSettings.sensitivity} onDoubleClick={() => state.setVisualSetting("sensitivity", 1)} onChange={(e) => state.setVisualSetting("sensitivity", Number(e.target.value))} /></label>

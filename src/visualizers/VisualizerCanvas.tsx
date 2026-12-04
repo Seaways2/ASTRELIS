@@ -16,6 +16,8 @@ interface VisualizerCanvasProps {
   backgroundUrl?: string;
   backgroundBrightness?: number;
   backgroundOpacity?: number;
+  /** Calm visuals (see visualizerCalm): softer flashes, no shockwaves or density waves, slower motion. */
+  calm?: boolean;
   /** Hover and press effects (see VisualizerPointer); the page turns them off for ECO, OBS and reduced motion. */
   interactive?: boolean;
   /** The page shows this canvas inverted, as ink (the light theme); see VisualizerSceneOptions.ink. */
@@ -34,6 +36,7 @@ export function VisualizerCanvas({
   backgroundUrl,
   backgroundBrightness = 1,
   backgroundOpacity = 1,
+  calm = false,
   interactive = false,
   ink = false
 }: VisualizerCanvasProps) {
@@ -73,14 +76,15 @@ export function VisualizerCanvas({
     current.configure({
       mode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-        flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum }
+        flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum },
+      calm
     });
     if (interactive) current.pointer({ ...pointerState.current, pressed: false });
     return () => current.stop();
   }, [
     mode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-    flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, canvasGeneration
+    flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, calm, canvasGeneration
   ]);
 
   useEffect(() => {

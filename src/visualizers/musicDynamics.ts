@@ -89,6 +89,8 @@ export class MusicDynamics {
   mid = 0;
   high = 0;
   level = 0;
+  /** Calm visuals: the beat envelope swells in and fades out over about twice as long. */
+  calm = false;
   private readonly bins = new Float32Array(TRACKED_BINS);
   // Per-bin levels are fully relative (spectral tilt differs per song); the
   // bands keep 30% of their distance from a typical mastered level, read off
@@ -201,7 +203,7 @@ export class MusicDynamics {
     } else {
       // Long enough to read as a glow fading out, short enough to be mostly
       // dark again before the next kick at dance tempos.
-      const decaySeconds = BEAT_RELEASE_SECONDS / Math.max(.5, Math.min(2, this.settings.decaySpeed));
+      const decaySeconds = BEAT_RELEASE_SECONDS / Math.max(.5, Math.min(2, this.settings.decaySpeed)) * (this.calm ? 2 : 1);
       this.beatTarget *= Math.exp(-dt / decaySeconds);
     }
     // The expected kick size only learns from detected beats. After a loud
@@ -212,6 +214,6 @@ export class MusicDynamics {
     this.previousOnset = onset;
     // The visible flash eases towards the target: it swells over ~100 ms
     // instead of jumping in one frame, and rounds off the start of the fade.
-    this.beat = ease(this.beat, this.beatTarget, dt, this.beatTarget > this.beat ? BEAT_SWELL_SECONDS : .07);
+    this.beat = ease(this.beat, this.beatTarget, dt, (this.beatTarget > this.beat ? BEAT_SWELL_SECONDS : .07) * (this.calm ? 2 : 1));
   }
 }

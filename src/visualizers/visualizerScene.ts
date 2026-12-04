@@ -34,7 +34,17 @@ export interface VisualizerSceneOptions {
    * hole's silhouette, is painted in the colour that inverts back to dark.
    */
   ink?: boolean;
+  /**
+   * Calm visuals (reduced motion or the app's animations switch off, see
+   * visualizerCalm): softer and slower beat flashes, no black-hole shockwaves
+   * or galaxy density waves, motion at half speed.
+   */
+  calm?: boolean;
 }
+
+/** Calm visuals: the beat flash is capped at this gain and all motion runs at this share of its speed. */
+const CALM_FLASH_GAIN = .35;
+const CALM_SPEED = .5;
 
 /**
  * The pointer over the canvas. x and y are fractions of the canvas box, so the
@@ -227,10 +237,17 @@ export function createVisualizerScene(
   let flashGain = 1;
   let accentShare = .65;
   let pointerGain = 1;
+  let calm = false;
+  // Runs once after every new settings copy (it scales the copied speed in place).
   const readTuning = () => {
+    calm = Boolean(options.calm);
     flashGain = tuning(settings.flashStrength, 1, 0, 2);
     accentShare = tuning(settings.accentShare, .65, .3, .95);
     pointerGain = tuning(settings.pointerStrength, 1, .25, 2);
+    if (calm) {
+      flashGain = Math.min(CALM_FLASH_GAIN, flashGain);
+      settings.animationSpeed *= CALM_SPEED;
+    }
   };
   readTuning();
   // The colour on screen. A theme colour change steps it towards the new one
@@ -426,6 +443,7 @@ export function createVisualizerScene(
   // Beat, band and per-bin levels for the galaxy, starfield and black hole.
   const music = new MusicDynamics(settings);
   if (carried) music.continueFrom(carried.music);
+  music.calm = calm;
   let displayedPulseEnergy = 0;
   let pulseMidLevel = 0;
   let pulseHighLevel = 0;
@@ -824,8 +842,11 @@ export function createVisualizerScene(
       galaxyLow += (music.low - galaxyLow) * Math.min(1, deltaSeconds * (music.low > galaxyLow ? lowAttack : lowRelease));
       galaxyMid += (music.mid - galaxyMid) * Math.min(1, deltaSeconds * (music.mid > galaxyMid ? 4.1 : 1.2 + settings.decaySpeed * .48));
       galaxyHigh += (music.high - galaxyHigh) * Math.min(1, deltaSeconds * (music.high > galaxyHigh ? 6.4 : 1.6 + settings.decaySpeed * .62));
-      if (music.beatHit && galaxyWaveProgress >= 1) galaxyWaveProgress = 0;
-      if (music.beatRising) galaxyWaveStrength = Math.max(galaxyWaveStrength, music.beatStrength);
+      // Calm: no density wave runs out through the arms on the kick.
+      if (!calm) {
+        if (music.beatHit && galaxyWaveProgress >= 1) galaxyWaveProgress = 0;
+        if (music.beatRising) galaxyWaveStrength = Math.max(galaxyWaveStrength, music.beatStrength);
+      }
       // Straight from the beat envelope: lit on the kick, dark again before
       // the next one. A second smoothing stage here used to lag the kick by
       // ~200 ms and never let the scene go dark at dance tempos.
@@ -1213,14 +1234,15 @@ export function createVisualizerScene(
         pulseBeatApplied = 0;
         // Reinforce the wave already moving outwards. Starting another
         // bright ring at the core makes the apparent wavefront jump back.
-        if (!pulseShockwaves.some((wave) => wave.progress < 1))
+        // Calm: the body still contracts, but no shockwave leaves the core.
+        if (!calm && !pulseShockwaves.some((wave) => wave.progress < 1))
           pulseShockwaves.push({ progress: 0, strength: 0, tilt: -.08 + Math.random() * .16, radius: 0 });
       }
       if (music.beatRising) {
         // A beat keeps gaining strength through its attack. Apply only the
         // gain as a velocity impulse, never a reset, so position stays
         // continuous across closely spaced beats.
-        const beatStrength = music.beatStrength * .9;
+        const beatStrength = music.beatStrength * (calm ? .45 : .9);
         if (beatStrength > pulseBeatApplied) {
           pulseCoreVelocity = Math.max(-.04, pulseCoreVelocity - (beatStrength - pulseBeatApplied) * .026);
           pulseBeatApplied = beatStrength;
@@ -1507,7 +1529,7 @@ export function createVisualizerScene(
           pulseFeed = Math.min(1, pulseFeed + .05);
           if (currentTime - pulseFeedWaveAt > .6) {
             pulseFeedWaveAt = currentTime;
-            if (!pulseShockwaves.some(wave => wave.progress < .3))
+            if (!calm && !pulseShockwaves.some(wave => wave.progress < .3))
               pulseShockwaves.push({ progress: 0, strength: .6, tilt: -.08 + Math.random() * .16, radius: 0 });
           }
           continue;
@@ -1773,9 +1795,9 @@ export function createVisualizerScene(
         : bandLevels[index];
       if (mode === "radial") {
         const scale = Math.min(width, height);
-        // The ring breathes with the bass: it swells quickly and settles slowly.
-        const bassTarget = Math.max(0, Math.min(1, (music.low - .3) / .7));
-        radialBass += (bassTarget - radialBass) * (1 - Math.exp(-deltaSeconds / (bassTarget > radialBass ? .12 : .45)));
+        // The ring breathes with the bass: it swells quickly and settles slowly (calm: half as far, twice as slow).
+        const bassTarget = Math.max(0, Math.min(1, (music.low - .3) / .7)) * (calm ? .5 : 1);
+        radialBass += (bassTarget - radialBass) * (1 - Math.exp(-deltaSeconds / ((bassTarget > radialBass ? .12 : .45) * (calm ? 2 : 1))));
         const cx = width / 2, cy = height / 2, radius = scale * (.17 + radialBass * .035 + beatGlow * .006);
         context.lineWidth = settings.lineWidth * ratio;
         for (let i = 0; i < bars; i++) {
@@ -1941,6 +1963,7 @@ export function createVisualizerScene(
     const accentShareChanged = next.settings.accentShare !== settings.accentShare;
     Object.assign(settings, next.settings);
     readTuning();
+    music.calm = calm;
     glintLimit = glintLimitFor();
     starEffectSize = .5 + settings.lineWidth / 3;
     interactive = Boolean(next.interactive);

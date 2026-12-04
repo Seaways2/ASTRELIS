@@ -116,3 +116,17 @@ test("online page: artist, album, duration and status lines read at the secondar
   // The roomier stream-source rows keep the artist a step above the album.
   assert.match(css, /\.netease-provider:not\(\.netease-login-gate\) \.netease-song span \{ font-size: 11px; \}\n\.netease-provider:not\(\.netease-login-gate\) \.netease-song small \{ font-size: 10px; \}/);
 });
+
+test("output and appearance settings: hints and field labels use the secondary ink at 10px or more", () => {
+  for (const selector of [
+    String.raw`\.native-output-switch`, String.raw`\.native-mode-options button > small`, String.raw`\.native-advanced-settings label`,
+    String.raw`\.appearance-controls span small`, String.raw`\.animation-transition-field > small`, String.raw`\.gpu-quality-field > small`,
+  ]) {
+    const rule = css.match(new RegExp(`\\n${selector} \\{([^}]*)\\}`));
+    assert.ok(rule, selector);
+    assert.match(rule[1], /color: var\(--ink-secondary\);/, selector);
+    assert.match(rule[1], /font(-size)?: 10px/, selector);
+  }
+  assert.match(css, /\.native-overview-status > small \{ color: var\(--ink-secondary\); \}/);
+  assert.match(css, /\.native-signal-flow i \{ color: var\(--ink-tertiary\);/);
+});

@@ -1,0 +1,89 @@
+// Grey secondary text sat at 2.5-4:1 on the dark panels and was set in 6-9px,
+// which a 4K TV at 225-300% Windows scaling read from a sofa cannot resolve.
+// The light theme forced nearly every text element to #000, so primary and
+// secondary information looked the same. Both themes now share three ink tiers.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const ts = require("typescript");
+
+const root = path.resolve(__dirname, "../..");
+const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
+const color = (() => {
+  const exports = {};
+  Function("exports", ts.transpileModule(read("src/utils/color.ts"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(exports);
+  return exports;
+})();
+const css = read("src/styles/global.css");
+
+const TARGETS = { primary: 7, secondary: 4.5, tertiary: 3 };
+const DARK_PANELS = ["#0b1417", "#152328"];
+const LIGHT_SURFACES = ["rgb(239 247 248)", "rgb(178 198 202)"];
+
+function tiers(block) {
+  const found = {};
+  for (const [, name, value] of block.matchAll(/--ink-(primary|secondary|tertiary): (#[0-9a-f]{6});/g)) found[name] = value;
+  assert.deepEqual(Object.keys(found).sort(), ["primary", "secondary", "tertiary"]);
+  return found;
+}
+const ratio = (ink, surface) => color.contrastRatio(color.parseColor(ink), color.parseColor(surface));
+
+const dark = tiers(css.match(/\n:root \{\n(  --ink-[\s\S]*?)\n\}/)[1]);
+const light = tiers(css.match(/\.app-shell\.theme-light,\n\.channel-strip-popover\.light \{\n([\s\S]*?)\n\}/)[1]);
+
+test("each dark ink tier reaches its contrast target on the dark panels", () => {
+  for (const [tier, ink] of Object.entries(dark)) {
+    for (const panel of DARK_PANELS) {
+      const value = ratio(ink, panel);
+      assert.ok(value >= TARGETS[tier], `dark ${tier} ${ink} on ${panel}: ${value.toFixed(2)}:1 < ${TARGETS[tier]}:1`);
+    }
+  }
+});
+
+test("each light ink tier reaches its contrast target at every window opacity", () => {
+  for (const [tier, ink] of Object.entries(light)) {
+    for (const surface of LIGHT_SURFACES) {
+      const value = ratio(ink, surface);
+      assert.ok(value >= TARGETS[tier], `light ${tier} ${ink} on ${surface}: ${value.toFixed(2)}:1 < ${TARGETS[tier]}:1`);
+    }
+  }
+});
+
+test("the tiers stay distinct steps, brightest (dark) or deepest (light) first", () => {
+  assert.ok(ratio(dark.primary, DARK_PANELS[0]) > ratio(dark.secondary, DARK_PANELS[0]));
+  assert.ok(ratio(dark.secondary, DARK_PANELS[0]) > ratio(dark.tertiary, DARK_PANELS[0]));
+  assert.ok(ratio(light.primary, LIGHT_SURFACES[0]) > ratio(light.secondary, LIGHT_SURFACES[0]));
+  assert.ok(ratio(light.secondary, LIGHT_SURFACES[0]) > ratio(light.tertiary, LIGHT_SURFACES[0]));
+});
+
+test("the contrast table in global.css matches the computed ratios", () => {
+  const table = css.match(/Text ink tiers\.[\s\S]*?\*\//)[0];
+  for (const tier of Object.keys(TARGETS)) {
+    const row = table.match(new RegExp(`${tier}\\s+(#[0-9a-f]{6})\\s+([\\d.]+)\\s+([\\d.]+)\\s+\\|\\s+(#[0-9a-f]{6})\\s+([\\d.]+)\\s+([\\d.]+)`));
+    assert.ok(row, `table row for ${tier}`);
+    assert.equal(row[1], dark[tier]);
+    assert.equal(row[4], light[tier]);
+    const expected = [
+      ratio(dark[tier], DARK_PANELS[0]), ratio(dark[tier], DARK_PANELS[1]),
+      ratio(light[tier], LIGHT_SURFACES[0]), ratio(light[tier], LIGHT_SURFACES[1]),
+    ];
+    [row[2], row[3], row[5], row[6]].forEach((written, index) => {
+      assert.ok(Math.abs(Number(written) - expected[index]) < .06, `${tier} column ${index}: table ${written}, computed ${expected[index].toFixed(2)}`);
+    });
+  }
+});
+
+test("the dark tiers live on :root so the channel strip portal can use them", () => {
+  assert.match(css, /\n:root \{\n  --ink-primary: #[0-9a-f]{6};\n  --ink-secondary: #[0-9a-f]{6};\n  --ink-tertiary: #[0-9a-f]{6};\n\}/);
+  assert.match(css, /\.channel-insert small \{ color: var\(--ink-tertiary\); font: 10px "JetBrains Mono";/);
+  assert.match(css, /\.channel-strip-popover > footer > div span \{ margin-top: 2px; color: var\(--ink-secondary\); font: 10px "JetBrains Mono"; \}/);
+});
+
+test("chrome and transport: meta lines use the secondary ink, labels the tertiary ink, nothing under 10px", () => {
+  assert.match(css, /\.brand span, \.eyebrow \{ display: block; color: var\(--ink-tertiary\); font: 500 10px\/1\.5 "JetBrains Mono";/);
+  assert.match(css, /\.queue-row small \{ margin-top: 3px; color: var\(--ink-secondary\); font-size: 10px; \}/);
+  assert.match(css, /\.transport-track-copy small \{ color: var\(--ink-secondary\);/);
+  assert.match(css, /\.transport-status-card span \{ color: var\(--ink-tertiary\); font-size: 10px;/);
+  assert.match(css, /\/\* Readability pass: retain dense instrumentation without sub-10px desktop text\. \*\/[\s\S]*?\.loopback-status \{\n  font-size: 10px;/);
+});

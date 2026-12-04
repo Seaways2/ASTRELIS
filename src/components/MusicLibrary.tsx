@@ -135,7 +135,8 @@ export const MusicLibrary = memo(function MusicLibrary() {
   const { t, tm, resolvedLanguage } = useI18n();
   const [toolsOpen, setToolsOpen] = useState(false);
   const artworkLabel = t("media.artwork");
-  const noticeHost = document.querySelector<HTMLElement>(".app-shell");
+  // The app's toast column (ToastStack), so the queue notice stacks with the others.
+  const noticeHost = document.querySelector<HTMLElement>(".toast-stack-slot") ?? document.querySelector<HTMLElement>(".app-shell");
   const [mediaFilter, setMediaFilter] = useState(() => librarySession.mediaFilter);
   const [flowSelection, setFlowSelection] = useState({ key: "", index: 0 });
   const filteredTracks = useMemo(() => tracksForMediaFilter(state.libraryTracks, mediaFilter), [state.libraryTracks, mediaFilter]);

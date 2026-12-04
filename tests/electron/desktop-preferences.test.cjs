@@ -44,7 +44,7 @@ test("preferences persist only known fields and restore across service instances
   const { file } = fixture(t);
   const service = new DesktopPreferenceService(file, fakeRuntime());
   service.initialize();
-  const next = { alwaysOnTop: true, rememberWindowState: false, mediaKeysEnabled: false, closeBehavior: "quit" };
+  const next = { alwaysOnTop: true, rememberWindowState: false, mediaKeysEnabled: false, closeBehavior: "quit", uiScale: 1.25 };
   assert.deepEqual(service.update(next), { ok: true, preferences: next });
   const runtime = fakeRuntime();
   const reopened = new DesktopPreferenceService(file, runtime);
@@ -196,6 +196,7 @@ test("selected native glass stays enabled through maximize and restore", () => {
     restorableNormalBounds: require("../../dist-electron/windowFit").restorableNormalBounds,
     centredDefaultBounds: require("../../dist-electron/windowFit").centredDefaultBounds,
     isCollapsedCornerBounds: require("../../dist-electron/windowFit").isCollapsedCornerBounds,
+    scaledUiZoom: require("../../dist-electron/windowFit").scaledUiZoom,
     windowResize: { end() {} },
     currentWindowGlass: "none", process: { platform: "win32" },
     mainWindow: { isMaximized: () => maximized, setBackgroundMaterial: value => applied.push(value) },
@@ -244,6 +245,7 @@ function windowHarness(t, preferences = {}) {
     restorableNormalBounds: require("../../dist-electron/windowFit").restorableNormalBounds,
     centredDefaultBounds: require("../../dist-electron/windowFit").centredDefaultBounds,
     isCollapsedCornerBounds: require("../../dist-electron/windowFit").isCollapsedCornerBounds,
+    scaledUiZoom: require("../../dist-electron/windowFit").scaledUiZoom,
     windowResize: { end() {} },
     fs, path, pathToFileURL, __dirname: path.resolve(__dirname, "../../dist-electron"),
     process: { env: {}, platform: "win32" }, desktopPreferences: { get: () => ({ ok: true, preferences: preferencesState }) },
@@ -362,6 +364,7 @@ test("compact mode keeps its forced top state while preferences change and resto
     restorableNormalBounds: require("../../dist-electron/windowFit").restorableNormalBounds,
     centredDefaultBounds: require("../../dist-electron/windowFit").centredDefaultBounds,
     isCollapsedCornerBounds: require("../../dist-electron/windowFit").isCollapsedCornerBounds,
+    scaledUiZoom: require("../../dist-electron/windowFit").scaledUiZoom,
     windowResize: { end() {} },
     path, app: { getPath: () => directory }, DesktopMediaKeys, DesktopPreferenceService,
     globalShortcut: { register: () => true, unregister() {} }, mainWindow: window,

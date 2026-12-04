@@ -12,6 +12,28 @@ export function fittedUiZoom(width:number,height:number,specialMode=false) {
   return Math.max(.8,Math.min(1,width/1120,height/720));
 }
 
+/** The appearance page's "interface size" choices (a factor on top of the fitted zoom). */
+export const UI_SCALES = [.9, 1, 1.1, 1.25, 1.5] as const;
+export function normalizeUiScale(value: unknown) {
+  const number = Number(value);
+  return UI_SCALES.find(scale => Math.abs(scale - number) < .001) ?? 1;
+}
+
+/**
+ * The zoom for the main page: the fitted zoom times the chosen interface size.
+ * The compact window keeps 1 (its 420x124 layout is fixed); immersive applies the
+ * size (TV use). Enlarging never leaves less than the 640x400 CSS viewport the
+ * layout supports (the window's minimum size), and never goes below the fit.
+ */
+export function scaledUiZoom(width:number,height:number,scaleInput:unknown=1,mode:"normal"|"compact"|"immersive"="normal") {
+  if(mode==="compact")return 1;
+  const scale=normalizeUiScale(scaleInput);
+  if(!Number.isFinite(width) || !Number.isFinite(height) || width<=0 || height<=0)return 1;
+  const fitted=fittedUiZoom(width,height,mode==="immersive");
+  const zoom=scale<=1 ? fitted*scale : Math.min(fitted*scale,Math.max(fitted,Math.min(width/640,height/400)));
+  return Math.round(zoom*1000)/1000;
+}
+
 export type DisplayAreas = { bounds?: FitBounds; workArea: FitBounds };
 
 /**

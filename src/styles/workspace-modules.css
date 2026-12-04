@@ -489,8 +489,11 @@
 .app-shell .appearance-layout .appearance-effect-row > span { flex: 0 0 var(--setting-title-width); }
 .app-shell .appearance-layout .appearance-performance { margin-top: 8px; }
 .app-shell .appearance-layout .appearance-performance summary { padding: 8px 0; }
-/* Two by two in source order: theme beside animation & performance, then glass beside music response. */
-@media (min-width: 1280px) {
+/* Two by two in source order: theme beside animation & performance, then glass beside music response.
+   The page's own width decides (a container query): with the meters open, a
+   1251-1450px window left the two columns too narrow for their selects. */
+.app-shell .page-content:has(> .appearance-layout) { container: appearance-page / inline-size; }
+@container appearance-page (min-width: 1000px) {
   .app-shell .appearance-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
 }
 /* Strength sliders line up with the other rows: title · slider · value. */

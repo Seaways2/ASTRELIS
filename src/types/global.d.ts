@@ -6,6 +6,8 @@ declare global {
     rememberWindowState: boolean;
     mediaKeysEnabled: boolean;
     closeBehavior: "tray" | "quit";
+    /** Interface size (appearance page): .9, 1, 1.1, 1.25 or 1.5. */
+    uiScale: number;
   }
   interface SavedQueueSnapshot {
     kind: "music" | "video";

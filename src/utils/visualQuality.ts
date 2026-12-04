@@ -76,3 +76,26 @@ export function visualQualityOf(ui: QualityInput, atmosphere: Pick<AtmosphereSet
   }
   return "custom";
 }
+
+/** A preset's fields, read generically so fields added to the presets show up in the summary. */
+export const visualQualityFields = (preset: VisualQualityPreset = "medium") =>
+  Object.keys(VISUAL_QUALITY_PRESETS[preset]) as Array<keyof VisualQualityValues>;
+
+const sameValue = (a: unknown, b: unknown) => typeof a === "number" && typeof b === "number" ? near(a, b) : a === b;
+
+/** The fields of `values` that differ from `preset` (fields missing from `values` are skipped). */
+export function visualQualityDifferences(values: Partial<Record<string, unknown>>, preset: VisualQualityPreset) {
+  const target = VISUAL_QUALITY_PRESETS[preset] as unknown as Record<string, unknown>;
+  return Object.keys(target).filter(key => key in values && values[key] !== undefined && !sameValue(values[key], target[key]));
+}
+
+/** The level with the fewest differing fields; a tie goes to medium (the default), then high, then low. */
+export function nearestVisualQualityPreset(values: Partial<Record<string, unknown>>): VisualQualityPreset {
+  let best: VisualQualityPreset = "medium";
+  let fewest = Infinity;
+  for (const level of ["medium", "high", "low"] as const) {
+    const count = visualQualityDifferences(values, level).length;
+    if (count < fewest) { best = level; fewest = count; }
+  }
+  return best;
+}

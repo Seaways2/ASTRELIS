@@ -45,6 +45,11 @@ import type { OutputDevice, Track, VisualizerMode } from "./types/audio";
 import { isOnlineStreamTrack } from "./utils/onlineTrack";
 import { ONLINE_RACK_DEMO_FALLBACK, markOnlineRackDemoFallback, onlineRackDemoNeedsPrepare, onlineRackDemoReady, withoutOnlineRackDemo } from "./features/onlineRackDemo/onlineRackDemo"; // ONLINE-RACK-DEMO
 import { OnlineRackDemoToast } from "./features/onlineRackDemo/OnlineRackDemoToast"; // ONLINE-RACK-DEMO
+import { ToastStack, ToastText } from "./components/ToastStack";
+import { useVisualTuningRequest } from "./stores/visualTuningRequestStore";
+import { clearNativeOutputFormat, reportNativeOutputFormat } from "./stores/outputFormatStore";
+import { ScrollingTitle } from "./components/ScrollingTitle";
+import { CompactCoverTint } from "./components/CompactCoverTint";
 import { OnlineRackDemoOffer } from "./features/onlineRackDemo/OnlineRackDemoOffer"; // ONLINE-RACK-DEMO
 import { VisualizerCanvas } from "./visualizers/VisualizerCanvas";
 import { visualizerCalm } from "./visualizers/visualizerCalm";
@@ -1165,6 +1170,8 @@ export default function App() {
     return () => { removeFrame?.(); removeReset?.(); };
   }, []);
 
+  // The meters' stream data shows the native output's format only while it plays.
+  useEffect(() => { if (!nativePlayback || videoActive) clearNativeOutputFormat(); }, [nativePlayback, videoActive]);
   useEffect(() => {
     if (videoActive) return;
     if (nativePlayback) {
@@ -1216,6 +1223,7 @@ export default function App() {
           return;
         }
         statusFailures = 0;
+        reportNativeOutputFormat(status);
         // A missing, stalled or substituted output device is reported beside
         // ok:true: the backend is fine and main reopens the device when it
         // returns, so it is a notice, never markNativeUnavailable.
@@ -1410,6 +1418,14 @@ export default function App() {
       window.removeEventListener("drop", clearDragState);
     };
   }, []);
+  // The appearance page's "full visual tuning" button: go to Now Playing and open the popover.
+  const visualTuningRequest = useVisualTuningRequest(store => store.request);
+  useEffect(() => {
+    if (!visualTuningRequest) return;
+    usePlayerStore.getState().setActivePage("nowPlaying");
+    setQueueOpen(false);
+    setVisualSettingsOpen(true);
+  }, [visualTuningRequest]);
   useEffect(() => {
     if (!queueOpen && !videoVolumeOpen && !visualSettingsOpen) return;
     const closePopoversOutside = (event: globalThis.PointerEvent) => {
@@ -1663,7 +1679,7 @@ export default function App() {
       <div className="brand">
         <div className="brand-lockup" role="img" aria-label="ASTRELIS" />
       </div>
-      <div className="now-status"><i /><div className="now-status-copy"><span>NOW PLAYING</span><b>{displayName || t("common.waitingAudio")}</b></div></div>
+      <div className="now-status"><i /><div className="now-status-copy"><span>NOW PLAYING</span>{compactMode ? <ScrollingTitle text={displayName || t("common.waitingAudio")} /> : <b>{displayName || t("common.waitingAudio")}</b>}</div></div>
       <div
         className={`titlebar-vst-mode ${vstControlActive ? "active" : ""} ${vstControlPending ? "pending" : ""} ${vstControlLocked ? "locked" : ""} ${vstControlNativeRequired ? "native-required" : ""}`}
         title={vstControlDetail}
@@ -1826,6 +1842,7 @@ export default function App() {
     </div>
 
     <footer className="transport">
+      {compactMode && <CompactCoverTint cover={displayCover} accent={interfaceAccent} />}
       <div className="transport-track">
         <div className="transport-art">{displayCover ? <img src={displayCover} alt="" /> : <Disc3 />}</div>
         <div className="transport-track-copy"><span>{onlineSession ? "STREAM" : current?.format || "CURRENT TRACK"}</span><b title={displayName || ""}>{displayName || t("common.waitingAudio")}</b><small title={`${displayArtist || ""} · ${displayAlbum || ""}`}>{displayName ? `${displayArtist} · ${displayAlbum}` : t("common.dropOrLibrary")}</small></div>
@@ -1919,12 +1936,14 @@ export default function App() {
       <div className="queue-title"><div><Volume2 size={18} /> {t("video.sidebar.volume")}</div><button title={t("common.close")} onClick={() => setVideoVolumeOpen(false)}><X size={18} /></button></div>
       {videoSidebarControls}
     </div>}
+    <ToastStack>
     <OnlineRackDemoToast />{/* ONLINE-RACK-DEMO: download/decode progress */}
-    {activeError && <div className="error-toast" role="status" aria-live="polite"><div><b>{t("common.operationFailed")}</b><span>{tm(activeError)}</span></div><button title={t("common.close")} onClick={dismissError}><X /></button></div>}
+    {activeError && <div className="error-toast" role="status" aria-live="polite"><div><b>{t("common.operationFailed")}</b><ToastText text={tm(activeError)} /></div><button title={t("common.close")} onClick={dismissError}><X /></button></div>}
     {vstNotice && <div className="vst-notice-toast" role="status" aria-live="polite"><Power /><div><b>{t("vst.modeNotice")}</b><span>{vstNotice}</span>
       {vstNotice === t("vst.onlineWebDirect") && <OnlineRackDemoOffer onPrepare={() => void prepareCurrentEntry()} onDone={setVstNotice} />}{/* ONLINE-RACK-DEMO */}
     </div><button title={t("common.close")} onClick={() => setVstNotice("")}><X /></button></div>}
-    {outputNotice && <div className="vst-notice-toast output-notice-toast" role="status" aria-live="polite"><Volume2 /><div><b>{t("native.outputNotice")}</b><span>{outputNotice.text}</span></div><button title={t("common.close")} onClick={() => setOutputNotice(null)}><X /></button></div>}
+    {outputNotice && <div className="vst-notice-toast output-notice-toast" role="status" aria-live="polite"><Volume2 /><div><b>{t("native.outputNotice")}</b><ToastText text={outputNotice.text} /></div><button title={t("common.close")} onClick={() => setOutputNotice(null)}><X /></button></div>}
+    </ToastStack>
     {dragging && !immersiveMode && <div className="drop-overlay"><div><Zap /><b>{t("drop.releaseImport")}</b><span>{t("drop.addToQueue")}</span></div></div>}
     <LibraryMatchTaskHost/>
   </main>;

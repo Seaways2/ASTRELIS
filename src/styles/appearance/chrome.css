@@ -1,1 +1,250 @@
 /* Styles for the 2.18.40 appearance upgrades (chrome). Loaded after the other stylesheets. */
+
+/* ---- Toast stack (ToastStack.tsx) ----
+   One column above the transport, bottom right: errors, VST/output notices, the
+   library's "queue updated" and the online rack demo progress stack instead of
+   sitting at fixed offsets and covering each other. */
+.app-shell { --toast-bottom: calc(clamp(126px, 13vh, 142px) + 6px); }
+@media (max-height: 949px) { .app-shell { --toast-bottom: 116px; } }
+.app-shell.immersive-mode { --toast-bottom: 18px; }
+.toast-stack {
+  position: fixed;
+  z-index: 145;
+  right: 15px;
+  bottom: var(--toast-bottom);
+  width: min(430px, calc(100vw - 30px));
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.toast-stack-slot { display: contents; }
+.toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  width: 100%;
+  min-height: 0;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  pointer-events: auto;
+  border-radius: var(--radius-panel, 8px);
+  /* No glass blur: the cards are nearly opaque, and a column of blurred cards
+     costs a backdrop pass each on a 4K panel. */
+  backdrop-filter: none;
+  animation: toast-stack-in .18s ease-out both;
+}
+.toast-stack .error-toast { grid-template-columns: minmax(0, 1fr) 34px; }
+.toast-stack :is(.error-toast, .vst-notice-toast) button { border-radius: var(--radius-control, 6px); }
+@keyframes toast-stack-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.app-shell.animations-off .toast-stack > *, .app-shell.animations-off .toast-stack-slot > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .toast-stack > *, .toast-stack-slot > * { animation: none !important; } }
+
+/* Long errors wrap up to three lines; a click shows all of it (ToastText). */
+.toast-stack .toast-text {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  cursor: pointer;
+}
+.toast-stack .toast-text.expanded { display: block; -webkit-line-clamp: unset; max-height: 40vh; overflow-y: auto; cursor: pointer; }
+.toast-stack .toast-text:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+.toast-stack .library-queue-notice span { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.toast-stack .online-rack-demo-toast span { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* Light theme: pale cards with the same tone colour on the left edge. */
+.app-shell.theme-light .toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) {
+  box-shadow: 0 10px 28px rgba(28, 58, 74, .2);
+}
+.app-shell.theme-light .toast-stack .error-toast { color: #6d1d24; background: rgba(253, 236, 238, .97); border-color: rgba(200, 64, 76, .38); border-left-color: #d04a57; }
+.app-shell.theme-light .toast-stack .error-toast button { color: #a3434d; }
+.app-shell.theme-light .toast-stack .vst-notice-toast { color: #5c4210; background: rgba(252, 245, 228, .97); border-color: rgba(190, 140, 40, .4); border-left-color: #c48f24; }
+.app-shell.theme-light .toast-stack .vst-notice-toast > svg { color: #b07d16; }
+.app-shell.theme-light .toast-stack .vst-notice-toast button { color: #8d6a24; }
+.app-shell.theme-light .toast-stack .vst-notice-toast .online-rack-demo-offer { color: #6b4c12; }
+.app-shell.theme-light .toast-stack .vst-notice-toast .online-rack-demo-offer-button { color: #5c4210; background: rgba(196, 143, 36, .16); border-color: rgba(176, 125, 22, .5); }
+.app-shell.theme-light .toast-stack .library-queue-notice { color: #14523d; background: rgba(232, 248, 240, .97); border-color: rgba(38, 160, 105, .36); border-left-color: #27a56c; }
+.app-shell.theme-light .toast-stack .library-queue-notice > svg { color: #1f9862; }
+.app-shell.theme-light .toast-stack .library-queue-notice span { color: #2e6b55; }
+.app-shell.theme-light .toast-stack .online-rack-demo-toast { color: #1f4650; background: rgba(233, 244, 247, .97); border-color: rgba(70, 140, 152, .38); border-left-color: #3f97a5; }
+.app-shell.theme-light .toast-stack .online-rack-demo-toast > svg { color: #2f8794; }
+.app-shell.theme-light .toast-stack .online-rack-demo-toast button { color: #3d6f78; }
+.app-shell.theme-light .toast-stack :is(.error-toast, .vst-notice-toast, .online-rack-demo-toast) button:hover { color: #000; background: rgba(0, 0, 0, .06); }
+
+/* Compact window (420x124): only the newest notice, as a one-line strip under the
+   title bar; its full text is the tooltip and a click opens it. */
+.app-shell.compact-mode .toast-stack {
+  top: 46px;
+  right: 6px;
+  bottom: auto;
+  left: 6px;
+  width: auto;
+  max-height: calc(100vh - 50px);
+  justify-content: flex-start;
+}
+/* The slot (queue notice) is always the last child, so "newest" is the last card in
+   source order: a card followed by another card, or by a filled slot, is hidden.
+   A playback error always wins: it auto-hides sooner (4.5 s) than VST (6.5-12 s)
+   and output notices (8 s), so behind them it would never be seen. */
+.app-shell.compact-mode .toast-stack:not(:has(> .error-toast)) > :not(.toast-stack-slot):has(~ :not(.toast-stack-slot)),
+.app-shell.compact-mode .toast-stack:not(:has(> .error-toast)):has(> .toast-stack-slot > *) > :not(.toast-stack-slot),
+.app-shell.compact-mode .toast-stack:has(> .error-toast) > :not(.error-toast, .toast-stack-slot),
+.app-shell.compact-mode .toast-stack:has(> .error-toast) > .toast-stack-slot > *,
+.app-shell.compact-mode .toast-stack-slot > :not(:last-child) { display: none; }
+.app-shell.compact-mode .toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) {
+  min-height: 0;
+  padding: 4px 4px 4px 9px;
+  gap: 6px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .35);
+}
+.app-shell.compact-mode .toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) b { display: none; }
+.app-shell.compact-mode .toast-stack :is(.vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) > svg { width: 14px; }
+.app-shell.compact-mode .toast-stack :is(.toast-text:not(.expanded), .vst-notice-toast span:not(.toast-text), .library-queue-notice span, .online-rack-demo-toast span) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+.app-shell.compact-mode .toast-stack .toast-text.expanded { max-height: 52px; font-size: 11px; }
+.app-shell.compact-mode .toast-stack :is(.error-toast, .vst-notice-toast, .online-rack-demo-toast) button { width: 24px; height: 24px; }
+.app-shell.compact-mode .toast-stack .online-rack-demo-offer, .app-shell.compact-mode .toast-stack .online-rack-demo-offer-button { display: none; }
+
+/* The background menu (right-click on Now Playing) follows the menu tokens in the light theme. */
+.app-shell.theme-light > div[style] > button[role="menuitem"]:only-child {
+  color: var(--menu-text) !important;
+  background: var(--menu-surface) !important;
+  border-color: var(--library-control-border) !important;
+}
+
+/* ---- Appearance page: music response sliders, full tuning, reset (VisualReactionSliders, AppearanceReset) ---- */
+.app-shell .appearance-layout .visual-reaction-sliders { display: grid; gap: 0; margin-top: 2px; }
+.app-shell .appearance-layout .visual-reaction-sliders .atmosphere-strength .setting-title { min-width: 0; }
+.app-shell .appearance-layout :is(.appearance-full-tuning, .appearance-reset) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  justify-self: start;
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+  color: var(--accent);
+  background: var(--library-control-fill);
+  border: 1px solid var(--library-control-border);
+  border-radius: var(--radius-control, 6px);
+  cursor: pointer;
+}
+.app-shell .appearance-layout :is(.appearance-full-tuning, .appearance-reset) svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.app-shell .appearance-layout :is(.appearance-full-tuning, .appearance-reset):hover { background: var(--library-control-hover); border-color: var(--accent); }
+.app-shell .appearance-layout .appearance-full-tuning { margin-top: 8px; }
+.app-shell .appearance-layout .appearance-reset-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 2px 4px; }
+.app-shell .appearance-layout .appearance-reset-row small { min-width: 0; flex: 1 1 260px; color: var(--setting-label-ink, #96a9b2); font-size: 12px; line-height: 1.5; opacity: .8; }
+/* ---- Visual quality summary (VisualQualitySetting): what the level turns on ---- */
+.app-shell .appearance-layout .visual-quality-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 10px;
+  margin: -4px 0 4px;
+  padding-left: calc(var(--setting-title-width, 150px) + 12px);
+  color: var(--setting-label-ink, #96a9b2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.app-shell .appearance-layout .visual-quality-summary > span { white-space: nowrap; opacity: .82; }
+.app-shell .appearance-layout .visual-quality-summary > .visual-quality-nearest { opacity: .7; }
+.app-shell .appearance-layout .visual-quality-summary > .differs {
+  opacity: 1;
+  color: var(--accent);
+  text-decoration: underline dotted color-mix(in srgb, var(--accent) 60%, transparent);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.app-shell.theme-light .appearance-layout .visual-quality-summary > .differs { color: color-mix(in srgb, var(--accent) 55%, #000); }
+@container appearance-page (max-width: 560px) {
+  .app-shell .appearance-layout .visual-quality-summary { padding-left: 0; }
+}
+/* ---- Channel meter peak hold (MeterPanel writes --meter-hold and data-clip) ----
+   One LED cell at the held peak, lit with the meter's own colour ramp and
+   snapped to whole cells like the level; it holds, then falls softly. Near
+   0 dBFS the last cell lights in the clip colour and fades out after 1.5 s. */
+.meter-track .meter-hold {
+  position: absolute;
+  inset: 1px;
+  z-index: 2;
+  pointer-events: none;
+  clip-path: inset(0 calc(100% - round(down, var(--meter-hold, 0%), var(--led-pitch))) 0 calc(round(down, var(--meter-hold, 0%), var(--led-pitch)) - var(--led-pitch)));
+  background:
+    repeating-linear-gradient(to right, transparent 0 var(--led-cell), var(--led-lit-gap) var(--led-cell) var(--led-pitch)),
+    linear-gradient(90deg, var(--accent) 0 78%, var(--meter-warning) 87%, var(--meter-danger) 96%, var(--meter-clip) 100%);
+  opacity: .9;
+}
+.meter-track::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: 3;
+  pointer-events: none;
+  clip-path: inset(0 calc(100% - round(down, 100%, var(--led-pitch))) 0 calc(round(down, 100%, var(--led-pitch)) - var(--led-pitch)));
+  background: var(--meter-clip);
+  opacity: 0;
+  transition: opacity .6s ease-out;
+}
+.meter-track[data-clip="true"]::before { opacity: 1; transition-duration: .15s; }
+.app-shell.low-performance-mode .meter-track::before, .app-shell.animations-off .meter-track::before { transition: none; }
+@media (prefers-reduced-motion: reduce) { .meter-track::before { transition: none; } }
+
+/* Stream data rows that describe the native output carry a small tag. */
+.data-panel .data-output dt em {
+  margin-left: 4px;
+  padding: 0 3px;
+  font-style: normal;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 2px;
+}
+/* ---- Compact window (420x124): small cover, a faint cover-colour wash, scrolling title ----
+   Replaces the 2.1.7 title-only design (approved): the cover sits left of the
+   controls and waveform; CompactCoverTint writes two colours once per cover. */
+.app-shell.compact-mode > .transport {
+  position: relative;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 9px;
+  overflow: hidden;
+}
+.app-shell.compact-mode .transport-track { position: relative; z-index: 1; display: block; min-width: 0; }
+.app-shell.compact-mode .transport-track-copy { display: none; }
+.app-shell.compact-mode .transport-art { display: grid; width: 58px; height: 58px; border-radius: var(--radius-control, 6px); }
+.app-shell.compact-mode .transport-console { position: relative; z-index: 1; min-width: 0; }
+.compact-cover-tint {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg,
+    color-mix(in srgb, var(--compact-tint-a, var(--accent)) 20%, transparent) 0%,
+    color-mix(in srgb, var(--compact-tint-b, var(--accent)) 9%, transparent) 55%,
+    transparent 100%);
+}
+.app-shell.theme-light .compact-cover-tint { opacity: .75; }
+.app-shell.low-performance-mode .compact-cover-tint { display: none; }
+/* The title glides only when it does not fit; without motion it ends in an ellipsis. */
+.app-shell.compact-mode .now-status .queue-scrolling-title { min-width: 0; }
+/* The title's inner span is not the "NOW PLAYING" eyebrow: undo the eyebrow rules
+   that also match it (global.css `.compact-mode .now-status span { display: none }`,
+   the 9px grey mono `.now-status span` and its light-theme colours). */
+.app-shell.compact-mode .now-status .now-status-copy > .queue-scrolling-title > span {
+  display: inline-block;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+.app-shell:is(.animations-off, .low-performance-mode) .now-status .queue-scrolling-title > span { display: inline; animation: none; }
+.app-shell.compact-mode:is(.animations-off, .low-performance-mode) .now-status .now-status-copy > .queue-scrolling-title > span { display: inline; animation: none; }

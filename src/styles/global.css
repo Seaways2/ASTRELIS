@@ -1631,7 +1631,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .compact-mode .transport-progress { grid-template-columns: minmax(80px, 1fr) 30px; gap: 4px; }
 .compact-mode .transport-timeline, .compact-mode .transport-timeline .waveform-timeline { height: 23px; }
 .compact-mode .volume-popover-trigger { width: 27px; height: 27px; }
-.compact-mode .error-toast { bottom: 72px; }
 .channel-strip-popover { overflow-y: auto; }
 .netease-error { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .netease-error span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2532,10 +2531,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .vst-notice-toast button { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; color: #cbb781; background: transparent; }
 .vst-notice-toast button:hover { color: white; background: rgba(255,255,255,.07); }
 .vst-notice-toast button svg { width: 14px; }
-.error-toast + .vst-notice-toast { bottom: 202px; }
-/* The output-device notice stacks above an error and a VST notice. */
-.vst-notice-toast + .vst-notice-toast { bottom: 202px; }
-.error-toast + .vst-notice-toast + .vst-notice-toast { bottom: 274px; }
+/* The notices stack in one column (.toast-stack, appearance/chrome.css). */
 
 .theme-light .titlebar-vst-mode { background: rgba(255,255,255,.42); }
 .channel-strip-popover.light .channel-vst-mode { background: rgba(255,255,255,.46); }
@@ -3467,7 +3463,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .appearance-performance { margin-top: 18px; }
 .appearance-performance summary { cursor: pointer; padding: 12px 0; color: var(--accent); }
 .app-shell.theme-light .appearance-effect-row small, .app-shell.theme-light .appearance-effects p { color: #506b77; }
-@media(max-width: 900px) { .appearance-section { padding: 16px; } .appearance-section .appearance-controls > label { grid-template-columns: minmax(110px, 1fr) minmax(100px, 1fr) 46px; gap: 10px; } }
 
 /* Bright desktop content remains visible through native glass. Keep the light
    theme's foreground scale dark enough at every window-opacity setting. */

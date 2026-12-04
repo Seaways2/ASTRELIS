@@ -4,6 +4,9 @@ import type { MeterSnapshot } from "../types/audio";
 import { useI18n } from "../i18n";
 import { amplitudeToMeterPosition, formatMeterTick, METER_DB_TICKS } from "../utils/meterScale";
 import { CdDeck } from "./CdDeck";
+import { usePlayerStore } from "../stores/playerStore";
+import { useOutputFormat } from "../stores/outputFormatStore";
+import { clipLit, PEAK_HOLD_EMPTY, peakHoldActive, stepPeakHold, type PeakHold } from "../utils/meterPeakHold";
 
 const empty: MeterSnapshot = { left: 0, right: 0, peak: 0, rms: 0, low: 0, mid: 0, high: 0, sampleRate: 0 };
 const db = (value: number) => value > 0 ? `${(20 * Math.log10(value)).toFixed(1)} dB` : "−∞ dB";
@@ -12,6 +15,11 @@ export function MeterPanel({ format, device, coverUrl, name, artist, playbackSta
   const { t } = useI18n();
   const [meter, setMeter] = useState(empty);
   const displayed = useRef(empty);
+  // Peak hold marks are written straight to the meter tracks (CSS variables), so
+  // they add no React render to the 50 ms meter tick.
+  const tracks = useRef<Record<"left" | "right", HTMLDivElement | null>>({ left: null, right: null });
+  const holds = useRef<Record<"left" | "right", PeakHold>>({ left: PEAK_HOLD_EMPTY, right: PEAK_HOLD_EMPTY });
+  const outputFormat = useOutputFormat(store => store.format);
   useEffect(() => {
     const detach = audioEngine.on("analysisratechange", () => {
       const sampleRate = audioEngine.analysisSampleRate;
@@ -41,7 +49,21 @@ export function MeterPanel({ format, device, coverUrl, name, artist, playbackSta
         displayed.current = next;
         setMeter(next);
       }
-      if (playbackState === "playing" || next.peak > 0 || next.rms > 0 || next.left > 0 || next.right > 0 || next.low > 0 || next.mid > 0 || next.high > 0)
+      const now = performance.now();
+      const holdMs = usePlayerStore.getState().visualSettings.peakHoldMs;
+      let holding = false;
+      for (const side of ["left", "right"] as const) {
+        const hold = stepPeakHold(holds.current[side], amplitudeToMeterPosition(next[side]), now, holdMs);
+        holds.current[side] = hold;
+        holding ||= peakHoldActive(hold, now);
+        const track = tracks.current[side];
+        if (!track) continue;
+        const position = `${hold.position.toFixed(2)}%`;
+        if (track.style.getPropertyValue("--meter-hold") !== position) track.style.setProperty("--meter-hold", position);
+        const clip = String(clipLit(hold, now));
+        if (track.dataset.clip !== clip) track.dataset.clip = clip;
+      }
+      if (holding || playbackState === "playing" || next.peak > 0 || next.rms > 0 || next.left > 0 || next.right > 0 || next.low > 0 || next.mid > 0 || next.high > 0)
         timer = window.setTimeout(tick, lowPerformance ? 240 : 50);
     };
     tick();
@@ -54,7 +76,7 @@ export function MeterPanel({ format, device, coverUrl, name, artist, playbackSta
       <div className="eyebrow">{t("meter.channelMonitor")}</div>
       {(["left", "right"] as const).map((side) => <div className="channel" key={side}>
         <span>{side === "left" ? "L" : "R"}</span>
-        <div className="meter-track" style={{ "--meter-level": `${amplitudeToMeterPosition(meter[side])}%` } as CSSProperties}><i /></div>
+        <div className="meter-track" ref={node => { tracks.current[side] = node; }} style={{ "--meter-level": `${amplitudeToMeterPosition(meter[side])}%` } as CSSProperties}><i /><span className="meter-hold" aria-hidden="true" /></div>
         <b>{db(meter[side])}</b>
       </div>)}
       <div className="scale">{[...METER_DB_TICKS].reverse().map(tick => <span key={tick}>{formatMeterTick(tick)}</span>)}</div>
@@ -75,8 +97,12 @@ export function MeterPanel({ format, device, coverUrl, name, artist, playbackSta
       <div className="eyebrow">{t("meter.streamData")}</div>
       <dl>
         <div><dt>{t("meter.format")}</dt><dd>{format || "—"}</dd></div>
-        <div><dt>{t("meter.sampleRate")}</dt><dd>{meter.sampleRate ? `${meter.sampleRate / 1000} kHz` : "—"}</dd></div>
-        <div><dt>{t("meter.bitDepth")}</dt><dd>{t("meter.unavailable")}</dd></div>
+        {/* With native output the panel shows what the device plays (marked "output"); the
+            web backend has no fixed bit depth (it decodes to float), so that row is hidden. */}
+        {outputFormat?.sampleRate
+          ? <div className="data-output"><dt>{t("meter.sampleRate")} <em>{t("meter.outputTag")}</em></dt><dd>{`${outputFormat.sampleRate / 1000} kHz`}</dd></div>
+          : <div><dt>{t("meter.sampleRate")}</dt><dd>{meter.sampleRate ? `${meter.sampleRate / 1000} kHz` : "—"}</dd></div>}
+        {outputFormat?.bitDepth ? <div className="data-output"><dt>{t("meter.bitDepth")} <em>{t("meter.outputTag")}</em></dt><dd>{`${outputFormat.bitDepth}-bit`}</dd></div> : null}
         <div><dt>{t("meter.output")}</dt><dd title={device}>{device}</dd></div>
       </dl>
     </section>

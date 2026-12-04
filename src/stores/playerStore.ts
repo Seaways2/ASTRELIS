@@ -286,7 +286,7 @@ export interface UiSettings {
   backgroundOrder: BackgroundOrder;
 }
 
-const defaultUiSettings: UiSettings = {
+export const defaultUiSettings: UiSettings = {
   startupPage: "nowPlaying",
   colorMode: "dark",
   accentSource: "manual",

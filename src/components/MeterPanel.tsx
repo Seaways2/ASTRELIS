@@ -8,7 +8,7 @@ import { CdDeck } from "./CdDeck";
 const empty: MeterSnapshot = { left: 0, right: 0, peak: 0, rms: 0, low: 0, mid: 0, high: 0, sampleRate: 0 };
 const db = (value: number) => value > 0 ? `${(20 * Math.log10(value)).toFixed(1)} dB` : "−∞ dB";
 
-export function MeterPanel({ format, device, coverUrl, name, playbackState, lowPerformance = false, visible = true }: { format: string; device: string; coverUrl?: string; name: string; playbackState: "playing" | "paused" | "stopped"; lowPerformance?: boolean; visible?: boolean }) {
+export function MeterPanel({ format, device, coverUrl, name, artist, playbackState, lowPerformance = false, visible = true }: { format: string; device: string; coverUrl?: string; name: string; artist?: string; playbackState: "playing" | "paused" | "stopped"; lowPerformance?: boolean; visible?: boolean }) {
   const { t } = useI18n();
   const [meter, setMeter] = useState(empty);
   const displayed = useRef(empty);
@@ -49,7 +49,7 @@ export function MeterPanel({ format, device, coverUrl, name, playbackState, lowP
   }, [lowPerformance, playbackState, visible]);
 
   return <aside className="meters">
-    <CdDeck coverUrl={coverUrl} name={name} playbackState={playbackState} lowPerformance={lowPerformance} visible={visible} />
+    <CdDeck coverUrl={coverUrl} name={name} artist={artist} playbackState={playbackState} lowPerformance={lowPerformance} visible={visible} />
     <section className="panel meter-card">
       <div className="eyebrow">{t("meter.channelMonitor")}</div>
       {(["left", "right"] as const).map((side) => <div className="channel" key={side}>

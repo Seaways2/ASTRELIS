@@ -1,27 +1,13 @@
 import "./QueuePanel.css";
 import { QueueTabs } from "./QueueTabs";
 import { ListMusic, Trash2, X } from "lucide-react";
-import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useLayoutEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../stores/playerStore";
 import { useI18n } from "../i18n";
 import { useVirtualQueueRows } from "../hooks/useVirtualQueueRows";
 import { NowPlayingBars } from "./NowPlayingBars";
-
-function QueueTitle({ text }: { text: string }) {
-  const ref = useRef<HTMLElement>(null);
-  const [overflow, setOverflow] = useState(0);
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    const measure = () => setOverflow(Math.max(0, (node.firstElementChild?.scrollWidth || 0) - node.clientWidth));
-    const observer = new ResizeObserver(measure);
-    observer.observe(node); if (node.firstElementChild) observer.observe(node.firstElementChild);
-    measure(); return () => observer.disconnect();
-  }, [text]);
-  return <b ref={ref} title={text} className="queue-scrolling-title" data-overflow={overflow > 0}
-    style={{ "--title-travel": `${-overflow}px`, "--title-duration": `${Math.max(6, overflow / 24 + 3)}s` } as CSSProperties}><span>{text}</span></b>;
-}
+import { ScrollingTitle as QueueTitle } from "./ScrollingTitle";
 
 export const QueuePanel = memo(function QueuePanel({ onClose, video = false }: { onClose(): void; video?: boolean }) {
   const { tracks, currentIndex, playing, removeTrack, current, viewedKind, sameQueue } = usePlayerStore(useShallow(store => ({

@@ -1759,7 +1759,7 @@ export default function App() {
       />}
       </div>
 
-      {showMeters && <MeterPanel visible={pageVisible && !windowBackgrounded} lowPerformance={lowPerformanceMode} format={onlineSession ? "STREAM" : current?.format || ""} device={deviceName} coverUrl={displayCover} name={displayName || ""} playbackState={playbackState} />}
+      {showMeters && <MeterPanel visible={pageVisible && !windowBackgrounded} lowPerformance={lowPerformanceMode} format={onlineSession ? "STREAM" : current?.format || ""} device={deviceName} coverUrl={displayCover} name={displayName || ""} artist={displayArtist} playbackState={playbackState} />}
       {/* A faint triangle on the meters' edge, shown only when the pointer comes near:
           it folds the meters away, and from the window's right edge brings them back. */}
       {/* While the window is too narrow the meters fold away on every page; the toggle

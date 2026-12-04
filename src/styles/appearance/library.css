@@ -1,1 +1,85 @@
 /* Styles for the 2.18.40 appearance upgrades (library). Loaded after the other stylesheets. */
+
+/* Media-centre covers that arrive after their card mounted fade in over the
+   card's gradient instead of popping in (LibraryThumbnail.tsx sets data-ready
+   on load). Covers already in the cache never get the class. Opacity only, so
+   the compositor runs it; no fade with reduced motion, animations off or the
+   global low-performance mode. */
+.library-thumbnail-fade { opacity: 0; transition: opacity .2s ease-out; }
+.library-thumbnail-fade[data-ready] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .library-thumbnail-fade { opacity: 1; transition: none; } }
+.animations-off .library-thumbnail-fade,
+.low-performance-mode .library-thumbnail-fade { opacity: 1; transition: none; }
+/* The mosaic view (global.css) gives its covers an object-position transition
+   at a higher specificity, which would drop the fade there: carry both, and
+   keep the switches above at least as specific. */
+.library-view-mosaic .library-entry-media img.library-thumbnail-fade { transition: object-position .35s ease, opacity .2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .library-view-mosaic .library-entry-media img.library-thumbnail-fade { opacity: 1; transition: none; } }
+.animations-off .library-view-mosaic .library-entry-media img.library-thumbnail-fade,
+.low-performance-mode .library-view-mosaic .library-entry-media img.library-thumbnail-fade { opacity: 1; transition: none; }
+
+/* Cover-flow backdrop wash (MediaFlow.tsx, coverWash.ts): two layers of soft
+   radial gradients in the focused cover's colours (the accent when there is
+   none), outside the 3D stage and under it. A change paints the hidden layer
+   once and cross-fades opacity; nothing is blurred or filtered, and nothing
+   repaints per frame. Light theme: paler, less saturated colours. */
+.media-flow { position: relative; }
+.media-flow-wash { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.media-flow-wash > i {
+  position: absolute; inset: 0; opacity: 0; transition: opacity .45s ease;
+  background:
+    radial-gradient(ellipse 44% 58% at 50% 42%, color-mix(in srgb, var(--wash-a, var(--accent)) 20%, transparent), transparent 72%),
+    radial-gradient(ellipse 34% 46% at 20% 70%, color-mix(in srgb, var(--wash-b, var(--accent)) 12%, transparent), transparent 74%),
+    radial-gradient(ellipse 34% 46% at 80% 70%, color-mix(in srgb, var(--wash-b, var(--accent)) 10%, transparent), transparent 74%);
+}
+.media-flow-wash > i.shown { opacity: 1; }
+.app-shell.theme-light .media-flow-wash > i {
+  background:
+    radial-gradient(ellipse 44% 58% at 50% 42%, color-mix(in srgb, color-mix(in srgb, var(--wash-a, var(--accent)) 55%, #f4f8fa) 30%, transparent), transparent 72%),
+    radial-gradient(ellipse 34% 46% at 20% 70%, color-mix(in srgb, color-mix(in srgb, var(--wash-b, var(--accent)) 55%, #f4f8fa) 18%, transparent), transparent 74%),
+    radial-gradient(ellipse 34% 46% at 80% 70%, color-mix(in srgb, color-mix(in srgb, var(--wash-b, var(--accent)) 55%, #f4f8fa) 15%, transparent), transparent 74%);
+}
+@media (prefers-reduced-motion: reduce) { .media-flow-wash > i { transition: none; } }
+.animations-off .media-flow-wash > i { transition: none; }
+.low-performance-mode .media-flow-wash { display: none; }
+
+/* Loading skeletons (LoadingSkeleton.tsx): the media centre until its index is
+   read at startup, the online page while a search, "my playlists" or a
+   playlist loads. Static, low-contrast shapes; one slow light band slides over
+   them by transform only (2.4 s a pass), so it never repaints the shapes. No
+   band with reduced motion, animations off or low performance. */
+.loading-skeleton { position: relative; grid-column: 1 / -1; width: 100%; box-sizing: border-box; overflow: hidden; display: grid; gap: 14px; padding: 4px 0 12px; }
+.loading-skeleton-cards { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); }
+.loading-skeleton-rows { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.loading-skeleton-flow { grid-template-columns: repeat(5, minmax(0, 150px)); justify-content: center; align-content: center; min-height: 320px; height: 100%; gap: 22px; }
+.loading-skeleton-item {
+  display: grid; gap: 8px; align-content: start; padding: 8px; border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 10%, rgba(126,169,176,.12)); background: rgba(12, 22, 28, .46);
+}
+.loading-skeleton i { display: block; border-radius: 4px; background: color-mix(in srgb, var(--accent) 8%, rgba(126,169,176,.13)); }
+.loading-skeleton-art { aspect-ratio: 1; }
+.loading-skeleton-line { height: 10px; width: 78%; }
+.loading-skeleton-line.short { width: 46%; }
+.loading-skeleton-rows .loading-skeleton-item { grid-template-columns: 46px minmax(0, 1fr); column-gap: 12px; row-gap: 8px; align-items: center; padding: 7px 10px; }
+.loading-skeleton-rows .loading-skeleton-art { grid-row: 1 / 3; width: 46px; height: 46px; aspect-ratio: auto; }
+.loading-skeleton-rows .loading-skeleton-line { width: min(340px, 62%); }
+.loading-skeleton-rows .loading-skeleton-line.short { width: min(190px, 36%); }
+.loading-skeleton-flow .loading-skeleton-art { aspect-ratio: 2 / 3; }
+.loading-skeleton-flow .loading-skeleton-item:nth-child(3) { transform: scale(1.16); border-color: color-mix(in srgb, var(--accent) 24%, transparent); }
+.loading-skeleton-flow .loading-skeleton-item:not(:nth-child(3)) { opacity: .55; }
+.loading-skeleton::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, color-mix(in srgb, var(--accent) 7%, rgba(255,255,255,.04)) 50%, transparent 62%);
+  transform: translateX(-100%); animation: loading-skeleton-sweep 2.4s ease-in-out infinite;
+}
+@keyframes loading-skeleton-sweep { to { transform: translateX(100%); } }
+.app-shell.theme-light .loading-skeleton-item { background: rgba(255, 255, 255, .5); border-color: color-mix(in srgb, var(--accent) 12%, rgba(69,97,107,.14)); }
+.app-shell.theme-light .loading-skeleton i { background: color-mix(in srgb, var(--accent) 9%, #dbe6ea); }
+.app-shell.theme-light .loading-skeleton::after { background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .5) 50%, transparent 62%); }
+@media (prefers-reduced-motion: reduce) { .loading-skeleton::after { display: none; animation: none; } }
+.animations-off .loading-skeleton::after,
+.low-performance-mode .loading-skeleton::after { display: none; animation: none; }
+
+/* Online list rows show the same lazy, resized cover as the tiles (OnlineCover). */
+.netease-cover { position: relative; }
+.netease-cover .online-cover-placeholder svg { width: 15px; opacity: .8; }

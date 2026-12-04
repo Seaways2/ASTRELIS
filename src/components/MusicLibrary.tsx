@@ -9,6 +9,7 @@ import { isVideoTrack } from "../utils/videoTrack";
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { LibraryThumbnail } from "./LibraryThumbnail";
 import { NowPlayingMark } from "./NowPlayingBars";
+import { LoadingSkeleton } from "./LoadingSkeleton";
 import { createPortal } from "react-dom";
 import { Expand, EyeOff, ImagePlus, LockKeyhole, Album, ArrowUp, ArrowUpDown, AudioWaveform, CheckCircle2, ChevronRight, Folder, FolderOpen, FolderPlus, Folders, Film, Grid2X2, Grid3X3, Heart, ListPlus, RefreshCw, Rows3, Search, TableProperties, Tags, UserRound, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
@@ -114,6 +115,7 @@ export const MusicLibrary = memo(function MusicLibrary() {
     cancelLibraryScan: store.cancelLibraryScan,
     libraryError: store.libraryError,
     libraryScanProgress: store.libraryScanProgress,
+    libraryHydrated: store.libraryHydrated,
     tracks: store.tracks,
     inactiveTracks: store.inactiveTracks,
     favoriteTrackKeys: store.favoriteTrackKeys,
@@ -710,7 +712,7 @@ export const MusicLibrary = memo(function MusicLibrary() {
   // The favorites bar joins the title row only where it is wide enough for its bulk actions.
   const favoritesBreadcrumb = facet === "收藏" && <div className="folder-breadcrumb favorites-breadcrumb"><div className="favorites-title"><Heart fill="currentColor" /> {t("library.favorites")} · {viewModel.trackTotal}</div><div className="favorite-bulk-actions"><label><input type="checkbox" checked={allFilteredFavoritesSelected} disabled={!viewModel.trackTotal} onChange={toggleAllFilteredFavorites} /><span>{t("library.selectAll")}</span></label><em>{t("library.selectedCount").replace("{count}", String(selectedFavoriteCount))}</em><button className="favorite-add-selected" type="button" disabled={!selectedFavoriteCount} onClick={enqueueSelectedFavorites}><ListPlus /> {t("library.addSelected")}</button></div></div>;
   const stats = <div className="library-page-stats">
-      <b>{state.libraryTracks.length ? `${visibleMediaCount} ${t("library.stats.tracks")} · ${(libraryStats.totalBytes / 1024 ** 3).toFixed(1)} GB` : t("library.create")}</b>
+      <b>{state.libraryTracks.length ? `${visibleMediaCount} ${t("library.stats.tracks")} · ${(libraryStats.totalBytes / 1024 ** 3).toFixed(1)} GB` : t(state.libraryHydrated ? "library.create" : "media.libraryLoading")}</b>
       <span>{state.libraryFolders.length ? `${visibleLibraryFolders.length} · ${t("library.folder")}` : t("library.scanHint")}</span>
     </div>;
   return <div ref={libraryRootRef} className={`music-library ${libraryView === "flow" && totalListItems > 0 ? "library-flow-layout" : ""} ${toolsOpen ? "library-tools-open" : ""} ${previewFullscreen ? "library-mosaic-fullscreen" : ""} ${flowTitleRow ? "library-flow-title-row" : ""}`} onContextMenu={e => protection.context(e)}>
@@ -720,7 +722,7 @@ export const MusicLibrary = memo(function MusicLibrary() {
     <div className="library-header library-header-simple panel">
     {statsSlot ? createPortal(<>{flowTitleRow && toolsToggle}{flowTitleRow && breadcrumbs}{favoritesInTitleRow && favoritesBreadcrumb}{stats}</>, statsSlot) : <section className="library-command workspace-section panel">
       <div className="library-pulse"><AudioWaveform /></div>
-      <div><h3>{state.libraryTracks.length ? `${visibleMediaCount} ${t("library.stats.tracks")} · ${(libraryStats.totalBytes / 1024 ** 3).toFixed(1)} GB` : t("library.create")}</h3><p>{state.libraryFolders.length ? `${visibleLibraryFolders.length} · ${t("library.folder")}` : t("library.scanHint")}</p></div>
+      <div><h3>{state.libraryTracks.length ? `${visibleMediaCount} ${t("library.stats.tracks")} · ${(libraryStats.totalBytes / 1024 ** 3).toFixed(1)} GB` : t(state.libraryHydrated ? "library.create" : "media.libraryLoading")}</h3><p>{state.libraryFolders.length ? `${visibleLibraryFolders.length} · ${t("library.folder")}` : t("library.scanHint")}</p></div>
     </section>}
 
     {state.libraryScanning && progress && <section className="library-scan-progress">
@@ -810,7 +812,9 @@ export const MusicLibrary = memo(function MusicLibrary() {
             : row.entries.map(renderLibraryEntry)}
         </div>)}
       </div>}
-      {!totalListItems && <div className="library-empty">{facet === "收藏" ? <Heart /> : <FolderOpen />}<b>{facet === "收藏" ? t("library.noFavorites") : state.libraryTracks.length ? t("library.noMatch") : t("library.awaiting")}</b><span>{facet === "收藏" ? t("library.noFavoritesHint") : state.libraryTracks.length ? t("library.tryFilter") : t("library.awaitingHint")}</span>{facet !== "收藏" && <button onClick={() => void state.importLibraryFolder()}><FolderPlus /> {t("library.scan")}</button>}</div>}
+      {/* Until the index has been read, "no library yet" would be false: skeleton cards in the view's shape. */}
+      {!totalListItems && !state.libraryHydrated && <LoadingSkeleton layout={libraryView === "details" ? "rows" : libraryView === "flow" ? "flow" : "cards"} count={libraryView === "flow" ? 5 : 12} label={t("media.libraryLoading")} />}
+      {!totalListItems && state.libraryHydrated && <div className="library-empty">{facet === "收藏" ? <Heart /> : <FolderOpen />}<b>{facet === "收藏" ? t("library.noFavorites") : state.libraryTracks.length ? t("library.noMatch") : t("library.awaiting")}</b><span>{facet === "收藏" ? t("library.noFavoritesHint") : state.libraryTracks.length ? t("library.tryFilter") : t("library.awaitingHint")}</span>{facet !== "收藏" && <button onClick={() => void state.importLibraryFolder()}><FolderPlus /> {t("library.scan")}</button>}</div>}
     </div>
     }
     {queueNotice && noticeHost && createPortal(<div className="library-queue-notice" role="status" aria-live="polite" key={queueNotice.id}><CheckCircle2 /><div><b>{t("library.queueUpdated")}</b><span>{queueNotice.text}</span></div></div>, noticeHost)}

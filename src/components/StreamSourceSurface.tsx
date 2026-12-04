@@ -10,7 +10,8 @@ import { appendUnique, loadRemainingPages, nextPageOffset } from "../utils/onlin
 import { onlineStreamUrl, onlineTrackFormat, onlineTrackId } from "../utils/onlineTrack";
 import { MediaFlow } from "./MediaFlow";
 import { NowPlayingBars } from "./NowPlayingBars";
-import { OnlineCoverReflection, OnlinePlaylistCard, OnlineSongTile } from "./OnlineCoverCard";
+import { OnlineCover, OnlineCoverReflection, OnlinePlaylistCard, OnlineSongTile } from "./OnlineCoverCard";
+import { LoadingSkeleton } from "./LoadingSkeleton";
 import { OnlineLoginDialog } from "./OnlineLoginDialog";
 
 type View = "search" | "playlists" | "playlist";
@@ -91,6 +92,8 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
   const [searchOffset, setSearchOffset] = useState(memory.searchOffset);
   const [playlistComplete, setPlaylistComplete] = useState(memory.playlistComplete);
   const [loading, setLoading] = useState(false);
+  /** What is loading into the result list, for its skeleton: a new search, "my playlists" or a playlist's first page. */
+  const [pending, setPending] = useState<"search" | "playlists" | "playlist" | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -163,6 +166,7 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
   const clearSignedInPage = () => {
     playlistLoad.current++;
     memory.scrollTop = 0;
+    setPending(null);
     setPlaylists([]); setSongs([]); setSearchHasMore(false); setSearchOffset(0); setSelectedPlaylist(null); setPlaylistComplete(true); setView("search"); setLoginOpen(false);
   };
 
@@ -172,9 +176,10 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
     if (!text || !sources) return;
     playlistLoad.current++;
     setLoading(true); setError(""); setLoadingMore(false);
+    setPending(more ? null : "search");
     const offset = more ? searchOffset : 0;
     const result = await sources.search(provider, text, { limit: SEARCH_PAGE, offset });
-    setLoading(false);
+    setLoading(false); setPending(null);
     if (!result.ok) { if (!more) { setSongs([]); setSearchHasMore(false); setSearchOffset(0); } setError(errorText(result.error)); return; }
     if (more) setSongs(current => appendUnique(current, result.page.items));
     else { memory.scrollTop = 0; setSongs(result.page.items); }
@@ -200,9 +205,9 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
       }
       if (!sources || !signedIn) { setError(loginRequiredText("LOGIN_REQUIRED")); return; }
       playlistLoad.current++;
-      setLoading(true); setError(""); setLoadingMore(false);
+      setLoading(true); setError(""); setLoadingMore(false); setPending("playlists");
       const result = await sources.playlists(provider);
-      setLoading(false);
+      setLoading(false); setPending(current => current === "playlists" ? null : current);
       if (!result.ok) { setError(loginRequiredText(result.error)); return; }
       memory.scrollTop = 0;
       setPlaylists(result.playlists); setPlaylistFocus(0); setView("playlists"); setSelectedPlaylist(null);
@@ -215,10 +220,10 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
     const sources = window.desktop?.onlineSources;
     if (!sources) return;
     const generation = ++playlistLoad.current;
-    setLoading(true); setError(""); setSelectedPlaylist(playlist); setPlaylistComplete(false);
+    setLoading(true); setError(""); setSelectedPlaylist(playlist); setPlaylistComplete(false); setPending("playlist");
     const first = await sources.playlistTracks(provider, playlist.id, { limit: PLAYLIST_PAGE, offset: 0 });
     if (generation !== playlistLoad.current) return;
-    setLoading(false);
+    setLoading(false); setPending(null);
     if (!first.ok) { setError(loginRequiredText(first.error)); return; }
     memory.scrollTop = 0;
     setSongs(first.page.items); setSelectedSongIds(new Set()); setPlaylistAdded(false); setView("playlist");
@@ -325,6 +330,9 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
   </form>;
   // Inside a playlist the search box moves into the playlist's own bar, so there is one row, not two.
   const playlistOpen = view === "playlist" && Boolean(selectedPlaylist);
+  const listArtPixels = rowArtPixels();
+  // A search made from inside a playlist keeps the playlist (its bar holds the search box and spinner).
+  const skeleton = pending === "playlist" || pending === "playlists" || (pending === "search" && view === "search" && !songs.length);
   return <div className={providerClass}>
     {((searchAllowed && !playlistOpen) || accountShown) && <div className={`netease-user-toolbar stream-source-topbar${accountShown && !account.loggedIn ? " stream-source-embedded-login" : ""}`}>
       {!playlistOpen && searchForm}
@@ -344,7 +352,7 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
     </div>}
     {errorBanner}
     <div className="netease-results" ref={resultsRef} onScroll={event => { memory.scrollTop = event.currentTarget.scrollTop; }}>
-      {view === "playlists" && playlists.length > 0 && (() => {
+      {!skeleton && view === "playlists" && playlists.length > 0 && (() => {
         // The media centre's 3D cover flow with square covers; only the cards near the selected one mount.
         const focus = Math.max(0, Math.min(playlistFocus, playlists.length - 1));
         const offset = Math.max(0, focus - FLOW_RADIUS);
@@ -362,7 +370,7 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
         </div>;
       })()}
       {view === "playlist" && selectedPlaylist && <div className={`netease-playlist-toolbar${searchForm ? " with-search" : ""}`}>
-        <button className="netease-home-button" onClick={() => { playlistLoad.current++; setLoadingMore(false); setView("playlists"); }}><Home />{t("source.back")}</button>
+        <button className="netease-home-button" onClick={() => { playlistLoad.current++; setLoadingMore(false); setPending(null); setView("playlists"); }}><Home />{t("source.back")}</button>
         <div><b title={selectedPlaylist.name || undefined}>{selectedPlaylist.name || t("source.untitledPlaylist")}</b><span>{t("source.playlistSummary", { count: songs.length, selected: selectedSongIds.size })}{loadingMore ? ` · ${t("source.loadingMore")}` : ""}</span></div>
         {searchForm}
         <div className="netease-selection-actions">
@@ -374,6 +382,9 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
           <button className={playlistAdded ? "added" : ""} disabled={!selectedSongIds.size} onClick={addSelectedSongs}>{playlistAdded ? <Check /> : <ListMusic />}{playlistAdded ? t("source.added") : t("source.addSelected")}</button>
         </div>
       </div>}
+      {/* The open playlist's bar (back, search) stays; only the results give way to the skeleton. */}
+      {skeleton ? <LoadingSkeleton layout={pending === "playlists" ? "flow" : pending === "playlist" && trackLayout === "mosaic" ? "cards" : "rows"}
+        count={pending === "playlists" ? 5 : 8} label={t("appearanceLibrary.onlineLoading")} /> : <>
       {view === "playlist" && selectedPlaylist && trackLayout === "mosaic" && songs.length > 0 && <OnlineSongMosaic songs={songs} resetKey={`${provider}-${selectedPlaylist.id}`} session={memory}
         renderTile={song => {
           const active = currentTrackId === onlineTrackId(provider, song.id);
@@ -387,7 +398,7 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
         return <article className={`${active ? "active" : ""} ${view === "playlist" ? "selectable" : ""}`} key={song.id}>
         {view === "playlist" && <label className="netease-song-check" title={t("source.selectTrack")}><input type="checkbox" checked={selectedSongIds.has(song.id)} onChange={() => toggleSongSelection(song.id)} /><span /></label>}
         <span className="netease-index">{active ? <NowPlayingBars state={playing ? "playing" : "paused"} /> : String(index + 1).padStart(2, "0")}</span>
-        <div className="netease-cover">{song.coverUrl ? <img src={song.coverUrl} alt="" /> : <Cloud />}</div>
+        <div className="netease-cover">{song.coverUrl ? <OnlineCover url={song.coverUrl} devicePixels={listArtPixels} title={song.name || ""} fallback={<Cloud />} /> : <Cloud />}</div>
         <div className="netease-song"><b>{song.name || t("source.unknownTrack")}</b><span>{song.artist || t("source.unknownArtist")}</span><small>{active ? `${playing ? t("source.nowPlaying") : t("source.paused")} · ` : ""}{song.album || t("source.unknownAlbum")}</small></div>
         <time>{formatDuration(song.duration)}</time>
         <button disabled={busyId === song.id} title={t("source.addToQueue")} onClick={() => void addSong(song, false)}><Plus /></button>
@@ -395,10 +406,14 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
       </article>;})}
       {view === "search" && searchHasMore && songs.length > 0 && searchOffset <= MAX_OFFSET && <button className="stream-source-more" disabled={loading} onClick={() => void search(true)}>{loading ? <LoaderCircle className="spinning" /> : t("source.search.more")}</button>}
       {!loading && view !== "playlists" && !songs.length && !error && <div className="netease-empty"><Cloud /><b>{t("source.search.emptyTitle", { name })}</b><span>{t("source.search.empty")}</span></div>}
+      {!loading && view === "playlists" && !playlists.length && !error && <div className="netease-empty"><ListMusic /><b>{t("appearanceLibrary.playlistsEmpty")}</b><span>{t("appearanceLibrary.playlistsEmptyHint", { name })}</span></div>}
+      </>}
     </div>
   </div>;
 }
 
+/** Device pixels for a list row's cover (46 CSS px, .netease-cover): a thumbnail, not the original artwork. */
+const rowArtPixels = () => Math.round(46 * (window.devicePixelRatio || 1));
 /** Device pixels for a cover-flow cover: MediaFlow cards are at most 660 CSS px tall. */
 const flowArtPixels = () => Math.round(Math.min(560, window.innerHeight * .55) * (window.devicePixelRatio || 1));
 /** Device pixels for a mosaic tile: most tiles are one or two cells of a board about as wide as the page. */

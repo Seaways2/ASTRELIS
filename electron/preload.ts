@@ -35,6 +35,10 @@ contextBridge.exposeInMainWorld("desktop", {
   },
   setWindowGlass: (material: "acrylic" | "mica" | "none") => ipcRenderer.send("window:glass", material),
   setColorTheme: (theme: "dark" | "light" | "system") => ipcRenderer.send("window:theme", theme),
+  systemAccent: {
+    get: () => ipcRenderer.invoke("system-accent:get"),
+    onChanged: (listener: (color: string | null) => void) => subscribe("system-accent:changed", listener)
+  },
   setCompact: (enabled: boolean) => ipcRenderer.send("window:compact", enabled),
   setClickThrough: (enabled: boolean) => ipcRenderer.send("window:click-through", enabled),
   setClickThroughBypass: (bypassed: boolean) => ipcRenderer.send("window:click-through-bypass", bypassed),

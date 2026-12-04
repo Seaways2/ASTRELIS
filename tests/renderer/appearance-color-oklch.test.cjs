@@ -98,5 +98,6 @@ test("OKLab mixing and artwork accents", () => {
 
 test("the app corrects the accent in both themes", () => {
   const app = read("src/App.tsx");
-  assert.match(app, /readableAccent\(state\.accent, lightTheme \? lightSurface : DARK_THEME_SURFACE\)/);
+  assert.match(app, /readableAccent\(effectiveAccent, lightTheme \? lightSurface : DARK_THEME_SURFACE\)/);
+  assert.match(app, /readableAccent\(accentTarget, lightTheme \? lightSurface : DARK_THEME_SURFACE\)/);
 });

@@ -46,9 +46,11 @@ test("the accent keeps its hue and is only deepened as far as needed", () => {
 // Since 2.18.40 the dark theme corrects too (a deep blue is lifted); see appearance-color-oklch.test.cjs.
 test("the interface uses the readable accent against the theme's surface; visualizers keep the chosen colour", () => {
   const app = read("src/App.tsx");
-  assert.match(app, /const interfaceAccent = useMemo\(\(\) => readableAccent\(state\.accent, lightTheme \? lightSurface : DARK_THEME_SURFACE\),/);
-  assert.match(app, /"--accent": interfaceAccent,\s*"--accent-raw": state\.accent,/);
-  assert.match(app, /<VisualizerCanvas mode=\{state\.visualizer\} accent=\{state\.accent\}/);
+  // 2.18.40: the accent may follow the cover or Windows (effectiveAccent / accentTarget,
+  // both state.accent with the default manual source); see appearance-color-accent-source.test.cjs.
+  assert.match(app, /const interfaceAccent = useMemo\(\(\) => readableAccent\(effectiveAccent, lightTheme \? lightSurface : DARK_THEME_SURFACE\),/);
+  assert.match(app, /"--accent": interfaceAccent,\s*"--accent-raw": effectiveAccent,/);
+  assert.match(app, /<VisualizerCanvas mode=\{state\.visualizer\} accent=\{accentTarget\}/);
 });
 
 test("in the light theme the visualizers are drawn as ink, with no stage or edge", () => {

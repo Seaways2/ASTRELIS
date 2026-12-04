@@ -11,3 +11,6 @@
 .app-shell.theme-light.has-custom-background[data-fx-edges="true"] {
   --surface-glass-highlight: color-mix(in srgb, color-mix(in srgb, var(--fx-color-a) 30%, #fff) calc(20% + var(--fx-strength) * var(--fx-reflection-gain, 1) * 30%), transparent);
 }
+
+/* The accent source row sits under the colour mode row, one row gap apart. */
+.appearance-controls.accent-source-controls { margin-top: 12px; }

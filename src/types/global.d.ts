@@ -46,6 +46,11 @@ declare global {
       };
       setWindowGlass(material: "acrylic" | "mica" | "none"): void;
       setColorTheme(theme: "dark" | "light" | "system"): void;
+      /** The Windows accent colour as "#rrggbb" (null where unavailable), and its changes. */
+      systemAccent?: {
+        get(): Promise<string | null>;
+        onChanged(listener: (color: string | null) => void): () => void;
+      };
       setCompact(enabled: boolean): void;
       setClickThrough(enabled: boolean): void;
       setClickThroughBypass(bypassed: boolean): void;

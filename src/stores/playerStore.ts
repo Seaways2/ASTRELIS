@@ -245,9 +245,13 @@ export type StartupPage = "nowPlaying" | "playlist" | "library" | "online";
 const normalizeStartupPage = (value: unknown): StartupPage =>
   value === "playlist" || value === "library" || value === "online" ? value : "nowPlaying";
 
+export type AccentSource = "manual" | "cover" | "system";
+
 export interface UiSettings {
   startupPage: StartupPage;
   colorMode: "dark" | "light" | "system";
+  /** Where the accent comes from; the chosen accent (state.accent) stays the fallback and is never overwritten. */
+  accentSource: AccentSource;
   windowOpacity: number;
   blurStrength: number;
   glassMaterial: "mica" | "acrylic" | "none";
@@ -276,6 +280,7 @@ export interface UiSettings {
 const defaultUiSettings: UiSettings = {
   startupPage: "nowPlaying",
   colorMode: "dark",
+  accentSource: "manual",
   windowOpacity: .94,
   blurStrength: 18,
   glassMaterial: "mica",
@@ -317,6 +322,7 @@ const storedUiSettings = (() => {
       ...stored,
       startupPage: normalizeStartupPage(stored.startupPage),
       colorMode,
+      accentSource: stored.accentSource === "cover" || stored.accentSource === "system" ? stored.accentSource : "manual",
       glassMaterial,
       visualTransition,
       lowPerformanceMode: stored.lowPerformanceMode === true,

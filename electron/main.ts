@@ -62,6 +62,7 @@ import { registerVstPluginIpc } from "./ipc/vstPluginIpc";
 import { registerAudioCacheIpc } from "./ipc/audioCacheIpc";
 import { registerLibraryIpc } from "./ipc/libraryIpc";
 import { registerAppearanceIpc, customBackgroundDirectory } from "./ipc/appearanceIpc";
+import { registerSystemAccentIpc } from "./ipc/systemAccentIpc";
 import { registerQueueIpc } from "./ipc/queueIpc";
 import { QueueStore } from "./queue/QueueStore";
 import { registerMediaProtocols } from "./mediaProtocols";
@@ -2086,6 +2087,7 @@ app.whenReady().then(async () => {
   registerAppearanceIpc({ getMainWindow: () => mainWindow });
   queueStore = new QueueStore(app.getPath("userData"));
   registerQueueIpc({ getMainWindow: () => mainWindow, queueStore, writeLog });
+  registerSystemAccentIpc({ getMainWindow: () => mainWindow });
   ipcMain.on("window:display-language", (event, language: unknown) => {
     if (event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) return;
     if (language !== "zh-CN" && language !== "en-US" && language !== "ja-JP") return;

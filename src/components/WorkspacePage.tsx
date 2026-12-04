@@ -16,6 +16,7 @@ import type { PageId } from "../types/audio";
 import { audioEngine } from "../audio/AudioEngine";
 import { AtmosphereSettings } from "./AtmosphereSettings";
 import { VisualQualitySetting } from "./VisualQualitySetting";
+import { AccentSourceSetting } from "./AccentSourceSetting";
 import { probeGpuVisualCapabilities, type GpuVisualQuality } from "../visualizers/gpuVisualRuntime";
 
 // Pages off the startup path load on first visit, keeping them out of the main bundle.
@@ -472,6 +473,7 @@ export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, 
     <div className="appearance-layout">
     <section className="appearance-section panel"><SectionHeading icon={Palette}>{t("appearance.group.theme")}</SectionHeading>
     <div className="appearance-controls">      <label><span><span className="setting-title"><b>{t("appearance.colorMode")}</b><Hint>{t("appearance.colorModeHint")}</Hint></span></span><select value={state.uiSettings.colorMode} onChange={(event) => state.setUiSetting("colorMode", event.target.value as "dark" | "light" | "system")}><option value="dark">{t("appearance.dark")}</option><option value="light">{t("appearance.light")}</option><option value="system">{t("appearance.system")}</option></select></label></div>
+    <div className="appearance-controls accent-source-controls"><AccentSourceSetting /></div>
     <div className="theme-swatches">{themes.map(([name, color]) => <button aria-label={name} title={name} aria-pressed={state.accent === color} className={`theme-swatch ${state.accent === color ? "active" : ""}`} key={name} onClick={() => state.setAccent(color)}>
       <span style={{ background: color }} /><b>{name}</b>{state.accent === color && <Check />}
     </button>)}

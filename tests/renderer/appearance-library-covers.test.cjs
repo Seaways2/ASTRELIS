@@ -26,6 +26,16 @@ test("the fade is a short opacity transition, off with reduced motion, animation
   assert.doesNotMatch(css, /library-thumbnail-fade[^{]*\{[^}]*(filter|will-change)/, "no filter and no permanent layer per cover");
 });
 
+test("the mosaic view keeps the fade next to its own object-position transition", () => {
+  const global = read("src/styles/global.css");
+  // global.css gives mosaic covers a more specific transition that would replace the fade.
+  assert.match(global, /\.library-view-mosaic \.library-entry-media img \{ transition: object-position \.35s ease; \}/);
+  const mosaic = "\\.library-view-mosaic \\.library-entry-media img\\.library-thumbnail-fade";
+  assert.match(css, new RegExp(`${mosaic} \\{ transition: object-position \\.35s ease, opacity \\.2s ease-out; \\}`));
+  assert.match(css, new RegExp(`@media \\(prefers-reduced-motion: reduce\\) \\{ ${mosaic} \\{ opacity: 1; transition: none; \\} \\}`));
+  assert.match(css, new RegExp(`\\.animations-off ${mosaic},\\s*\\.low-performance-mode ${mosaic} \\{ opacity: 1; transition: none; \\}`));
+});
+
 test("online list rows use the lazy, resized, no-referrer cover instead of the original artwork", () => {
   const surface = read("src/components/StreamSourceSurface.tsx");
   assert.doesNotMatch(surface, /<img src=\{song\.coverUrl\}/, "no full-size cover per row");

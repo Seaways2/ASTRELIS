@@ -10,6 +10,13 @@
 @media (prefers-reduced-motion: reduce) { .library-thumbnail-fade { opacity: 1; transition: none; } }
 .animations-off .library-thumbnail-fade,
 .low-performance-mode .library-thumbnail-fade { opacity: 1; transition: none; }
+/* The mosaic view (global.css) gives its covers an object-position transition
+   at a higher specificity, which would drop the fade there: carry both, and
+   keep the switches above at least as specific. */
+.library-view-mosaic .library-entry-media img.library-thumbnail-fade { transition: object-position .35s ease, opacity .2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .library-view-mosaic .library-entry-media img.library-thumbnail-fade { opacity: 1; transition: none; } }
+.animations-off .library-view-mosaic .library-entry-media img.library-thumbnail-fade,
+.low-performance-mode .library-view-mosaic .library-entry-media img.library-thumbnail-fade { opacity: 1; transition: none; }
 
 /* Cover-flow backdrop wash (MediaFlow.tsx, coverWash.ts): two layers of soft
    radial gradients in the focused cover's colours (the accent when there is

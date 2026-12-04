@@ -38,8 +38,9 @@ test("legacy preset fields are discarded while independent preferences survive",
 test("artwork sampling selects distinct colors and ignores transparent pixels", () => {
   const data = new Uint8ClampedArray([240,32,48,255, 240,32,48,255, 32,64,240,255, 0,255,0,0]);
   const [a, b] = coverPalette(data, "#abcdef");
-  assert.equal(a, "rgb(240, 48, 48)");
-  assert.equal(b, "rgb(48, 80, 240)");
+  // 2.18.40: each colour is the average of its own pixels, not the centre of a 32-level box.
+  assert.equal(a, "rgb(240, 32, 48)");
+  assert.equal(b, "rgb(32, 64, 240)");
   assert.deepEqual(coverPalette(new Uint8ClampedArray([255,255,255,255,0,0,0,255]), "#abcdef"), ["#abcdef","#abcdef"]);
 });
 

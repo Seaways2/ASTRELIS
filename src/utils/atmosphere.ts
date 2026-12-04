@@ -35,18 +35,29 @@ export const LIT_SURFACES = [
   ".atmosphere-settings", ".playlist-table", ".library-command", ".library-summary > div",
   ".library-stat", ".library-search", ".online-browser", ".vst-browser", ".vst-chain", ".channel-strip-popover"
 ].join(", ");
+/**
+ * The artwork's two leading colours (by area, favouring vivid ones), or the
+ * fallback. Pixels are grouped in coarse boxes, but each group reports the
+ * average of its own pixels rather than the box's centre, so a red cover
+ * gives its red and not a greyer box midpoint.
+ */
 export function coverPalette(pixels: ArrayLike<number>, fallback: string): [string, string] {
-  const bins = new Map<string, { rgb: number[]; weight: number }>();
+  const bins = new Map<number, { sum: [number, number, number]; count: number; weight: number }>();
   for (let i = 0; i + 3 < pixels.length; i += 4) {
     if (pixels[i + 3] < 128) continue;
-    const rgb = [pixels[i], pixels[i + 1], pixels[i + 2]].map(v => Math.min(255, Math.floor(v / 32) * 32 + 16));
-    const hi = Math.max(...rgb), lo = Math.min(...rgb);
+    const red = pixels[i], green = pixels[i + 1], blue = pixels[i + 2];
+    const hi = Math.max(red, green, blue), lo = Math.min(red, green, blue);
     if (hi < 40 || lo > 225 || hi - lo < 24) continue;
-    const key = rgb.join(",");
-    const old = bins.get(key);
-    bins.set(key, { rgb, weight: (old?.weight || 0) + 1 + (hi - lo) / 255 });
+    const key = (red >> 5) << 6 | (green >> 5) << 3 | blue >> 5;
+    const bin = bins.get(key) ?? { sum: [0, 0, 0], count: 0, weight: 0 };
+    bin.sum[0] += red; bin.sum[1] += green; bin.sum[2] += blue;
+    bin.count += 1;
+    bin.weight += 1 + (hi - lo) / 255;
+    bins.set(key, bin);
   }
-  const colors = [...bins.values()].sort((a, b) => b.weight - a.weight);
+  const colors = [...bins.values()]
+    .map(bin => ({ rgb: bin.sum.map(total => Math.round(total / bin.count)), weight: bin.weight }))
+    .sort((a, b) => b.weight - a.weight);
   if (!colors.length) return [fallback, fallback];
   const first = colors[0].rgb;
   const second = colors.find(c => c.rgb.reduce((sum, v, i) => sum + Math.abs(v - first[i]), 0) > 100)?.rgb;

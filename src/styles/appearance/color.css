@@ -1,1 +1,37 @@
 /* Styles for the 2.18.40 appearance upgrades (color). Loaded after the other stylesheets. */
+
+/* Light theme: the cover-tinted reflection (surfaces.css, [data-fx-edges]) used
+   to replace the pale glass's white highlight with the cover colour itself, a
+   dark tint over light panels. Here it stays a light highlight, white with a
+   hint of the cover colour, brightening with the music as before. */
+.app-shell.theme-light[data-fx-edges="true"] {
+  --surface-glass-highlight: color-mix(in srgb, color-mix(in srgb, var(--fx-color-a) 30%, #fff) calc(16% + var(--fx-strength) * var(--fx-reflection-gain, 1) * 30%), transparent);
+  --surface-glass-glow: color-mix(in srgb, color-mix(in srgb, var(--fx-color-a) 45%, #fff) calc(var(--fx-strength) * var(--fx-reflection-gain, 1) * 18%), transparent);
+}
+.app-shell.theme-light.has-custom-background[data-fx-edges="true"] {
+  --surface-glass-highlight: color-mix(in srgb, color-mix(in srgb, var(--fx-color-a) 30%, #fff) calc(20% + var(--fx-strength) * var(--fx-reflection-gain, 1) * 30%), transparent);
+}
+
+/* The accent source row sits under the colour mode row, one row gap apart. */
+.appearance-controls.accent-source-controls { margin-top: 12px; }
+
+/* Switching between dark and light (useThemeFade): for 320 ms the window and
+   its main surfaces (titlebar, sidebar, player bar, page panels, meters) ease
+   their colours, backgrounds and borders over instead of cutting; text that
+   inherits its colour follows them. Plain colour transitions only (no filter,
+   no snapshot, no shadow), once per switch. Only these few large surfaces:
+   every row and card fading under the glass would repaint the blurred
+   backdrops all at once, and would cut short their own hover and open
+   transitions. App.tsx sets the attribute only with animations on, outside
+   ECO and without reduced motion. */
+.app-shell[data-theme-fade="true"],
+.app-shell[data-theme-fade="true"] :is(.titlebar, .sidebar, .transport, .workspace, .meters, .panel, .setting-card, .device-card, .theme-card, .playlist-table, .library-command, .online-browser, .vst-browser, .vst-chain, .video-sidebar) {
+  transition-property: background-color, border-color, color, fill, stroke, outline-color !important;
+  transition-duration: 320ms !important;
+  transition-timing-function: ease-in-out !important;
+  transition-delay: 0s !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell[data-theme-fade="true"],
+  .app-shell[data-theme-fade="true"] :is(.titlebar, .sidebar, .transport, .workspace, .meters, .panel, .setting-card, .device-card, .theme-card, .playlist-table, .library-command, .online-browser, .vst-browser, .vst-chain, .video-sidebar) { transition: none !important; }
+}

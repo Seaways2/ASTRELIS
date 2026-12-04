@@ -76,6 +76,20 @@ test("a playlist's songs: list or mosaic, remembered per source; the mosaic scro
   }
 });
 
+test("a mosaic song's play button is a big round one in the middle, on hover", () => {
+  const card = read("src/components/OnlineCoverCard.tsx");
+  const tile = card.slice(card.indexOf("export function OnlineSongTile"));
+  // The small triangle next to "+ Queue" (top left) is gone; the play button sits outside the actions.
+  assert.doesNotMatch(tile, /library-artwork-trigger/);
+  assert.match(tile, /<\/div>\s*<button type="button" className=\{`online-tile-play \$\{busy \? "busy" : ""\}`\} disabled=\{busy\}/);
+  assert.match(tile, /onClick=\{event => \{ event\.stopPropagation\(\); onPlay\(\); \}\}/);
+  const css = read("src/components/OnlineCovers.css");
+  assert.match(css, /\.online-song-tile \.online-tile-play \{[\s\S]*?top: 50%; left: 50%;[\s\S]*?width: clamp\(46px, 28%, 72px\);[\s\S]*?border-radius: 50%;[\s\S]*?opacity: 0;/);
+  assert.match(css, /\.online-song-tile:hover \.online-tile-play,[\s\S]*?\.online-song-tile \.online-tile-play\.busy \{ opacity: 1;/);
+  assert.doesNotMatch(css, /online-song-tile:focus-within/, "mouse focus does not keep it up after a click");
+  assert.match(css, /@media \(hover: none\) \{\s*\.online-song-tile \.online-tile-play \{ opacity: 1;/);
+});
+
 test("online covers are plain lazy images without a referrer, and fall back to a placeholder", () => {
   const card = read("src/components/OnlineCoverCard.tsx");
   assert.match(card, /<img className="online-cover-image" src=\{source\} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"/);

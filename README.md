@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.35
+# ASTRELIS 2.18.36
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,14 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.36 在线歌单拼图：播放按钮挪到封面中间
+
+（只更新源码，未打安装包。）
+
+- 在线歌单的「拼图」里，播放按钮原来是「+ 加入队列」旁边的小三角。现在鼠标移到卡片上时，封面中间出现一个圆形的大播放按钮（按卡片大小 46～72 像素），正在播放的那首显示暂停（用户要求）。
+- 点了之后歌曲加载时按钮一直显示转圈；用键盘 Tab 选中时也会显示；触屏上一直显示。
+- 媒体中心拼图左上角的按钮是「换封面」，不是播放，没有改。
 
 ## 2.18.35 在线页的启用确认框可以点别的标签关掉
 

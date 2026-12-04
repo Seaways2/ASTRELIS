@@ -39,7 +39,11 @@ export function OnlineCoverReflection({ url, devicePixels, title }: { url?: stri
   return <div className="library-entry-media online-cover-media"><OnlineCover url={url} devicePixels={devicePixels} title={title} fallback={null} /></div>;
 }
 
-/** One song in the mosaic: double-click or Enter plays it, the buttons queue or play, the box selects it. */
+/**
+ * One song in the mosaic: double-click or Enter plays it, the box selects it,
+ * "+ Queue" (top left) queues it. The play button is big, in the middle of
+ * the cover, and shows on hover (always while the song loads).
+ */
 export function OnlineSongTile({ song, devicePixels, title, artist, active, playing, busy, selected, labels, onPlay, onQueue, onToggle }: {
   song: OnlineSong; devicePixels: number; title: string; artist: string; active: boolean; playing: boolean; busy: boolean; selected: boolean;
   labels: { queue: string; play: string; pause: string; select: string };
@@ -57,10 +61,10 @@ export function OnlineSongTile({ song, devicePixels, title, artist, active, play
     <small className="library-entry-primary">{artist}</small>
     <div className="library-entry-actions">
       <button type="button" className="queue-track-action" disabled={busy} onClick={event => { event.stopPropagation(); onQueue(); }} onDoubleClick={event => event.stopPropagation()}>+ {labels.queue}</button>
-      <button type="button" className="library-artwork-trigger" disabled={busy} title={active && playing ? labels.pause : labels.play} aria-label={active && playing ? labels.pause : labels.play}
-        onClick={event => { event.stopPropagation(); onPlay(); }} onDoubleClick={event => event.stopPropagation()}>
-        {busy ? <LoaderCircle className="spinning" /> : active && playing ? <Pause /> : <Play />}
-      </button>
     </div>
+    <button type="button" className={`online-tile-play ${busy ? "busy" : ""}`} disabled={busy} title={active && playing ? labels.pause : labels.play} aria-label={active && playing ? labels.pause : labels.play}
+      onClick={event => { event.stopPropagation(); onPlay(); }} onDoubleClick={event => event.stopPropagation()}>
+      {busy ? <LoaderCircle className="spinning" /> : active && playing ? <Pause className="online-tile-play-glyph" /> : <Play className="online-tile-play-glyph online-tile-play-triangle" />}
+    </button>
   </div>;
 }

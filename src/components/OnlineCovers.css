@@ -39,4 +39,36 @@
 .online-song-tile { cursor: default; }
 .online-song-tile.active { box-shadow: inset 0 0 0 1px var(--accent); }
 .online-song-tile .online-tile-select { left: auto; right: 7px; z-index: 4; }
-.online-song-tile .library-artwork-trigger svg { width: 13px; height: 13px; }
+
+/* The play button: a round one in the middle of the cover, sized to the tile
+   (28% of its width, 46–72px). It shows on hover or keyboard focus, and stays
+   while the song loads. Mouse focus alone does not keep it up after a click. */
+.online-song-tile .online-tile-play {
+  position: absolute; z-index: 3; top: 50%; left: 50%;
+  box-sizing: border-box; width: clamp(46px, 28%, 72px); height: auto; min-width: 0; min-height: 0; aspect-ratio: 1;
+  display: grid; place-items: center; margin: 0; padding: 0;
+  color: #f3fbfd; border: 1px solid color-mix(in srgb, var(--accent) 55%, rgba(255,255,255,.22)); border-radius: 50%;
+  background: rgba(5,14,18,.58); box-shadow: 0 6px 22px rgba(0,0,0,.5); backdrop-filter: blur(8px);
+  opacity: 0; transform: translate(-50%, -50%) scale(.86); cursor: pointer;
+  transition: opacity .16s ease, transform .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.online-song-tile:hover .online-tile-play,
+.online-song-tile:focus-visible .online-tile-play,
+.online-song-tile .online-tile-play:focus-visible,
+.online-song-tile .online-tile-play.busy { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.online-song-tile .online-tile-play:hover {
+  background: color-mix(in srgb, var(--accent) 34%, rgba(5,14,18,.7));
+  box-shadow: 0 6px 22px rgba(0,0,0,.5), 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
+  transform: translate(-50%, -50%) scale(1.08);
+}
+.online-song-tile .online-tile-play:disabled { cursor: progress; }
+.online-song-tile .online-tile-play svg { width: 42%; height: auto; margin: 0; }
+.online-song-tile .online-tile-play .online-tile-play-glyph { fill: currentColor; }
+/* The triangle's weight sits left of its box: nudge it so it looks centred. */
+.online-song-tile .online-tile-play .online-tile-play-triangle { margin-left: 8%; }
+@media (hover: none) {
+  .online-song-tile .online-tile-play { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .online-song-tile .online-tile-play { transition: opacity .16s ease; }
+}

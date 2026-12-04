@@ -15,6 +15,7 @@ interface Surface {
   scene?: VisualizerScene;
   layout?: VisualizerLayout;
   lens?: ImageBitmap;
+  lensFocus?: { x: number; y: number };
   running: boolean;
 }
 
@@ -64,6 +65,7 @@ scope.onmessage = ({ data }) => {
       surface.scene = createVisualizerScene(surface.canvas, data.options, fps => scope.postMessage({ type: "fps", id: data.id, fps }));
       if (surface.layout) surface.scene.resize(surface.layout);
       surface.scene.setLensImage(surface.lens);
+      if (surface.lensFocus) surface.scene.setLensFocus(surface.lensFocus.x, surface.lensFocus.y);
       surface.running = true;
       wake();
       break;
@@ -75,6 +77,10 @@ scope.onmessage = ({ data }) => {
       surface.lens?.close();
       surface.lens = data.image;
       surface.scene?.setLensImage(data.image);
+      break;
+    case "lensFocus":
+      surface.lensFocus = { x: data.x, y: data.y };
+      surface.scene?.setLensFocus(data.x, data.y);
       break;
     case "stop":
       surface.running = false;

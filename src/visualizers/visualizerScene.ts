@@ -22,9 +22,6 @@ export interface VisualizerSceneOptions {
   playbackActive: boolean;
   backgroundBrightness: number;
   backgroundOpacity: number;
-  /** The wallpaper's background-position in percentages (default 50/50, centred). */
-  backgroundFocusX?: number;
-  backgroundFocusY?: number;
   /** Pointer interaction (see VisualizerPointer); off unless the page enables it. */
   interactive?: boolean;
   /**
@@ -77,6 +74,8 @@ export type VisualizerSurface = HTMLCanvasElement | OffscreenCanvas;
 export interface VisualizerScene {
   resize(layout: VisualizerLayout): void;
   setLensImage(image: ImageBitmap | undefined): void;
+  /** The wallpaper's background-position in percentages; changing it does not rebuild the scene. */
+  setLensFocus(x: number, y: number): void;
   draw(now: number, audio: VisualizerAudioSource): void;
   pointer(state: VisualizerPointer): void;
 }
@@ -103,8 +102,9 @@ export function createVisualizerScene(
   const interactive = Boolean(options.interactive);
   // Both canvas kinds expose the same 2D API for everything drawn here.
   const context = canvas.getContext("2d", { alpha: true }) as unknown as CanvasRenderingContext2D | null;
-  if (!context) return { resize() {}, setLensImage() {}, draw() {}, pointer() {} };
+  if (!context) return { resize() {}, setLensImage() {}, setLensFocus() {}, draw() {}, pointer() {} };
   let lensBackground: ImageBitmap | undefined;
+  const lensFocus = { x: 50, y: 50 };
   let layout: VisualizerLayout = {
     width: 1, height: 1, ratio: 1, left: 0, top: 0, cssWidth: 1, cssHeight: 1, viewportWidth: 1, viewportHeight: 1
   };
@@ -1052,8 +1052,8 @@ export function createVisualizerScene(
         const backingScaleX = width / Math.max(1, bounds.width);
         const backingScaleY = height / Math.max(1, bounds.height);
         // Same crop as the page's background-position (BackgroundSlideshow).
-        const imageX = ((viewportWidth - imageCssWidth) * (options.backgroundFocusX ?? 50) / 100 - bounds.left) * backingScaleX;
-        const imageY = ((viewportHeight - imageCssHeight) * (options.backgroundFocusY ?? 50) / 100 - bounds.top) * backingScaleY;
+        const imageX = ((viewportWidth - imageCssWidth) * lensFocus.x / 100 - bounds.left) * backingScaleX;
+        const imageY = ((viewportHeight - imageCssHeight) * lensFocus.y / 100 - bounds.top) * backingScaleY;
         const imageWidth = imageCssWidth * backingScaleX;
         const imageHeight = imageCssHeight * backingScaleY;
         const lensInnerRadius = coreRadius * 1.18;
@@ -1575,6 +1575,7 @@ export function createVisualizerScene(
   return {
     resize,
     setLensImage: image => { lensBackground = image; },
+    setLensFocus: (x, y) => { lensFocus.x = x; lensFocus.y = y; },
     draw,
     pointer: pointerState
   };

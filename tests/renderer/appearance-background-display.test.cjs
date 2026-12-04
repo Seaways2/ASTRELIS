@@ -102,12 +102,45 @@ test("the slideshow and the black-hole lens show the same prepared picture and c
   assert.match(app, /backgroundUrl=\{customBackgroundActive && customBackground\.url \? customBackground\.url : undefined\} backgroundFocusX=\{customBackground\.position\.x\} backgroundFocusY=\{customBackground\.position\.y\} backgroundBrightness=\{1\} backgroundOpacity=\{state\.uiSettings\.backgroundOpacity\}/);
   assert.match(app, /images\[nextBackgroundIndex\(images\.length,index,s\.uiSettings\.backgroundOrder\)\]/);
   const scene = read("src/visualizers/visualizerScene.ts");
-  assert.match(scene, /\(viewportWidth - imageCssWidth\) \* \(options\.backgroundFocusX \?\? 50\) \/ 100 - bounds\.left/);
-  assert.match(scene, /\(viewportHeight - imageCssHeight\) \* \(options\.backgroundFocusY \?\? 50\) \/ 100 - bounds\.top/);
+  assert.match(scene, /\(viewportWidth - imageCssWidth\) \* lensFocus\.x \/ 100 - bounds\.left/);
+  assert.match(scene, /\(viewportHeight - imageCssHeight\) \* lensFocus\.y \/ 100 - bounds\.top/);
+  // The crop moves with faces and window resizes: it only updates the lens and
+  // never rebuilds the scene (which would re-randomise the stars).
+  assert.doesNotMatch(scene, /backgroundFocus/);
+  const canvas = read("src/visualizers/VisualizerCanvas.tsx");
+  const configure = canvas.slice(canvas.indexOf("current.configure({"), canvas.indexOf("return () => current.stop();"));
+  assert.doesNotMatch(configure, /backgroundFocus/);
+  assert.match(canvas, /host\.current\?\.setBackgroundFocus\(backgroundFocusX, backgroundFocusY\);\n\s*\}, \[backgroundFocusX, backgroundFocusY, canvasGeneration\]\);/);
+  const host = read("src/visualizers/visualizerHost.ts");
+  assert.match(host, /this\.post\(\{ type: "lensFocus", id: this\.id, x, y \}\)/);
+  assert.match(host, /this\.scene\.setLensFocus\(this\.lensFocus\.x, this\.lensFocus\.y\);/, "a page-side scene rebuilt by configure keeps the crop");
+  const visualizerWorker = read("src/workers/visualizer.worker.ts");
+  assert.match(visualizerWorker, /if \(surface\.lensFocus\) surface\.scene\.setLensFocus\(surface\.lensFocus\.x, surface\.lensFocus\.y\);/);
+  assert.match(visualizerWorker, /case "lensFocus":\n\s*surface\.lensFocus = \{ x: data\.x, y: data\.y \};\n\s*surface\.scene\?\.setLensFocus\(data\.x, data\.y\);/);
   const slideshow = read("src/components/BackgroundSlideshow.tsx");
   assert.match(slideshow, /const CROSSFADE_MS = 1300;/);
   assert.match(slideshow, /setLayers\(previous => previous\.slice\(-1\)\)/, "the faded-out layer is dropped");
   assert.match(slideshow, /backgroundPosition: layer\.position/);
+});
+
+test("failed preparations are not cached, a dead worker is dropped, and the screen size is part of the key", () => {
+  const hook = read("src/app/useCustomBackground.ts");
+  // A fetch error, worker error, timeout or superseded job shows the original and is tried again next time.
+  assert.match(hook, /return \{ url, ratio: 0, failed: true \};/);
+  assert.match(hook, /else if \(entry\.failed\) prepared\.delete\(key\);\n\s*else settled\.set\(key, entry\);/);
+  // Only the newest picture is wanted: older jobs are cancelled, queued ones dropped in the worker.
+  assert.match(hook, /for \(const pendingJob of running\.values\(\)\) cancelJob\(pendingJob\);/);
+  assert.match(hook, /post\(\{ cancel: job\.id \}\);/);
+  const worker = read("src/workers/backgroundImage.worker.ts");
+  assert.match(worker, /if \("cancel" in data\) \{/);
+  assert.match(worker, /queue\.push\(data\);\n\s*pump\(\);/);
+  assert.match(worker, /\.finally\(\(\) => \{\n\s*busy = false;\n\s*pump\(\);/, "one picture at a time");
+  // A worker that failed to load is terminated and forgotten, so later pictures do not wait for the timeout.
+  assert.match(hook, /created\.onerror = event => \{[\s\S]*?created\.terminate\(\);\n\s*worker = null;/);
+  // Prepared per screen size: a larger or denser screen prepares again.
+  assert.match(hook, /const pictureKey = \(url: string, blur: number, target: ScreenPixels\) => `\$\{url\}\|\$\{blur\}\|\$\{screenKey\(target\)\}`;/);
+  assert.match(hook, /window\.matchMedia\(`\(resolution: \$\{devicePixelRatio\}dppx\)`\)/);
+  assert.match(hook, /screenWidth: target\.width, screenHeight: target\.height,/);
 });
 
 test("the right-click menu uses the theme's menu colours, and every new string has three languages", () => {

@@ -10,6 +10,7 @@ export type VisualizerWorkerRequest =
   | { type: "configure"; id: number; options: VisualizerSceneOptions }
   | { type: "layout"; id: number; layout: VisualizerLayout }
   | { type: "lens"; id: number; image?: ImageBitmap }
+  | { type: "lensFocus"; id: number; x: number; y: number }
   | { type: "stop"; id: number }
   | { type: "pointer"; id: number; pointer: VisualizerPointer }
   | { type: "detach"; id: number }

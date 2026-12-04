@@ -74,14 +74,14 @@ export function VisualizerCanvas({
     const current = host.current;
     if (!current || !visible) return;
     current.configure({
-      mode, accent, glowStrength, playbackActive, backgroundFocusX, backgroundFocusY, backgroundBrightness, backgroundOpacity, interactive, ink,
+      mode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
         flashStrength, glintAmount, accentShare, pointerStrength }
     });
     if (interactive) current.pointer({ ...pointerState.current, pressed: false });
     return () => current.stop();
   }, [
-    mode, accent, glowStrength, backgroundBrightness, backgroundOpacity, backgroundFocusX, backgroundFocusY, playbackActive, visible, interactive, ink,
+    mode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
     flashStrength, glintAmount, accentShare, pointerStrength, canvasGeneration
   ]);
@@ -89,6 +89,12 @@ export function VisualizerCanvas({
   useEffect(() => {
     host.current?.setBackground(backgroundUrl);
   }, [backgroundUrl, canvasGeneration]);
+
+  // The crop moves with face framing and window resizes: it only updates the
+  // lens, so the stars and smoothing are not reset.
+  useEffect(() => {
+    host.current?.setBackgroundFocus(backgroundFocusX, backgroundFocusY);
+  }, [backgroundFocusX, backgroundFocusY, canvasGeneration]);
 
   // The scene gets the pointer as fractions of the canvas box: moves at most
   // once a frame, every press at once. Only the primary button presses;

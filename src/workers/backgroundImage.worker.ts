@@ -18,6 +18,9 @@ export interface BackgroundImageRequest {
   screenCssWidth: number;
   screenCssHeight: number;
 }
+/** Drops a request that has not started yet (the page no longer wants it). */
+export interface BackgroundImageCancel { cancel: number }
+export type BackgroundImageMessage = BackgroundImageRequest | BackgroundImageCancel;
 export interface BackgroundImageResult {
   id: number;
   /** The prepared picture, or null when the original can be shown as it is. */
@@ -31,7 +34,7 @@ export interface BackgroundImageResult {
 }
 
 interface WorkerScope {
-  onmessage: ((event: MessageEvent<BackgroundImageRequest>) => void) | null;
+  onmessage: ((event: MessageEvent<BackgroundImageMessage>) => void) | null;
   postMessage(message: BackgroundImageResult, transfer?: Transferable[]): void;
 }
 const scope = globalThis as unknown as WorkerScope;
@@ -82,9 +85,30 @@ async function prepare(request: BackgroundImageRequest): Promise<{ result: Backg
   } finally { source.close(); }
 }
 
-scope.onmessage = ({ data }) => {
-  void prepare(data).then(
+// One picture at a time: several full-size decodes and encodes at once (a blur
+// slider paused a few times) would only slow each other down.
+const queue: BackgroundImageRequest[] = [];
+let busy = false;
+function pump() {
+  if (busy) return;
+  const request = queue.shift();
+  if (!request) return;
+  busy = true;
+  void prepare(request).then(
     ({ result, transfer }) => scope.postMessage(result, transfer),
-    error => scope.postMessage({ id: data.id, blob: null, width: 0, height: 0, error: error instanceof Error ? error.message : String(error) })
-  );
+    error => scope.postMessage({ id: request.id, blob: null, width: 0, height: 0, error: error instanceof Error ? error.message : String(error) })
+  ).finally(() => {
+    busy = false;
+    pump();
+  });
+}
+
+scope.onmessage = ({ data }) => {
+  if ("cancel" in data) {
+    const index = queue.findIndex(request => request.id === data.cancel);
+    if (index >= 0) queue.splice(index, 1);
+    return;
+  }
+  queue.push(data);
+  pump();
 };

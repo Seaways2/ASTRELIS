@@ -12,6 +12,8 @@ interface VisualizerCanvasProps {
   glowStrength?: number;
   onFps?: (fps: number) => void;
   playbackActive?: boolean;
+  /** The music is playing (defaults to playbackActive, which ECO keeps false); paused, the scene eases to a stop and rests. */
+  playing?: boolean;
   visible?: boolean;
   backgroundUrl?: string;
   backgroundBrightness?: number;
@@ -32,6 +34,7 @@ export function VisualizerCanvas({
   glowStrength = 1,
   onFps,
   playbackActive = true,
+  playing = playbackActive,
   visible = true,
   backgroundUrl,
   backgroundBrightness = 1,
@@ -77,14 +80,14 @@ export function VisualizerCanvas({
       mode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
         flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum },
-      calm
+      calm, playing
     });
     if (interactive) current.pointer({ ...pointerState.current, pressed: false });
     return () => current.stop();
   }, [
     mode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-    flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, calm, canvasGeneration
+    flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, calm, playing, canvasGeneration
   ]);
 
   useEffect(() => {

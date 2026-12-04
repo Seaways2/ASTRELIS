@@ -40,11 +40,28 @@ export interface VisualizerSceneOptions {
    * or galaxy density waves, motion at half speed.
    */
   calm?: boolean;
+  /**
+   * The music is playing. Defaults to playbackActive; the page passes it
+   * separately because ECO always draws as if paused (15 FPS, slow decay)
+   * but should still come to rest when the music stops.
+   */
+  playing?: boolean;
 }
 
 /** Calm visuals: the beat flash is capped at this gain and all motion runs at this share of its speed. */
 const CALM_FLASH_GAIN = .35;
 const CALM_SPEED = .5;
+/**
+ * After a pause the motion eases out with this time constant (under 5% of
+ * full speed after ~1.4 s) and back in with the other one when playback
+ * resumes. Once everything has been still for REST_AFTER_STILL_MS the scene
+ * rests: it stops drawing until playback resumes or something wakes it.
+ * REST_LATEST_MS after the pause it rests even if something still moves.
+ */
+const PAUSE_EASE_OUT_SECONDS = .45;
+const PAUSE_EASE_IN_SECONDS = .25;
+const REST_AFTER_STILL_MS = 1000;
+const REST_LATEST_MS = 8000;
 
 /**
  * The pointer over the canvas. x and y are fractions of the canvas box, so the
@@ -98,6 +115,13 @@ export interface VisualizerScene {
   update(options: VisualizerSceneOptions): boolean;
   /** What a scene rebuilt for new options takes over from this one. */
   carry(): VisualizerSceneCarry | undefined;
+  /**
+   * True once the music is paused and the picture has come to a stop: draw()
+   * then does nothing, so the caller may stop its frame loop. New options,
+   * the pointer, a resize, a new lens image or wake() bring it back.
+   */
+  resting(): boolean;
+  wake(): void;
 }
 
 /** State a rebuilt scene continues from, so a rebuild does not restart the motion or the beat learning. */
@@ -224,7 +248,7 @@ export function createVisualizerScene(
   let interactive = Boolean(options.interactive);
   // Both canvas kinds expose the same 2D API for everything drawn here.
   const context = canvas.getContext("2d", { alpha: true }) as unknown as CanvasRenderingContext2D | null;
-  if (!context) return { resize() {}, setLensImage() {}, draw() {}, pointer() {}, update: () => true, carry: () => undefined };
+  if (!context) return { resize() {}, setLensImage() {}, draw() {}, pointer() {}, update: () => true, carry: () => undefined, resting: () => true, wake() {} };
   let lensBackground: ImageBitmap | undefined;
   let layout: VisualizerLayout = {
     width: 1, height: 1, ratio: 1, left: 0, top: 0, cssWidth: 1, cssHeight: 1, viewportWidth: 1, viewportHeight: 1
@@ -238,6 +262,8 @@ export function createVisualizerScene(
   let accentShare = .65;
   let pointerGain = 1;
   let calm = false;
+  // The motion speed before the pause easing; each frame sets settings.animationSpeed to it times `motion`.
+  let animationSpeedBase = 1;
   // Runs once after every new settings copy (it scales the copied speed in place).
   const readTuning = () => {
     calm = Boolean(options.calm);
@@ -248,6 +274,7 @@ export function createVisualizerScene(
       flashGain = Math.min(CALM_FLASH_GAIN, flashGain);
       settings.animationSpeed *= CALM_SPEED;
     }
+    animationSpeedBase = settings.animationSpeed;
   };
   readTuning();
   // The colour on screen. A theme colour change steps it towards the new one
@@ -435,6 +462,23 @@ export function createVisualizerScene(
   let nextDue = 0;
   let fpsStarted = performance.now();
   let fpsFrames = 0;
+  // Pause: the motion eases out, then the scene rests (see VisualizerScene.resting).
+  const playingOf = (value: VisualizerSceneOptions) => value.playing ?? value.playbackActive;
+  /** 0 when stopped, 1 at full speed; scales every motion speed (settings.animationSpeed). */
+  let motion = playingOf(options) ? 1 : 0;
+  /** Paused from full speed: keep the playing frame rate until the motion has eased out. */
+  let easingOut = false;
+  /** Seconds of motion so far (speed included): twinkles and breathing stop with it. */
+  let animationClock = -1;
+  let pausedAt = -1;
+  let stillSince = -1;
+  let resting = false;
+  let barsChecksum = -1;
+  const wake = () => {
+    resting = false;
+    pausedAt = -1;
+    stillSince = -1;
+  };
   const displayedBars: number[] = [];
   /** The bar spectra's logarithmic band levels (analyser bytes), filled each frame. */
   let bandLevels = new Float32Array(256);
@@ -508,6 +552,7 @@ export function createVisualizerScene(
   let pulseFeedWaveAt = -Infinity;
   const pointerState = (state: VisualizerPointer) => {
     if (!interactive) return;
+    wake();
     pointer.x = Math.max(0, Math.min(1, state.x));
     pointer.y = Math.max(0, Math.min(1, state.y));
     pointer.inside = state.inside;
@@ -777,6 +822,8 @@ export function createVisualizerScene(
 
   let fieldTintsAssigned = false;
   const resize = (next: VisualizerLayout) => {
+    // A resized canvas is cleared: draw again.
+    wake();
     layout = next;
     size.width = next.width;
     size.height = next.height;
@@ -788,12 +835,22 @@ export function createVisualizerScene(
   };
 
   const draw = (now: number, audio: VisualizerAudioSource) => {
+    if (resting) return;
     const { glowStrength, playbackActive, backgroundBrightness, backgroundOpacity } = options;
-    const frameInterval = 1000 / visualizerTargetFps(options);
+    const frameInterval = 1000 / (easingOut ? (settings.lowPerformance ? 30 : 60) : visualizerTargetFps(options));
     // (Re)start the schedule after a pause or a stall instead of catching up.
     if (nextDue === 0 || now - nextDue > frameInterval) nextDue = now;
     if (!frameIsDue(now, nextDue)) return;
     const deltaSeconds = Math.min(.1, Math.max(.001, (now - lastDraw) / 1000));
+    // Paused, everything slows to a stop instead of freezing mid-turn; it picks up again with the music.
+    const playing = playingOf(options);
+    motion += ((playing ? 1 : 0) - motion) * (1 - Math.exp(-deltaSeconds / (playing ? PAUSE_EASE_IN_SECONDS : PAUSE_EASE_OUT_SECONDS)));
+    if (!playing && motion < .02) motion = 0;
+    if (motion < .05) easingOut = false;
+    settings.animationSpeed = animationSpeedBase * motion;
+    // Starts on the wall clock, so a scene that never pauses twinkles exactly as before.
+    if (animationClock < 0) animationClock = now / 1000 * animationSpeedBase - deltaSeconds * settings.animationSpeed;
+    animationClock += deltaSeconds * settings.animationSpeed;
     stepAccentFade(deltaSeconds);
     // An effect-size change rebakes the arms, at most a few times a second while a slider moves.
     if (galaxyLayersStale && galaxyLayerSize && accentFade >= 1 && now - galaxyLayersBakedAt > 250) {
@@ -832,7 +889,7 @@ export function createVisualizerScene(
     if (mode === "waveform") {
       const data = audio.getFrequencyData();
       const currentTime = now / 1000;
-      const twinkleTime = currentTime * settings.animationSpeed;
+      const twinkleTime = animationClock;
       const smoothing = Math.max(0, Math.min(.98, settings.smoothing));
       music.update(data, audio.meters().sampleRate, currentTime, deltaSeconds);
       // Bands are relative to the song's own level (see MusicDynamics); the
@@ -1264,7 +1321,7 @@ export function createVisualizerScene(
       const coreRebound = Math.min(1, Math.max(0, pulseCoreMotion / .004));
       const cx = width / 2, cy = height / 2;
       const scale = Math.min(width, height);
-      const time = currentTime * settings.animationSpeed;
+      const time = animationClock;
       const breath = .5 + Math.sin(time * .72) * .5;
       const pulseEnergy = Math.min(1, low * .42 + pulseBeat * .45 + coreRebound * .14);
       const pulseSceneFlash = pulseBeat;
@@ -1417,7 +1474,8 @@ export function createVisualizerScene(
       const shockwaveUnitRadius = scale * .073 * pulseEffectScale;
       for (let index = pulseShockwaves.length - 1; index >= 0; index--) {
         const wave = pulseShockwaves[index];
-        const travelStep = deltaSeconds * (.52 + wave.strength * .16) * settings.animationSpeed;
+        // At the unpaused speed: a wave under way when the music stops still runs out.
+        const travelStep = deltaSeconds * (.52 + wave.strength * .16) * animationSpeedBase;
         if (wave.radius <= 0) wave.radius = shockwaveUnitRadius * 1.45;
         wave.progress += travelStep;
         wave.radius += shockwaveUnitRadius * 7.2 * travelStep;
@@ -1521,9 +1579,10 @@ export function createVisualizerScene(
       for (let index = pulseInfall.length - 1; index >= 0; index--) {
         const piece = pulseInfall[index];
         const closeness = coreRadius / Math.max(coreRadius, piece.radius);
-        piece.angle += deltaSeconds * 1.1 * piece.speed * settings.animationSpeed
+        // Dropped by the pointer, so it falls at the unpaused speed even while the music is paused.
+        piece.angle += deltaSeconds * 1.1 * piece.speed * animationSpeedBase
           * Math.pow(orbitRadius / Math.max(coreRadius, piece.radius), 1.5);
-        piece.radius -= deltaSeconds * scale * .12 * piece.speed * settings.animationSpeed * (.6 + 4 * closeness * closeness);
+        piece.radius -= deltaSeconds * scale * .12 * piece.speed * animationSpeedBase * (.6 + 4 * closeness * closeness);
         if (piece.radius <= coreRadius * 1.02) {
           pulseInfall.splice(index, 1);
           pulseFeed = Math.min(1, pulseFeed + .05);
@@ -1953,6 +2012,27 @@ export function createVisualizerScene(
       }
     }
     frame++;
+    // Paused and still for a moment: rest until playback or the pointer wakes the scene.
+    if (playing) {
+      pausedAt = -1;
+      stillSince = -1;
+    } else {
+      if (pausedAt < 0) pausedAt = now;
+      let barsStill = true;
+      if (!PARTICLE_MODES.includes(mode)) {
+        let checksum = 0;
+        for (let index = 0; index < displayedBars.length; index++) checksum += displayedBars[index] + (peakBars[index] ?? 0);
+        barsStill = Math.abs(checksum - barsChecksum) < 1e-4;
+        barsChecksum = checksum;
+      }
+      const still = barsStill && motion === 0 && accentFade >= 1 && !galaxyLayersStale && music.beat < .01
+        && pointerHold < .01 && Math.abs(pointerPresence - (pointerActive ? 1 : 0)) < .01
+        && Math.abs(pulseLens.velocityX) + Math.abs(pulseLens.velocityY) < .001
+        && !pulseShockwaves.length && !pulseInfall.length && !galaxyPressWaves.length;
+      if (!still) stillSince = -1;
+      else if (stillSince < 0) stillSince = now;
+      if ((stillSince >= 0 && now - stillSince >= REST_AFTER_STILL_MS) || now - pausedAt >= REST_LATEST_MS) resting = true;
+    }
   };
 
   const update = (next: VisualizerSceneOptions) => {
@@ -1976,15 +2056,21 @@ export function createVisualizerScene(
     if (lineWidthChanged) galaxyLayersStale = true;
     if ((lineWidthChanged || accentShareChanged) && fieldTintsAssigned) assignFieldTints();
     if (next.accent !== previous.accent) startAccentFade(next.accent);
+    // Paused from full speed: the motion eases out at the playing frame rate (ECO always draws at its paused rate).
+    if (playingOf(next)) easingOut = false;
+    else if (playingOf(previous) && previous.playbackActive && !next.playbackActive) easingOut = true;
+    wake();
     return true;
   };
 
   return {
     resize,
-    setLensImage: image => { lensBackground = image; },
+    setLensImage: image => { lensBackground = image; wake(); },
     draw,
     pointer: pointerState,
     update,
+    resting: () => resting,
+    wake,
     carry: () => ({
       music,
       galaxyLayerAngles: [...galaxyLayerAngles],

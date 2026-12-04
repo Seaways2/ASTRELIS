@@ -15,5 +15,10 @@ export type VisualizerWorkerRequest =
   | { type: "detach"; id: number }
   | { type: "audio"; frequency: Uint8Array; meters: MeterSnapshot };
 
-/** Visualizer worker → page. */
-export type VisualizerWorkerEvent = { type: "fps"; id: number; fps: number };
+/**
+ * Visualizer worker → page. `rest` reports a scene coming to rest after a
+ * pause (and waking again), so the page stops and restarts its frame loop.
+ */
+export type VisualizerWorkerEvent =
+  | { type: "fps"; id: number; fps: number }
+  | { type: "rest"; id: number; resting: boolean };

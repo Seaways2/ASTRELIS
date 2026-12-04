@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { VisualizerMode, VisualizerRenderSettings } from "../types/audio";
 import { acquireVisualizerHost, releaseVisualizerHost, type VisualizerHost } from "./visualizerHost";
-import type { VisualizerPointer } from "./visualizerScene";
+import { DEFAULT_VISUALIZER_BUDGET, type VisualizerBudget, type VisualizerPointer } from "./visualizerScene";
 
 export { PARTICLE_EFFECT_UNIT_CAP } from "./visualizerScene";
 
@@ -20,6 +20,8 @@ interface VisualizerCanvasProps {
   backgroundOpacity?: number;
   /** Calm visuals (see visualizerCalm): softer flashes, no shockwaves or density waves, slower motion. */
   calm?: boolean;
+  /** The visual quality level's resolution and particle budget (see visualizerBudgetOf). */
+  budget?: VisualizerBudget;
   /** Hover and press effects (see VisualizerPointer); the page turns them off for ECO, OBS and reduced motion. */
   interactive?: boolean;
   /** The page shows this canvas inverted, as ink (the light theme); see VisualizerSceneOptions.ink. */
@@ -40,6 +42,7 @@ export function VisualizerCanvas({
   backgroundBrightness = 1,
   backgroundOpacity = 1,
   calm = false,
+  budget = DEFAULT_VISUALIZER_BUDGET,
   interactive = false,
   ink = false
 }: VisualizerCanvasProps) {
@@ -73,6 +76,7 @@ export function VisualizerCanvas({
   // builds a new one, so pausing, sliders and colour changes never restart it.
   const { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
     flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum } = settings;
+  const { maxBackingRatio, maxBackingPixels, particleScale, glintScale } = budget;
   useEffect(() => {
     const current = host.current;
     if (!current || !visible) return;
@@ -80,14 +84,16 @@ export function VisualizerCanvas({
       mode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
         flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum },
-      calm, playing
+      calm, playing,
+      budget: { maxBackingRatio, maxBackingPixels, particleScale, glintScale }
     });
     if (interactive) current.pointer({ ...pointerState.current, pressed: false });
     return () => current.stop();
   }, [
     mode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-    flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, calm, playing, canvasGeneration
+    flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, calm, playing,
+    maxBackingRatio, maxBackingPixels, particleScale, glintScale, canvasGeneration
   ]);
 
   useEffect(() => {

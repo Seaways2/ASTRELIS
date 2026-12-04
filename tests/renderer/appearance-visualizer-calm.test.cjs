@@ -97,7 +97,7 @@ test("calm: no shockwaves and no density waves are launched, the beat envelope r
 test("the app passes calm to the canvas and the tuning panel says so in every language", () => {
   const app = read("src/App.tsx");
   assert.match(app, /const visualizerCalmed = visualizerCalm\(state\.uiSettings\.animations, reducedMotion, state\.obsMode\);/);
-  assert.match(app, /calm=\{visualizerCalmed\} interactive=\{visualizerInteractive\} ink=\{visualizerInk\} \/>/);
+  assert.match(app, /calm=\{visualizerCalmed\}[^\n]*interactive=\{visualizerInteractive\} ink=\{visualizerInk\} \/>/);
   const canvas = read("src/visualizers/VisualizerCanvas.tsx");
   assert.match(canvas, /linearSpectrum \},\s*calm[,\s]/);
   assert.match(canvas, /linearSpectrum, calm, /);

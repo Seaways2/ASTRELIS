@@ -1,5 +1,6 @@
 import type { AtmosphereSettings } from "./atmosphere";
 import type { GpuVisualQuality } from "../visualizers/gpuVisualRuntime";
+import type { VisualizerBudget } from "../visualizers/visualizerScene";
 
 /**
  * One choice for the glow and particle settings ("画面质量"). A level is not
@@ -34,6 +35,28 @@ interface QualityInput {
   gpuAccelerationEnabled: boolean;
   gpuQuality: GpuVisualQuality;
   glowStrength: number;
+}
+
+/**
+ * What each level lets the visualizer canvas spend. Not stored: it follows the
+ * level read back from the settings above. Medium matches the canvas before
+ * levels set a budget (backing store at most 1.6× the CSS size). High never
+ * goes above 2× or ~8 M backing pixels (a 4K window at 200–300 % scaling stays
+ * under it); low draws at most 1.25 and ECO one device pixel per CSS pixel.
+ */
+export const VISUALIZER_BUDGETS: Record<Exclude<VisualQualityLevel, "custom">, VisualizerBudget> = {
+  high: { maxBackingRatio: 2, maxBackingPixels: 8_000_000, particleScale: 1.25, glintScale: 1.5 },
+  medium: { maxBackingRatio: 1.6, maxBackingPixels: 6_000_000, particleScale: 1, glintScale: 1 },
+  low: { maxBackingRatio: 1.25, maxBackingPixels: 3_000_000, particleScale: .65, glintScale: .6 },
+  // ECO already halves the populations and keeps a handful of glints.
+  eco: { maxBackingRatio: 1, maxBackingPixels: 2_500_000, particleScale: 1, glintScale: 1 }
+};
+
+/** The visualizer budget for a level; "custom" follows the preset with the same GPU lighting. */
+export function visualizerBudgetOf(level: VisualQualityLevel, gpuQuality: GpuVisualQuality): VisualizerBudget {
+  if (level !== "custom") return VISUALIZER_BUDGETS[level];
+  const preset = (["high", "medium", "low"] as const).find(name => VISUAL_QUALITY_PRESETS[name].gpuQuality === gpuQuality);
+  return VISUALIZER_BUDGETS[preset ?? "medium"];
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < .001;

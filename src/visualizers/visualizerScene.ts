@@ -46,7 +46,28 @@ export interface VisualizerSceneOptions {
    * but should still come to rest when the music stops.
    */
   playing?: boolean;
+  /** What the visual quality level ("画面质量") lets the canvas spend; see visualizerBudgetOf. */
+  budget?: VisualizerBudget;
 }
+
+/**
+ * The canvas's share of a visual quality level: the backing-store resolution
+ * (on the page, see VisualizerHost) and the particle and glint populations
+ * (in the scene), relative to the medium level.
+ */
+export interface VisualizerBudget {
+  /** Most device pixels per CSS pixel in the backing store. */
+  maxBackingRatio: number;
+  /** Most backing-store pixels in all; a large window gets a lower ratio. */
+  maxBackingPixels: number;
+  /** Stars, dust and motes, relative to medium. */
+  particleScale: number;
+  /** How many glints may show at once, relative to medium. */
+  glintScale: number;
+}
+
+/** The medium level's budget: the canvas as it was before levels set one. */
+export const DEFAULT_VISUALIZER_BUDGET: VisualizerBudget = { maxBackingRatio: 1.6, maxBackingPixels: 6_000_000, particleScale: 1, glintScale: 1 };
 
 /** Calm visuals: the beat flash is capped at this gain and all motion runs at this share of its speed. */
 const CALM_FLASH_GAIN = .35;
@@ -144,9 +165,20 @@ export function visualizerSceneStructure(options: VisualizerSceneOptions) {
   return [
     options.mode,
     Boolean(options.settings.lowPerformance),
-    particles ? Math.min(options.settings.barCount, PARTICLE_EFFECT_UNIT_CAP) : 0
+    particles ? Math.min(options.settings.barCount, PARTICLE_EFFECT_UNIT_CAP) : 0,
+    particles ? particleScaleOf(options) : 1
   ].join("|");
 }
+
+/** The quality level's particle scale, kept to a sane range. */
+const particleScaleOf = (options: VisualizerSceneOptions) => {
+  const scale = options.budget?.particleScale;
+  return Number.isFinite(scale) ? Math.max(.25, Math.min(2, scale as number)) : 1;
+};
+const glintScaleOf = (options: VisualizerSceneOptions) => {
+  const scale = options.budget?.glintScale;
+  return Number.isFinite(scale) ? Math.max(0, Math.min(3, scale as number)) : 1;
+};
 
 export function visualizerTargetFps(options: Pick<VisualizerSceneOptions, "playbackActive" | "settings">) {
   return !options.playbackActive ? 15 : options.settings.lowPerformance ? 30 : 60;
@@ -298,7 +330,8 @@ export function createVisualizerScene(
   // Particle populations follow the bar setting only up to the default. The
   // spectrum may use up to 160 bars, but at that setting the starfield,
   // galaxy and black hole drew ~78% more particles and visibly stuttered.
-  const particleUnits = Math.min(settings.barCount, PARTICLE_EFFECT_UNIT_CAP);
+  // The visual quality level scales every population (a new level builds a new scene).
+  const particleUnits = Math.min(settings.barCount, PARTICLE_EFFECT_UNIT_CAP) * particleScaleOf(options);
   const starCount = Math.max(96, Math.round(particleUnits * starsPerEffectUnit));
   let starEffectSize = .5 + settings.lineWidth / 3;
   // Thumbnails keep the same distributions with a thinner population.
@@ -693,10 +726,10 @@ export function createVisualizerScene(
   // Four-point glints on the brightest stars of the moment: many small ones.
   // The galaxy's arms carry the most, the starfield and black hole somewhat
   // fewer, and the bar spectra an occasional one on a fresh peak. ECO keeps a
-  // handful. The tuning panel scales the count.
+  // handful. The visual quality level and the tuning panel scale the count.
   const glintLimitFor = () => Math.round((settings.lowPerformance
     ? (mode === "waveform" ? 6 : mode === "particles" ? 5 : PARTICLE_MODES.includes(mode) ? 4 : 2)
-    : (mode === "waveform" ? 28 : mode === "particles" ? 20 : mode === "pulse" ? 16 : 4)) * tuning(settings.glintAmount, 1, 0, 2));
+    : (mode === "waveform" ? 28 : mode === "particles" ? 20 : mode === "pulse" ? 16 : 4)) * glintScaleOf(options) * tuning(settings.glintAmount, 1, 0, 2));
   let glintLimit = glintLimitFor();
   /** ECO turns the scene glow off; its few glints keep a modest glow of their own. */
   const glintGlowOf = (glow: number) => settings.lowPerformance ? Math.max(.6, glow) : glow;

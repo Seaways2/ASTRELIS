@@ -2,14 +2,25 @@ import { audioEngine } from "../audio/AudioEngine";
 import { frameIsDue, nextFrameDue } from "./framePacing";
 import type { VisualizerWorkerEvent, VisualizerWorkerRequest } from "./visualizerProtocol";
 import {
-  createVisualizerScene, visualizerTargetFps,
-  type VisualizerLayout, type VisualizerPointer, type VisualizerScene, type VisualizerSceneOptions
+  createVisualizerScene, DEFAULT_VISUALIZER_BUDGET, visualizerTargetFps,
+  type VisualizerBudget, type VisualizerLayout, type VisualizerPointer, type VisualizerScene, type VisualizerSceneOptions
 } from "./visualizerScene";
 
 // The canvas size comes from ResizeObserver; this periodic re-read is only a
 // safety net and must not run every frame (it forces a synchronous layout).
 const CANVAS_SIZE_RECHECK_MS = 1000;
-const MAX_BACKING_RATIO = 1.6;
+
+/**
+ * Device pixels per CSS pixel for the backing store: the display's own ratio,
+ * capped by the visual quality budget, and lower again when the canvas would
+ * exceed the budget's pixel count. Never below one (or the display's ratio
+ * when that is lower), so a large window is softer but never coarse.
+ */
+export function visualizerBackingRatio(deviceRatio: number, cssWidth: number, cssHeight: number, budget: VisualizerBudget = DEFAULT_VISUALIZER_BUDGET) {
+  const device = Number.isFinite(deviceRatio) && deviceRatio > 0 ? deviceRatio : 1;
+  const byPixels = Math.sqrt(Math.max(1, budget.maxBackingPixels) / Math.max(1, cssWidth * cssHeight));
+  return Math.max(Math.min(device, 1), Math.min(device, budget.maxBackingRatio, byPixels));
+}
 
 const sameLayout = (a: VisualizerLayout | undefined, b: VisualizerLayout) => Boolean(a)
   && (Object.keys(b) as (keyof VisualizerLayout)[]).every(key => a![key] === b[key]);
@@ -212,7 +223,6 @@ export class VisualizerHost {
 
   private syncLayout = () => {
     if (this.disposed) return;
-    const ratio = Math.min(devicePixelRatio, MAX_BACKING_RATIO);
     const ownBounds = this.canvas.getBoundingClientRect();
     const parentBounds = this.canvas.parentElement?.getBoundingClientRect();
     // The backing store must describe the actual CSS canvas. Using the
@@ -226,6 +236,7 @@ export class VisualizerHost {
     // the previous backing store until the surrounding visual surface has
     // a valid size, otherwise a full-screen animation collapses to a sprite.
     if (cssWidth < 32 || cssHeight < 32) return;
+    const ratio = visualizerBackingRatio(devicePixelRatio, cssWidth, cssHeight, this.options?.budget);
     const layout: VisualizerLayout = {
       width: Math.max(1, Math.round(cssWidth * ratio)),
       height: Math.max(1, Math.round(cssHeight * ratio)),

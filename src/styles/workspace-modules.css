@@ -178,7 +178,7 @@
 .app-shell .page-header-aside .vst-engine-status-compact em { order: 1; width: auto; }
 .app-shell .page-header-aside .vst-engine-status-compact > button { order: 2; width: auto; }
 .app-shell .vst-browser > header { flex-wrap: wrap; gap: 8px 14px; }
-.app-shell .vst-scan-counts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-right: auto; font: 9px "JetBrains Mono"; color: var(--module-muted, #65777b); }
+.app-shell .vst-scan-counts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-right: auto; font: 10px "JetBrains Mono"; color: var(--module-muted, #8a9da1); }
 .app-shell .vst-scan-counts span { display: inline-flex; align-items: baseline; gap: 5px; }
 .app-shell .vst-scan-counts b { color: var(--accent); font: 12px "JetBrains Mono"; }
 .app-shell .vst-scan-counts .failed b { color: #ff816f; }

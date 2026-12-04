@@ -779,11 +779,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .vst-engine-status > svg { width: 22px; color: #ffb84d; }
 .vst-engine-status div { min-width: 0; display: grid; gap: 4px; }
 .vst-engine-status b { font: 600 10px "JetBrains Mono"; letter-spacing: .12em; color: #ffcb79; }
-.vst-engine-status span { color: #87989d; font-size: 10px; }
-.vst-engine-status > button { width: 104px; justify-self: center; padding: 8px 12px; color: #85979b; background: rgba(255,255,255,.025); border: 1px solid rgba(126,169,176,.16); font: 8px "JetBrains Mono"; white-space: nowrap; }
+.vst-engine-status span { color: var(--ink-secondary); font-size: 10px; }
+.vst-engine-status > button { width: 104px; justify-self: center; padding: 8px 12px; color: var(--ink-secondary); background: rgba(255,255,255,.025); border: 1px solid rgba(126,169,176,.16); font: 10px "JetBrains Mono"; white-space: nowrap; }
 .vst-engine-status > button:hover, .vst-engine-status > button.active { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 38%, transparent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .vst-engine-status > button:disabled { opacity: .42; cursor: not-allowed; }
-.vst-engine-status em { width: 118px; text-align: right; overflow: hidden; text-overflow: ellipsis; color: #ffb84d; font: normal 8px "JetBrains Mono"; white-space: nowrap; }
+.vst-engine-status em { width: 118px; text-align: right; overflow: hidden; text-overflow: ellipsis; color: #ffb84d; font: normal 10px "JetBrains Mono"; white-space: nowrap; }
 .vst-engine-status.online { border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .vst-engine-status.online > svg, .vst-engine-status.online b, .vst-engine-status.online em { color: var(--accent); }
 .vst-browser, .vst-chain { min-height: 0; padding: 14px; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; gap: 11px; overflow: hidden; }
@@ -797,17 +797,17 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .vst-scan-summary { min-height: 47px; display: grid; grid-template-columns: repeat(4, minmax(62px, 1fr)); border: 1px solid rgba(126,169,176,.12); background: rgba(3,9,11,.3); }
 .vst-scan-summary > span { min-width: 0; padding: 7px 9px; display: grid; gap: 3px; border-right: 1px solid rgba(126,169,176,.1); }
 .vst-scan-summary > span:last-of-type { border-right: 0; }
-.vst-scan-summary small { overflow: hidden; text-overflow: ellipsis; color: #607479; font: 6px "JetBrains Mono"; white-space: nowrap; }
+.vst-scan-summary small { overflow: hidden; text-overflow: ellipsis; color: var(--ink-secondary); font: 10px "JetBrains Mono"; white-space: nowrap; }
 .vst-scan-summary b { color: var(--accent); font: 12px "JetBrains Mono"; }
 .vst-scan-summary .failed b { color: #ff816f; }
 .vst-scan-meta { position: relative; grid-column: 1 / -1; min-height: 36px; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; border-top: 1px solid rgba(126,169,176,.08); }
-.vst-scan-meta > em { min-width: 0; overflow: hidden; color: #52666b; font: normal 6px "JetBrains Mono"; text-overflow: ellipsis; white-space: nowrap; }
+.vst-scan-meta > em { min-width: 0; overflow: hidden; color: var(--ink-secondary); font: normal 10px "JetBrains Mono"; text-overflow: ellipsis; white-space: nowrap; }
 .vst-quarantine-list { max-height: 74px; overflow-y: auto; display: grid; gap: 4px; }
 .vst-quarantine-list > div { min-height: 35px; padding: 4px 5px 4px 9px; display: grid; grid-template-columns: 18px minmax(0,1fr) 28px; align-items: center; gap: 7px; color: #ff9f65; border: 1px solid rgba(255,129,111,.2); background: rgba(255,129,111,.045); }
 .vst-quarantine-list > div > svg { width: 15px; }
 .vst-quarantine-list span { min-width: 0; display: grid; gap: 2px; }
-.vst-quarantine-list b, .vst-quarantine-list small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 7px "JetBrains Mono"; }
-.vst-quarantine-list small { color: #9e6e63; }
+.vst-quarantine-list b, .vst-quarantine-list small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 10px "JetBrains Mono"; }
+.vst-quarantine-list small { color: #b07c6e; }
 .vst-quarantine-list button { width: 28px; height: 28px; display: grid; place-items: center; color: #ff9f65; border: 1px solid rgba(255,129,111,.2); background: transparent; }
 .vst-quarantine-list button svg { width: 12px; }
 .vst-directory-list { max-height: 94px; overflow-y: auto; display: grid; gap: 4px; scrollbar-width: thin; scrollbar-color: rgba(130,173,180,.25) transparent; }
@@ -817,15 +817,15 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .vst-directory-menu-trigger > svg:last-child { transition: transform .16s ease; }
 .vst-directory-menu.open .vst-directory-menu-trigger > svg:last-child { transform: rotate(180deg); }
 .vst-directory-menu-trigger span { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.vst-directory-menu-trigger b { overflow: hidden; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
-.vst-directory-menu-trigger small { color: var(--accent); font: 8px "JetBrains Mono"; }
+.vst-directory-menu-trigger b { overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.vst-directory-menu-trigger small { color: var(--accent); font: 10px "JetBrains Mono"; }
 .vst-directory-menu .vst-directory-list { position: absolute; z-index: 12; top: calc(100% + 4px); left: 0; right: 0; max-height: 150px; padding: 5px; background: #081014; border: 1px solid rgba(126,169,176,.2); box-shadow: 0 12px 28px rgba(0,0,0,.42); }
 .vst-directory { min-width: 0; min-height: 34px; padding: 4px 5px; display: grid; grid-template-columns: 27px minmax(0, 1fr) 27px; align-items: center; gap: 7px; border: 1px solid rgba(126,169,176,.1); background: rgba(3,9,11,.26); }
 .vst-directory > span { min-width: 0; display: grid; gap: 2px; }
 .vst-directory b, .vst-directory small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vst-directory b { color: #9aabb0; font: 9px "JetBrains Mono"; }
-.vst-directory small { color: #607479; font: 7px "JetBrains Mono"; }
-.vst-directory > button { width: 27px; height: 27px; display: grid; place-items: center; color: #65787d; background: transparent; border: 1px solid rgba(126,169,176,.1); }
+.vst-directory b { color: #9aabb0; font: 10px "JetBrains Mono"; }
+.vst-directory small { color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
+.vst-directory > button { width: 27px; height: 27px; display: grid; place-items: center; color: var(--ink-tertiary); background: transparent; border: 1px solid rgba(126,169,176,.1); }
 .vst-directory > button svg { width: 12px; }
 .vst-directory.enabled .vst-directory-toggle, .vst-directory.ready small { color: var(--accent); }
 .vst-directory.disabled { opacity: .48; }
@@ -834,48 +834,48 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .spin { animation: vst-spin .8s linear infinite; }
 @keyframes vst-spin { to { transform: rotate(360deg); } }
 .vst-search { height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 8px; border: 1px solid rgba(126,169,176,.14); background: rgba(3,9,11,.35); }
-.vst-search svg { width: 14px; color: #61757a; }
+.vst-search svg { width: 14px; color: var(--ink-tertiary); }
 .vst-search input { min-width: 0; flex: 1; color: #d9e4e7; background: transparent; border: 0; outline: 0; font-size: 10px; }
-.vst-search > b { color: var(--accent); font: 8px "JetBrains Mono"; white-space: nowrap; }
+.vst-search > b { color: var(--accent); font: 10px "JetBrains Mono"; white-space: nowrap; }
 .vst-plugin-list, .vst-rack-list { min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 5px; scrollbar-width: thin; scrollbar-color: rgba(130,173,180,.25) transparent; }
-.vst-plugin-list > button { min-height: 50px; padding: 7px 10px; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 9px; text-align: left; color: #899b9f; background: rgba(255,255,255,.018); border: 1px solid rgba(126,169,176,.08); }
+.vst-plugin-list > button { min-height: 50px; padding: 7px 10px; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 9px; text-align: left; color: var(--ink-secondary); background: rgba(255,255,255,.018); border: 1px solid rgba(126,169,176,.08); }
 .vst-plugin-list > button:hover { color: #dbe7e9; background: color-mix(in srgb, var(--accent) 5%, transparent); border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
 .vst-plugin-list svg { width: 17px; color: var(--accent); }
 .vst-plugin-list div { min-width: 0; display: grid; gap: 4px; }
 .vst-plugin-list b { font-size: 10px; }
-.vst-plugin-list small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #84979b; font: 7px "JetBrains Mono"; }
-.vst-plugin-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #5f7378; font: 7px "JetBrains Mono"; }
-.vst-plugin-list em { color: #72868a; font: normal 7px "JetBrains Mono"; }
+.vst-plugin-list small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
+.vst-plugin-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
+.vst-plugin-list em { color: var(--ink-tertiary); font: normal 10px "JetBrains Mono"; }
 .vst-plugin-list > button.unsupported { opacity: .48; cursor: not-allowed; }
 .vst-plugin-list > button.unsupported svg, .vst-plugin-list > button.unsupported em { color: #ff9f65; }
-.vst-browser footer { display: flex; justify-content: space-between; color: #63777c; font: 8px "JetBrains Mono"; }
+.vst-browser footer { display: flex; justify-content: space-between; color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
 .vst-scan-progress { display: grid; gap: 5px; }
-.vst-scan-progress > div { display: flex; justify-content: space-between; color: #809297; font: 8px "JetBrains Mono"; }
+.vst-scan-progress > div { display: flex; justify-content: space-between; color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
 .vst-scan-progress b { color: var(--accent); font-weight: 500; }
 .vst-scan-progress progress { width: 100%; height: 3px; appearance: none; border: 0; background: rgba(126,169,176,.12); }
 .vst-scan-progress progress::-webkit-progress-bar { background: rgba(126,169,176,.12); }
 .vst-scan-progress progress::-webkit-progress-value { background: var(--accent); box-shadow: 0 0 7px color-mix(in srgb, var(--accent) 55%, transparent); }
-.vst-scan-progress small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #5f7378; font: 7px "JetBrains Mono"; }
+.vst-scan-progress small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
 .vst-scan-current { min-width: 0; display: grid !important; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; }
 .vst-scan-current > small { min-width: 0; }
 .vst-scan-actions { display: flex; gap: 5px; }
-.vst-scan-actions button { height: 25px; display: flex; align-items: center; gap: 4px; padding: 0 8px; color: #9b8a68; border: 1px solid rgba(214,166,84,.24); background: rgba(86,61,20,.12); font: 7px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.vst-scan-actions button { height: 25px; display: flex; align-items: center; gap: 4px; padding: 0 8px; color: #9b8a68; border: 1px solid rgba(214,166,84,.24); background: rgba(86,61,20,.12); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
 .vst-scan-actions button:hover:not(:disabled) { color: #f0b75c; border-color: rgba(240,183,92,.48); background: rgba(110,73,17,.22); }
 .vst-scan-actions button:last-child { color: #d9856f; border-color: rgba(217,95,73,.25); }
 .vst-scan-actions button svg { width: 11px; }
 .vst-scan-actions button:disabled { opacity: .35; }
-.vst-warning { padding: 9px 11px; color: #d3a457; background: rgba(255,184,77,.05); border-left: 2px solid #ffb84d; font-size: 9px; }
+.vst-warning { padding: 9px 11px; color: #d3a457; background: rgba(255,184,77,.05); border-left: 2px solid #ffb84d; font-size: 10px; }
 .vst-chain { grid-template-rows: auto auto minmax(0, 1fr); }
-.vst-chain > header > b { color: #667a7f; font: 8px "JetBrains Mono"; }
+.vst-chain > header > b { color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
 .vst-slot { min-height: 55px; padding: 7px 8px; display: grid; grid-template-columns: 28px 31px minmax(0, 1fr) 31px 31px 31px 31px; gap: 5px; align-items: center; background: rgba(255,255,255,.018); border: 1px solid rgba(126,169,176,.1); }
-.vst-slot > span { color: #5f7378; font: 8px "JetBrains Mono"; text-align: center; }
+.vst-slot > span { color: var(--ink-tertiary); font: 10px "JetBrains Mono"; text-align: center; }
 .vst-slot > div { min-width: 0; padding-left: 6px; display: grid; gap: 4px; }
 .vst-slot b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
-.vst-slot small { min-width: 0; overflow: hidden; color: #61757a; font: 7px "JetBrains Mono"; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.vst-slot small { min-width: 0; overflow: hidden; color: var(--ink-secondary); font: 10px "JetBrains Mono"; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .app-shell .vst-slot .vst-power { color: var(--accent) !important; }
 .app-shell .vst-slot.enabled { border-left: 2px solid var(--accent); }
 .vst-slot.bypassed { opacity: .48; }
-.vst-empty { min-height: 100px; display: grid; place-items: center; color: #5f7277; font-size: 10px; }
+.vst-empty { min-height: 100px; display: grid; place-items: center; color: var(--ink-secondary); font-size: 10px; }
 
 .online-browser { width: 100%; height: 100%; min-height: 0; display: grid; grid-template-rows: 43px minmax(0, 1fr); border: 1px solid rgba(126,169,176,.14); background: rgba(8,14,17,.72); overflow: hidden; }
 .online-browser.online-multi { grid-template-rows: 56px minmax(0, 1fr); }
@@ -1524,7 +1524,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .transport-art svg { width: 27px; opacity: .65; }
 .transport-track-copy { min-width: 0; display: grid; gap: 3px; }
 .transport-track-copy > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.transport-track-copy span { color: var(--accent); font: 600 9px/1.25 "JetBrains Mono", "Segoe UI", sans-serif; letter-spacing: .12em; }
+.transport-track-copy span { color: var(--accent); font: 600 10px/1.25 "JetBrains Mono", "Segoe UI", sans-serif; letter-spacing: .12em; }
 .transport-track-copy b { font-size: 15px; line-height: 1.25; font-weight: 650; }
 .transport-track-copy small { color: var(--ink-secondary); font-size: 11px; line-height: 1.35; }
 .transport-console { min-width: 0; height: 100%; display: grid; grid-template-rows: 58px 38px; align-content: center; }

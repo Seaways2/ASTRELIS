@@ -130,3 +130,69 @@ test("output and appearance settings: hints and field labels use the secondary i
   assert.match(css, /\.native-overview-status > small \{ color: var\(--ink-secondary\); \}/);
   assert.match(css, /\.native-signal-flow i \{ color: var\(--ink-tertiary\);/);
 });
+
+test("VST rack and video sidebar: vendor, path and scan lines are secondary, slot numbers and format tags tertiary", () => {
+  assert.match(css, /\.vst-plugin-list small \{[^}]*color: var\(--ink-secondary\); font: 10px "JetBrains Mono"; \}\n\.vst-plugin-list span \{[^}]*color: var\(--ink-secondary\); font: 10px "JetBrains Mono"; \}\n\.vst-plugin-list em \{ color: var\(--ink-tertiary\); font: normal 10px "JetBrains Mono"; \}/);
+  assert.match(css, /\.vst-scan-summary small \{[^}]*color: var\(--ink-secondary\); font: 10px "JetBrains Mono";/);
+  assert.match(css, /\.vst-slot > span \{ color: var\(--ink-tertiary\); font: 10px "JetBrains Mono";/);
+  // The quarantine detail keeps its warm hue but clears 4.5:1 on the darkest panel.
+  const quarantine = css.match(/\.vst-quarantine-list small \{ color: (#[0-9a-f]{6}); \}/)[1];
+  assert.ok(ratio(quarantine, DARK_PANELS[0]) >= 4.5, quarantine);
+  assert.match(read("src/components/VideoView.css"), /\.video-sidebar-scale\{[^}]*color:var\(--ink-tertiary\);font:10px "JetBrains Mono"\}/);
+});
+
+// Every stylesheet the renderer loads, in any theme or media query.
+const stylesheets = (() => {
+  const files = [];
+  const walk = dir => {
+    for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      const relative = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(relative);
+      else if (entry.name.endsWith(".css")) files.push(relative);
+    }
+  };
+  walk("src");
+  return files;
+})();
+
+test("no stylesheet sets text below the 10px floor", () => {
+  assert.ok(stylesheets.length > 10);
+  const small = [];
+  for (const file of stylesheets) {
+    const text = read(file).replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const match of text.matchAll(/(?:^|[;{\s])(font-size|font)\s*:\s*([^;}]*)/g)) {
+      for (const size of match[2].matchAll(/(?<![\w.-])(\d+(?:\.\d+)?)px/g)) {
+        // The font shorthand's first px value is the size; line heights come after a slash.
+        const value = Number(size[1]);
+        const before = match[2].slice(0, size.index);
+        if (before.includes("/")) continue;
+        if (value > 0 && value < 10) small.push(`${file}: ${match[0].trim()}`);
+        if (match[1] === "font") break;
+      }
+    }
+  }
+  assert.deepEqual(small, []);
+});
+
+// Hard-coded mid greys on the dark theme may not be dimmer than the tertiary ink.
+// Dark text on accent fills, light-surface rules and white QR tiles are other surfaces.
+test("dark-theme rules use no hard-coded grey text dimmer than the tertiary ink", () => {
+  const floor = ratio(dark.tertiary, DARK_PANELS[0]) - .01;
+  const darkFiles = stylesheets.filter(file => !/menu-theme\.css$/.test(file));
+  const dim = [];
+  for (const file of darkFiles) {
+    const text = read(file).replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const rule of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selector = rule[1].trim();
+      if (/light|qr-image|@/.test(selector)) continue;
+      for (const declaration of rule[2].matchAll(/(?:^|;)\s*color:\s*(#[0-9a-f]{6}|#[0-9a-f]{3})\b/gi)) {
+        const hex = declaration[1].length === 4 ? `#${[...declaration[1].slice(1)].map(c => c + c).join("")}` : declaration[1];
+        const rgb = color.parseColor(hex);
+        if (Math.max(...rgb) - Math.min(...rgb) >= 70) continue; // a hue, not a grey
+        const value = ratio(hex, DARK_PANELS[0]);
+        if (value > 1.6 && value < floor) dim.push(`${file}: ${selector.slice(-70)} ${hex} ${value.toFixed(2)}:1`);
+      }
+    }
+  }
+  assert.deepEqual(dim, []);
+});

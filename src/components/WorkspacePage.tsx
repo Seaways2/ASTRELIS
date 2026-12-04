@@ -18,6 +18,7 @@ import { AtmosphereSettings } from "./AtmosphereSettings";
 import { VisualQualitySetting } from "./VisualQualitySetting";
 import { BackgroundSettingsRows, BackgroundVisibilityNotice } from "./BackgroundSettings";
 import { AccentSourceSetting } from "./AccentSourceSetting";
+import { LoadingSkeleton } from "./LoadingSkeleton";
 import { UiScaleSetting } from "./UiScaleSetting";
 import { VisualReactionSliders } from "./VisualReactionSliders";
 import { AppearanceReset, FullVisualTuningButton } from "./AppearanceReset";
@@ -338,7 +339,7 @@ export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, 
   };
 
   if (page === "online") return <Page title={t("page.online")} code="SECURE WEB PLAYER" icon={<Globe2 />}>
-    <Suspense fallback={null}><OnlineBrowser /></Suspense>
+    <Suspense fallback={<LoadingSkeleton layout="rows" count={8} label={t("appearanceLibrary.onlineLoading")} />}><OnlineBrowser /></Suspense>
   </Page>;
 
   if (page === "playlist") return <Page title={t("page.playlist")} code="PLAY QUEUE" icon={<ListMusic />}>

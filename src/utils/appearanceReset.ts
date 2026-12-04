@@ -7,11 +7,12 @@ export const DEFAULT_ACCENT = "#d7dde2";
  * The interface settings "恢复外观默认" puts back. A whitelist on purpose: the
  * same object holds the audio route (nativeOutputEnabled, hdmi*), the online
  * rack demo, the startup page and the background images, which a reset of the
- * look must never touch.
+ * look must never touch. lowPerformanceMode stays out too: it is the System
+ * page's performance mode and also suspends the VST rack and crossfades.
  */
 export const APPEARANCE_UI_KEYS = [
   "colorMode", "windowOpacity", "blurStrength", "glassMaterial", "glowStrength",
-  "animations", "visualTransition", "lowPerformanceMode",
+  "animations", "visualTransition",
   "gpuAccelerationEnabled", "gpuQuality", "gpuAutoQuality"
 ] as const satisfies ReadonlyArray<keyof UiSettings>;
 

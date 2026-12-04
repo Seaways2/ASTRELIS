@@ -15,8 +15,9 @@ Function("exports", "require", ts.transpileModule(read("src/utils/appearanceRese
 
 test("the reset whitelist covers the look and never the audio route, startup page or backgrounds", () => {
   const keys = new Set(reset.APPEARANCE_UI_KEYS);
-  for (const key of ["colorMode", "windowOpacity", "glassMaterial", "glowStrength", "animations", "visualTransition", "lowPerformanceMode", "gpuAccelerationEnabled", "gpuQuality"]) assert.ok(keys.has(key), key);
-  for (const key of ["nativeOutputEnabled", "hdmiDirectEnabled", "hdmiEndpointId", "hdmiDeviceName", "onlineRackDemo", "startupPage",
+  for (const key of ["colorMode", "windowOpacity", "glassMaterial", "glowStrength", "animations", "visualTransition", "gpuAccelerationEnabled", "gpuQuality"]) assert.ok(keys.has(key), key);
+  // lowPerformanceMode is the System page's performance mode: it also suspends VST and fades.
+  for (const key of ["lowPerformanceMode", "nativeOutputEnabled", "hdmiDirectEnabled", "hdmiEndpointId", "hdmiDeviceName", "onlineRackDemo", "startupPage",
     "customBackgroundPath", "customBackgroundUrl", "backgroundImages", "backgroundFolder", "backgroundInterval", "youtubeVstLabEnabled", "youtubeProcessLoopbackEnabled"])
     assert.ok(!keys.has(key), `${key} must survive a reset`);
   // Every whitelisted key is a real UiSettings field.
@@ -30,7 +31,7 @@ test("the reset whitelist covers the look and never the audio route, startup pag
 test("the patch holds only changed look settings, with their defaults", () => {
   const defaults = { colorMode: "dark", windowOpacity: .94, blurStrength: 18, glassMaterial: "mica", glowStrength: 1, animations: true, visualTransition: "dissolve", lowPerformanceMode: false, gpuAccelerationEnabled: true, gpuQuality: "standard", gpuAutoQuality: true, nativeOutputEnabled: false, hdmiDirectEnabled: false };
   const current = { ...defaults, colorMode: "light", glowStrength: 2.2, lowPerformanceMode: true, nativeOutputEnabled: true, hdmiDirectEnabled: true };
-  assert.deepEqual(reset.appearanceUiPatch(current, defaults), { colorMode: "dark", glowStrength: 1, lowPerformanceMode: false });
+  assert.deepEqual(reset.appearanceUiPatch(current, defaults), { colorMode: "dark", glowStrength: 1 });
   assert.deepEqual(reset.appearanceUiPatch(defaults, defaults), {});
 });
 

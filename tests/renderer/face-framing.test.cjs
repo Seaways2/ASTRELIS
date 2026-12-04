@@ -95,7 +95,9 @@ test("the queue: each tile reads its own image, unreadable tiles retry, a replac
   globalThis.FaceDetector = class { async detect(bitmap) { detections++; return bitmap.faces; } };
   const bitmap = faces => ({ width: 600, height: 600, faces, close() { this.closed = true; } });
   const gone = async () => { throw new framing.FaceImageNotReady(); };
-  const settle = () => new Promise(resolve => setTimeout(resolve, 30));
+  // Waits for the queue's answers instead of a fixed time: with Windows' default ~15.6 ms timer
+  // a setTimeout(0) can take 15 ms, so three retries did not fit in a fixed 30 ms.
+  const settle = async done => { for (const start = Date.now(); !done() && Date.now() - start < 3000;) await new Promise(resolve => setTimeout(resolve, 5)); };
 
   // Tile A asked first and left (its <img> is gone); tile B, same cover, still waits.
   const results = [];
@@ -103,7 +105,7 @@ test("the queue: each tile reads its own image, unreadable tiles retry, a replac
   const shared = bitmap([face(40, 55, 10, 35)]);
   framing.requestFaceFraming("shared", async () => shared, value => results.push(["B", value]));
   withdrawA();
-  await settle();
+  await settle(() => results.length > 0);
   assert.deepEqual(results.map(([who, value]) => [who, value === null ? null : Math.round(value.main.top * 100)]), [["B", 10]]);
   assert.equal(shared.closed, true, "the bitmap is closed");
   assert.equal(framing.knownFaceFraming("shared").main.top, .1);
@@ -112,7 +114,7 @@ test("the queue: each tile reads its own image, unreadable tiles retry, a replac
   let reads = 0;
   const late = [];
   framing.requestFaceFraming("late", async () => { reads++; throw new framing.FaceImageNotReady(); }, value => late.push(value));
-  await settle();
+  await settle(() => late.length > 0);
   assert.equal(reads, 3);
   assert.deepEqual(late, [null]);
   assert.equal(framing.knownFaceFraming("late"), undefined, "asked again on the next mount");
@@ -123,7 +125,7 @@ test("the queue: each tile reads its own image, unreadable tiles retry, a replac
   framing.forgetFaceFraming("replaced");
   const fresh = [];
   framing.requestFaceFraming("replaced", async () => bitmap([face(60, 80, 50, 70)]), value => fresh.push(value));
-  await settle();
+  await settle(() => fresh.length > 0 && stale.length > 0);
   assert.deepEqual(stale, [null]);
   assert.equal(Math.round(fresh[0].main.left * 100), 60);
   assert.equal(Math.round(framing.knownFaceFraming("replaced").main.left * 100), 60);
@@ -132,7 +134,7 @@ test("the queue: each tile reads its own image, unreadable tiles retry, a replac
   // A cover that will not load (no CORS, 404) is remembered as faceless for this run.
   const broken = [];
   framing.requestFaceFraming("broken", async () => { throw new Error("decode failed"); }, value => broken.push(value));
-  await settle();
+  await settle(() => broken.length > 0);
   assert.deepEqual(broken, [null]);
   assert.equal(framing.knownFaceFraming("broken"), null);
 });

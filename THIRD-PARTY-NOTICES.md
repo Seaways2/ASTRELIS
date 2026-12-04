@@ -90,6 +90,12 @@ This binary also contains FFmpeg/libplacebo and other upstream dependencies. Pub
 - Project: https://github.com/nk2028/opencc-js
 - Full licence and data attribution texts are bundled in `resources/licenses/opencc-js`.
 
+## Inter and JetBrains Mono fonts (2.18.40)
+
+- Inter (Fontsource package @fontsource/inter 5.3.0) and JetBrains Mono (@fontsource/jetbrains-mono 5.3.0), both SIL Open Font License 1.1.
+- The Latin and Latin Extended subsets of the weights the interface uses are bundled into the renderer instead of loading from Google Fonts.
+- Projects: https://github.com/rsms/inter, https://github.com/JetBrains/JetBrainsMono, packaging https://fontsource.org. The installer carries both licence texts in `resources/licenses/fonts`.
+
 ## folia-major (YouTube Music stream source)
 
 - Project: https://github.com/chthollyphile/folia-major — AGPL-3.0 (the same licence as ASTRELIS, see `LICENSE`).

@@ -25,6 +25,8 @@ import { VideoChannelStrip } from "./components/VideoChannelStrip";
 import { WorkspacePage } from "./components/WorkspacePage";
 import { WaveformTimeline } from "./components/WaveformTimeline";
 import { AtmosphereLayer } from "./components/AtmosphereLayer";
+import { NowPlayingCaption } from "./components/NowPlayingCaption";
+import { LyricsToggle, NowPlayingLyrics } from "./components/NowPlayingLyrics";
 import { AmbientBackground } from "./components/AmbientBackground";
 import { ChannelStripPopover } from "./components/ChannelStripPopover";
 import { VolumeLevelIcon } from "./components/VolumeLevelIcon";
@@ -1734,6 +1736,7 @@ export default function App() {
           <div><span className="eyebrow">{videoActive ? "VIDEO PLAYBACK" : "REALTIME ANALYSIS"}</span><b>{t(videoActive ? "video.title" : "visual.title")}</b></div>
           <div className="visual-head-actions" >
             <div className="mode-tabs" style={videoActive ? {display:"none"} : undefined}>{modes.map((mode) => <button className={state.visualizer === mode.id ? "active" : ""} onClick={() => switchVisualizer(mode.id)} key={mode.id}>{t(mode.key)}</button>)}</div>
+            <LyricsToggle hidden={videoActive} />
             <button style={videoActive ? {display:"none"} : undefined} className={`visual-tune-toggle visual-settings-trigger ${visualSettingsOpen ? "active" : ""}`} title={t("visual.tune")} onClick={() => { if (!visualSettingsOpen) setQueueOpen(false); setVisualSettingsOpen(!visualSettingsOpen); }}><SlidersHorizontal /></button>
             <button className="visual-tune-toggle" title={`${t(videoActive ? "video.fullscreen" : "visual.immersive")}（F11）`} onClick={() => { setVisualSettingsOpen(false); if (videoActive) void detachVideo(); else setImmersiveMode(true); }}><Expand /></button>
           </div>
@@ -1743,6 +1746,11 @@ export default function App() {
             <VisualizerCanvas mode={state.visualizer} accent={visualizerAccent} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive && customBackground.url ? customBackground.url : undefined} backgroundFocusX={customBackground.position.x} backgroundFocusY={customBackground.position.y} backgroundBrightness={1} backgroundOpacity={state.uiSettings.backgroundOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
           </div>}
           {!videoActive && visualSettingsOpen && <VisualTuningPanel onClose={() => setVisualSettingsOpen(false)} />}
+          {/* Synced lyrics of the current queue entry (not for videos, the YouTube web player or OBS output). */}
+          {!videoActive && !videoLanding && !state.obsMode && <NowPlayingLyrics track={onlineSession ? undefined : current} />}
+          {/* Immersive and fullscreen hide the player bar: a card names the track after each change. Not in OBS output. */}
+          {immersiveMode && !state.obsMode && !videoActive && <NowPlayingCaption trackKey={onlineSession ? `online|${displayName}` : current?.id || ""}
+            title={displayName} artist={displayArtist} cover={displayCover} wake={immersiveControlsVisible} />}
           {immersiveMode && <div
             className="immersive-actions-sensor"
             aria-label={t("visual.sensor")}
@@ -1774,6 +1782,7 @@ export default function App() {
                   }
                 }}
               ><SlidersHorizontal /></button>
+              <LyricsToggle hidden={videoActive || state.obsMode} className="" />
               <button className={state.obsMode ? "active" : ""} title={t("visual.obsTransparent")} onClick={() => state.setObsMode(!state.obsMode)}><Blend /></button>
               {/* No click-through in fullscreen (see the effect after useImmersiveMode). */}
               {!immersiveFullscreen && <button
@@ -1803,7 +1812,7 @@ export default function App() {
       />}
       </div>
 
-      {showMeters && <MeterPanel visible={pageVisible && !windowBackgrounded} lowPerformance={lowPerformanceMode} format={onlineSession ? "STREAM" : current?.format || ""} device={deviceName} coverUrl={displayCover} name={displayName || ""} playbackState={playbackState} />}
+      {showMeters && <MeterPanel visible={pageVisible && !windowBackgrounded} lowPerformance={lowPerformanceMode} format={onlineSession ? "STREAM" : current?.format || ""} device={deviceName} coverUrl={displayCover} name={displayName || ""} artist={displayArtist} playbackState={playbackState} />}
       {/* A faint triangle on the meters' edge, shown only when the pointer comes near:
           it folds the meters away, and from the window's right edge brings them back. */}
       {/* While the window is too narrow the meters fold away on every page; the toggle

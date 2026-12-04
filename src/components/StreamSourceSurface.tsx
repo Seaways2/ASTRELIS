@@ -9,6 +9,7 @@ import { hasOwnLogin, onlineErrorKey } from "../utils/onlineLogin";
 import { appendUnique, loadRemainingPages, nextPageOffset } from "../utils/onlinePaging";
 import { onlineStreamUrl, onlineTrackFormat, onlineTrackId } from "../utils/onlineTrack";
 import { MediaFlow } from "./MediaFlow";
+import { NowPlayingBars } from "./NowPlayingBars";
 import { OnlineCoverReflection, OnlinePlaylistCard, OnlineSongTile } from "./OnlineCoverCard";
 import { OnlineLoginDialog } from "./OnlineLoginDialog";
 
@@ -385,7 +386,7 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
         const active = currentTrackId === onlineTrackId(provider, song.id);
         return <article className={`${active ? "active" : ""} ${view === "playlist" ? "selectable" : ""}`} key={song.id}>
         {view === "playlist" && <label className="netease-song-check" title={t("source.selectTrack")}><input type="checkbox" checked={selectedSongIds.has(song.id)} onChange={() => toggleSongSelection(song.id)} /><span /></label>}
-        <span className="netease-index">{String(index + 1).padStart(2, "0")}</span>
+        <span className="netease-index">{active ? <NowPlayingBars state={playing ? "playing" : "paused"} /> : String(index + 1).padStart(2, "0")}</span>
         <div className="netease-cover">{song.coverUrl ? <img src={song.coverUrl} alt="" /> : <Cloud />}</div>
         <div className="netease-song"><b>{song.name || t("source.unknownTrack")}</b><span>{song.artist || t("source.unknownArtist")}</span><small>{active ? `${playing ? t("source.nowPlaying") : t("source.paused")} · ` : ""}{song.album || t("source.unknownAlbum")}</small></div>
         <time>{formatDuration(song.duration)}</time>

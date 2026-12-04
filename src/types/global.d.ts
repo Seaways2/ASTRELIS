@@ -106,6 +106,8 @@ declare global {
         prepareDirect(path: string): Promise<{ ok: boolean; codec?: string; error?: string; code?: string }>;
         waveform(path: string, requestId?: string): Promise<{ ok: boolean; peaks?: number[]; error?: string }>;
         cancelWaveform(path: string, requestId?: string): void;
+        /** Synchronised lyrics of a local audio file: its sidecar .lrc, else lyrics in its tags. */
+        lyrics?(path: string): Promise<{ ok: boolean; lyrics?: { lrc: string; source: "sidecar" | "embedded" } | null; error?: string }>;
         onScanProgress(listener: (progress: LibraryScanProgress) => void): () => void;
       };
         nativeAudio: {

@@ -4,11 +4,13 @@ import { useShallow } from "zustand/react/shallow";
 import { favoriteTrackKey, usePlayerStore } from "../stores/playerStore";
 import { useI18n } from "../i18n";
 import { useVirtualQueueRows } from "../hooks/useVirtualQueueRows";
+import { NowPlayingBars } from "./NowPlayingBars";
 
 export const PlaylistTable = memo(function PlaylistTable() {
   const state = usePlayerStore(useShallow(store => ({
     tracks: store.viewedQueueKind === store.queueKind ? store.tracks : store.inactiveTracks,
     currentIndex: store.viewedQueueKind === store.queueKind ? store.currentIndex : -1,
+    playing: store.playing,
     favoriteTrackKeys: store.favoriteTrackKeys,
     playTrack: store.playQueuedTrack,
     toggleFavoriteTrack: store.toggleFavoriteTrack,
@@ -28,7 +30,7 @@ export const PlaylistTable = memo(function PlaylistTable() {
         return <div className={`table-row ${index === state.currentIndex ? "active" : ""} ${track.missing ? "missing" : ""}`} key={track.id} title={track.missing ? t("queue.missingHint") : undefined}
           style={{ position: "absolute", top: index * rowHeight, left: 0, right: 0, height: rowHeight, minHeight: 0 }}
           onDoubleClick={() => void state.playTrack(track.id)}>
-          <span>{String(index + 1).padStart(2, "0")}</span><div><b>{track.name}</b><small>{track.missing && <em className="missing-tag">{t("queue.missing")}</em>}{track.artist} · {track.album}</small></div>
+          <span>{index === state.currentIndex ? <NowPlayingBars state={state.playing ? "playing" : "paused"} /> : String(index + 1).padStart(2, "0")}</span><div><b>{track.name}</b><small>{track.missing && <em className="missing-tag">{t("queue.missing")}</em>}{track.artist} · {track.album}</small></div>
           <span>{track.format}</span><span>{(track.size / 1024 / 1024).toFixed(1)} MB</span>
           <div className="playlist-row-actions">{favoriteKey && <button className={favorite ? "favorite" : ""} type="button" aria-label={t(favorite ? "library.unfavorite" : "library.favorite")} title={t(favorite ? "library.unfavorite" : "library.favorite")} onClick={event => { event.stopPropagation(); state.toggleFavoriteTrack(track); }} onDoubleClick={event => event.stopPropagation()}><Heart fill={favorite ? "currentColor" : "none"} /></button>}<button type="button" aria-label={t("library.removeTrack")} title={t("library.removeTrack")} onClick={event => { event.stopPropagation(); state.removeTrack(track.id); }} onDoubleClick={event => event.stopPropagation()}><Trash2 /></button></div>
         </div>;

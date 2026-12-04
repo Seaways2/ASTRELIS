@@ -165,3 +165,67 @@
 @media (prefers-reduced-motion: reduce) {
   .np-caption, .np-caption.shown { transform: none; }
 }
+/* ---- Synced lyrics (NowPlayingLyrics.tsx) ----
+   Over the bottom of the visualizer. On a line change only colour, opacity and
+   transform move (the list scrolls by transform); no glow, which would be
+   costly to repaint at 4K. Microsoft YaHei first: as with subtitles (2.18.8),
+   a Latin-first stack mixes stroke weights in Simplified Chinese. */
+.np-lyrics {
+  --np-lyric-size: clamp(14px, 1.15vw, 21px);
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: clamp(14px, 3.5vh, 44px);
+  width: min(760px, 72%);
+  transform: translateX(-50%);
+  transition: transform .5s ease;
+  pointer-events: none;
+  text-align: center;
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", Inter, sans-serif;
+  font-weight: 500;
+}
+.np-lyrics-viewport {
+  position: relative;
+  height: calc(var(--np-lyric-size) * 5.8);
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, transparent, #000 26%, #000 74%, transparent);
+}
+.np-lyrics-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: transform .5s cubic-bezier(.22, .8, .3, 1);
+}
+.np-lyrics-lines li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: calc(var(--np-lyric-size) * .2) 0;
+  color: rgba(222, 235, 238, .52);
+  font-size: var(--np-lyric-size);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .55);
+  transform: scale(.93);
+  transition: color .3s ease, transform .4s ease;
+}
+.np-lyrics-lines li.current { color: var(--accent); transform: none; }
+.np-lyrics-lines li small { color: rgba(205, 219, 223, .5); font-size: .72em; line-height: 1.3; }
+.np-lyrics-lines li.current small { color: rgba(232, 241, 243, .82); }
+.np-lyrics-lines li.blank { height: calc(var(--np-lyric-size) * .7); padding: 0; }
+.np-lyrics-empty {
+  color: rgba(205, 219, 223, .6);
+  font-size: 12px;
+  animation: np-lyrics-hint 4s ease forwards;
+}
+@keyframes np-lyrics-hint { 0% { opacity: 0; } 12%, 78% { opacity: 1; } 100% { opacity: 0; } }
+/* While the immersive card shows, the lyrics step up out of its way. */
+.visual-area:has(.np-caption.shown) .np-lyrics { transform: translate(-50%, calc(-1 * clamp(74px, 6.2vw, 104px))); }
+.app-shell.theme-light:not(.obs-mode) .np-lyrics-lines li { color: rgba(30, 56, 62, .56); text-shadow: 0 1px 2px rgba(255, 255, 255, .7); }
+.app-shell.theme-light:not(.obs-mode) .np-lyrics-lines li.current { color: var(--accent); }
+.app-shell.theme-light:not(.obs-mode) .np-lyrics-lines li small { color: rgba(40, 66, 72, .58); }
+.app-shell.theme-light:not(.obs-mode) .np-lyrics-lines li.current small { color: #2c474e; }
+.app-shell.theme-light:not(.obs-mode) .np-lyrics-empty { color: #4d666c; }
+@media (prefers-reduced-motion: reduce) {
+  .np-lyrics, .np-lyrics-lines, .np-lyrics-lines li { transition: color .3s ease; }
+}

@@ -89,6 +89,7 @@ contextBridge.exposeInMainWorld("desktop", {
     prepareDirect: (filePath: string) => ipcRenderer.invoke("library:prepare-direct", filePath),
     waveform: (filePath: string, requestId?: string) => ipcRenderer.invoke("library:waveform", filePath, requestId),
     cancelWaveform: (filePath: string, requestId?: string) => ipcRenderer.send("library:waveform-cancel", filePath, requestId),
+    lyrics: (filePath: string) => ipcRenderer.invoke("library:lyrics", filePath),
     onScanProgress: (listener: (progress: unknown) => void) => subscribe("library:scan-progress", listener)
   },
   nativeAudio: {

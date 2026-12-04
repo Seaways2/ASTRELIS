@@ -61,6 +61,7 @@ import { registerMediaMetadataIpc } from "./ipc/mediaMetadataIpc";
 import { registerVstPluginIpc } from "./ipc/vstPluginIpc";
 import { registerAudioCacheIpc } from "./ipc/audioCacheIpc";
 import { registerLibraryIpc } from "./ipc/libraryIpc";
+import { registerLyricsIpc } from "./ipc/lyricsIpc";
 import { registerAppearanceIpc, customBackgroundDirectory } from "./ipc/appearanceIpc";
 import { registerQueueIpc } from "./ipc/queueIpc";
 import { QueueStore } from "./queue/QueueStore";
@@ -1804,6 +1805,7 @@ app.whenReady().then(async () => {
     libraryDerivedIndexCache, videoLibraryProbe, audioCache, importMusicMetadata, trustedCacheRequest,
     authorisedAudio, prepareLocalSource, writeLog, libraryRootsReady
   });
+  registerLyricsIpc({ getMainWindow: () => mainWindow, getLocalMediaAccess: () => localMediaAccess, importMusicMetadata });
   registerMediaMetadataIpc({
     libraryService, videoLibraryProbe, trustedCacheRequest, mediaUrl, writeLog,
     getLocalMediaAccess: () => localMediaAccess

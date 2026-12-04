@@ -44,6 +44,8 @@ import { OnlineRackDemoToast } from "./features/onlineRackDemo/OnlineRackDemoToa
 import { ToastStack, ToastText } from "./components/ToastStack";
 import { useVisualTuningRequest } from "./stores/visualTuningRequestStore";
 import { clearNativeOutputFormat, reportNativeOutputFormat } from "./stores/outputFormatStore";
+import { ScrollingTitle } from "./components/ScrollingTitle";
+import { CompactCoverTint } from "./components/CompactCoverTint";
 import { OnlineRackDemoOffer } from "./features/onlineRackDemo/OnlineRackDemoOffer"; // ONLINE-RACK-DEMO
 import { VisualizerCanvas } from "./visualizers/VisualizerCanvas";
 import { resolveVisualizerSettings } from "./utils/visualizerSettings";
@@ -1631,7 +1633,7 @@ export default function App() {
       <div className="brand">
         <div className="brand-lockup" role="img" aria-label="ASTRELIS" />
       </div>
-      <div className="now-status"><i /><div className="now-status-copy"><span>NOW PLAYING</span><b>{displayName || t("common.waitingAudio")}</b></div></div>
+      <div className="now-status"><i /><div className="now-status-copy"><span>NOW PLAYING</span>{compactMode ? <ScrollingTitle text={displayName || t("common.waitingAudio")} /> : <b>{displayName || t("common.waitingAudio")}</b>}</div></div>
       <div
         className={`titlebar-vst-mode ${vstControlActive ? "active" : ""} ${vstControlPending ? "pending" : ""} ${vstControlLocked ? "locked" : ""} ${vstControlNativeRequired ? "native-required" : ""}`}
         title={vstControlDetail}
@@ -1787,6 +1789,7 @@ export default function App() {
     </div>
 
     <footer className="transport">
+      {compactMode && <CompactCoverTint cover={displayCover} accent={interfaceAccent} />}
       <div className="transport-track">
         <div className="transport-art">{displayCover ? <img src={displayCover} alt="" /> : <Disc3 />}</div>
         <div className="transport-track-copy"><span>{onlineSession ? "STREAM" : current?.format || "CURRENT TRACK"}</span><b title={displayName || ""}>{displayName || t("common.waitingAudio")}</b><small title={`${displayArtist || ""} · ${displayAlbum || ""}`}>{displayName ? `${displayArtist} · ${displayAlbum}` : t("common.dropOrLibrary")}</small></div>

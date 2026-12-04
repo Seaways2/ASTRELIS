@@ -6,6 +6,12 @@ import { useSyncExternalStore } from "react";
 import { systemSettingsMessages } from "./systemSettings";
 import { playbackNoticeMessages } from "./playbackNotices";
 import { onlineSourceMessages } from "./onlineSources";
+import { appearanceVisualizerMessages } from "./appearance/visualizer";
+import { appearanceColorMessages } from "./appearance/color";
+import { appearanceBackgroundMessages } from "./appearance/background";
+import { appearanceNowplayingMessages } from "./appearance/nowplaying";
+import { appearanceLibraryMessages } from "./appearance/library";
+import { appearanceChromeMessages } from "./appearance/chrome";
 
 export type Language = "system" | "zh-CN" | "en-US" | "ja-JP";
 type ResolvedLanguage = Exclude<Language, "system">;
@@ -28,6 +34,12 @@ const messages: Record<ResolvedLanguage, Record<string, string>> = {
     ...mediaLibraryMessages["zh-CN"],
     ...playbackNoticeMessages["zh-CN"],
     ...onlineSourceMessages["zh-CN"],
+    ...appearanceVisualizerMessages["zh-CN"],
+    ...appearanceColorMessages["zh-CN"],
+    ...appearanceBackgroundMessages["zh-CN"],
+    ...appearanceNowplayingMessages["zh-CN"],
+    ...appearanceLibraryMessages["zh-CN"],
+    ...appearanceChromeMessages["zh-CN"],
     "playback.failed": "无法播放「{name}」：文件已损坏或格式不受支持", "playback.failedSkipped": "无法播放「{name}」（文件已损坏或格式不受支持），已跳到下一首", "playback.startFailed": "无法开始播放",
     "appearance.group.theme": "主题与背景",
     "appearance.group.glass": "玻璃与光影",
@@ -131,6 +143,12 @@ const messages: Record<ResolvedLanguage, Record<string, string>> = {
     ...mediaLibraryMessages["en-US"],
     ...playbackNoticeMessages["en-US"],
     ...onlineSourceMessages["en-US"],
+    ...appearanceVisualizerMessages["en-US"],
+    ...appearanceColorMessages["en-US"],
+    ...appearanceBackgroundMessages["en-US"],
+    ...appearanceNowplayingMessages["en-US"],
+    ...appearanceLibraryMessages["en-US"],
+    ...appearanceChromeMessages["en-US"],
     "playback.failed": "Can't play \"{name}\": the file is damaged or its format is not supported", "playback.failedSkipped": "Can't play \"{name}\" (the file is damaged or its format is not supported); skipped to the next track", "playback.startFailed": "Playback could not start",
     "appearance.group.theme": "Theme & background",
     "appearance.group.glass": "Glass & lighting",
@@ -234,6 +252,12 @@ const messages: Record<ResolvedLanguage, Record<string, string>> = {
     ...mediaLibraryMessages["ja-JP"],
     ...playbackNoticeMessages["ja-JP"],
     ...onlineSourceMessages["ja-JP"],
+    ...appearanceVisualizerMessages["ja-JP"],
+    ...appearanceColorMessages["ja-JP"],
+    ...appearanceBackgroundMessages["ja-JP"],
+    ...appearanceNowplayingMessages["ja-JP"],
+    ...appearanceLibraryMessages["ja-JP"],
+    ...appearanceChromeMessages["ja-JP"],
     "playback.failed": "「{name}」を再生できません：ファイルが破損しているか、形式に対応していません", "playback.failedSkipped": "「{name}」を再生できません（ファイルの破損または非対応の形式）。次の曲へスキップしました", "playback.startFailed": "再生を開始できません",
     "appearance.group.theme": "テーマと背景",
     "appearance.group.glass": "ガラスと光",

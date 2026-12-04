@@ -54,15 +54,39 @@ test("the elements that are secondary or decorative in the dark theme step down 
     ".library-entry-type", ".library-stat span", ".folder-breadcrumb span", ".netease-song span",
     ".netease-song small", ".netease-results time", ".theme-card small", ".appearance-controls span small",
     ".native-mode-options button > small", ".vst-plugin-list small", ".vst-slot small",
+    // Column heads are read with the table, so they are secondary, not decorative.
+    ".table-head > span", ".library-detail-head > span",
+    // Dark-theme secondary text that the base rule would otherwise paint primary.
+    ".channel-strip-popover > footer > div span", ".channel-slot-name small", ".video-sidebar-current small",
+    ".video-channel-footer > div span", ".vst-browser footer > span", ".vst-browser footer > small", ".netease-empty span",
   ]) assert.ok(second.includes(selector), `${selector} is secondary`);
   const third = list(tertiary);
-  for (const selector of [".brand span", ".eyebrow", ".scale > span", ".track-number", ".table-head > span", ".netease-index", ".vst-slot > span"]) {
+  for (const selector of [".brand span", ".eyebrow", ".scale > span", ".track-number", ".netease-index", ".vst-slot > span"]) {
     assert.ok(third.includes(selector), `${selector} is tertiary`);
   }
   // Accent-filled or semantic states are left to their own rules.
   assert.ok(second.includes(".facet-tabs button:not(.active)"));
-  assert.ok(second.includes(".vst-directory:not(.ready, .missing, .access-denied, .scanner-error) small"));
   assert.ok(!second.some(selector => /folder-parent-action|\.active$|mosaic/.test(selector)));
+});
+
+test("the lower tiers name the element that carries the text, so the base rule cannot cover them", () => {
+  const second = list(secondary);
+  const third = list(tertiary);
+  // The base rule colors the inner <span> directly, so a tier on its <label> or
+  // <details> would not reach the text; .vst-directory text is set by menu-theme.css.
+  for (const selector of [".favorite-bulk-actions label > span", ".system-runtime-info > summary", ".system-runtime-info > p"]) {
+    assert.ok(second.includes(selector), `${selector} is secondary`);
+  }
+  assert.ok(!second.some(selector => /^\.(favorite-bulk-actions|native-advanced-settings) label$|^\.system-runtime-info$|^\.vst-directory/.test(selector)));
+  // Only the NOW PLAYING and PLAYBACK eyebrows are tertiary: the compact window's
+  // scrolling title (<b class="queue-scrolling-title"><span>) and the video
+  // transport's List/Volume button labels are spans inside the same containers.
+  assert.ok(third.includes(".now-status-copy > span"));
+  assert.ok(third.includes(".playback-queue-status > span"));
+  assert.ok(!third.some(selector => /^\.now-status span$|^\.transport-status-card span$/.test(selector)));
+  const app = fs.readFileSync(path.resolve(__dirname, "../../src/App.tsx"), "utf8");
+  assert.match(app, /<div className="now-status-copy"><span>NOW PLAYING<\/span>\{compactMode \? <ScrollingTitle/);
+  assert.match(app, /<span className="playback-queue-status"><span>PLAYBACK<\/span>/);
 });
 
 test("the light theme's ice text scale is the same three tiers", () => {

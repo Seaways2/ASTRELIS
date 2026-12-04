@@ -10,10 +10,11 @@
      secondary  #8a9da1    6.6      5.7    | #35505a    7.9     4.8     | >= 4.5:1
      tertiary   #6d8186    4.6      3.9    | #4f6970    5.4     3.3     | >= 3:1
    Primary carries titles and values, secondary every readable meta line
-   (artists, counts, durations, hints), tertiary only decorative mono labels,
-   scale ticks, indices and icon-only buttons. Readable text is at least 10px.
-   The dark values sit on :root so portals outside .app-shell (the channel strip)
-   see them; the light values are set with the light theme further down.
+   (artists, counts, durations, hints, table column heads), tertiary only
+   decorative mono labels, scale ticks, indices and icon-only buttons. Readable
+   text is at least 10px. The dark values sit on :root so portals on
+   document.body (video select menus, subtitle sync) see them; the light values
+   are set with the light theme further down.
    tests/renderer/appearance-contrast-tiers.test.cjs recomputes these ratios. */
 :root {
   --ink-primary: #dbe5e8;
@@ -434,7 +435,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 /* minmax(0, 1fr): a bare 1fr grows to the longest unbroken title, pushing the
    format, size and remove columns out of the row (long video file names). */
 .table-head, .table-row { display: grid; grid-template-columns: 45px minmax(0, 1fr) 75px 90px 72px; align-items: center; }
-.table-head { height: 31px; color: var(--ink-tertiary); background: rgba(255,255,255,.018); font: 10px "JetBrains Mono"; }
+.table-head { height: 31px; color: var(--ink-secondary); background: rgba(255,255,255,.018); font: 10px "JetBrains Mono"; }
 .table-head > *, .table-row > * { min-width: 0; padding: 0 11px; }
 .table-row > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .table-row { min-height: 50px; border-top: 1px solid rgba(126,169,176,.08); color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
@@ -2896,7 +2897,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 /* Details: every item becomes the same seven-column row. */
 .library-grid.advanced.library-view-details { min-width: 900px; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .library-detail-head, .library-view-details .library-entry { display: grid; grid-template-columns: 68px minmax(160px, 2fr) minmax(120px, 1fr) minmax(140px, 1.2fr) 82px 100px 145px; align-items: center; gap: 10px; }
-.library-detail-head { min-height: 36px; grid-column: 1 / -1; padding: 0 10px; color: var(--ink-tertiary); border: 1px solid rgba(126,169,176,.1); background: rgba(255,255,255,.018); font: 10px "JetBrains Mono"; }
+.library-detail-head { min-height: 36px; grid-column: 1 / -1; padding: 0 10px; color: var(--ink-secondary); border: 1px solid rgba(126,169,176,.1); background: rgba(255,255,255,.018); font: 10px "JetBrains Mono"; }
 .library-view-details .library-entry { min-height: 64px; padding: 7px 10px; }
 .library-view-details .library-entry-media { width: 58px; height: 48px; }
 .library-view-details .library-entry-title, .library-view-details .library-entry-primary, .library-view-details .library-entry-secondary, .library-view-details .library-entry-type, .library-view-details .library-entry-size { margin: 0; white-space: nowrap; }
@@ -3561,35 +3562,37 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   .output-status span, .transport-meta span, .system-health,
   .channel b, .energy small, .readouts span, .data-panel dt, .cd-track-artist,
   .visual-settings-panel label > span, .visual-reset,
-  .table-row small, .table-row > span,
+  .channel-strip-popover > footer > div span, .channel-slot-name small,
+  .video-sidebar-current small, .video-channel-footer > div span,
+  .table-head > span, .table-row small, .table-row > span, .library-detail-head > span,
   .library-stat span, .library-command p, .scan-copy p, .library-empty span,
-  .favorite-bulk-actions label, .favorite-bulk-actions em, .facet-tabs button:not(.active),
+  .favorite-bulk-actions label > span, .favorite-bulk-actions em, .facet-tabs button:not(.active),
   .library-controls select, .category-back, .folder-breadcrumb span, .folder-breadcrumb-root,
   .library-entry-primary, .library-entry-secondary, .library-entry-type, .library-entry-size,
   .online-provider-tabs button, .youtube-sign-in-title span, .loopback-status,
   .netease-status span, .netease-status b, .netease-song span, .netease-song small,
-  .netease-results time, .netease-playlists span, .netease-playlist-toolbar > div span,
+  .netease-results time, .netease-empty span, .netease-playlists span, .netease-playlist-toolbar > div span,
   .netease-qr-panel > div:last-of-type small, .netease-login-entry p, .netease-login-qr p,
   .netease-login-qr small,
   .theme-card small, .appearance-controls span small, .appearance-effect-row small,
   .appearance-effects p, .settings-list small, .device-card span,
-  .system-settings-intro, .system-setting-row small, .system-runtime-info,
+  .system-settings-intro, .system-setting-row small,
+  .system-runtime-info > summary, .system-runtime-info > p,
   .native-overview-intro, .native-overview-status > small, .native-overview-status > em:not(.ready),
-  .native-mode-options button > small, .native-advanced-settings label,
+  .native-mode-options button > small,
   .native-signal-flow small, .native-guide-grid p, .native-output-vst-guide span,
   .animation-transition-field > small, .gpu-quality-field > small,
   .vst-engine-status span, .vst-scan-summary small, .vst-scan-meta > em,
-  .vst-directory:not(.ready, .missing, .access-denied, .scanner-error) small,
   .vst-plugin-list small, .vst-plugin-list span, .vst-scan-progress small,
+  .vst-browser footer > span, .vst-browser footer > small,
   .vst-chain > header > b, .vst-slot small
 ) { color: var(--ink-secondary) !important; }
 .app-shell.theme-light :is(
   h1, h2, h3, h4, p, label, small, b, strong, span, em, time, dt, dd,
   button, a, select, input, textarea, summary
 ):where(
-  .brand span, .eyebrow, .now-status span, .device-select span, .scale > span,
-  .track-number, .transport-status-card span, .cd-deck-head b,
-  .table-head > span, .library-detail-head > span, .netease-index,
+  .brand span, .eyebrow, .now-status-copy > span, .device-select span, .scale > span,
+  .track-number, .playback-queue-status > span, .cd-deck-head b, .netease-index,
   .vst-plugin-list em, .vst-slot > span
 ) { color: var(--ink-tertiary) !important; }
 .app-shell.theme-light svg { filter: none; }

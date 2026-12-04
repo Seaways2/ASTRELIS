@@ -12,7 +12,8 @@ const cache = new Map<string, Promise<CoverColors | null>>();
  * Samples a cover once per URL (a 32x32 thumbnail) and remembers the result,
  * so the atmosphere layer and the follow-cover accent share one decode. A
  * cover that cannot be read (no CORS, broken image) or has no colour in it
- * (black and white) gives null.
+ * (black and white) gives null; only the colourless result is remembered,
+ * a failed load is tried again the next time the cover is asked for.
  */
 export function loadCoverPalette(url: string): Promise<CoverColors | null> {
   const cached = cache.get(url);
@@ -23,6 +24,12 @@ export function loadCoverPalette(url: string): Promise<CoverColors | null> {
     return cached;
   }
   const loading = new Promise<CoverColors | null>(resolve => {
+    // A load that failed (network, decode, tainted canvas) may work next time,
+    // so it is forgotten; a cover that was read and has no colour stays cached.
+    const fail = () => {
+      if (cache.get(url) === loading) cache.delete(url);
+      resolve(null);
+    };
     const image = new Image();
     image.crossOrigin = "anonymous";
     image.referrerPolicy = "no-referrer";
@@ -32,13 +39,13 @@ export function loadCoverPalette(url: string): Promise<CoverColors | null> {
         const canvas = document.createElement("canvas");
         canvas.width = canvas.height = SAMPLE_SIZE;
         const context = canvas.getContext("2d", { willReadFrequently: true });
-        if (!context) { resolve(null); return; }
+        if (!context) { fail(); return; }
         context.drawImage(image, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
         const [first, second] = coverPalette(context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data, "");
         resolve(first ? [first, second] : null);
-      } catch { resolve(null); }
+      } catch { fail(); }
     };
-    image.onerror = () => resolve(null);
+    image.onerror = fail;
     image.src = url;
   });
   cache.set(url, loading);

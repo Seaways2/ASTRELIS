@@ -61,6 +61,34 @@ test("the atmosphere keeps the previous cover's colours while the next one loads
   assert.match(palette, /image\.crossOrigin = "anonymous";/);
 });
 
+test("a failed cover load is tried again; a read cover is decoded once", async () => {
+  const outcomes = new Map([["fail", "error"], ["ok", "load"]]);
+  let loads = 0;
+  class FakeImage {
+    set src(url) {
+      loads++;
+      const outcome = outcomes.get(url);
+      setTimeout(() => (outcome === "load" ? this.onload : this.onerror)(), 0);
+    }
+  }
+  const fakeDocument = {
+    createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(4) }) }) })
+  };
+  const stubs = { react: { useEffect() {}, useState() {} }, "../utils/atmosphere": { coverPalette: () => ["#c04020", ""] } };
+  const exports = {};
+  Function("exports", "require", "Image", "document",
+    ts.transpileModule(read("src/app/useCoverPalette.ts"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
+  )(exports, name => stubs[name], FakeImage, fakeDocument);
+  assert.equal(await exports.loadCoverPalette("fail"), null);
+  assert.equal(await exports.loadCoverPalette("fail"), null);
+  assert.equal(loads, 2, "the failure was not remembered");
+  outcomes.set("fail", "load");
+  assert.deepEqual(await exports.loadCoverPalette("fail"), ["#c04020", ""], "it works once the cover loads");
+  assert.deepEqual(await exports.loadCoverPalette("ok"), ["#c04020", ""]);
+  assert.deepEqual(await exports.loadCoverPalette("ok"), ["#c04020", ""]);
+  assert.equal(loads, 4, "a read cover is decoded once");
+});
+
 test("the light theme keeps a light glass highlight with the cover colour", () => {
   const css = read("src/styles/appearance/color.css");
   assert.match(css, /\.app-shell\.theme-light\[data-fx-edges="true"\] \{\n  --surface-glass-highlight: color-mix\(in srgb, color-mix\(in srgb, var\(--fx-color-a\) 30%, #fff\)/);

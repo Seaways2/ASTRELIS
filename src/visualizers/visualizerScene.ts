@@ -15,6 +15,7 @@ type Glint = { x: number; y: number; size: number; strength: number; color: stri
 /** The render settings a scene reads; the options cross to the worker, so they stay plain values. */
 export type VisualizerSceneSettings = Pick<VisualizerRenderSettings,
   "smoothing" | "sensitivity" | "barCount" | "barOpacity" | "lineWidth" | "animationSpeed" | "decaySpeed" | "peakHoldMs" | "lowPerformance"
+  | "linearSpectrum"
   | "flashStrength" | "glintAmount" | "accentShare" | "pointerStrength">;
 
 export interface VisualizerSceneOptions {
@@ -139,6 +140,57 @@ const parseAccent = (value: string): Rgb => {
   const parsed = /^[0-9a-f]{6}$/i.test(expanded) ? Number.parseInt(expanded, 16) : Number.NaN;
   return Number.isFinite(parsed) ? [(parsed >> 16) & 255, (parsed >> 8) & 255, parsed & 255] : [48, 211, 225];
 };
+
+/** The bar spectra's logarithmic scale runs between these frequencies. */
+const SPECTRUM_LOW_HZ = 40;
+const SPECTRUM_HIGH_HZ = 16000;
+/**
+ * Music has far less energy in the treble than in the bass; on a logarithmic
+ * scale the right half of the row would barely move. Each octave above 1 kHz
+ * adds this much (analyser bytes, 80 dB over 255: about 2.5 dB), each octave
+ * below takes away half of it.
+ */
+const SPECTRUM_TILT_PER_OCTAVE = 8;
+
+/**
+ * The analyser's linear bins (0 Hz to half the sample rate) as `bars` bands on
+ * a logarithmic frequency scale, in analyser bytes. A band narrower than a bin
+ * (the bass, with ~94 Hz bins) reads between the two nearest bins, so
+ * neighbouring bars still differ; a wider one leans towards its loudest bin,
+ * so a single tone in a wide treble band still shows.
+ */
+export function logSpectrumLevels(data: ArrayLike<number>, bars: number, sampleRate: number, out: Float32Array = new Float32Array(bars)) {
+  const bins = data.length;
+  if (!bins) { out.fill(0); return out; }
+  const hzPerBin = (sampleRate || 48000) / 2 / bins;
+  const top = Math.max(SPECTRUM_LOW_HZ * 2, Math.min(SPECTRUM_HIGH_HZ, hzPerBin * (bins - 1)));
+  const span = top / SPECTRUM_LOW_HZ;
+  for (let bar = 0; bar < bars; bar++) {
+    const fromHz = SPECTRUM_LOW_HZ * span ** (bar / bars);
+    const toHz = SPECTRUM_LOW_HZ * span ** ((bar + 1) / bars);
+    const from = fromHz / hzPerBin, to = toHz / hzPerBin;
+    let level: number;
+    if (to - from < 1) {
+      const center = Math.min(bins - 1, Math.sqrt(fromHz * toHz) / hzPerBin);
+      const lower = Math.floor(center);
+      const upper = Math.min(bins - 1, lower + 1);
+      level = data[lower] + (data[upper] - data[lower]) * (center - lower);
+    } else {
+      const start = Math.max(0, Math.floor(from));
+      const end = Math.min(bins, Math.max(start + 1, Math.ceil(to)));
+      let sum = 0, loudest = 0;
+      for (let bin = start; bin < end; bin++) {
+        sum += data[bin];
+        loudest = Math.max(loudest, data[bin]);
+      }
+      level = (sum / (end - start) + loudest) / 2;
+    }
+    const octaves = Math.log2(Math.sqrt(fromHz * toHz) / 1000);
+    const tilt = level > 8 ? SPECTRUM_TILT_PER_OCTAVE * (octaves > 0 ? octaves : octaves / 2) : 0;
+    out[bar] = Math.max(0, Math.min(255, level + tilt));
+  }
+  return out;
+}
 
 /** A theme colour change fades over this long, in this many steps (colours step, they are not recomputed every frame). */
 const ACCENT_FADE_SECONDS = 1.2;
@@ -367,6 +419,10 @@ export function createVisualizerScene(
   let fpsStarted = performance.now();
   let fpsFrames = 0;
   const displayedBars: number[] = [];
+  /** The bar spectra's logarithmic band levels (analyser bytes), filled each frame. */
+  let bandLevels = new Float32Array(256);
+  /** The radial ring's bass swell (0–1). */
+  let radialBass = 0;
   // Beat, band and per-bin levels for the galaxy, starfield and black hole.
   const music = new MusicDynamics(settings);
   if (carried) music.continueFrom(carried.music);
@@ -748,8 +804,10 @@ export function createVisualizerScene(
     const pointerY = pointer.y * height;
     const presses = pendingPresses.splice(0);
 
-    context.shadowColor = accent;
-    context.shadowBlur = 12 * ratio * glowStrength;
+    // No canvas shadowBlur anywhere: on a full-screen transparent canvas it
+    // cost more than the rest of a frame. The bar spectra draw a cheap halo
+    // instead, and the GPU effects' compositor bloom adds the soft glow.
+    context.shadowBlur = 0;
     context.strokeStyle = context.fillStyle = accent;
     const barOpacity = Math.max(0, Math.min(1, settings.barOpacity));
 
@@ -1699,16 +1757,29 @@ export function createVisualizerScene(
         const strength = GLINT_THRESHOLD + (1 - GLINT_THRESHOLD) * lift * Math.sin(Math.PI * age / PEAK_GLINT_MS);
         if (strength > GLINT_THRESHOLD) barGlints.push({ x, y, size: glintSize, strength, color: glintColors.ice });
       };
+      // The same beat tracker as the particle scenes, for a soft glow on the kick.
+      music.update(data, audio.meters().sampleRate, now / 1000, deltaSeconds);
+      const barGlow = Math.min(2, Math.max(0, glowStrength));
+      const beatGlow = Math.min(1.5, music.beat * flashGain);
+      // Logarithmic frequency bands by default, so bass, mids and treble each
+      // get a share of the row; the tuning panel can bring back the old linear scale.
+      const linear = Boolean(settings.linearSpectrum);
+      if (!linear) {
+        if (bandLevels.length < bars) bandLevels = new Float32Array(bars);
+        logSpectrumLevels(data, bars, audio.meters().sampleRate, bandLevels);
+      }
+      const bandLevel = (index: number, linearShare: number) => linear
+        ? data[Math.floor(index * data.length / bars * linearShare)]
+        : bandLevels[index];
       if (mode === "radial") {
         const scale = Math.min(width, height);
-        let bass = 0;
-        const bassEnd = Math.max(2, Math.floor(data.length * .035));
-        for (let i = 1; i < bassEnd; i++) bass += data[i];
-        bass = Math.min(1, bass / (bassEnd - 1) / 255 * settings.sensitivity);
-        const cx = width / 2, cy = height / 2, radius = scale * (.18 + bass * .007);
+        // The ring breathes with the bass: it swells quickly and settles slowly.
+        const bassTarget = Math.max(0, Math.min(1, (music.low - .3) / .7));
+        radialBass += (bassTarget - radialBass) * (1 - Math.exp(-deltaSeconds / (bassTarget > radialBass ? .12 : .45)));
+        const cx = width / 2, cy = height / 2, radius = scale * (.17 + radialBass * .035 + beatGlow * .006);
         context.lineWidth = settings.lineWidth * ratio;
         for (let i = 0; i < bars; i++) {
-          const energy = Math.min(1, data[Math.floor(i * data.length / bars * .46)] / 255 * settings.sensitivity);
+          const energy = Math.min(1, bandLevel(i, .46) / 255 * settings.sensitivity);
           // Preserve the original FFT ordering while increasing separation
           // between quiet bands and musical peaks.
           const raw = Math.min(1, (energy ** 1.42) * 1.48);
@@ -1740,12 +1811,41 @@ export function createVisualizerScene(
           context.restore();
           peakGlint(i, markerX, markerY, Math.max(1.2 * ratio, Math.min(2.6 * ratio, markerWidth * .8)));
         }
+        if (barGlow > 0) {
+          // Halo: every spoke once more, wider and faint, in one path; and a
+          // soft ring round the inner circle that rises with the kick.
+          context.globalCompositeOperation = "lighter";
+          context.globalAlpha = Math.min(.4, (.07 + beatGlow * .16) * barGlow) * barOpacity;
+          context.lineWidth = settings.lineWidth * ratio * 2.8;
+          context.beginPath();
+          for (let i = 0; i < bars; i++) {
+            const angle = (i / bars) * Math.PI * 2 - Math.PI / 2;
+            const reach = radius + (displayedBars[i] ?? 0) * height * .31;
+            context.moveTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+            context.lineTo(cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach);
+          }
+          context.stroke();
+          const ringAlpha = Math.min(.35, beatGlow * .26 * barGlow) * barOpacity;
+          if (ringAlpha > .005) {
+            const ring = context.createRadialGradient(cx, cy, radius * .78, cx, cy, radius * 1.4);
+            ring.addColorStop(0, "transparent");
+            ring.addColorStop(.32, accent);
+            ring.addColorStop(1, "transparent");
+            context.globalAlpha = ringAlpha;
+            context.fillStyle = ring;
+            context.beginPath();
+            context.arc(cx, cy, radius * 1.4, 0, Math.PI * 2);
+            context.fill();
+            context.fillStyle = accent;
+          }
+          context.globalCompositeOperation = "source-over";
+        }
         context.globalAlpha = 1;
       } else {
         const gap = Math.min(3 * ratio, width / bars * .3);
         const barWidth = Math.max(1, width / bars - gap);
         for (let i = 0; i < bars; i++) {
-          const raw = Math.min(1, data[Math.floor(i * data.length / bars * .5)] / 255 * settings.sensitivity);
+          const raw = Math.min(1, bandLevel(i, .5) / 255 * settings.sensitivity);
           const value = Math.max(raw, (displayedBars[i] ?? 0) - visualDecaySpeed * deltaSeconds);
           displayedBars[i] = value;
           if (value >= (peakBars[i] ?? 0)) {
@@ -1780,6 +1880,47 @@ export function createVisualizerScene(
             context.globalAlpha = 1;
             peakGlint(i, x + barWidth / 2, peakY, Math.max(1.2 * ratio, Math.min(2.6 * ratio, barWidth * .7)));
           }
+        }
+        if (barGlow > 0) {
+          // Halo: the bars once more, a little wider, in two faint passes of
+          // one path each (overlapping halos fill once), then a soft band of
+          // light along the base, or the centre line, that rises with the kick.
+          context.globalCompositeOperation = "lighter";
+          const haloAlpha = Math.min(.4, (.06 + beatGlow * .16) * barGlow) * barOpacity;
+          const pad = Math.max(ratio, Math.min(gap, 2.5 * ratio));
+          for (const [spread, share] of [[1, 1], [2.4, .45]] as const) {
+            const grow = pad * spread;
+            context.globalAlpha = haloAlpha * share;
+            context.beginPath();
+            for (let i = 0; i < bars; i++) {
+              const h = Math.max(2 * ratio, (displayedBars[i] ?? 0) * height * (mode === "mirror" ? .42 : .82));
+              const x = i * (barWidth + gap);
+              if (mode === "mirror") context.rect(x - grow, height / 2 - h - grow, barWidth + grow * 2, h * 2 + grow * 2);
+              else context.rect(x - grow, height - h - grow, barWidth + grow * 2, h + grow);
+            }
+            context.fill();
+          }
+          const bandAlpha = Math.min(.3, beatGlow * .2 * barGlow) * barOpacity;
+          if (bandAlpha > .005) {
+            const band = mode === "mirror"
+              ? context.createLinearGradient(0, height * .22, 0, height * .78)
+              : context.createLinearGradient(0, height, 0, height * .5);
+            if (mode === "mirror") {
+              band.addColorStop(0, "transparent");
+              band.addColorStop(.5, accent);
+              band.addColorStop(1, "transparent");
+            } else {
+              band.addColorStop(0, accent);
+              band.addColorStop(1, "transparent");
+            }
+            context.globalAlpha = bandAlpha;
+            context.fillStyle = band;
+            if (mode === "mirror") context.fillRect(0, height * .22, width, height * .56);
+            else context.fillRect(0, height * .5, width, height * .5);
+            context.fillStyle = accent;
+          }
+          context.globalCompositeOperation = "source-over";
+          context.globalAlpha = 1;
         }
       }
       if (barGlints.length) {

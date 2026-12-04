@@ -48,7 +48,8 @@ export const defaultVisualizerSettings: VisualizerSettings = {
   flashStrength: 1,
   glintAmount: 1,
   accentShare: .65,
-  pointerStrength: 1
+  pointerStrength: 1,
+  linearSpectrum: false
 };
 
 /** Ranges of the tuning sliders; a stored value outside them falls back to the default. */
@@ -80,6 +81,7 @@ const storedVisualizerSettings = (() => {
       }
     }
     if (typeof stored.pointerInteraction !== "boolean") stored.pointerInteraction = defaultVisualizerSettings.pointerInteraction;
+    if (typeof stored.linearSpectrum !== "boolean") stored.linearSpectrum = defaultVisualizerSettings.linearSpectrum;
     for (const [key, [minimum, maximum]] of Object.entries(VISUAL_TUNING_RANGES) as Array<[keyof typeof VISUAL_TUNING_RANGES, readonly [number, number]]>) {
       const value = Number(stored[key]);
       stored[key] = Number.isFinite(value) ? Math.min(maximum, Math.max(minimum, value)) : defaultVisualizerSettings[key];

@@ -25,7 +25,18 @@ test("the beat flash scales with its slider in all three particle scenes", () =>
 });
 
 test("the glint slider changes how many glints the scenes may show", () => {
-  const total = glintAmount => runScene("waveform", song(), { seconds: 10, settings: { ...defaultSettings, glintAmount } }).reduce((a, b) => a + b, 0);
+  // Seeded, so the runs differ only in the glints: since 2.18.40 each glint is a
+  // quarter shorter, and the random star layout's own spread could hide them.
+  const total = glintAmount => {
+    const original = Math.random;
+    let state = 3;
+    Math.random = () => (state = (state * 1664525 + 1013904223) >>> 0) / 4294967296;
+    try {
+      return runScene("waveform", song(), { seconds: 10, settings: { ...defaultSettings, glintAmount } }).reduce((a, b) => a + b, 0);
+    } finally {
+      Math.random = original;
+    }
+  };
   assert.ok(total(0) < total(1) && total(1) < total(2), "more glints, more light");
   const scene = read("src/visualizers/visualizerScene.ts");
   assert.match(scene, /\* tuning\(settings\.glintAmount, 1, 0, 2\)\);/);

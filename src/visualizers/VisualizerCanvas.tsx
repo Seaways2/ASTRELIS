@@ -66,21 +66,21 @@ export function VisualizerCanvas({
   // scene in place (VisualizerScene.update); only a new particle population
   // builds a new one, so pausing, sliders and colour changes never restart it.
   const { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-    flashStrength, glintAmount, accentShare, pointerStrength } = settings;
+    flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum } = settings;
   useEffect(() => {
     const current = host.current;
     if (!current || !visible) return;
     current.configure({
       mode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-        flashStrength, glintAmount, accentShare, pointerStrength }
+        flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum }
     });
     if (interactive) current.pointer({ ...pointerState.current, pressed: false });
     return () => current.stop();
   }, [
     mode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-    flashStrength, glintAmount, accentShare, pointerStrength, canvasGeneration
+    flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, canvasGeneration
   ]);
 
   useEffect(() => {

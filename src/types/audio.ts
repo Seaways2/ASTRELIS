@@ -52,6 +52,8 @@ export interface VisualizerSettings {
   accentShare: number;
   /** Strength of the pointer effects (×, 0.25–2). */
   pointerStrength: number;
+  /** Spectrum, mirror and radial on the old linear frequency scale instead of the logarithmic one. */
+  linearSpectrum: boolean;
 }
 
 // Derived for rendering only; resource policy is owned by the system settings.

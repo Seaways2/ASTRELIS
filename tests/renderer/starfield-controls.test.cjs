@@ -28,7 +28,8 @@ test("Starfield Motion gives every star a shared low-frequency beat flash", () =
 test("Galaxy Spiral, Starfield Motion and Black Hole Pulse share one beat detector", () => {
   const canvas = read("src/visualizers/visualizerScene.ts");
   assert.match(canvas, /const music = new MusicDynamics\(settings\);/);
-  assert.equal((canvas.match(/music\.update\(data, audio\.meters\(\)\.sampleRate/g) || []).length, 3);
+  // Three particle scenes, and since 2.18.40 the bar spectra's soft beat glow.
+  assert.equal((canvas.match(/music\.update\(data, audio\.meters\(\)\.sampleRate/g) || []).length, 4);
   // No scene keeps its own copy of the old absolute-level detector.
   assert.doesNotMatch(canvas, /averageHz|rawBass|onset \* 4\.5/);
 });

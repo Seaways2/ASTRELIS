@@ -73,7 +73,7 @@ function pixelsOf(source: CanvasImageSource): Uint8ClampedArray | null {
 
 /**
  * The wash for the cover an <img> shows. undefined: not loaded yet, ask again
- * on its load event. Media-centre thumbnails are same-origin blobs and read
+ * on its load event; null for a broken cover. Media-centre thumbnails are same-origin blobs and read
  * straight from the <img>; an online cover is read from a CORS copy, only on
  * hosts that send Access-Control-Allow-Origin (faceFraming.readableCoverUrl);
  * others (QQ's y.gtimg.cn) get null and the accent wash.
@@ -90,7 +90,9 @@ export async function sampleCoverWash(image: HTMLImageElement): Promise<CoverWas
       try { pixels = pixelsOf(bitmap); } finally { bitmap.close(); }
     } catch { /* Unreadable after all: the accent wash. */ }
   }
-  if (!pixels && !image.naturalWidth) return undefined;
+  // Complete with no pixels: the cover is broken. The accent, not remembered,
+  // so a later fallback address (or a retry) is read afresh.
+  if (!pixels && !image.naturalWidth) return null;
   const wash = pixels ? washFromPixels(pixels) : null;
   remember(key, wash);
   return wash;

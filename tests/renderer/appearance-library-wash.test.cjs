@@ -94,6 +94,14 @@ test("covers are read once; a pending cover waits for its load; unreadable hosts
     const qq = { currentSrc: "https://y.gtimg.cn/music/photo_new/x.jpg", getAttribute: () => null, complete: true, naturalWidth: 300 };
     assert.equal(await wash.sampleCoverWash(qq), null);
     assert.equal(corsReads.length, 1);
+    // A broken cover (complete, no pixels) takes the accent and is not remembered.
+    let reads = 0;
+    globalThis.OffscreenCanvas = class { getContext() { reads++; return { drawImage() {}, getImageData: () => ({ data: Uint8ClampedArray.from(pixels([[30, 160, 90], 576])) }) }; } };
+    const broken = { currentSrc: "blob:app/missing", getAttribute: () => "blob:app/missing", complete: true, naturalWidth: 0 };
+    assert.equal(await wash.sampleCoverWash(broken), null);
+    assert.equal(reads, 0, "no canvas read of a broken image");
+    const repaired = { ...broken, naturalWidth: 256 };
+    assert.ok(await wash.sampleCoverWash(repaired), "the same address is read afresh once it loads");
   } finally {
     delete globalThis.OffscreenCanvas;
   }
@@ -105,6 +113,8 @@ test("MediaFlow: the wash sits outside the 3D stage, follows the focused card af
   assert.ok(view.indexOf('<div className="media-flow-wash" ref={wash} aria-hidden="true"><i /><i /></div>') < view.indexOf('<div className="media-flow-stage">'), "a sibling before the stage, not inside it");
   assert.match(view, /if \(element\.closest\("\.low-performance-mode"\)\) return;/);
   assert.match(view, /element\.addEventListener\("load", loaded, true\);/);
+  assert.match(view, /element\.addEventListener\("error", loaded, true\);/, "a failed cover reads again (placeholder or accent)");
+  assert.match(view, /element\.removeEventListener\("error", loaded, true\);/);
   assert.match(view, /!target\.closest\("\.media-flow-reflection"\)/, "the reflection copy does not trigger reads");
   assert.match(view, /\}, \[selected, offset, navigationKey\]\);/);
 });

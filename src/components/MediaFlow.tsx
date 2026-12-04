@@ -93,12 +93,15 @@ export function MediaFlow({ count, selected, offset, navigationKey, zoom = 1, vi
     const schedule = () => { window.clearTimeout(timer); timer = window.setTimeout(read, COVER_WASH_DELAY); };
     schedule();
     // Thumbnails arrive (or step up a tier) after the card mounts: look again when the focused cover loads.
+    // A failed cover looks again too: the next fallback loads, or the card ends on its placeholder or a
+    // broken image, which take the accent instead of the previous card's colours.
     const loaded = (event: Event) => {
       const target = event.target;
       if (target instanceof HTMLImageElement && target.closest(".media-flow-item.selected") && !target.closest(".media-flow-reflection")) schedule();
     };
     element.addEventListener("load", loaded, true);
-    return () => { cancelled = true; window.clearTimeout(timer); element.removeEventListener("load", loaded, true); };
+    element.addEventListener("error", loaded, true);
+    return () => { cancelled = true; window.clearTimeout(timer); element.removeEventListener("load", loaded, true); element.removeEventListener("error", loaded, true); };
   }, [selected, offset, navigationKey]);
   useEffect(() => {
     const element = root.current;

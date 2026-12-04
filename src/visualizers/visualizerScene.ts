@@ -22,6 +22,9 @@ export interface VisualizerSceneOptions {
   playbackActive: boolean;
   backgroundBrightness: number;
   backgroundOpacity: number;
+  /** The wallpaper's background-position in percentages (default 50/50, centred). */
+  backgroundFocusX?: number;
+  backgroundFocusY?: number;
   /** Pointer interaction (see VisualizerPointer); off unless the page enables it. */
   interactive?: boolean;
   /**
@@ -1048,8 +1051,9 @@ export function createVisualizerScene(
         const imageCssHeight = lensBackground.height * coverScale;
         const backingScaleX = width / Math.max(1, bounds.width);
         const backingScaleY = height / Math.max(1, bounds.height);
-        const imageX = ((viewportWidth - imageCssWidth) / 2 - bounds.left) * backingScaleX;
-        const imageY = ((viewportHeight - imageCssHeight) / 2 - bounds.top) * backingScaleY;
+        // Same crop as the page's background-position (BackgroundSlideshow).
+        const imageX = ((viewportWidth - imageCssWidth) * (options.backgroundFocusX ?? 50) / 100 - bounds.left) * backingScaleX;
+        const imageY = ((viewportHeight - imageCssHeight) * (options.backgroundFocusY ?? 50) / 100 - bounds.top) * backingScaleY;
         const imageWidth = imageCssWidth * backingScaleX;
         const imageHeight = imageCssHeight * backingScaleY;
         const lensInnerRadius = coreRadius * 1.18;

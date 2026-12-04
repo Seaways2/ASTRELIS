@@ -1,0 +1,198 @@
+import { useEffect, useMemo, useState } from "react";
+import type { BackgroundImageRequest, BackgroundImageResult } from "../workers/backgroundImage.worker";
+import { backgroundPosition, type BackgroundFraming } from "../utils/backgroundDisplay";
+import { faceObjectPosition, requestFaceFraming, type FaceFraming } from "../utils/faceFraming";
+
+/**
+ * The custom background as the window shows it: each picture is prepared once
+ * per blur in a worker (scaled to the screen, blurred) and kept as a blob URL,
+ * and the crop follows the framing choice. The slideshow and the black-hole
+ * lens both use the result, so the lens matches the wallpaper around it.
+ */
+
+interface Prepared {
+  /** What the window shows: a blob URL of the prepared picture, or the original address. */
+  url: string;
+  objectUrl?: string;
+  /** Width / height of the picture (0: unknown). */
+  ratio: number;
+  /** Small unblurred copy, for face detection. */
+  face?: ImageBitmap;
+}
+
+// The newest prepared pictures; a rotation through a folder keeps only a few.
+const MAX_PREPARED = 4;
+// A dropped picture may still be fading out in the slideshow.
+const REVOKE_DELAY_MS = 3000;
+// How long a new picture waits for its faces before it shows centred.
+const FACE_WAIT_MS = 1500;
+const BLUR_SETTLE_MS = 250;
+
+const prepared = new Map<string, Promise<Prepared>>();
+const settled = new Map<string, Prepared>();
+// The picture on screen and the one fading out are never dropped.
+const inUse: string[] = [];
+const pictureKey = (url: string, blur: number) => `${url}|${blur}`;
+function markInUse(key: string) {
+  if (inUse.at(-1) === key) return;
+  inUse.push(key);
+  if (inUse.length > 2) inUse.shift();
+}
+
+function forget(key: string) {
+  const entry = settled.get(key);
+  prepared.delete(key);
+  settled.delete(key);
+  if (!entry) return;
+  window.setTimeout(() => {
+    if (entry.objectUrl) URL.revokeObjectURL(entry.objectUrl);
+    entry.face?.close();
+  }, REVOKE_DELAY_MS);
+}
+
+let worker: Worker | null | undefined;
+let nextRequest = 1;
+const waiting = new Map<number, (result: BackgroundImageResult) => void>();
+function backgroundWorker() {
+  if (worker !== undefined) return worker;
+  try {
+    if (typeof OffscreenCanvas !== "function") throw new Error("no OffscreenCanvas");
+    worker = new Worker(new URL("../workers/backgroundImage.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = ({ data }: MessageEvent<BackgroundImageResult>) => {
+      const done = waiting.get(data.id);
+      waiting.delete(data.id);
+      if (done) done(data);
+      else data.face?.close();
+    };
+    worker.onerror = event => console.warn("[background] worker failed:", event.message);
+  } catch (error) {
+    console.warn("[background] showing pictures unprocessed:", error);
+    worker = null;
+  }
+  return worker;
+}
+
+async function prepare(url: string, blur: number): Promise<Prepared> {
+  const active = backgroundWorker();
+  if (!active) return { url, ratio: 0 };
+  try {
+    // auralis-media:// answers with Access-Control-Allow-Origin: *, so the pixels are readable.
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const blob = await response.blob();
+    const id = nextRequest++;
+    const request: BackgroundImageRequest = {
+      id, blob, blur,
+      animated: blob.type === "image/gif" || /\.gif$/i.test(url),
+      screenWidth: Math.round(screen.width * devicePixelRatio), screenHeight: Math.round(screen.height * devicePixelRatio),
+      screenCssWidth: screen.width, screenCssHeight: screen.height
+    };
+    const result = await new Promise<BackgroundImageResult>(resolve => {
+      waiting.set(id, resolve);
+      active.postMessage(request);
+    });
+    if (result.error || !(result.width > 0)) {
+      result.face?.close();
+      throw new Error(result.error || "unreadable picture");
+    }
+    const objectUrl = result.blob ? URL.createObjectURL(result.blob) : undefined;
+    return { url: objectUrl ?? url, objectUrl, ratio: result.width / result.height, face: result.face };
+  } catch (error) {
+    // A picture the worker cannot read (an animated GIF still shows, unblurred) keeps its original.
+    console.warn("[background] showing the original picture:", error instanceof Error ? error.message : error);
+    return { url, ratio: 0 };
+  }
+}
+
+function preparedPicture(url: string, blur: number) {
+  const key = pictureKey(url, blur);
+  let job = prepared.get(key);
+  if (job) {
+    // Most recently used last.
+    prepared.delete(key);
+    prepared.set(key, job);
+    return job;
+  }
+  job = prepare(url, blur).then(entry => {
+    if (prepared.get(key) === job) settled.set(key, entry);
+    else {
+      if (entry.objectUrl) URL.revokeObjectURL(entry.objectUrl);
+      entry.face?.close();
+    }
+    return entry;
+  });
+  prepared.set(key, job);
+  const drop = [...prepared.keys()].filter(candidate => candidate !== key && !inUse.includes(candidate));
+  for (let index = 0; prepared.size > MAX_PREPARED && index < drop.length; index++) forget(drop[index]);
+  return job;
+}
+
+function useViewportRatio(active: boolean) {
+  const [ratio, setRatio] = useState(() => window.innerWidth / Math.max(1, window.innerHeight));
+  useEffect(() => {
+    if (!active) return;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setRatio(window.innerWidth / Math.max(1, window.innerHeight)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("resize", measure); };
+  }, [active]);
+  return ratio;
+}
+
+export interface CustomBackgroundView {
+  /** The address to show ("" while none is ready). */
+  url: string;
+  /** background-position in percentages. */
+  position: { x: number; y: number };
+}
+
+export function useCustomBackground(url: string, blur: number, framing: BackgroundFraming): CustomBackgroundView {
+  // Dragging the blur slider prepares the picture once it rests.
+  const [settledBlur, setSettledBlur] = useState(blur);
+  useEffect(() => {
+    if (blur === settledBlur) return;
+    const timer = window.setTimeout(() => setSettledBlur(blur), BLUR_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [blur, settledBlur]);
+
+  const [shown, setShown] = useState<{ source: string; entry: Prepared; faces: FaceFraming | null } | null>(null);
+  const wantsFaces = framing === "face";
+  useEffect(() => {
+    if (!url) { setShown(null); return; }
+    let cancelled = false;
+    let withdraw: (() => void) | undefined;
+    let timer = 0;
+    void preparedPicture(url, settledBlur).then(entry => {
+      if (cancelled) return;
+      markInUse(pictureKey(url, settledBlur));
+      const face = entry.face;
+      if (!wantsFaces || !face) { setShown({ source: url, entry, faces: null }); return; }
+      // Wait a moment for the faces so the picture fades in already framed.
+      let published = false;
+      const publish = (faces: FaceFraming | null) => {
+        if (cancelled) return;
+        if (!published || faces) setShown({ source: url, entry, faces });
+        published = true;
+      };
+      timer = window.setTimeout(() => publish(null), FACE_WAIT_MS);
+      withdraw = requestFaceFraming(`background:${url}`, () => createImageBitmap(face), faces => {
+        window.clearTimeout(timer);
+        publish(faces);
+      });
+    });
+    return () => { cancelled = true; window.clearTimeout(timer); withdraw?.(); };
+  }, [url, settledBlur, wantsFaces]);
+
+  const viewportRatio = useViewportRatio(wantsFaces && Boolean(shown?.faces));
+  const entry = shown?.entry;
+  const faces = shown?.faces;
+  const position = useMemo(() => {
+    const facePosition = wantsFaces && faces && entry?.ratio ? faceObjectPosition(faces, entry.ratio, viewportRatio) : null;
+    return backgroundPosition(framing, facePosition);
+  }, [framing, wantsFaces, faces, entry, viewportRatio]);
+  return { url: url && shown ? shown.entry.url : "", position };
+}

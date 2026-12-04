@@ -12,6 +12,7 @@ import type { PageId, RepeatMode, Track, VisualizerMode, VisualizerSettings } fr
 import { DEFAULT_VISUALIZER_MODE, normalizeVisualizerMode } from "../utils/visualizerMode";
 import type { LibraryDerivedIndexSnapshot } from "../library/LibraryQueryService";
 import type { GpuVisualQuality } from "../visualizers/gpuVisualRuntime";
+import { DEFAULT_BACKGROUND_OPACITY, storedBackgroundSettings, type BackgroundFraming, type BackgroundOrder } from "../utils/backgroundDisplay";
 
 export const defaultVisualizerSettings: VisualizerSettings = {
   fftSize: 2048,
@@ -271,13 +272,18 @@ export interface UiSettings {
   backgroundImages: {path:string;url:string}[];
   backgroundFolder: string;
   backgroundInterval: number;
+  /** How much of the custom background shows (0-1), apart from the window opacity. */
+  backgroundOpacity: number;
+  backgroundFraming: BackgroundFraming;
+  backgroundOrder: BackgroundOrder;
 }
 
 const defaultUiSettings: UiSettings = {
   startupPage: "nowPlaying",
   colorMode: "dark",
   windowOpacity: .94,
-  blurStrength: 18,
+  // The custom background's blur in CSS pixels (2.18.40; before, an unused 18).
+  blurStrength: 0,
   glassMaterial: "mica",
   glowStrength: 1,
   animations: true,
@@ -297,7 +303,10 @@ const defaultUiSettings: UiSettings = {
   customBackgroundUrl: "",
   backgroundImages: [],
   backgroundFolder: "",
-  backgroundInterval: 0
+  backgroundInterval: 0,
+  backgroundOpacity: DEFAULT_BACKGROUND_OPACITY,
+  backgroundFraming: "center",
+  backgroundOrder: "sequential"
 };
 
 const storedUiSettings = (() => {
@@ -340,7 +349,8 @@ const storedUiSettings = (() => {
       backgroundInterval: [0,15,30,60,300,600,1800].includes(stored.backgroundInterval) ? stored.backgroundInterval : 0,
       customBackgroundUrl: typeof stored.customBackgroundUrl === "string" && stored.customBackgroundUrl.startsWith("auralis-media://local/")
         ? stored.customBackgroundUrl : "",
-      windowOpacity: Number(stored.windowOpacity ?? stored.panelOpacity ?? defaultUiSettings.windowOpacity)
+      windowOpacity: Number(stored.windowOpacity ?? stored.panelOpacity ?? defaultUiSettings.windowOpacity),
+      ...storedBackgroundSettings(stored)
     };
   } catch {
     return defaultUiSettings;

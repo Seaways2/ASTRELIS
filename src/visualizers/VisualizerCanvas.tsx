@@ -16,6 +16,9 @@ interface VisualizerCanvasProps {
   backgroundUrl?: string;
   backgroundBrightness?: number;
   backgroundOpacity?: number;
+  /** The wallpaper's crop (background-position, percentages), so the lens re-samples the same spot. */
+  backgroundFocusX?: number;
+  backgroundFocusY?: number;
   /** Hover and press effects (see VisualizerPointer); the page turns them off for ECO, OBS and reduced motion. */
   interactive?: boolean;
   /** The page shows this canvas inverted, as ink (the light theme); see VisualizerSceneOptions.ink. */
@@ -34,6 +37,8 @@ export function VisualizerCanvas({
   backgroundUrl,
   backgroundBrightness = 1,
   backgroundOpacity = 1,
+  backgroundFocusX = 50,
+  backgroundFocusY = 50,
   interactive = false,
   ink = false
 }: VisualizerCanvasProps) {
@@ -69,14 +74,14 @@ export function VisualizerCanvas({
     const current = host.current;
     if (!current || !visible) return;
     current.configure({
-      mode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
+      mode, accent, glowStrength, playbackActive, backgroundFocusX, backgroundFocusY, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
         flashStrength, glintAmount, accentShare, pointerStrength }
     });
     if (interactive) current.pointer({ ...pointerState.current, pressed: false });
     return () => current.stop();
   }, [
-    mode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
+    mode, accent, glowStrength, backgroundBrightness, backgroundOpacity, backgroundFocusX, backgroundFocusY, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
     flashStrength, glintAmount, accentShare, pointerStrength, canvasGeneration
   ]);

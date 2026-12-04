@@ -1,9 +1,57 @@
 // Messages for the 2.18.40 appearance upgrades (background). Keep all three languages.
 export const appearanceBackgroundMessages: Record<"zh-CN" | "en-US" | "ja-JP", Record<string, string>> = {
   "zh-CN": {
+    "background.folderHint": "导入所选文件夹里的图片（不含子文件夹），按「轮播顺序」切换",
+    "background.opacity": "背景显示程度",
+    "background.opacityHint": "背景图透出多少，和窗口不透明度分开调，越高越清楚。双击恢复 45%",
+    "background.blur": "背景模糊",
+    "background.blurHint": "图案太花、文字难读时调高。每张图只在载入时模糊一次，播放时不增加显卡负担。双击关闭",
+    "background.blurOff": "关闭",
+    "background.framing": "取景位置",
+    "background.framingHint": "窗口和图片比例不同时保留哪一部分。「按人脸」会找图里的人脸，找不到时居中",
+    "background.framing.center": "居中",
+    "background.framing.top": "靠上",
+    "background.framing.bottom": "靠下",
+    "background.framing.face": "按人脸",
+    "background.order": "轮播顺序",
+    "background.orderHint": "文件夹里的图片按文件名依次切换，或随机切换（不会连续两次是同一张）",
+    "background.order.sequential": "按文件名",
+    "background.order.random": "随机"
   },
   "en-US": {
+    "background.folderHint": "Import the images in the selected folder (not its subfolders); they change in the rotation order",
+    "background.opacity": "Background visibility",
+    "background.opacityHint": "How much of the background image shows, separate from the window opacity; higher is clearer. Double-click for 45%",
+    "background.blur": "Background blur",
+    "background.blurHint": "Raise it when a busy picture makes text hard to read. Each image is blurred once when it loads, so playback costs no extra GPU time. Double-click to turn off",
+    "background.blurOff": "Off",
+    "background.framing": "Framing",
+    "background.framingHint": "Which part of the image stays when the window and the image differ in shape. Faces looks for faces and centres the image when it finds none",
+    "background.framing.center": "Centre",
+    "background.framing.top": "Top",
+    "background.framing.bottom": "Bottom",
+    "background.framing.face": "Faces",
+    "background.order": "Rotation order",
+    "background.orderHint": "Change a folder's images in filename order or at random (never the same image twice in a row)",
+    "background.order.sequential": "Filename",
+    "background.order.random": "Random"
   },
   "ja-JP": {
+    "background.folderHint": "選択したフォルダー内の画像を読み込みます（サブフォルダーは除く）。「切替順」に従って切り替えます",
+    "background.opacity": "背景の表示量",
+    "background.opacityHint": "背景画像をどれだけ見せるか。ウィンドウの不透明度とは別に調整でき、高いほどはっきり見えます。ダブルクリックで 45%",
+    "background.blur": "背景のぼかし",
+    "background.blurHint": "柄が細かく文字が読みにくいときに上げます。各画像は読み込み時に一度だけぼかすため、再生中の GPU 負荷は増えません。ダブルクリックでオフ",
+    "background.blurOff": "オフ",
+    "background.framing": "表示位置",
+    "background.framingHint": "ウィンドウと画像の縦横比が違うときにどこを残すか。「顔に合わせる」は顔を探し、見つからなければ中央にします",
+    "background.framing.center": "中央",
+    "background.framing.top": "上寄せ",
+    "background.framing.bottom": "下寄せ",
+    "background.framing.face": "顔に合わせる",
+    "background.order": "切替順",
+    "background.orderHint": "フォルダーの画像をファイル名順またはランダムに切り替えます（同じ画像が続くことはありません）",
+    "background.order.sequential": "ファイル名順",
+    "background.order.random": "ランダム"
   }
 };

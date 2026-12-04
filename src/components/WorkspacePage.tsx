@@ -16,6 +16,7 @@ import type { PageId } from "../types/audio";
 import { audioEngine } from "../audio/AudioEngine";
 import { AtmosphereSettings } from "./AtmosphereSettings";
 import { VisualQualitySetting } from "./VisualQualitySetting";
+import { BackgroundSettingsRows } from "./BackgroundSettings";
 import { probeGpuVisualCapabilities, type GpuVisualQuality } from "../visualizers/gpuVisualRuntime";
 
 // Pages off the startup path load on first visit, keeping them out of the main bundle.
@@ -497,6 +498,7 @@ export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, 
       <div className="appearance-controls">
         <label><span><span className="setting-title"><b>{t("background.folder")}</b><Hint>{t("background.folderHint")}</Hint></span>{state.uiSettings.backgroundFolder && <small>{`${t("background.count").replace("{count}", String(state.uiSettings.backgroundImages.length))} · ${state.uiSettings.backgroundFolder}`}</small>}</span><button disabled={backgroundBusy} onClick={()=>void chooseBackgroundFolder()}>{backgroundBusy ? t("background.importing") : t("background.addFolder")}</button></label>
         <label><span><span className="setting-title"><b>{t("background.auto")}</b><Hint>{t("background.autoHint")}</Hint></span></span><select disabled={state.uiSettings.backgroundImages.length<2} value={state.uiSettings.backgroundInterval} onChange={e=>state.setUiSetting("backgroundInterval",Number(e.target.value))}>{[[0,t("duration.off")],[15,t("duration.s15")],[30,t("duration.s30")],[60,t("duration.m1")],[300,t("duration.m5")],[600,t("duration.m10")],[1800,t("duration.m30")]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+        <BackgroundSettingsRows />
       </div>
     </section>
     {/* Beside the theme card on wide windows: the quality choice is the other everyday setting. */}

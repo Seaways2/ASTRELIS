@@ -1,1 +1,25 @@
 /* Styles for the 2.18.40 appearance upgrades (background). Loaded after the other stylesheets. */
+
+/* How much of the custom background shows is its own setting now (uiSettings.backgroundOpacity),
+   no longer 1 - window opacity. Only opacity: a compositor property, cheap at 4K. */
+.custom-background-layer { opacity: var(--custom-background-opacity, calc(1 - var(--window-opacity))); }
+
+/* The right-click "next background" menu follows the theme's menu palette (menu-theme.css). */
+.app-shell .background-menu-backdrop { position: fixed; inset: 0; z-index: 9999; }
+.app-shell .background-menu-item {
+  position: absolute;
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--surface-glass-border, rgba(126,169,176,.24));
+  background: var(--menu-surface);
+  color: var(--menu-text);
+  font-size: 13px;
+  box-shadow: 0 10px 28px rgba(0,0,0,.32);
+  cursor: pointer;
+}
+.app-shell .background-menu-item:hover,
+.app-shell .background-menu-item:focus-visible {
+  background: color-mix(in srgb, var(--accent) 12%, var(--menu-surface));
+  color: var(--menu-accent-ink);
+}
+.app-shell.theme-light .background-menu-item { box-shadow: 0 8px 22px rgba(40,62,70,.16); }

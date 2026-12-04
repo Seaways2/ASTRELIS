@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { COVER_FLOW_FRAMING_EVENT, getCoverFlowPosition, hasCustomCoverFlowPosition, shouldAutoCropCoverFlow } from "../utils/coverFlowFraming";
+import { forgetFaceFraming, loadShownBitmap, useFaceObjectPosition } from "../utils/faceFraming";
 import { LIBRARY_THUMBNAILS_REFRESH_EVENT } from "../utils/libraryThumbnailRefresh";
 import { createThumbnailQueue, createThumbnailStore, isAbandonedThumbnail } from "../utils/libraryThumbnailCache";
 import { canReuseOriginal, capThumbnailTier, nextThumbnailTier, requiredThumbnailSide, sufficientThumbnailTiers, thumbnailFallbackOrder, thumbnailTierFor, type ThumbnailBox, type ThumbnailFit, type ThumbnailSize } from "../utils/libraryThumbnailTier";
@@ -125,6 +126,7 @@ function invalidateRefreshedThumbnails(event: Event) {
   const sources = (event as CustomEvent<{ sources?: string[] }>).detail?.sources;
   sources?.forEach(source => {
     attentionBySource.delete(source);
+    forgetFaceFraming(source);
     sourceSide.delete(source);
     invalidateThumbnail(source, 256);
     invalidateThumbnail(source, 512);
@@ -407,9 +409,12 @@ export const LibraryThumbnail = memo(function LibraryThumbnail({ source, coverFl
     };
   }, [source, requestedSize, refreshVersion, fullscreen]);
 
+  // Faces found in the cover win over the brightness/edge guess (faceFraming.ts); the
+  // thumbnail is a same-origin blob, read straight from the shown <img>.
+  const facePosition = useFaceObjectPosition(image, smartFocus ? source : undefined, smartFocus && !coverFlow, current => loadShownBitmap(current, source), displayUrl);
   const focusY = smartFraming?.source === source ? smartFraming.focusY : 50;
   return <img draggable={false} ref={image} className={coverFlow ? `library-thumbnail-flow${currentFraming.crop ? " library-thumbnail-flow-cropped" : ""}` : undefined}
-    style={coverFlow ? { objectPosition: `${currentFraming.position}% center` } : smartFocus ? { objectPosition: `50% ${focusY}%` } : undefined}
+    style={coverFlow ? { objectPosition: `${currentFraming.position}% center` } : smartFocus ? { objectPosition: facePosition ?? `50% ${focusY}%` } : undefined}
     onLoad={event => {
       const ratio = event.currentTarget.naturalHeight ? event.currentTarget.naturalWidth / event.currentTarget.naturalHeight : 1;
       rememberSourceValue(dimensions, source, ratio);

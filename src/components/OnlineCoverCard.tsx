@@ -1,6 +1,7 @@
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useRef, useState } from "react";
 import { Heart, ListMusic, LoaderCircle, Pause, Play } from "lucide-react";
 
+import { loadCorsBitmap, readableCoverUrl, useFaceObjectPosition } from "../utils/faceFraming";
 import { placeholderHue, sizedArtworkUrl } from "../utils/onlineArtwork";
 import "./OnlineCovers.css";
 
@@ -11,12 +12,19 @@ import "./OnlineCovers.css";
  * empty square does not look broken. Covers are never auto-cropped: the
  * media centre's DVD crop is for local video sleeves.
  */
-export function OnlineCover({ url, devicePixels, title, fallback }: { url?: string; devicePixels: number; title: string; fallback: ReactNode }) {
+export function OnlineCover({ url, devicePixels, title, fallback, faceFocus = false }: { url?: string; devicePixels: number; title: string; fallback: ReactNode; faceFocus?: boolean }) {
   const source = sizedArtworkUrl(url, devicePixels);
   const [failed, setFailed] = useState("");
+  const image = useRef<HTMLImageElement>(null);
+  // A cropped cover (the mosaic) keeps its faces in view. Only covers whose CDN
+  // allows reading the pixels; the analysis reads its own CORS copy of the
+  // same address, so the shown <img> never depends on CORS.
+  const readable = faceFocus && Boolean(source) && failed !== source && readableCoverUrl(source);
+  const facePosition = useFaceObjectPosition(image, readable ? source : undefined, readable, () => loadCorsBitmap(source), source);
   // The card or tile shows the title itself; the placeholder is its colour and an icon.
   if (!source || failed === source) return <div className="online-cover-placeholder" style={{ "--placeholder-hue": placeholderHue(title) } as CSSProperties}>{fallback}</div>;
-  return <img className="online-cover-image" src={source} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setFailed(source)} />;
+  return <img ref={image} className="online-cover-image" src={source} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false}
+    style={facePosition ? { objectPosition: facePosition } : undefined} onError={() => setFailed(source)} />;
 }
 
 /** One playlist in the 3D cover flow (MediaFlow): the media centre's card layout with a square cover. */
@@ -52,7 +60,7 @@ export function OnlineSongTile({ song, devicePixels, title, artist, active, play
   return <div className={`library-entry library-track-entry online-song-tile ${active ? "active" : ""} ${selected ? "selected-favorite" : ""}`}
     role="button" tabIndex={0} onDoubleClick={onPlay} onKeyDown={event => { if (event.key === "Enter" && event.target === event.currentTarget) onPlay(); }}>
     <div className="library-entry-media online-cover-media">
-      <OnlineCover url={song.coverUrl} devicePixels={devicePixels} title={title} fallback={<ListMusic />} />
+      <OnlineCover url={song.coverUrl} devicePixels={devicePixels} title={title} fallback={<ListMusic />} faceFocus />
       <label className="favorite-select-action online-tile-select" title={labels.select} onClick={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>
         <input type="checkbox" checked={selected} onChange={onToggle} />
       </label>

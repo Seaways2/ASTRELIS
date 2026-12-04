@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.36
+# ASTRELIS 2.18.37
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,15 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.37 拼图卡片按人脸裁切
+
+（只更新源码，未打安装包。）
+
+- 拼图里的封面被裁成宽卡片或窄卡片时，人物的头经常被切掉（用户反馈，媒体中心也一样）。现在会先找封面里的人脸，裁切时尽量把整张脸、连同上面的头发留在卡片里；脸太大放不下时保留额头和眼睛；几个人放不下时保留最大的那张脸。没有人脸的封面照旧。
+- 人脸识别用的是 Windows 自带的人脸分析（Chromium 的 FaceDetector 在 Windows 上就是调它），在本机完成，不上传任何东西，也不需要新装依赖。主窗口为此打开了 Chromium 的 `ShapeDetection` 功能（只开主窗口，在线网页视图不开）。每张封面每次运行只识别一次，空闲时一张一张来；位置变化时平滑过渡。
+- 在线歌单：网易云、酷狗、YouTube 的封面可以识别；QQ 音乐的封面服务器不允许程序读取图片像素，QQ 的封面暂时照旧居中裁切。
+- 媒体中心拼图：找到人脸时用人脸位置，找不到时还用原来按亮度和边缘估计的位置。
 
 ## 2.18.36 在线歌单拼图：播放按钮挪到封面中间
 

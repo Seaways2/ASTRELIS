@@ -722,7 +722,11 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      backgroundThrottling: false
+      backgroundThrottling: false,
+      // FaceDetector for the mosaics' face-aware crop (src/utils/faceFraming.ts). Our own
+      // page only, never the online view; on Windows the faces are found on this
+      // machine by Windows.Media.FaceAnalysis, nothing is sent anywhere.
+      enableBlinkFeatures: "ShapeDetection"
     }
   });
 

@@ -2915,6 +2915,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .library-view-mosaic .library-entry-title { position: absolute; z-index: 2; right: 12px; bottom: 34px; left: 12px; overflow: hidden; color: #f0f6f7; font-size: 15px; font-weight: 650; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; text-shadow: 0 1px 6px rgba(0,0,0,.72); }
 .library-view-mosaic .library-entry-primary { position: absolute; z-index: 2; right: 12px; bottom: 12px; left: 12px; overflow: hidden; color: rgba(239,247,248,.82); font-size: 10px; white-space: nowrap; text-overflow: ellipsis; text-shadow: 0 1px 5px rgba(0,0,0,.8); }
 .library-view-mosaic .library-entry-secondary, .library-view-mosaic .library-entry-type, .library-view-mosaic .library-entry-size { display: none; }
+/* Smart framing (faces, else the brightness guess) arrives after the cover shows: glide there. */
+.library-view-mosaic .library-entry-media img { transition: object-position .35s ease; }
+@media (prefers-reduced-motion: reduce) { .library-view-mosaic .library-entry-media img { transition: none; } }
 .library-view-mosaic .library-entry-actions { position: absolute; z-index: 4; right: 8px; top: 8px; max-width: calc(100% - 16px); opacity: 0; transition: opacity .16s ease; }
 .library-view-mosaic .library-entry:hover .library-entry-actions, .library-view-mosaic .library-entry:focus-within .library-entry-actions { opacity: 1; }
 .library-view-mosaic .library-entry-actions .bulk-queue-action, .library-view-mosaic .library-entry-actions .queue-track-action { min-height: 26px; font-size: 10px; }

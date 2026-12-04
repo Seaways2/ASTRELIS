@@ -1,17 +1,21 @@
 import type { MeterSnapshot, VisualizerMode, VisualizerRenderSettings } from "../types/audio";
 import { frameIsDue, nextFrameDue } from "./framePacing";
-import { galaxyPalette, rgba } from "./galaxyPalette";
+import { galaxyPalette, rgba, type Rgb } from "./galaxyPalette";
 import { MusicDynamics } from "./musicDynamics";
 
 // Bar count above which particle effects stop growing (the default bar count).
 export const PARTICLE_EFFECT_UNIT_CAP = 90;
 /** Glints fade in from this strength, so none pops in at full size. */
 const GLINT_THRESHOLD = .5;
+/** Bar spectra: a peak above this level may carry a glint for this long after it was set. */
+const PEAK_GLINT_LEVEL = .55;
+const PEAK_GLINT_MS = 480;
 type Glint = { x: number; y: number; size: number; strength: number; color: string };
 
 /** The render settings a scene reads; the options cross to the worker, so they stay plain values. */
 export type VisualizerSceneSettings = Pick<VisualizerRenderSettings,
   "smoothing" | "sensitivity" | "barCount" | "barOpacity" | "lineWidth" | "animationSpeed" | "decaySpeed" | "peakHoldMs" | "lowPerformance"
+  | "linearSpectrum"
   | "flashStrength" | "glintAmount" | "accentShare" | "pointerStrength">;
 
 export interface VisualizerSceneOptions {
@@ -30,7 +34,55 @@ export interface VisualizerSceneOptions {
    * hole's silhouette, is painted in the colour that inverts back to dark.
    */
   ink?: boolean;
+  /**
+   * Calm visuals (reduced motion or the app's animations switch off, see
+   * visualizerCalm): softer and slower beat flashes, no black-hole shockwaves
+   * or galaxy density waves, motion at half speed.
+   */
+  calm?: boolean;
+  /**
+   * The music is playing. Defaults to playbackActive; the page passes it
+   * separately because ECO always draws as if paused (15 FPS, slow decay)
+   * but should still come to rest when the music stops.
+   */
+  playing?: boolean;
+  /** What the visual quality level ("画面质量") lets the canvas spend; see visualizerBudgetOf. */
+  budget?: VisualizerBudget;
 }
+
+/**
+ * The canvas's share of a visual quality level: the backing-store resolution
+ * (on the page, see VisualizerHost) and the particle and glint populations
+ * (in the scene), relative to the medium level.
+ */
+export interface VisualizerBudget {
+  /** Most device pixels per CSS pixel in the backing store. */
+  maxBackingRatio: number;
+  /** Most backing-store pixels in all; a large window gets a lower ratio. */
+  maxBackingPixels: number;
+  /** Stars, dust and motes, relative to medium. */
+  particleScale: number;
+  /** How many glints may show at once, relative to medium. */
+  glintScale: number;
+}
+
+/** The medium level's budget: the canvas as it was before levels set one (at most 1.6×, no pixel cap). */
+export const DEFAULT_VISUALIZER_BUDGET: VisualizerBudget = { maxBackingRatio: 1.6, maxBackingPixels: Number.POSITIVE_INFINITY, particleScale: 1, glintScale: 1 };
+
+/** Calm visuals: the beat flash is capped at this gain and all motion runs at this share of its speed. */
+const CALM_FLASH_GAIN = .35;
+const CALM_SPEED = .5;
+/**
+ * After a pause the motion eases out with this time constant (under 5% of
+ * full speed after ~1.4 s) and back in with the other one when playback
+ * resumes. Once everything has been still for REST_AFTER_STILL_MS the scene
+ * rests: it stops drawing until playback resumes or something wakes it.
+ * REST_LATEST_MS after the pause it rests even if something still moves.
+ */
+const PAUSE_EASE_OUT_SECONDS = .45;
+const PAUSE_EASE_IN_SECONDS = .25;
+const REST_AFTER_STILL_MS = 1000;
+const REST_LATEST_MS = 8000;
 
 /**
  * The pointer over the canvas. x and y are fractions of the canvas box, so the
@@ -76,7 +128,57 @@ export interface VisualizerScene {
   setLensImage(image: ImageBitmap | undefined): void;
   draw(now: number, audio: VisualizerAudioSource): void;
   pointer(state: VisualizerPointer): void;
+  /**
+   * Applies new options to the running scene: the galaxy keeps its angle, the
+   * stars their places and the beat tracker its history. Returns false when
+   * the change needs a new scene (see visualizerSceneStructure).
+   */
+  update(options: VisualizerSceneOptions): boolean;
+  /** What a scene rebuilt for new options takes over from this one. */
+  carry(): VisualizerSceneCarry | undefined;
+  /**
+   * True once the music is paused and the picture has come to a stop: draw()
+   * then does nothing, so the caller may stop its frame loop. New options,
+   * the pointer, a resize, a new lens image or wake() bring it back.
+   */
+  resting(): boolean;
+  wake(): void;
 }
+
+/** State a rebuilt scene continues from, so a rebuild does not restart the motion or the beat learning. */
+export interface VisualizerSceneCarry {
+  music: MusicDynamics;
+  galaxyLayerAngles: number[];
+  galaxyCorePhase: number;
+  galaxyRotationVelocity: number;
+  starfieldPace: number;
+}
+
+const PARTICLE_MODES: readonly VisualizerMode[] = ["waveform", "particles", "pulse"];
+
+/**
+ * The options a scene is built around: its mode and particle populations.
+ * Every other option reaches a running scene through update().
+ */
+export function visualizerSceneStructure(options: VisualizerSceneOptions) {
+  const particles = PARTICLE_MODES.includes(options.mode);
+  return [
+    options.mode,
+    Boolean(options.settings.lowPerformance),
+    particles ? Math.min(options.settings.barCount, PARTICLE_EFFECT_UNIT_CAP) : 0,
+    particles ? particleScaleOf(options) : 1
+  ].join("|");
+}
+
+/** The quality level's particle scale, kept to a sane range. */
+const particleScaleOf = (options: VisualizerSceneOptions) => {
+  const scale = options.budget?.particleScale;
+  return Number.isFinite(scale) ? Math.max(.25, Math.min(2, scale as number)) : 1;
+};
+const glintScaleOf = (options: VisualizerSceneOptions) => {
+  const scale = options.budget?.glintScale;
+  return Number.isFinite(scale) ? Math.max(0, Math.min(3, scale as number)) : 1;
+};
 
 export function visualizerTargetFps(options: Pick<VisualizerSceneOptions, "playbackActive" | "settings">) {
   return !options.playbackActive ? 15 : options.settings.lowPerformance ? 30 : 60;
@@ -86,6 +188,85 @@ const createLayer = (): VisualizerSurface => typeof OffscreenCanvas === "functio
   ? new OffscreenCanvas(1, 1)
   : document.createElement("canvas");
 
+/** Small seeded generator: the galaxy's cached dust is rebaked (new colour, new size) with the same stars. */
+const seededRandom = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) >>> 0;
+  let value = seed;
+  value = Math.imul(value ^ (value >>> 15), value | 1);
+  value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+  return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+};
+
+/** A theme colour (#rgb, #rrggbb or rgb()) as RGB; anything else falls back to the default cyan. */
+const parseAccent = (value: string): Rgb => {
+  const functional = /^rgba?\(\s*(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)/i.exec(value.trim());
+  if (functional) return [1, 2, 3].map(index => Math.max(0, Math.min(255, Math.round(Number(functional[index]))))) as unknown as Rgb;
+  const hex = value.replace("#", "");
+  const expanded = hex.length === 3 ? hex.split("").map(digit => digit + digit).join("") : hex;
+  const parsed = /^[0-9a-f]{6}$/i.test(expanded) ? Number.parseInt(expanded, 16) : Number.NaN;
+  return Number.isFinite(parsed) ? [(parsed >> 16) & 255, (parsed >> 8) & 255, parsed & 255] : [48, 211, 225];
+};
+
+/** The bar spectra's logarithmic scale runs between these frequencies. */
+const SPECTRUM_LOW_HZ = 40;
+const SPECTRUM_HIGH_HZ = 16000;
+/**
+ * Music has far less energy in the treble than in the bass; on a logarithmic
+ * scale the right half of the row would barely move. Each octave above 1 kHz
+ * adds this much (analyser bytes, 80 dB over 255: about 2.5 dB), each octave
+ * below takes away half of it.
+ */
+const SPECTRUM_TILT_PER_OCTAVE = 8;
+
+/**
+ * The analyser's linear bins (0 Hz to half the sample rate) as `bars` bands on
+ * a logarithmic frequency scale, in analyser bytes. A band narrower than a bin
+ * (the bass, with ~94 Hz bins) reads between the two nearest bins, so
+ * neighbouring bars still differ; a wider one leans towards its loudest bin,
+ * so a single tone in a wide treble band still shows.
+ */
+export function logSpectrumLevels(data: ArrayLike<number>, bars: number, sampleRate: number, out: Float32Array = new Float32Array(bars)) {
+  const bins = data.length;
+  if (!bins) { out.fill(0); return out; }
+  const hzPerBin = (sampleRate || 48000) / 2 / bins;
+  const top = Math.max(SPECTRUM_LOW_HZ * 2, Math.min(SPECTRUM_HIGH_HZ, hzPerBin * (bins - 1)));
+  const span = top / SPECTRUM_LOW_HZ;
+  for (let bar = 0; bar < bars; bar++) {
+    const fromHz = SPECTRUM_LOW_HZ * span ** (bar / bars);
+    const toHz = SPECTRUM_LOW_HZ * span ** ((bar + 1) / bars);
+    const from = fromHz / hzPerBin, to = toHz / hzPerBin;
+    let level: number;
+    if (to - from < 1) {
+      const center = Math.min(bins - 1, Math.sqrt(fromHz * toHz) / hzPerBin);
+      const lower = Math.floor(center);
+      const upper = Math.min(bins - 1, lower + 1);
+      level = data[lower] + (data[upper] - data[lower]) * (center - lower);
+    } else {
+      const start = Math.max(0, Math.floor(from));
+      const end = Math.min(bins, Math.max(start + 1, Math.ceil(to)));
+      let sum = 0, loudest = 0;
+      for (let bin = start; bin < end; bin++) {
+        sum += data[bin];
+        loudest = Math.max(loudest, data[bin]);
+      }
+      level = (sum / (end - start) + loudest) / 2;
+    }
+    const octaves = Math.log2(Math.sqrt(fromHz * toHz) / 1000);
+    const tilt = level > 8 ? SPECTRUM_TILT_PER_OCTAVE * (octaves > 0 ? octaves : octaves / 2) : 0;
+    out[bar] = Math.max(0, Math.min(255, level + tilt));
+  }
+  return out;
+}
+
+/**
+ * A theme colour change fades over this long. The colour strings are rebuilt
+ * in this many steps (about every 50 ms, small enough to read as a smooth
+ * fade, without rebuilding them every frame); the galaxy's cross-fade between
+ * its old and new arm textures is only an alpha and moves every frame.
+ */
+const ACCENT_FADE_SECONDS = 1.2;
+const ACCENT_FADE_STEPS = 24;
+
 /**
  * Builds one visualizer: its particle populations, smoothing state and frame
  * pacing. It only draws; the caller supplies layout, audio data and the frame
@@ -93,14 +274,18 @@ const createLayer = (): VisualizerSurface => typeof OffscreenCanvas === "functio
  */
 export function createVisualizerScene(
   canvas: VisualizerSurface,
-  options: VisualizerSceneOptions,
-  onFps?: (fps: number) => void
+  initialOptions: VisualizerSceneOptions,
+  onFps?: (fps: number) => void,
+  carried?: VisualizerSceneCarry
 ): VisualizerScene {
-  const { mode, accent, settings, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity } = options;
-  const interactive = Boolean(options.interactive);
+  let options = initialOptions;
+  const { mode } = options;
+  // A copy that update() writes new slider values into; MusicDynamics reads it live.
+  const settings: VisualizerSceneSettings = { ...options.settings };
+  let interactive = Boolean(options.interactive);
   // Both canvas kinds expose the same 2D API for everything drawn here.
   const context = canvas.getContext("2d", { alpha: true }) as unknown as CanvasRenderingContext2D | null;
-  if (!context) return { resize() {}, setLensImage() {}, draw() {}, pointer() {} };
+  if (!context) return { resize() {}, setLensImage() {}, draw() {}, pointer() {}, update: () => true, carry: () => undefined, resting: () => true, wake() {} };
   let lensBackground: ImageBitmap | undefined;
   let layout: VisualizerLayout = {
     width: 1, height: 1, ratio: 1, left: 0, top: 0, cssWidth: 1, cssHeight: 1, viewportWidth: 1, viewportHeight: 1
@@ -109,17 +294,30 @@ export function createVisualizerScene(
   /** A tuning-panel value, or its default when missing or invalid; clamped to the slider's range. */
   const tuning = (value: number | undefined, fallback: number, minimum: number, maximum: number) =>
     Number.isFinite(value) ? Math.min(maximum, Math.max(minimum, value as number)) : fallback;
-  const flashGain = tuning(settings.flashStrength, 1, 0, 2);
-  const accentShare = tuning(settings.accentShare, .65, .3, .95);
-  const pointerGain = tuning(settings.pointerStrength, 1, .25, 2);
-  const accentHex = accent.replace("#", "");
-  const expandedAccent = accentHex.length === 3
-    ? accentHex.split("").map(value => value + value).join("")
-    : accentHex;
-  const parsedAccent = Number.parseInt(expandedAccent, 16);
-  const accentRed = Number.isFinite(parsedAccent) ? (parsedAccent >> 16) & 255 : 48;
-  const accentGreen = Number.isFinite(parsedAccent) ? (parsedAccent >> 8) & 255 : 211;
-  const accentBlue = Number.isFinite(parsedAccent) ? parsedAccent & 255 : 225;
+  // Tuning amounts; update() re-reads them (see readTuning).
+  let flashGain = 1;
+  let accentShare = .65;
+  let pointerGain = 1;
+  let calm = false;
+  // The motion speed before the pause easing; each frame sets settings.animationSpeed to it times `motion`.
+  let animationSpeedBase = 1;
+  // Runs once after every new settings copy (it scales the copied speed in place).
+  const readTuning = () => {
+    calm = Boolean(options.calm);
+    flashGain = tuning(settings.flashStrength, 1, 0, 2);
+    accentShare = tuning(settings.accentShare, .65, .3, .95);
+    pointerGain = tuning(settings.pointerStrength, 1, .25, 2);
+    if (calm) {
+      flashGain = Math.min(CALM_FLASH_GAIN, flashGain);
+      settings.animationSpeed *= CALM_SPEED;
+    }
+    animationSpeedBase = settings.animationSpeed;
+  };
+  readTuning();
+  // The colour on screen. A theme colour change steps it towards the new one
+  // (see startAccentFade); the CSS string is the theme value once it arrives.
+  let accent = options.accent;
+  let [accentRed, accentGreen, accentBlue] = parseAccent(accent);
   const galaxyAccent = (alpha: number) => `rgba(${accentRed},${accentGreen},${accentBlue},${alpha})`;
   // Galaxy colours: blue-white arms, a warm bulge and a few jewel stars in the
   // opposite hue, all derived from the accent (see galaxyPalette).
@@ -137,9 +335,10 @@ export function createVisualizerScene(
   // Particle populations follow the bar setting only up to the default. The
   // spectrum may use up to 160 bars, but at that setting the starfield,
   // galaxy and black hole drew ~78% more particles and visibly stuttered.
-  const particleUnits = Math.min(settings.barCount, PARTICLE_EFFECT_UNIT_CAP);
+  // The visual quality level scales every population (a new level builds a new scene).
+  const particleUnits = Math.min(settings.barCount, PARTICLE_EFFECT_UNIT_CAP) * particleScaleOf(options);
   const starCount = Math.max(96, Math.round(particleUnits * starsPerEffectUnit));
-  const starEffectSize = .5 + settings.lineWidth / 3;
+  let starEffectSize = .5 + settings.lineWidth / 3;
   // Thumbnails keep the same distributions with a thinner population.
   const particleCount = starCount;
   const particles = Array.from({ length: particleCount }, (_, index) => ({
@@ -203,9 +402,9 @@ export function createVisualizerScene(
     stars: galaxyLiveStars.filter(star => star.tint === tint)
   }));
   const galaxyBackgroundGroups = [
-    { color: rgba(palette.ice, 1), stars: particles.filter((_, index) => index % 10 < 6) },
-    { color: rgba(palette.warm, 1), stars: particles.filter((_, index) => index % 10 >= 6 && index % 10 < 9) },
-    { color: accent, stars: particles.filter((_, index) => index % 10 === 9) }
+    { tint: "ice" as GalaxyTint, color: rgba(palette.ice, 1), stars: particles.filter((_, index) => index % 10 < 6) },
+    { tint: "warm" as GalaxyTint, color: rgba(palette.warm, 1), stars: particles.filter((_, index) => index % 10 >= 6 && index % 10 < 9) },
+    { tint: "accent" as GalaxyTint, color: accent, stars: particles.filter((_, index) => index % 10 === 9) }
   ];
   const galaxyOrbitMoteCount = settings.lowPerformance
     ? Math.max(42, Math.round(particleUnits * .9))
@@ -282,17 +481,51 @@ export function createVisualizerScene(
       : (Math.random() < .6 ? "accent" : "ice");
     moteTintGroups[starTints.indexOf(tint)].motes.push(mote);
   });
-  const galaxyLayers = Array.from({ length: 3 }, createLayer);
-  const galaxyFogLayer = createLayer();
+  let galaxyLayers = Array.from({ length: 3 }, createLayer);
+  let galaxyFogLayer = createLayer();
+  /** The previous colour's arm textures while a theme colour change fades them out. */
+  let fadingGalaxyLayers: VisualizerSurface[] | undefined;
+  let fadingGalaxyFogLayer: VisualizerSurface | undefined;
+  /** How far the arm textures have faded to the current set (1 when no change is under way). */
+  let galaxyLayerMix = 1;
+  /** A setting baked into the arm textures changed; they are rebaked at most a few times a second. */
+  let galaxyLayersStale = false;
+  let galaxyLayersBakedAt = 0;
+  /** The arms were rebaked (resized) during a colour fade, in the colour shown at that moment. */
+  let galaxyBakedMidFade = false;
+  const galaxyLayerSeed = mode === "waveform" ? Math.floor(Math.random() * 4294967296) : 0;
   let galaxyLayerSize = 0;
   let frame = 0;
   let lastDraw = 0;
   let nextDue = 0;
   let fpsStarted = performance.now();
   let fpsFrames = 0;
+  // Pause: the motion eases out, then the scene rests (see VisualizerScene.resting).
+  const playingOf = (value: VisualizerSceneOptions) => value.playing ?? value.playbackActive;
+  /** 0 when stopped, 1 at full speed; scales every motion speed (settings.animationSpeed). */
+  let motion = playingOf(options) ? 1 : 0;
+  /** Paused from full speed: keep the playing frame rate until the motion has eased out. */
+  let easingOut = false;
+  /** Seconds of motion so far (speed included): twinkles and breathing stop with it. */
+  let animationClock = -1;
+  let pausedAt = -1;
+  let stillSince = -1;
+  let resting = false;
+  let barsChecksum = -1;
+  const wake = () => {
+    resting = false;
+    pausedAt = -1;
+    stillSince = -1;
+  };
   const displayedBars: number[] = [];
+  /** The bar spectra's logarithmic band levels (analyser bytes), filled each frame. */
+  let bandLevels = new Float32Array(256);
+  /** The radial ring's bass swell (0–1). */
+  let radialBass = 0;
   // Beat, band and per-bin levels for the galaxy, starfield and black hole.
   const music = new MusicDynamics(settings);
+  if (carried) music.continueFrom(carried.music);
+  music.calm = calm;
   let displayedPulseEnergy = 0;
   let pulseMidLevel = 0;
   let pulseHighLevel = 0;
@@ -303,10 +536,10 @@ export function createVisualizerScene(
   let galaxyLow = 0;
   let galaxyMid = 0;
   let galaxyHigh = 0;
-  let galaxyCorePhase = 0;
-  let starfieldPace = .13;
-  let galaxyRotationVelocity = .055 * settings.animationSpeed;
-  const galaxyLayerAngles = [0, .73, 1.41];
+  let galaxyCorePhase = carried?.galaxyCorePhase ?? 0;
+  let starfieldPace = carried?.starfieldPace ?? .13;
+  let galaxyRotationVelocity = carried?.galaxyRotationVelocity ?? .055 * settings.animationSpeed;
+  const galaxyLayerAngles = carried ? [...carried.galaxyLayerAngles] : [0, .73, 1.41];
   let galaxyWaveProgress = 2;
   let galaxyWaveStrength = 0;
   const peakBars: number[] = [];
@@ -357,6 +590,7 @@ export function createVisualizerScene(
   let pulseFeedWaveAt = -Infinity;
   const pointerState = (state: VisualizerPointer) => {
     if (!interactive) return;
+    wake();
     pointer.x = Math.max(0, Math.min(1, state.x));
     pointer.y = Math.max(0, Math.min(1, state.y));
     pointer.inside = state.inside;
@@ -367,11 +601,22 @@ export function createVisualizerScene(
     }
   };
 
-  const rebuildGalaxyLayers = () => {
+  const rebuildGalaxyLayers = (force = false) => {
     if (mode !== "waveform") return;
     const nextSize = Math.max(96, Math.ceil(Math.min(size.width, size.height) * 1.16));
-    if (nextSize === galaxyLayerSize) return;
+    if (nextSize === galaxyLayerSize && !force) return;
+    if (nextSize !== galaxyLayerSize) {
+      // A colour fade's outgoing textures have the old size; their part of the fade ends here.
+      fadingGalaxyLayers = undefined;
+      fadingGalaxyFogLayer = undefined;
+      galaxyLayerMix = 1;
+      if (accentFade < 1) galaxyBakedMidFade = true;
+    }
     galaxyLayerSize = nextSize;
+    galaxyLayersStale = false;
+    // The same dust every time: a rebake for a new colour or effect size
+    // changes how the stars look, never where they are.
+    const layerRandom = seededRandom(galaxyLayerSeed);
     const layerRanges = [[.04, .42], [.27, .73], [.56, 1]] as const;
     const layerWeights = [.3, .38, .32];
     const maximumRadius = nextSize * .43;
@@ -455,20 +700,20 @@ export function createVisualizerScene(
       // arms, instead of soft coloured blotches.
       const jewelShare = layerIndex === 0 ? 0 : settings.lowPerformance ? .008 : .016;
       for (let index = 0; index < count; index++) {
-        const normalizedRadius = fromRadius + Math.pow(Math.random(), .76) * (toRadius - fromRadius);
+        const normalizedRadius = fromRadius + Math.pow(layerRandom(), .76) * (toRadius - fromRadius);
         const arm = index % 4;
-        const armScatter = (Math.random() + Math.random() + Math.random() - 1.5) * (.1 + normalizedRadius * .16);
+        const armScatter = (layerRandom() + layerRandom() + layerRandom() - 1.5) * (.1 + normalizedRadius * .16);
         const ridgeBand = Math.min(1, Math.max(0, (normalizedRadius - .2) / .05))
           * Math.min(1, Math.max(0, (.85 - normalizedRadius) / .05));
         const ridgeCenter = Math.max(0, 1 - Math.abs(armScatter) / (.05 + normalizedRadius * .045));
         const ridgeLift = 1 + ridgeBand * ridgeCenter * .16;
         const angle = arm * Math.PI / 2 + normalizedRadius * 5.65 + armScatter;
-        const radius = maximumRadius * (normalizedRadius + (Math.random() - .5) * (.025 + normalizedRadius * .05));
+        const radius = maximumRadius * (normalizedRadius + (layerRandom() - .5) * (.025 + normalizedRadius * .05));
         const x = nextSize / 2 + Math.cos(angle) * radius;
         const y = nextSize / 2 + Math.sin(angle) * radius;
-        const jewel = Math.random() < jewelShare;
-        const brightNode = jewel || Math.random() > .94;
-        const dotSize = Math.max(jewel ? 1.1 : .45, (.35 + Math.random() * (brightNode ? 1.35 : .62)) * starEffectSize);
+        const jewel = layerRandom() < jewelShare;
+        const brightNode = jewel || layerRandom() > .94;
+        const dotSize = Math.max(jewel ? 1.1 : .45, (.35 + layerRandom() * (brightNode ? 1.35 : .62)) * starEffectSize);
         if (brightNode) {
           // Bright stars, blue-white or jewel-coloured, get a small soft halo.
           layerContext.fillStyle = jewel ? jewelStyle : tintStyles.ice;
@@ -476,24 +721,30 @@ export function createVisualizerScene(
           layerContext.beginPath();
           layerContext.arc(x, y, dotSize * (jewel ? 2.6 : 2.4), 0, Math.PI * 2);
           layerContext.fill();
-        } else layerContext.fillStyle = tintStyles[pickGalaxyTint(normalizedRadius)];
-        layerContext.globalAlpha = (jewel ? .9 : brightNode ? .34 : .065 + Math.random() * .13) * ridgeLift;
+        } else layerContext.fillStyle = tintStyles[pickGalaxyTint(normalizedRadius, layerRandom())];
+        layerContext.globalAlpha = (jewel ? .9 : brightNode ? .34 : .065 + layerRandom() * .13) * ridgeLift;
         layerContext.fillRect(x - dotSize / 2, y - dotSize / 2, dotSize, dotSize);
       }
     });
   };
 
-  // Four-point glints on the brightest stars of the moment: the galaxy's arms
-  // carry the most, the starfield and black hole somewhat fewer. The tuning
-  // panel scales the count.
-  const glintLimit = settings.lowPerformance ? 0
-    : Math.round((mode === "waveform" ? 14 : mode === "particles" ? 10 : 8) * tuning(settings.glintAmount, 1, 0, 2));
+  // Four-point glints on the brightest stars of the moment: many small ones.
+  // The galaxy's arms carry the most, the starfield and black hole somewhat
+  // fewer, and the bar spectra an occasional one on a fresh peak. ECO keeps a
+  // handful. The visual quality level and the tuning panel scale the count.
+  const glintLimitFor = () => Math.round((settings.lowPerformance
+    ? (mode === "waveform" ? 6 : mode === "particles" ? 5 : PARTICLE_MODES.includes(mode) ? 4 : 2)
+    : (mode === "waveform" ? 28 : mode === "particles" ? 20 : mode === "pulse" ? 16 : 4)) * glintScaleOf(options) * tuning(settings.glintAmount, 1, 0, 2));
+  let glintLimit = glintLimitFor();
+  /** ECO turns the scene glow off; its few glints keep a modest glow of their own. */
+  const glintGlowOf = (glow: number) => settings.lowPerformance ? Math.max(.6, glow) : glow;
   const glintColors = { ice: rgba(palette.ice, 1), warm: rgba(palette.warm, 1) };
   /**
    * Keeps the strongest glints, not the first found: filling the slots in
    * draw order swapped glints between stars every frame and starved the stars
    * drawn last. Each fades in from the threshold, so one dropped at the cut is
-   * already nearly invisible.
+   * already nearly invisible. (Giving each glint its own fade envelope was
+   * tried and made them sparse; the threshold fade is the envelope.)
    */
   const drawGlints = (glints: Glint[], glow: number) => {
     if (glints.length > glintLimit) {
@@ -501,9 +752,11 @@ export function createVisualizerScene(
       glints.length = glintLimit;
     }
     const opacity = Math.max(0, Math.min(1, settings.barOpacity));
+    context.shadowBlur = 0;
     glints.forEach(glint => {
       const visibility = Math.min(1, (glint.strength - GLINT_THRESHOLD) / (1 - GLINT_THRESHOLD));
-      const length = glint.size * (4.5 + visibility * 5) * (.75 + glow * .25);
+      // About a quarter shorter than before, for many small glints rather than a few large ones.
+      const length = glint.size * (3.4 + visibility * 3.75) * (.75 + glow * .25);
       context.globalAlpha = Math.min(.7, visibility * .55 * glow) * opacity;
       context.lineWidth = Math.max(.5, glint.size * .32);
       for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
@@ -520,8 +773,97 @@ export function createVisualizerScene(
     });
   };
 
+  /** Shows `rgb` everywhere the scene draws a theme-derived colour; `css` is the exact theme value once a fade arrives. */
+  const setAccentColor = (rgb: Rgb, css = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`) => {
+    [accentRed, accentGreen, accentBlue] = rgb;
+    accent = css;
+    Object.assign(palette, galaxyPalette(rgb));
+    galaxyLiveStarGroups.forEach(group => { group.color = rgba(palette[group.tint], 1); });
+    galaxyBackgroundGroups.forEach(group => { group.color = group.tint === "accent" ? accent : rgba(palette[group.tint], 1); });
+    starTintColors.warm = rgba(palette.warm, 1);
+    starTintColors.ice = rgba(palette.ice, 1);
+    starTintColors.accent = accent;
+    starTintColors.jewel = rgba(palette.nebula, 1);
+    fieldTintGroups.forEach(group => { group.color = starTintColors[group.tint]; });
+    moteTintGroups.forEach(group => { group.color = starTintColors[group.tint]; });
+    glintColors.ice = rgba(palette.ice, 1);
+    glintColors.warm = rgba(palette.warm, 1);
+  };
+  // A theme colour change (with cover colours, every song) fades over
+  // ACCENT_FADE_SECONDS in ACCENT_FADE_STEPS steps. The galaxy's cached arm
+  // textures are baked once in the new colour and cross-faded with the old.
+  let accentFrom: Rgb = [accentRed, accentGreen, accentBlue];
+  let accentTo: Rgb = accentFrom;
+  let accentToCss = accent;
+  let accentFade = 1;
+  let accentFadeStep = ACCENT_FADE_STEPS;
+  const startAccentFade = (css: string) => {
+    const target = parseAccent(css);
+    const shown: Rgb = [accentRed, accentGreen, accentBlue];
+    const shownCss = accent;
+    accentToCss = css;
+    // Nothing to fade from yet (the galaxy bakes its arms on its first layout).
+    if (target.every((value, index) => value === shown[index]) || (mode === "waveform" && !galaxyLayerSize)) {
+      accentFade = 1;
+      accentFadeStep = ACCENT_FADE_STEPS;
+      setAccentColor(target, css);
+      if (fadingGalaxyLayers) {
+        fadingGalaxyLayers = fadingGalaxyFogLayer = undefined;
+        galaxyLayerMix = 1;
+        galaxyLayersStale = true;
+      }
+      return;
+    }
+    if (mode === "waveform" && galaxyLayerSize) {
+      // The set that is more visible right now keeps showing and fades out;
+      // the other is rebaked in the new colour.
+      const keepCurrent = !fadingGalaxyLayers || galaxyLayerMix >= .5;
+      if (keepCurrent) {
+        const spareLayers = fadingGalaxyLayers ?? Array.from({ length: 3 }, createLayer);
+        const spareFog = fadingGalaxyFogLayer ?? createLayer();
+        fadingGalaxyLayers = galaxyLayers;
+        fadingGalaxyFogLayer = galaxyFogLayer;
+        galaxyLayers = spareLayers;
+        galaxyFogLayer = spareFog;
+      }
+      // Bake in the target colour, then go back to the colour on screen.
+      setAccentColor(target, css);
+      rebuildGalaxyLayers(true);
+      setAccentColor(shown, shownCss);
+      galaxyLayerMix = 0;
+    }
+    accentFrom = shown;
+    accentTo = target;
+    accentFade = 0;
+    accentFadeStep = 0;
+  };
+  const stepAccentFade = (deltaSeconds: number) => {
+    if (accentFade >= 1) return;
+    accentFade = Math.min(1, accentFade + deltaSeconds / ACCENT_FADE_SECONDS);
+    // The arm texture cross-fade is just an alpha: follow the fade every frame
+    // (only while there are outgoing textures; a resize mid-fade drops them).
+    galaxyLayerMix = fadingGalaxyLayers ? accentFade * accentFade * (3 - 2 * accentFade) : 1;
+    const step = Math.floor(accentFade * ACCENT_FADE_STEPS);
+    if (step === accentFadeStep) return;
+    accentFadeStep = step;
+    const progress = step / ACCENT_FADE_STEPS;
+    const mix = progress * progress * (3 - 2 * progress);
+    if (step >= ACCENT_FADE_STEPS) setAccentColor(accentTo, accentToCss);
+    else setAccentColor(accentFrom.map((value, index) => Math.round(value + (accentTo[index] - value) * mix)) as unknown as Rgb);
+    if (step >= ACCENT_FADE_STEPS) {
+      fadingGalaxyLayers = undefined;
+      fadingGalaxyFogLayer = undefined;
+      galaxyLayerMix = 1;
+      // Arms rebaked mid-fade (a resize) hold an in-between colour.
+      if (galaxyBakedMidFade) galaxyLayersStale = true;
+      galaxyBakedMidFade = false;
+    }
+  };
+
   let fieldTintsAssigned = false;
   const resize = (next: VisualizerLayout) => {
+    // A resized canvas is cleared: draw again.
+    wake();
     layout = next;
     size.width = next.width;
     size.height = next.height;
@@ -533,11 +875,28 @@ export function createVisualizerScene(
   };
 
   const draw = (now: number, audio: VisualizerAudioSource) => {
-    const frameInterval = 1000 / visualizerTargetFps(options);
+    if (resting) return;
+    const { glowStrength, playbackActive, backgroundBrightness, backgroundOpacity } = options;
+    const frameInterval = 1000 / (easingOut ? (settings.lowPerformance ? 30 : 60) : visualizerTargetFps(options));
     // (Re)start the schedule after a pause or a stall instead of catching up.
     if (nextDue === 0 || now - nextDue > frameInterval) nextDue = now;
     if (!frameIsDue(now, nextDue)) return;
     const deltaSeconds = Math.min(.1, Math.max(.001, (now - lastDraw) / 1000));
+    // Paused, everything slows to a stop instead of freezing mid-turn; it picks up again with the music.
+    const playing = playingOf(options);
+    motion += ((playing ? 1 : 0) - motion) * (1 - Math.exp(-deltaSeconds / (playing ? PAUSE_EASE_IN_SECONDS : PAUSE_EASE_OUT_SECONDS)));
+    if (!playing && motion < .02) motion = 0;
+    if (motion < .05) easingOut = false;
+    settings.animationSpeed = animationSpeedBase * motion;
+    // Starts on the wall clock, so a scene that never pauses twinkles exactly as before.
+    if (animationClock < 0) animationClock = now / 1000 * animationSpeedBase - deltaSeconds * settings.animationSpeed;
+    animationClock += deltaSeconds * settings.animationSpeed;
+    stepAccentFade(deltaSeconds);
+    // An effect-size change rebakes the arms, at most a few times a second while a slider moves.
+    if (galaxyLayersStale && galaxyLayerSize && accentFade >= 1 && now - galaxyLayersBakedAt > 250) {
+      galaxyLayersBakedAt = now;
+      rebuildGalaxyLayers(true);
+    }
     const visualDecaySpeed = settings.decaySpeed * (playbackActive ? 1 : .28);
     lastDraw = now;
     nextDue = nextFrameDue(now, nextDue, frameInterval);
@@ -560,15 +919,17 @@ export function createVisualizerScene(
     const pointerY = pointer.y * height;
     const presses = pendingPresses.splice(0);
 
-    context.shadowColor = accent;
-    context.shadowBlur = 12 * ratio * glowStrength;
+    // No canvas shadowBlur anywhere: on a full-screen transparent canvas it
+    // cost more than the rest of a frame. The bar spectra draw a cheap halo
+    // instead, and the GPU effects' compositor bloom adds the soft glow.
+    context.shadowBlur = 0;
     context.strokeStyle = context.fillStyle = accent;
     const barOpacity = Math.max(0, Math.min(1, settings.barOpacity));
 
     if (mode === "waveform") {
       const data = audio.getFrequencyData();
       const currentTime = now / 1000;
-      const twinkleTime = currentTime * settings.animationSpeed;
+      const twinkleTime = animationClock;
       const smoothing = Math.max(0, Math.min(.98, settings.smoothing));
       music.update(data, audio.meters().sampleRate, currentTime, deltaSeconds);
       // Bands are relative to the song's own level (see MusicDynamics); the
@@ -578,8 +939,11 @@ export function createVisualizerScene(
       galaxyLow += (music.low - galaxyLow) * Math.min(1, deltaSeconds * (music.low > galaxyLow ? lowAttack : lowRelease));
       galaxyMid += (music.mid - galaxyMid) * Math.min(1, deltaSeconds * (music.mid > galaxyMid ? 4.1 : 1.2 + settings.decaySpeed * .48));
       galaxyHigh += (music.high - galaxyHigh) * Math.min(1, deltaSeconds * (music.high > galaxyHigh ? 6.4 : 1.6 + settings.decaySpeed * .62));
-      if (music.beatHit && galaxyWaveProgress >= 1) galaxyWaveProgress = 0;
-      if (music.beatRising) galaxyWaveStrength = Math.max(galaxyWaveStrength, music.beatStrength);
+      // Calm: no density wave runs out through the arms on the kick.
+      if (!calm) {
+        if (music.beatHit && galaxyWaveProgress >= 1) galaxyWaveProgress = 0;
+        if (music.beatRising) galaxyWaveStrength = Math.max(galaxyWaveStrength, music.beatStrength);
+      }
       // Straight from the beat envelope: lit on the kick, dark again before
       // the next one. A second smoothing stage here used to lag the kick by
       // ~200 ms and never let the scene go dark at dance tempos.
@@ -601,6 +965,7 @@ export function createVisualizerScene(
       const maximumRadius = scale * .46;
       const effectSize = .5 + settings.lineWidth / 3;
       const galaxyGlow = Math.max(0, Math.min(3, glowStrength));
+      const galaxyGlintGlow = glintGlowOf(galaxyGlow);
       context.shadowBlur = 0;
       context.globalCompositeOperation = "lighter";
       context.fillStyle = accent;
@@ -611,7 +976,8 @@ export function createVisualizerScene(
       // soft band nudges the stars it passes outwards, so the field ripples
       // without a visible edge. Their light follows the ripple: stars bunch up
       // and brighten just ahead of the front, and thin out and dim behind it.
-      for (const press of presses) {
+      // Calm: no density waves, from a press either (the gravity well stays).
+      for (const press of calm ? [] : presses) {
         galaxyPressWaves.push({ x: press.x * width, y: press.y * height, age: 0 });
         if (galaxyPressWaves.length > 4) galaxyPressWaves.shift();
       }
@@ -748,14 +1114,19 @@ export function createVisualizerScene(
       context.fill();
       context.restore();
 
+      // During a theme colour change the outgoing textures fade out as the new ones fade in (lighter adds them up).
+      const fogAlpha = Math.min(.46, (.34 + galaxyMid * .13 + galaxySceneFlash * .09 + galaxyGlow * .022) * barOpacity);
       if (galaxyLayerSize) {
         context.save();
         context.translate(cx, cy);
         context.scale(1, .68);
         context.rotate(galaxyLayerAngles[1]);
-        context.globalAlpha = Math.min(.46,
-          (.34 + galaxyMid * .13 + galaxySceneFlash * .09 + galaxyGlow * .022) * barOpacity);
+        context.globalAlpha = fogAlpha * galaxyLayerMix;
         context.drawImage(galaxyFogLayer, -galaxyLayerSize / 2, -galaxyLayerSize / 2);
+        if (fadingGalaxyFogLayer) {
+          context.globalAlpha = fogAlpha * (1 - galaxyLayerMix);
+          context.drawImage(fadingGalaxyFogLayer, -galaxyLayerSize / 2, -galaxyLayerSize / 2);
+        }
         context.restore();
       }
 
@@ -767,8 +1138,14 @@ export function createVisualizerScene(
         context.translate(cx, cy);
         context.scale(1, .68);
         context.rotate(galaxyLayerAngles[layerIndex]);
-        context.globalAlpha = Math.min(1, (.58 + galaxyMid * .22 + galaxySceneFlash * .16 - layerIndex * .055) * barOpacity);
+        const layerAlpha = Math.min(1, (.58 + galaxyMid * .22 + galaxySceneFlash * .16 - layerIndex * .055) * barOpacity);
+        context.globalAlpha = layerAlpha * galaxyLayerMix;
         context.drawImage(layer, -galaxyLayerSize / 2, -galaxyLayerSize / 2);
+        const fading = fadingGalaxyLayers?.[layerIndex];
+        if (fading) {
+          context.globalAlpha = layerAlpha * (1 - galaxyLayerMix);
+          context.drawImage(fading, -galaxyLayerSize / 2, -galaxyLayerSize / 2);
+        }
         context.restore();
       });
 
@@ -797,10 +1174,10 @@ export function createVisualizerScene(
         context.globalAlpha = Math.min(1, (.16 + star.response * .2 + energy * .22 + sparkle * (.24 + galaxyHigh * .42) + sharedBeatFlash + pointerLift * .5) * barOpacity * star.ridgeLift * shade);
         context.fillRect(x - starSize / 2, y - starSize / 2, starSize, starSize);
         const glintStrength = sparkle * (.55 + galaxyHigh * .6) + sharedBeatFlash * .5;
-        if (glintStrength > GLINT_THRESHOLD && glintLimit && galaxyGlow > 0)
+        if (glintStrength > GLINT_THRESHOLD && glintLimit && galaxyGlintGlow > 0)
           glints.push({ x, y, size: starSize, strength: glintStrength, color: group.tint === "warm" ? glintColors.warm : glintColors.ice });
       }); });
-      drawGlints(glints, galaxyGlow);
+      drawGlints(glints, galaxyGlintGlow);
 
       // Like the Black Hole Pulse motes, these particles orbit independently
       // on softly tilted ellipses. They keep the outer galaxy alive without
@@ -955,14 +1332,15 @@ export function createVisualizerScene(
         pulseBeatApplied = 0;
         // Reinforce the wave already moving outwards. Starting another
         // bright ring at the core makes the apparent wavefront jump back.
-        if (!pulseShockwaves.some((wave) => wave.progress < 1))
+        // Calm: the body still contracts, but no shockwave leaves the core.
+        if (!calm && !pulseShockwaves.some((wave) => wave.progress < 1))
           pulseShockwaves.push({ progress: 0, strength: 0, tilt: -.08 + Math.random() * .16, radius: 0 });
       }
       if (music.beatRising) {
         // A beat keeps gaining strength through its attack. Apply only the
         // gain as a velocity impulse, never a reset, so position stays
         // continuous across closely spaced beats.
-        const beatStrength = music.beatStrength * .9;
+        const beatStrength = music.beatStrength * (calm ? .45 : .9);
         if (beatStrength > pulseBeatApplied) {
           pulseCoreVelocity = Math.max(-.04, pulseCoreVelocity - (beatStrength - pulseBeatApplied) * .026);
           pulseBeatApplied = beatStrength;
@@ -984,7 +1362,7 @@ export function createVisualizerScene(
       const coreRebound = Math.min(1, Math.max(0, pulseCoreMotion / .004));
       const cx = width / 2, cy = height / 2;
       const scale = Math.min(width, height);
-      const time = currentTime * settings.animationSpeed;
+      const time = animationClock;
       const breath = .5 + Math.sin(time * .72) * .5;
       const pulseEnergy = Math.min(1, low * .42 + pulseBeat * .45 + coreRebound * .14);
       const pulseSceneFlash = pulseBeat;
@@ -992,6 +1370,7 @@ export function createVisualizerScene(
       const coreRadius = scale * (.073 + low * .018 + pulseCoreMotion + breath * .0012) * pulseEffectScale;
       const orbitRadius = scale * (.35 + low * .015 + pulseBeat * .016 + coreRebound * .007) * pulseEffectScale;
       const glow = Math.min(2.2, Math.max(0, glowStrength));
+      const pulseGlintGlow = glintGlowOf(glow);
       const pulseOpacity = barOpacity;
 
       // Pointer: a press drops a clump of matter that spirals in, flattening
@@ -1125,10 +1504,10 @@ export function createVisualizerScene(
         context.fill();
         // The same glints as the galaxy's arms, on the star's own twinkle.
         const glintStrength = sparkle * (.55 + pulseHighLevel * .6) + sharedBeatFlash * .5;
-        if (glintStrength > GLINT_THRESHOLD && glintLimit && glow > 0)
+        if (glintStrength > GLINT_THRESHOLD && glintLimit && pulseGlintGlow > 0)
           pulseGlints.push({ x, y, size: starRadius * 2, strength: glintStrength, color: group.tint === "warm" ? glintColors.warm : glintColors.ice });
       }); });
-      drawGlints(pulseGlints, glow);
+      drawGlints(pulseGlints, pulseGlintGlow);
 
       // Low-frequency transients release restrained gravitational waves.
       // Keep their travel independent from coreRadius: a fresh beat briefly
@@ -1136,7 +1515,8 @@ export function createVisualizerScene(
       const shockwaveUnitRadius = scale * .073 * pulseEffectScale;
       for (let index = pulseShockwaves.length - 1; index >= 0; index--) {
         const wave = pulseShockwaves[index];
-        const travelStep = deltaSeconds * (.52 + wave.strength * .16) * settings.animationSpeed;
+        // At the unpaused speed: a wave under way when the music stops still runs out.
+        const travelStep = deltaSeconds * (.52 + wave.strength * .16) * animationSpeedBase;
         if (wave.radius <= 0) wave.radius = shockwaveUnitRadius * 1.45;
         wave.progress += travelStep;
         wave.radius += shockwaveUnitRadius * 7.2 * travelStep;
@@ -1240,15 +1620,16 @@ export function createVisualizerScene(
       for (let index = pulseInfall.length - 1; index >= 0; index--) {
         const piece = pulseInfall[index];
         const closeness = coreRadius / Math.max(coreRadius, piece.radius);
-        piece.angle += deltaSeconds * 1.1 * piece.speed * settings.animationSpeed
+        // Dropped by the pointer, so it falls at the unpaused speed even while the music is paused.
+        piece.angle += deltaSeconds * 1.1 * piece.speed * animationSpeedBase
           * Math.pow(orbitRadius / Math.max(coreRadius, piece.radius), 1.5);
-        piece.radius -= deltaSeconds * scale * .12 * piece.speed * settings.animationSpeed * (.6 + 4 * closeness * closeness);
+        piece.radius -= deltaSeconds * scale * .12 * piece.speed * animationSpeedBase * (.6 + 4 * closeness * closeness);
         if (piece.radius <= coreRadius * 1.02) {
           pulseInfall.splice(index, 1);
           pulseFeed = Math.min(1, pulseFeed + .05);
           if (currentTime - pulseFeedWaveAt > .6) {
             pulseFeedWaveAt = currentTime;
-            if (!pulseShockwaves.some(wave => wave.progress < .3))
+            if (!calm && !pulseShockwaves.some(wave => wave.progress < .3))
               pulseShockwaves.push({ progress: 0, strength: .6, tilt: -.08 + Math.random() * .16, radius: 0 });
           }
           continue;
@@ -1372,7 +1753,8 @@ export function createVisualizerScene(
       const steerEase = 1 - Math.exp(-deltaSeconds / .45);
       starfieldSteerX += ((pointer.x - .5) * pointerPresence * Math.min(1.5, pointerGain) - starfieldSteerX) * steerEase;
       starfieldSteerY += ((pointer.y - .5) * pointerPresence * Math.min(1.5, pointerGain) - starfieldSteerY) * steerEase;
-      const warp = pointerHold;
+      // Calm: a held press only nudges the flight instead of warping it.
+      const warp = pointerHold * (calm ? .3 : 1);
       const cx = width / 2 + starfieldSteerX * width * .5, cy = height / 2 + starfieldSteerY * height * .5;
       const perspective = Math.min(width, height) * .64;
       // The same kick detector as the galaxy and black hole. The old one
@@ -1390,6 +1772,7 @@ export function createVisualizerScene(
       // them show up as single-frame strobe pops.
       const maximumTwinkleRate = visualizerTargetFps(options) * .175;
       const starGlow = Math.max(0, Math.min(3, glowStrength));
+      const starGlintGlow = glintGlowOf(starGlow);
       const starfieldOpacity = barOpacity;
       const starfieldEffectSize = starEffectSize * .6;
       context.globalCompositeOperation = "lighter";
@@ -1460,7 +1843,7 @@ export function createVisualizerScene(
         const nearness = Math.min(1, Math.max(0, (depth - .3) / .3));
         const glintSparkle = Math.pow(Math.max(0, Math.sin(particle.twinkle + particle.frequency)), 8);
         const glintStrength = (glintSparkle * (.55 + energy * .6) + starBeatFlash * .5) * nearness;
-        if (glintStrength > GLINT_THRESHOLD && glintLimit && starGlow > 0)
+        if (glintStrength > GLINT_THRESHOLD && glintLimit && starGlintGlow > 0)
           starGlints.push({ x, y, size: starRadius * 2, strength: glintStrength, color: group.tint === "warm" ? glintColors.warm : glintColors.ice });
         const haloFade = Math.min(1, Math.max((depth - .18) / .1, (musicalFlash - .18) / .2));
         if (starGlow > 0 && haloFade > 0) {
@@ -1477,23 +1860,49 @@ export function createVisualizerScene(
           context.fill();
         }
       }); });
-      drawGlints(starGlints, starGlow);
+      drawGlints(starGlints, starGlintGlow);
       context.globalCompositeOperation = "source-over";
       context.globalAlpha = 1;
       context.fillStyle = context.strokeStyle = accent;
     } else {
       const data = audio.getFrequencyData();
       const bars = Math.max(12, Math.min(settings.barCount, data.length));
+      // A glint on a peak marker once its bar has topped out: it swells and
+      // fades over PEAK_GLINT_MS from the moment the peak was set, so it never
+      // pops in, and only high peaks get one.
+      const barGlints: Glint[] = [];
+      const barGlintGlow = glintGlowOf(Math.min(2, Math.max(0, glowStrength)));
+      const peakGlint = (index: number, x: number, y: number, glintSize: number) => {
+        const peak = peakBars[index] ?? 0;
+        const age = now - (peakTimes[index] ?? -Infinity);
+        if (!glintLimit || barGlintGlow <= 0 || peak < PEAK_GLINT_LEVEL || age <= 0 || age >= PEAK_GLINT_MS) return;
+        const lift = Math.min(1, (peak - PEAK_GLINT_LEVEL) / (1 - PEAK_GLINT_LEVEL) * 1.6);
+        const strength = GLINT_THRESHOLD + (1 - GLINT_THRESHOLD) * lift * Math.sin(Math.PI * age / PEAK_GLINT_MS);
+        if (strength > GLINT_THRESHOLD) barGlints.push({ x, y, size: glintSize, strength, color: glintColors.ice });
+      };
+      // The same beat tracker as the particle scenes, for a soft glow on the kick.
+      music.update(data, audio.meters().sampleRate, now / 1000, deltaSeconds);
+      const barGlow = Math.min(2, Math.max(0, glowStrength));
+      const beatGlow = Math.min(1.5, music.beat * flashGain);
+      // Logarithmic frequency bands by default, so bass, mids and treble each
+      // get a share of the row; the tuning panel can bring back the old linear scale.
+      const linear = Boolean(settings.linearSpectrum);
+      if (!linear) {
+        if (bandLevels.length < bars) bandLevels = new Float32Array(bars);
+        logSpectrumLevels(data, bars, audio.meters().sampleRate, bandLevels);
+      }
+      const bandLevel = (index: number, linearShare: number) => linear
+        ? data[Math.floor(index * data.length / bars * linearShare)]
+        : bandLevels[index];
       if (mode === "radial") {
         const scale = Math.min(width, height);
-        let bass = 0;
-        const bassEnd = Math.max(2, Math.floor(data.length * .035));
-        for (let i = 1; i < bassEnd; i++) bass += data[i];
-        bass = Math.min(1, bass / (bassEnd - 1) / 255 * settings.sensitivity);
-        const cx = width / 2, cy = height / 2, radius = scale * (.18 + bass * .007);
+        // The ring breathes with the bass: it swells quickly and settles slowly (calm: half as far, twice as slow).
+        const bassTarget = Math.max(0, Math.min(1, (music.low - .3) / .7)) * (calm ? .5 : 1);
+        radialBass += (bassTarget - radialBass) * (1 - Math.exp(-deltaSeconds / ((bassTarget > radialBass ? .12 : .45) * (calm ? 2 : 1))));
+        const cx = width / 2, cy = height / 2, radius = scale * (.17 + radialBass * .035 + beatGlow * .006);
         context.lineWidth = settings.lineWidth * ratio;
         for (let i = 0; i < bars; i++) {
-          const energy = Math.min(1, data[Math.floor(i * data.length / bars * .46)] / 255 * settings.sensitivity);
+          const energy = Math.min(1, bandLevel(i, .46) / 255 * settings.sensitivity);
           // Preserve the original FFT ordering while increasing separation
           // between quiet bands and musical peaks.
           const raw = Math.min(1, (energy ** 1.42) * 1.48);
@@ -1523,13 +1932,43 @@ export function createVisualizerScene(
           context.fillStyle = accent;
           context.fillRect(-markerThickness / 2, -markerWidth / 2, markerThickness, markerWidth);
           context.restore();
+          peakGlint(i, markerX, markerY, Math.max(1.2 * ratio, Math.min(2.6 * ratio, markerWidth * .8)));
+        }
+        if (barGlow > 0) {
+          // Halo: every spoke once more, wider and faint, in one path; and a
+          // soft ring round the inner circle that rises with the kick.
+          context.globalCompositeOperation = "lighter";
+          context.globalAlpha = Math.min(.4, (.07 + beatGlow * .16) * barGlow) * barOpacity;
+          context.lineWidth = settings.lineWidth * ratio * 2.8;
+          context.beginPath();
+          for (let i = 0; i < bars; i++) {
+            const angle = (i / bars) * Math.PI * 2 - Math.PI / 2;
+            const reach = radius + (displayedBars[i] ?? 0) * height * .31;
+            context.moveTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+            context.lineTo(cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach);
+          }
+          context.stroke();
+          const ringAlpha = Math.min(.35, beatGlow * .26 * barGlow) * barOpacity;
+          if (ringAlpha > .005) {
+            const ring = context.createRadialGradient(cx, cy, radius * .78, cx, cy, radius * 1.4);
+            ring.addColorStop(0, "transparent");
+            ring.addColorStop(.32, accent);
+            ring.addColorStop(1, "transparent");
+            context.globalAlpha = ringAlpha;
+            context.fillStyle = ring;
+            context.beginPath();
+            context.arc(cx, cy, radius * 1.4, 0, Math.PI * 2);
+            context.fill();
+            context.fillStyle = accent;
+          }
+          context.globalCompositeOperation = "source-over";
         }
         context.globalAlpha = 1;
       } else {
         const gap = Math.min(3 * ratio, width / bars * .3);
         const barWidth = Math.max(1, width / bars - gap);
         for (let i = 0; i < bars; i++) {
-          const raw = Math.min(1, data[Math.floor(i * data.length / bars * .5)] / 255 * settings.sensitivity);
+          const raw = Math.min(1, bandLevel(i, .5) / 255 * settings.sensitivity);
           const value = Math.max(raw, (displayedBars[i] ?? 0) - visualDecaySpeed * deltaSeconds);
           displayedBars[i] = value;
           if (value >= (peakBars[i] ?? 0)) {
@@ -1554,6 +1993,7 @@ export function createVisualizerScene(
             context.globalAlpha = barOpacity * .55;
             context.fillRect(x, lowerPeakY, barWidth, mirrorPeakThickness);
             context.globalAlpha = 1;
+            peakGlint(i, x + barWidth / 2, upperPeakY, Math.max(1.2 * ratio, Math.min(2.6 * ratio, barWidth * .7)));
           } else {
             context.globalAlpha = barOpacity;
             context.fillRect(x, height - h, barWidth, h);
@@ -1561,17 +2001,127 @@ export function createVisualizerScene(
             context.globalAlpha = barOpacity * .75;
             context.fillRect(x, peakY, barWidth, Math.max(1, ratio));
             context.globalAlpha = 1;
+            peakGlint(i, x + barWidth / 2, peakY, Math.max(1.2 * ratio, Math.min(2.6 * ratio, barWidth * .7)));
           }
         }
+        if (barGlow > 0) {
+          // Halo: the bars once more, a little wider, in two faint passes of
+          // one path each (overlapping halos fill once), then a soft band of
+          // light along the base, or the centre line, that rises with the kick.
+          context.globalCompositeOperation = "lighter";
+          const haloAlpha = Math.min(.4, (.06 + beatGlow * .16) * barGlow) * barOpacity;
+          const pad = Math.max(ratio, Math.min(gap, 2.5 * ratio));
+          for (const [spread, share] of [[1, 1], [2.4, .45]] as const) {
+            const grow = pad * spread;
+            context.globalAlpha = haloAlpha * share;
+            context.beginPath();
+            for (let i = 0; i < bars; i++) {
+              const h = Math.max(2 * ratio, (displayedBars[i] ?? 0) * height * (mode === "mirror" ? .42 : .82));
+              const x = i * (barWidth + gap);
+              if (mode === "mirror") context.rect(x - grow, height / 2 - h - grow, barWidth + grow * 2, h * 2 + grow * 2);
+              else context.rect(x - grow, height - h - grow, barWidth + grow * 2, h + grow);
+            }
+            context.fill();
+          }
+          const bandAlpha = Math.min(.3, beatGlow * .2 * barGlow) * barOpacity;
+          if (bandAlpha > .005) {
+            const band = mode === "mirror"
+              ? context.createLinearGradient(0, height * .22, 0, height * .78)
+              : context.createLinearGradient(0, height, 0, height * .5);
+            if (mode === "mirror") {
+              band.addColorStop(0, "transparent");
+              band.addColorStop(.5, accent);
+              band.addColorStop(1, "transparent");
+            } else {
+              band.addColorStop(0, accent);
+              band.addColorStop(1, "transparent");
+            }
+            context.globalAlpha = bandAlpha;
+            context.fillStyle = band;
+            if (mode === "mirror") context.fillRect(0, height * .22, width, height * .56);
+            else context.fillRect(0, height * .5, width, height * .5);
+            context.fillStyle = accent;
+          }
+          context.globalCompositeOperation = "source-over";
+          context.globalAlpha = 1;
+        }
+      }
+      if (barGlints.length) {
+        context.globalCompositeOperation = "lighter";
+        drawGlints(barGlints, barGlintGlow);
+        context.globalCompositeOperation = "source-over";
+        context.globalAlpha = 1;
       }
     }
     frame++;
+    // Paused and still for a moment: rest until playback or the pointer wakes the scene.
+    if (playing) {
+      pausedAt = -1;
+      stillSince = -1;
+    } else {
+      if (pausedAt < 0) pausedAt = now;
+      let barsStill = true;
+      if (!PARTICLE_MODES.includes(mode)) {
+        let checksum = 0;
+        for (let index = 0; index < displayedBars.length; index++) checksum += displayedBars[index] + (peakBars[index] ?? 0);
+        barsStill = Math.abs(checksum - barsChecksum) < 1e-4;
+        barsChecksum = checksum;
+      }
+      const still = barsStill && motion === 0 && accentFade >= 1 && !galaxyLayersStale && music.beat < .01
+        && pointerHold < .01 && Math.abs(pointerPresence - (pointerActive ? 1 : 0)) < .01
+        && Math.abs(pulseLens.velocityX) + Math.abs(pulseLens.velocityY) < .001
+        && !pulseShockwaves.length && !pulseInfall.length && !galaxyPressWaves.length
+        // A beat density wave still running out through the arms (it does not
+        // follow the motion easing) finishes first, or it would freeze as a lit ring.
+        && galaxyWaveProgress >= 1;
+      if (!still) stillSince = -1;
+      else if (stillSince < 0) stillSince = now;
+      if ((stillSince >= 0 && now - stillSince >= REST_AFTER_STILL_MS) || now - pausedAt >= REST_LATEST_MS) resting = true;
+    }
+  };
+
+  const update = (next: VisualizerSceneOptions) => {
+    if (visualizerSceneStructure(next) !== visualizerSceneStructure(options)) return false;
+    const previous = options;
+    options = next;
+    const lineWidthChanged = next.settings.lineWidth !== settings.lineWidth;
+    const accentShareChanged = next.settings.accentShare !== settings.accentShare;
+    Object.assign(settings, next.settings);
+    readTuning();
+    music.calm = calm;
+    glintLimit = glintLimitFor();
+    starEffectSize = .5 + settings.lineWidth / 3;
+    interactive = Boolean(next.interactive);
+    if (!interactive) {
+      pointer.inside = false;
+      pointer.pressed = false;
+      pendingPresses.length = 0;
+    }
+    // The galaxy's dust is baked at the effect size; the black hole's warm zone and the starfield's colour mix are assigned.
+    if (lineWidthChanged) galaxyLayersStale = true;
+    if ((lineWidthChanged || accentShareChanged) && fieldTintsAssigned) assignFieldTints();
+    if (next.accent !== previous.accent) startAccentFade(next.accent);
+    // Paused from full speed: the motion eases out at the playing frame rate (ECO always draws at its paused rate).
+    if (playingOf(next)) easingOut = false;
+    else if (playingOf(previous) && previous.playbackActive && !next.playbackActive) easingOut = true;
+    wake();
+    return true;
   };
 
   return {
     resize,
-    setLensImage: image => { lensBackground = image; },
+    setLensImage: image => { lensBackground = image; wake(); },
     draw,
-    pointer: pointerState
+    pointer: pointerState,
+    update,
+    resting: () => resting,
+    wake,
+    carry: () => ({
+      music,
+      galaxyLayerAngles: [...galaxyLayerAngles],
+      galaxyCorePhase,
+      galaxyRotationVelocity,
+      starfieldPace
+    })
   };
 }

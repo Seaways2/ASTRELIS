@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { VisualizerMode, VisualizerRenderSettings } from "../types/audio";
 import { acquireVisualizerHost, releaseVisualizerHost, type VisualizerHost } from "./visualizerHost";
-import type { VisualizerPointer } from "./visualizerScene";
+import { DEFAULT_VISUALIZER_BUDGET, type VisualizerBudget, type VisualizerPointer } from "./visualizerScene";
 
 export { PARTICLE_EFFECT_UNIT_CAP } from "./visualizerScene";
 
@@ -12,10 +12,16 @@ interface VisualizerCanvasProps {
   glowStrength?: number;
   onFps?: (fps: number) => void;
   playbackActive?: boolean;
+  /** The music is playing (defaults to playbackActive, which ECO keeps false); paused, the scene eases to a stop and rests. */
+  playing?: boolean;
   visible?: boolean;
   backgroundUrl?: string;
   backgroundBrightness?: number;
   backgroundOpacity?: number;
+  /** Calm visuals (see visualizerCalm): softer flashes, no shockwaves or density waves, slower motion. */
+  calm?: boolean;
+  /** The visual quality level's resolution and particle budget (see visualizerBudgetOf). */
+  budget?: VisualizerBudget;
   /** Hover and press effects (see VisualizerPointer); the page turns them off for ECO, OBS and reduced motion. */
   interactive?: boolean;
   /** The page shows this canvas inverted, as ink (the light theme); see VisualizerSceneOptions.ink. */
@@ -30,10 +36,13 @@ export function VisualizerCanvas({
   glowStrength = 1,
   onFps,
   playbackActive = true,
+  playing = playbackActive,
   visible = true,
   backgroundUrl,
   backgroundBrightness = 1,
   backgroundOpacity = 1,
+  calm = false,
+  budget = DEFAULT_VISUALIZER_BUDGET,
   interactive = false,
   ink = false
 }: VisualizerCanvasProps) {
@@ -62,23 +71,29 @@ export function VisualizerCanvas({
     };
   }, [canvasGeneration]);
 
-  // Only the fields the scene reads restart it.
+  // Only the fields the scene reads are sent. A change reaches the running
+  // scene in place (VisualizerScene.update); only a new particle population
+  // builds a new one, so pausing, sliders and colour changes never restart it.
   const { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-    flashStrength, glintAmount, accentShare, pointerStrength } = settings;
+    flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum } = settings;
+  const { maxBackingRatio, maxBackingPixels, particleScale, glintScale } = budget;
   useEffect(() => {
     const current = host.current;
     if (!current || !visible) return;
     current.configure({
       mode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-        flashStrength, glintAmount, accentShare, pointerStrength }
+        flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum },
+      calm, playing,
+      budget: { maxBackingRatio, maxBackingPixels, particleScale, glintScale }
     });
     if (interactive) current.pointer({ ...pointerState.current, pressed: false });
     return () => current.stop();
   }, [
     mode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-    flashStrength, glintAmount, accentShare, pointerStrength, canvasGeneration
+    flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, calm, playing,
+    maxBackingRatio, maxBackingPixels, particleScale, glintScale, canvasGeneration
   ]);
 
   useEffect(() => {

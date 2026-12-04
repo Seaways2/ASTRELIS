@@ -2,14 +2,25 @@ import { audioEngine } from "../audio/AudioEngine";
 import { frameIsDue, nextFrameDue } from "./framePacing";
 import type { VisualizerWorkerEvent, VisualizerWorkerRequest } from "./visualizerProtocol";
 import {
-  createVisualizerScene, visualizerTargetFps,
-  type VisualizerLayout, type VisualizerPointer, type VisualizerScene, type VisualizerSceneOptions
+  createVisualizerScene, DEFAULT_VISUALIZER_BUDGET, visualizerTargetFps,
+  type VisualizerBudget, type VisualizerLayout, type VisualizerPointer, type VisualizerScene, type VisualizerSceneOptions
 } from "./visualizerScene";
 
 // The canvas size comes from ResizeObserver; this periodic re-read is only a
 // safety net and must not run every frame (it forces a synchronous layout).
 const CANVAS_SIZE_RECHECK_MS = 1000;
-const MAX_BACKING_RATIO = 1.6;
+
+/**
+ * Device pixels per CSS pixel for the backing store: the display's own ratio,
+ * capped by the visual quality budget, and lower again when the canvas would
+ * exceed the budget's pixel count. Never below one (or the display's ratio
+ * when that is lower), so a large window is softer but never coarse.
+ */
+export function visualizerBackingRatio(deviceRatio: number, cssWidth: number, cssHeight: number, budget: VisualizerBudget = DEFAULT_VISUALIZER_BUDGET) {
+  const device = Number.isFinite(deviceRatio) && deviceRatio > 0 ? deviceRatio : 1;
+  const byPixels = Math.sqrt(Math.max(1, budget.maxBackingPixels) / Math.max(1, cssWidth * cssHeight));
+  return Math.max(Math.min(device, 1), Math.min(device, budget.maxBackingRatio, byPixels));
+}
 
 const sameLayout = (a: VisualizerLayout | undefined, b: VisualizerLayout) => Boolean(a)
   && (Object.keys(b) as (keyof VisualizerLayout)[]).every(key => a![key] === b[key]);
@@ -18,6 +29,7 @@ const sameLayout = (a: VisualizerLayout | undefined, b: VisualizerLayout) => Boo
 // for its transition, and starting a worker each time would delay its first frame.
 let sharedWorker: Worker | null | undefined;
 const fpsListeners = new Map<number, (fps: number) => void>();
+const restListeners = new Map<number, (resting: boolean) => void>();
 let nextSurfaceId = 1;
 let lastAudioPost = -1;
 
@@ -27,6 +39,7 @@ function visualizerWorker() {
     const worker = new Worker(new URL("../workers/visualizer.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = ({ data }: MessageEvent<VisualizerWorkerEvent>) => {
       if (data.type === "fps") fpsListeners.get(data.id)?.(data.fps);
+      else if (data.type === "rest") restListeners.get(data.id)?.(data.resting);
     };
     worker.onerror = event => console.error("[visualizer] worker failed:", event.message);
     sharedWorker = worker;
@@ -60,6 +73,8 @@ export class VisualizerHost {
   private nextDue = 0;
   private lastSizeCheck = 0;
   private disposed = false;
+  /** stop() was called and no configure since: nothing may restart the frame loop. */
+  private stopped = true;
   private readonly observer: ResizeObserver;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -68,6 +83,11 @@ export class VisualizerHost {
     if (worker) {
       const offscreen = canvas.transferControlToOffscreen();
       fpsListeners.set(this.id, fps => this.onFps?.(fps));
+      // A scene at rest (paused and still) needs no analyser frames; it wakes on new options or the pointer.
+      restListeners.set(this.id, resting => {
+        if (resting) this.pauseTick();
+        else this.resumeTick();
+      });
       worker.postMessage({ type: "attach", id: this.id, canvas: offscreen } satisfies VisualizerWorkerRequest, [offscreen]);
       this.worker = worker;
     }
@@ -76,11 +96,13 @@ export class VisualizerHost {
     window.addEventListener("resize", this.syncLayout);
   }
 
+  /** New options for the scene; the running scene takes them in place unless they change its structure. */
   configure(options: VisualizerSceneOptions) {
     this.options = options;
+    this.stopped = false;
     if (this.worker) this.post({ type: "configure", id: this.id, options });
-    else {
-      this.scene = createVisualizerScene(this.canvas, options, fps => this.onFps?.(fps));
+    else if (!this.scene?.update(options)) {
+      this.scene = createVisualizerScene(this.canvas, options, fps => this.onFps?.(fps), this.scene?.carry());
       this.scene.setLensImage(this.lens);
       if (this.layout) this.scene.resize(this.layout);
     }
@@ -91,17 +113,20 @@ export class VisualizerHost {
     if (!this.frame) this.frame = requestAnimationFrame(this.tick);
   }
 
+  /** Stops drawing; the scene is kept, so the next configure continues where it left off. */
   stop() {
-    cancelAnimationFrame(this.frame);
-    this.frame = 0;
+    this.stopped = true;
+    this.pauseTick();
     if (this.worker) this.post({ type: "stop", id: this.id });
-    else this.scene = undefined;
   }
 
   /** The pointer over the canvas, for scenes configured as interactive. */
   pointer(state: VisualizerPointer) {
     if (this.worker) this.post({ type: "pointer", id: this.id, pointer: state });
-    else this.scene?.pointer(state);
+    else {
+      this.scene?.pointer(state);
+      this.resumeTick();
+    }
   }
 
   /** The black-hole lens re-samples the page wallpaper around the event horizon. */
@@ -123,6 +148,7 @@ export class VisualizerHost {
 
   dispose() {
     this.stop();
+    this.scene = undefined;
     this.disposed = true;
     this.observer.disconnect();
     window.removeEventListener("resize", this.syncLayout);
@@ -130,6 +156,7 @@ export class VisualizerHost {
     if (this.worker) {
       this.post({ type: "detach", id: this.id });
       fpsListeners.delete(this.id);
+      restListeners.delete(this.id);
     }
     this.lens?.close();
     this.lens = undefined;
@@ -147,6 +174,19 @@ export class VisualizerHost {
     this.lens?.close();
     this.lens = bitmap;
     this.scene?.setLensImage(bitmap);
+    this.resumeTick();
+  }
+
+  private pauseTick() {
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  }
+
+  /** Restarts the frame loop after the scene rested, unless stopped. */
+  private resumeTick() {
+    if (this.stopped || this.disposed || this.frame) return;
+    this.nextDue = 0;
+    this.frame = requestAnimationFrame(this.tick);
   }
 
   private tick = (now: number) => {
@@ -157,6 +197,8 @@ export class VisualizerHost {
     }
     if (!this.worker) {
       this.scene?.draw(now, audioEngine);
+      // Paused and still: no more frames until new options, the pointer or a resize wake the scene.
+      if (this.scene?.resting()) this.pauseTick();
       return;
     }
     // Read the analyser at the scene's frame rate, not the display's.
@@ -181,7 +223,6 @@ export class VisualizerHost {
 
   private syncLayout = () => {
     if (this.disposed) return;
-    const ratio = Math.min(devicePixelRatio, MAX_BACKING_RATIO);
     const ownBounds = this.canvas.getBoundingClientRect();
     const parentBounds = this.canvas.parentElement?.getBoundingClientRect();
     // The backing store must describe the actual CSS canvas. Using the
@@ -195,6 +236,7 @@ export class VisualizerHost {
     // the previous backing store until the surrounding visual surface has
     // a valid size, otherwise a full-screen animation collapses to a sprite.
     if (cssWidth < 32 || cssHeight < 32) return;
+    const ratio = visualizerBackingRatio(devicePixelRatio, cssWidth, cssHeight, this.options?.budget);
     const layout: VisualizerLayout = {
       width: Math.max(1, Math.round(cssWidth * ratio)),
       height: Math.max(1, Math.round(cssHeight * ratio)),
@@ -209,7 +251,10 @@ export class VisualizerHost {
     if (sameLayout(this.layout, layout)) return;
     this.layout = layout;
     if (this.worker) this.post({ type: "layout", id: this.id, layout });
-    else this.scene?.resize(layout);
+    else {
+      this.scene?.resize(layout);
+      this.resumeTick();
+    }
   };
 }
 

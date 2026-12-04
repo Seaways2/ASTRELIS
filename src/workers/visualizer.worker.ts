@@ -1,6 +1,8 @@
 import type { MeterSnapshot } from "../types/audio";
 import type { VisualizerWorkerEvent, VisualizerWorkerRequest } from "../visualizers/visualizerProtocol";
-import { createVisualizerScene, type VisualizerAudioSource, type VisualizerLayout, type VisualizerScene } from "../visualizers/visualizerScene";
+import {
+  createVisualizerScene, type VisualizerAudioSource, type VisualizerLayout, type VisualizerScene, type VisualizerSceneOptions
+} from "../visualizers/visualizerScene";
 
 // The app's shared TS configuration includes DOM rather than WebWorker types.
 interface VisualizerWorkerScope {
@@ -13,10 +15,18 @@ const scope = globalThis as unknown as VisualizerWorkerScope;
 interface Surface {
   canvas: OffscreenCanvas;
   scene?: VisualizerScene;
+  options?: VisualizerSceneOptions;
   layout?: VisualizerLayout;
   lens?: ImageBitmap;
   running: boolean;
+  /** The scene has come to rest after a pause (VisualizerScene.resting); the page was told. */
+  resting: boolean;
+  /** A rebuild for a structural change, held back while a slider is still moving. */
+  rebuild?: ReturnType<typeof setTimeout>;
 }
+
+/** A structural change (bar count, ECO) rebuilds the scene once the slider has rested this long. */
+const REBUILD_DELAY_MS = 150;
 
 const surfaces = new Map<number, Surface>();
 const silentMeters: MeterSnapshot = { left: 0, right: 0, peak: 0, rms: 0, low: 0, mid: 0, high: 0, sampleRate: 48000 };
@@ -30,18 +40,45 @@ let frame = 0;
 // The worker keeps its own frame clock: when the page's main thread is busy,
 // the animation keeps moving with the most recent analyser frame instead of
 // freezing until the page catches up. Each scene paces itself.
+// A scene at rest (paused and still) is skipped, and with every scene at rest
+// the loop stops until a message wakes one.
 const tick = (now: number) => {
   frame = 0;
   let active = false;
-  for (const surface of surfaces.values()) {
-    if (!surface.running) continue;
+  for (const [id, surface] of surfaces) {
+    if (!surface.running || surface.resting) continue;
     active = true;
     if (surface.scene && surface.layout && latest.frequency) surface.scene.draw(now, audio);
+    if (surface.scene?.resting()) setResting(surface, id, true);
   }
   if (active) frame = scope.requestAnimationFrame(tick);
 };
 const wake = () => {
   if (!frame) frame = scope.requestAnimationFrame(tick);
+};
+/** Tells the page when a surface comes to rest or wakes, so it can stop or restart posting audio. */
+const setResting = (surface: Surface, id: number, resting: boolean) => {
+  if (surface.resting === resting) return;
+  surface.resting = resting;
+  scope.postMessage({ type: "rest", id, resting });
+};
+/** Something changed for this surface: its scene draws again. */
+const wakeSurface = (surface: Surface, id: number) => {
+  surface.scene?.wake();
+  setResting(surface, id, false);
+  if (surface.running) wake();
+};
+
+/** A new scene for the surface's options, continuing from the one it replaces. */
+const buildScene = (surface: Surface, id: number) => {
+  clearTimeout(surface.rebuild);
+  surface.rebuild = undefined;
+  if (!surface.options) return;
+  surface.scene = createVisualizerScene(surface.canvas, surface.options,
+    fps => scope.postMessage({ type: "fps", id, fps }), surface.scene?.carry());
+  if (surface.layout) surface.scene.resize(surface.layout);
+  surface.scene.setLensImage(surface.lens);
+  wakeSurface(surface, id);
 };
 
 scope.onmessage = ({ data }) => {
@@ -51,7 +88,7 @@ scope.onmessage = ({ data }) => {
     return;
   }
   if (data.type === "attach") {
-    surfaces.set(data.id, { canvas: data.canvas, running: false });
+    surfaces.set(data.id, { canvas: data.canvas, running: false, resting: false });
     return;
   }
   const surface = surfaces.get(data.id);
@@ -61,28 +98,41 @@ scope.onmessage = ({ data }) => {
   }
   switch (data.type) {
     case "configure":
-      surface.scene = createVisualizerScene(surface.canvas, data.options, fps => scope.postMessage({ type: "fps", id: data.id, fps }));
-      if (surface.layout) surface.scene.resize(surface.layout);
-      surface.scene.setLensImage(surface.lens);
+      surface.options = data.options;
+      // Most changes reach the running scene; only a new mode or particle
+      // population needs a new one, and that waits for the slider to rest.
+      if (!surface.scene) buildScene(surface, data.id);
+      else if (surface.scene.update(data.options)) {
+        clearTimeout(surface.rebuild);
+        surface.rebuild = undefined;
+      } else {
+        clearTimeout(surface.rebuild);
+        const id = data.id;
+        surface.rebuild = setTimeout(() => { if (surfaces.get(id) === surface) buildScene(surface, id); }, REBUILD_DELAY_MS);
+      }
       surface.running = true;
-      wake();
+      wakeSurface(surface, data.id);
       break;
     case "layout":
       surface.layout = data.layout;
       surface.scene?.resize(data.layout);
+      wakeSurface(surface, data.id);
       break;
     case "lens":
       surface.lens?.close();
       surface.lens = data.image;
       surface.scene?.setLensImage(data.image);
+      wakeSurface(surface, data.id);
       break;
     case "stop":
       surface.running = false;
       break;
     case "pointer":
       surface.scene?.pointer(data.pointer);
+      wakeSurface(surface, data.id);
       break;
     case "detach":
+      clearTimeout(surface.rebuild);
       surface.lens?.close();
       surfaces.delete(data.id);
       break;

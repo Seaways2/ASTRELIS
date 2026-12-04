@@ -43,7 +43,9 @@ import { ONLINE_RACK_DEMO_FALLBACK, markOnlineRackDemoFallback, onlineRackDemoNe
 import { OnlineRackDemoToast } from "./features/onlineRackDemo/OnlineRackDemoToast"; // ONLINE-RACK-DEMO
 import { OnlineRackDemoOffer } from "./features/onlineRackDemo/OnlineRackDemoOffer"; // ONLINE-RACK-DEMO
 import { VisualizerCanvas } from "./visualizers/VisualizerCanvas";
+import { visualizerCalm } from "./visualizers/visualizerCalm";
 import { resolveVisualizerSettings } from "./utils/visualizerSettings";
+import { visualizerBudgetOf, visualQualityOf } from "./utils/visualQuality";
 import { useI18n } from "./i18n";
 import type { PageId } from "./types/audio";
 import { contrastPeakColor, readableAccent } from "./utils/color";
@@ -89,6 +91,8 @@ export default function App() {
     return () => media.removeEventListener("change", change);
   }, []);
   const visualizerInteractive = state.visualSettings.pointerInteraction && !lowPerformanceMode && !reducedMotion && !state.obsMode;
+  // Calm visuals with the animations switch off or reduced motion (OBS: the switch only).
+  const visualizerCalmed = visualizerCalm(state.uiSettings.animations, reducedMotion, state.obsMode);
   const effectiveGlowStrength = lowPerformanceMode ? 0 : state.uiSettings.glowStrength;
   const customBackgroundActive = Boolean(
     state.uiSettings.customBackgroundUrl
@@ -1530,6 +1534,8 @@ export default function App() {
     () => resolveVisualizerSettings(state.visualSettings, lowPerformanceMode),
     [state.visualSettings, lowPerformanceMode]
   );
+  // The visual quality level also sets the visualizer's resolution and particle budget.
+  const visualizerBudget = visualizerBudgetOf(visualQualityOf(state.uiSettings, atmosphere), state.uiSettings.gpuQuality);
   const videoSidebarMode = (videoActive || videoLanding) && renderedPage === "nowPlaying" && !compactMode;
   const videoSidebarControls = useMemo(() => videoSidebarMode
     ? <WithStoreVolume>{(volume, muted) => <VideoChannelStrip direct={videoDirect} rackAudio={Boolean(videoState?.rackAudio)}
@@ -1696,7 +1702,7 @@ export default function App() {
         </div>
         <div className={`visual-area visual-mode-${state.visualizer} visual-transition-${state.uiSettings.visualTransition} ${visualStopped ? "visual-stopped" : ""} ${visualSwitchPhase === "idle" ? "" : `visual-switch-${visualSwitchPhase}`}`}>
           {videoLanding ? <div className="video-empty-mode"><Film /><h2>{t("video.title")}</h2><p>{t("video.empty")}</p><div><button className="import-button" onClick={() => fileRef.current?.click()}><Import />{t("common.importFiles")}</button><button onClick={() => { setVideoLanding(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("nowPlaying"); }}>{t("video.return")}</button></div></div> : videoActive ? <VideoView preparing={videoPreparing} onFullscreen={()=>void detachVideo()} windowBusy={videoWindowBusy} onBack={() => { if (current) setLastVideoId(current.id); state.setPlaying(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("library"); }} state={videoState} direct={videoDirect} setDirect={setVideoDirect} rackEnabled={videoRackEnabled} setRackEnabled={setVideoRack} visible={pageVisible && !windowBackgrounded && !channelStripOpen && !dragging && !compactMode} /> : <div className="visualizer-transition-layer" key={`${state.visualizer}-${immersiveMode}`}>
-            <VisualizerCanvas mode={state.visualizer} accent={state.accent} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive ? state.uiSettings.customBackgroundUrl : undefined} backgroundBrightness={1} backgroundOpacity={1 - state.uiSettings.windowOpacity} interactive={visualizerInteractive} ink={visualizerInk} />
+            <VisualizerCanvas mode={state.visualizer} accent={state.accent} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive ? state.uiSettings.customBackgroundUrl : undefined} backgroundBrightness={1} backgroundOpacity={1 - state.uiSettings.windowOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
           </div>}
           {!videoActive && visualSettingsOpen && <VisualTuningPanel onClose={() => setVisualSettingsOpen(false)} />}
           {immersiveMode && <div

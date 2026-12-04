@@ -113,7 +113,8 @@ test("Galaxy Spiral reduces the broad fog disk and selectively lifts the existin
   assert.match(canvas, /\(\.85 - normalizedRadius\) \/ \.05/);
   assert.match(canvas, /const ridgeCenter = Math\.max\(0, 1 - Math\.abs\(armScatter\)/);
   assert.match(canvas, /const ridgeLift = 1 \+ ridgeBand \* ridgeCenter \* \.16/);
-  assert.match(canvas, /brightNode \? \.34 : \.065 \+ Math\.random\(\) \* \.13\) \* ridgeLift/);
+  // Seeded (layerRandom), so a rebake for a new colour or effect size keeps every star in place.
+  assert.match(canvas, /brightNode \? \.34 : \.065 \+ layerRandom\(\) \* \.13\) \* ridgeLift/);
   // The ridge lift scales the whole star, the pointer's added light included.
   assert.match(canvas, /sharedBeatFlash \+ pointerLift \* \.5\) \* barOpacity \* star\.ridgeLift/);
 });
@@ -142,11 +143,14 @@ test("Galaxy Spiral adds crisp jewel stars, coloured stars, glints and core diff
   assert.match(canvas, /layerContext\.globalAlpha = \(jewel \? \.9 : brightNode \? \.34/);
   // Live stars are drawn per colour group, four fill-style changes per frame.
   assert.match(canvas, /galaxyLiveStarGroups\.forEach\(group => \{ context\.fillStyle = group\.color;/);
-  assert.match(canvas, /const glintLimit = settings\.lowPerformance \? 0\s*: Math\.round\(\(mode === "waveform" \? 14 :/);
-  // The strongest glints win, and each fades in from the threshold.
-  assert.match(canvas, /if \(glintStrength > GLINT_THRESHOLD && glintLimit && galaxyGlow > 0\)/);
+  // Recomputed when the tuning panel changes the glint amount (VisualizerScene.update);
+  // 2.18.40 doubled the caps and keeps a handful in ECO (see star-glints.test.cjs).
+  assert.match(canvas, /const glintLimitFor = \(\) => Math\.round\(\(settings\.lowPerformance\s*\? \(mode === "waveform" \? 6 :[\s\S]{0,120}?: \(mode === "waveform" \? 28 :/);
+  // The strongest glints win, and each fades in from the threshold. ECO's glints keep a glow of their own.
+  assert.match(canvas, /if \(glintStrength > GLINT_THRESHOLD && glintLimit && galaxyGlintGlow > 0\)/);
+  assert.match(canvas, /const glintGlowOf = \(glow: number\) => settings\.lowPerformance \? Math\.max\(\.6, glow\) : glow;/);
   assert.match(canvas, /glints\.sort\(\(a, b\) => b\.strength - a\.strength\);\s*glints\.length = glintLimit;/);
   assert.match(canvas, /const visibility = Math\.min\(1, \(glint\.strength - GLINT_THRESHOLD\) \/ \(1 - GLINT_THRESHOLD\)\);/);
-  assert.match(canvas, /drawGlints\(glints, galaxyGlow\);/);
+  assert.match(canvas, /drawGlints\(glints, galaxyGlintGlow\);/);
   assert.match(canvas, /const spikeLength = coreRadius \*/);
 });

@@ -1,1 +1,13 @@
 /* Styles for the 2.18.40 appearance upgrades (visualizer). Loaded after the other stylesheets. */
+
+/* Tuning panel: calm visuals are on (reduced motion or the animations switch). */
+.visual-settings-panel .visual-calm-note {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  color: #9fb0b4;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-left: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  font-size: var(--font-caption, 10px);
+  line-height: 1.45;
+}
+.app-shell.theme-light:not(.immersive-mode):not(.obs-mode) .visual-settings-panel .visual-calm-note { color: #3d5a61; }

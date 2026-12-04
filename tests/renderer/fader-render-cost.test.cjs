@@ -61,7 +61,8 @@ test("the module overview and its thumbnail mode are gone", () => {
 test("particle populations stop growing above the default bar count", () => {
   const canvas = read("src/visualizers/visualizerScene.ts");
   assert.match(canvas, /export const PARTICLE_EFFECT_UNIT_CAP = 90;/);
-  assert.match(canvas, /const particleUnits = Math\.min\(settings\.barCount, PARTICLE_EFFECT_UNIT_CAP\);/);
+  // Since 2.18.40 the visual quality level scales the capped population (see visualizerBudgetOf).
+  assert.match(canvas, /const particleUnits = Math\.min\(settings\.barCount, PARTICLE_EFFECT_UNIT_CAP\) \* particleScaleOf\(options\);/);
   // Particle counts never scale with the raw bar setting...
   assert.doesNotMatch(canvas, /settings\.barCount \*/);
   // ...while the spectrum still draws every requested bar.

@@ -16,7 +16,15 @@ export const appearanceBackgroundMessages: Record<"zh-CN" | "en-US" | "ja-JP", R
     "background.order": "轮播顺序",
     "background.orderHint": "文件夹里的图片按文件名依次切换，或随机切换（不会连续两次是同一张）",
     "background.order.sequential": "按文件名",
-    "background.order.random": "随机"
+    "background.order.random": "随机",
+    "background.notice.obs": "OBS 模式下不显示背景图，退出 OBS 模式后恢复",
+    "background.notice.lowPerformance": "全局低性能模式下背景图暂停显示；在「画面质量」里换回其他档位即可恢复",
+    "background.notice.glassOff": "玻璃材质为「关闭」时背景图暂停显示",
+    "background.notice.useMica": "切回云母",
+    "background.notice.faint": "背景显示程度只有 {value}，几乎看不到背景图",
+    "background.notice.raise": "调到 60%",
+    "background.notice.opaqueWindow": "窗口不透明度 {value}，界面面板会盖住大部分背景图",
+    "background.notice.lowerWindow": "窗口调到 60%"
   },
   "en-US": {
     "background.folderHint": "Import the images in the selected folder (not its subfolders); they change in the rotation order",
@@ -34,7 +42,15 @@ export const appearanceBackgroundMessages: Record<"zh-CN" | "en-US" | "ja-JP", R
     "background.order": "Rotation order",
     "background.orderHint": "Change a folder's images in filename order or at random (never the same image twice in a row)",
     "background.order.sequential": "Filename",
-    "background.order.random": "Random"
+    "background.order.random": "Random",
+    "background.notice.obs": "OBS mode hides the background image; it returns when OBS mode ends",
+    "background.notice.lowPerformance": "The global low-performance mode pauses the background image; choose another level under Visual quality to bring it back",
+    "background.notice.glassOff": "The background image is paused while the glass material is Off",
+    "background.notice.useMica": "Use Mica",
+    "background.notice.faint": "Background visibility is only {value}; the image can hardly be seen",
+    "background.notice.raise": "Set to 60%",
+    "background.notice.opaqueWindow": "Window opacity is {value}; the panels cover most of the background image",
+    "background.notice.lowerWindow": "Set window to 60%"
   },
   "ja-JP": {
     "background.folderHint": "選択したフォルダー内の画像を読み込みます（サブフォルダーは除く）。「切替順」に従って切り替えます",
@@ -52,6 +68,14 @@ export const appearanceBackgroundMessages: Record<"zh-CN" | "en-US" | "ja-JP", R
     "background.order": "切替順",
     "background.orderHint": "フォルダーの画像をファイル名順またはランダムに切り替えます（同じ画像が続くことはありません）",
     "background.order.sequential": "ファイル名順",
-    "background.order.random": "ランダム"
+    "background.order.random": "ランダム",
+    "background.notice.obs": "OBS モードでは背景画像を表示しません。OBS モードを終えると戻ります",
+    "background.notice.lowPerformance": "全体の低負荷モードでは背景画像を停止します。「画質」で別のレベルを選ぶと戻ります",
+    "background.notice.glassOff": "ガラス素材が「オフ」の間は背景画像を停止します",
+    "background.notice.useMica": "Mica に戻す",
+    "background.notice.faint": "背景の表示量が {value} しかなく、背景画像がほとんど見えません",
+    "background.notice.raise": "60% にする",
+    "background.notice.opaqueWindow": "ウィンドウの不透明度が {value} のため、パネルが背景画像の大部分を覆っています",
+    "background.notice.lowerWindow": "ウィンドウを 60% にする"
   }
 };

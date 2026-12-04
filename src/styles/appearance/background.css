@@ -23,3 +23,20 @@
   color: var(--menu-accent-ink);
 }
 .app-shell.theme-light .background-menu-item { box-shadow: 0 8px 22px rgba(40,62,70,.16); }
+
+/* Why a chosen background is hidden or faint, right under the background row, with one-click fixes. */
+.app-shell .appearance-layout .background-visibility-notice { display: grid; gap: 6px; margin: 6px 0 2px; }
+.app-shell .appearance-layout .background-visibility-notice p {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0;
+  padding: 7px 10px; border-radius: 6px; font-size: 12px; line-height: 1.45;
+  color: #e8c98a; background: rgba(232,180,95,.08); border: 1px solid rgba(232,180,95,.28);
+}
+.app-shell .appearance-layout .background-visibility-notice p > span { flex: 1 1 220px; min-width: 0; }
+.app-shell .appearance-layout .background-visibility-notice button {
+  flex: 0 0 auto; padding: 3px 10px; border-radius: 4px; font-size: 12px; white-space: nowrap;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+}
+.app-shell .appearance-layout .background-visibility-notice button:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.app-shell.theme-light .appearance-layout .background-visibility-notice p { color: #7a4c08; background: rgba(176,112,20,.08); border-color: rgba(176,112,20,.32); }
+.app-shell.theme-light .appearance-layout .background-visibility-notice button { color: var(--menu-accent-ink); background: rgba(255,255,255,.4); }

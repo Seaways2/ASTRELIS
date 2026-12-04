@@ -140,3 +140,28 @@
 .app-shell .appearance-layout .appearance-full-tuning { margin-top: 8px; }
 .app-shell .appearance-layout .appearance-reset-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 2px 4px; }
 .app-shell .appearance-layout .appearance-reset-row small { min-width: 0; flex: 1 1 260px; color: var(--setting-label-ink, #96a9b2); font-size: 12px; line-height: 1.5; opacity: .8; }
+/* ---- Visual quality summary (VisualQualitySetting): what the level turns on ---- */
+.app-shell .appearance-layout .visual-quality-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 10px;
+  margin: -4px 0 4px;
+  padding-left: calc(var(--setting-title-width, 150px) + 12px);
+  color: var(--setting-label-ink, #96a9b2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.app-shell .appearance-layout .visual-quality-summary > span { white-space: nowrap; opacity: .82; }
+.app-shell .appearance-layout .visual-quality-summary > .visual-quality-nearest { opacity: .7; }
+.app-shell .appearance-layout .visual-quality-summary > .differs {
+  opacity: 1;
+  color: var(--accent);
+  text-decoration: underline dotted color-mix(in srgb, var(--accent) 60%, transparent);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.app-shell.theme-light .appearance-layout .visual-quality-summary > .differs { color: color-mix(in srgb, var(--accent) 55%, #000); }
+@container appearance-page (max-width: 560px) {
+  .app-shell .appearance-layout .visual-quality-summary { padding-left: 0; }
+}

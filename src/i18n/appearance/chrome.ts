@@ -10,7 +10,21 @@ export const appearanceChromeMessages: Record<"zh-CN" | "en-US" | "ja-JP", Recor
     "appearance.fullTuning": "完整可视化调校…",
     "appearance.reset": "恢复外观默认",
     "appearance.resetConfirm": "把主题、颜色、透明度、材质、光晕、动画、画面质量、氛围、可视化调校和界面大小都恢复为默认值？\n\n音频输出、HDMI 直通、启动页面和背景图片不会改动。",
-    "appearance.resetNote": "只恢复外观；音频输出、HDMI 直通、启动页面和背景图片保持不变。"
+    "appearance.resetNote": "只恢复外观；音频输出、HDMI 直通、启动页面和背景图片保持不变。",
+    "appearance.qualityField.gpu": "GPU",
+    "appearance.qualityField.gpuQuality": "光效",
+    "appearance.qualityField.glow": "光晕",
+    "appearance.qualityField.reflection": "反光",
+    "appearance.qualityField.particles": "微粒",
+    "appearance.qualityField.decoration": "装饰",
+    "appearance.qualityValue.on": "开",
+    "appearance.qualityValue.off": "关",
+    "appearance.qualityValue.gpuQuality.eco": "ECO",
+    "appearance.qualityValue.gpuQuality.standard": "标准",
+    "appearance.qualityValue.gpuQuality.cosmic": "宇宙级",
+    "appearance.qualitySummary.eco": "暂停 VST、毛玻璃、背景图和全部光效，只保留基础播放",
+    "appearance.qualitySummary.nearest": "最接近「{level}」：",
+    "appearance.qualitySummary.presetValue": "这一档是 {value}"
   },
   "en-US": {
     "appearance.uiScale": "Interface size",
@@ -22,7 +36,21 @@ export const appearanceChromeMessages: Record<"zh-CN" | "en-US" | "ja-JP", Recor
     "appearance.fullTuning": "Full visual tuning…",
     "appearance.reset": "Restore appearance defaults",
     "appearance.resetConfirm": "Restore the theme, colour, opacity, material, glow, animations, visual quality, atmosphere, visual tuning and interface size to their defaults?\n\nAudio output, HDMI passthrough, the startup page and background images are not changed.",
-    "appearance.resetNote": "Only the look is restored; audio output, HDMI passthrough, the startup page and background images stay as they are."
+    "appearance.resetNote": "Only the look is restored; audio output, HDMI passthrough, the startup page and background images stay as they are.",
+    "appearance.qualityField.gpu": "GPU",
+    "appearance.qualityField.gpuQuality": "Lighting",
+    "appearance.qualityField.glow": "Glow",
+    "appearance.qualityField.reflection": "Reflection",
+    "appearance.qualityField.particles": "Particles",
+    "appearance.qualityField.decoration": "Decoration",
+    "appearance.qualityValue.on": "on",
+    "appearance.qualityValue.off": "off",
+    "appearance.qualityValue.gpuQuality.eco": "ECO",
+    "appearance.qualityValue.gpuQuality.standard": "standard",
+    "appearance.qualityValue.gpuQuality.cosmic": "cosmic",
+    "appearance.qualitySummary.eco": "Pauses VST, glass, background images and all lighting; basic playback only",
+    "appearance.qualitySummary.nearest": "Closest to \"{level}\":",
+    "appearance.qualitySummary.presetValue": "That level uses {value}"
   },
   "ja-JP": {
     "appearance.uiScale": "画面の大きさ",
@@ -34,6 +62,20 @@ export const appearanceChromeMessages: Record<"zh-CN" | "en-US" | "ja-JP", Recor
     "appearance.fullTuning": "詳しいビジュアル調整…",
     "appearance.reset": "外観を既定に戻す",
     "appearance.resetConfirm": "テーマ、カラー、透明度、素材、グロー、アニメーション、画質、雰囲気、ビジュアル調整、画面の大きさを既定に戻しますか？\n\nオーディオ出力、HDMI パススルー、起動ページ、背景画像は変更しません。",
-    "appearance.resetNote": "外観だけを戻します。オーディオ出力、HDMI パススルー、起動ページ、背景画像はそのままです。"
+    "appearance.resetNote": "外観だけを戻します。オーディオ出力、HDMI パススルー、起動ページ、背景画像はそのままです。",
+    "appearance.qualityField.gpu": "GPU",
+    "appearance.qualityField.gpuQuality": "ライティング",
+    "appearance.qualityField.glow": "グロー",
+    "appearance.qualityField.reflection": "反射",
+    "appearance.qualityField.particles": "粒子",
+    "appearance.qualityField.decoration": "装飾",
+    "appearance.qualityValue.on": "オン",
+    "appearance.qualityValue.off": "オフ",
+    "appearance.qualityValue.gpuQuality.eco": "ECO",
+    "appearance.qualityValue.gpuQuality.standard": "標準",
+    "appearance.qualityValue.gpuQuality.cosmic": "宇宙級",
+    "appearance.qualitySummary.eco": "VST、ガラス、背景画像、すべてのライティングを停止し、基本の再生だけを残します",
+    "appearance.qualitySummary.nearest": "「{level}」に最も近い：",
+    "appearance.qualitySummary.presetValue": "この画質では {value}"
   }
 };

@@ -98,3 +98,12 @@ test("meters and now playing: scale ticks and deck state use the tertiary ink, l
   assert.match(nowPlaying, /\.cd-track-artist \{[^}]*font-size: 10px;[^}]*\}/);
   assert.doesNotMatch(nowPlaying.match(/\.cd-track-artist \{[^}]*\}/)[0], /opacity/);
 });
+
+test("playlist and media centre: column heads are tertiary, meta lines and paths secondary", () => {
+  assert.match(css, /\.table-head \{ height: 31px; color: var\(--ink-tertiary\);[^}]*font: 10px "JetBrains Mono"; \}/);
+  assert.match(css, /\.table-row small \{ color: var\(--ink-secondary\); font-size: 10px;/);
+  assert.match(css, /\.library-entry-type, \.library-entry-size \{ color: var\(--ink-secondary\); font: 10px "JetBrains Mono"; \}/);
+  assert.match(css, /\.folder-breadcrumb span \{[^}]*color: var\(--ink-secondary\); font: 10px "JetBrains Mono";/);
+  assert.match(css, /\.library-detail-head \{[^}]*color: var\(--ink-tertiary\);[^}]*font: 10px "JetBrains Mono"; \}/);
+  assert.match(read("src/styles/workspace-modules.css"), /\.app-shell \.library-header \.library-stat span \{ margin: 0; font-size: 10px; \}/);
+});

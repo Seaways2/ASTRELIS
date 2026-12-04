@@ -231,7 +231,7 @@
 .app-shell .library-header .library-stat { padding: 4px 8px; gap: 7px; }
 .app-shell .library-header .library-stat > div { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
 .app-shell .library-header .library-stat b { font-size: 14px; }
-.app-shell .library-header .library-stat span { margin: 0; font-size: 9px; }
+.app-shell .library-header .library-stat span { margin: 0; font-size: 10px; }
 .app-shell .library-header .library-browse { padding: 10px 0 0; margin: 0; gap: 10px; border-top: 1px solid rgba(126,169,176,.12); }
 .app-shell .library-header .library-controls { grid-template-columns: minmax(180px,1fr) auto; gap: 10px; }
 .app-shell .library-header .library-controls .category-back { grid-column: 1 / -1; }

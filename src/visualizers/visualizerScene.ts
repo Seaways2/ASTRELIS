@@ -7,6 +7,9 @@ import { MusicDynamics } from "./musicDynamics";
 export const PARTICLE_EFFECT_UNIT_CAP = 90;
 /** Glints fade in from this strength, so none pops in at full size. */
 const GLINT_THRESHOLD = .5;
+/** Bar spectra: a peak above this level may carry a glint for this long after it was set. */
+const PEAK_GLINT_LEVEL = .55;
+const PEAK_GLINT_MS = 480;
 type Glint = { x: number; y: number; size: number; strength: number; color: string };
 
 /** The render settings a scene reads; the options cross to the worker, so they stay plain values. */
@@ -568,18 +571,23 @@ export function createVisualizerScene(
     });
   };
 
-  // Four-point glints on the brightest stars of the moment: the galaxy's arms
-  // carry the most, the starfield and black hole somewhat fewer. The tuning
-  // panel scales the count.
-  const glintLimitFor = () => settings.lowPerformance ? 0
-    : Math.round((mode === "waveform" ? 14 : mode === "particles" ? 10 : 8) * tuning(settings.glintAmount, 1, 0, 2));
+  // Four-point glints on the brightest stars of the moment: many small ones.
+  // The galaxy's arms carry the most, the starfield and black hole somewhat
+  // fewer, and the bar spectra an occasional one on a fresh peak. ECO keeps a
+  // handful. The tuning panel scales the count.
+  const glintLimitFor = () => Math.round((settings.lowPerformance
+    ? (mode === "waveform" ? 6 : mode === "particles" ? 5 : PARTICLE_MODES.includes(mode) ? 4 : 2)
+    : (mode === "waveform" ? 28 : mode === "particles" ? 20 : mode === "pulse" ? 16 : 4)) * tuning(settings.glintAmount, 1, 0, 2));
   let glintLimit = glintLimitFor();
+  /** ECO turns the scene glow off; its few glints keep a modest glow of their own. */
+  const glintGlowOf = (glow: number) => settings.lowPerformance ? Math.max(.6, glow) : glow;
   const glintColors = { ice: rgba(palette.ice, 1), warm: rgba(palette.warm, 1) };
   /**
    * Keeps the strongest glints, not the first found: filling the slots in
    * draw order swapped glints between stars every frame and starved the stars
    * drawn last. Each fades in from the threshold, so one dropped at the cut is
-   * already nearly invisible.
+   * already nearly invisible. (Giving each glint its own fade envelope was
+   * tried and made them sparse; the threshold fade is the envelope.)
    */
   const drawGlints = (glints: Glint[], glow: number) => {
     if (glints.length > glintLimit) {
@@ -587,9 +595,11 @@ export function createVisualizerScene(
       glints.length = glintLimit;
     }
     const opacity = Math.max(0, Math.min(1, settings.barOpacity));
+    context.shadowBlur = 0;
     glints.forEach(glint => {
       const visibility = Math.min(1, (glint.strength - GLINT_THRESHOLD) / (1 - GLINT_THRESHOLD));
-      const length = glint.size * (4.5 + visibility * 5) * (.75 + glow * .25);
+      // About a quarter shorter than before, for many small glints rather than a few large ones.
+      const length = glint.size * (3.4 + visibility * 3.75) * (.75 + glow * .25);
       context.globalAlpha = Math.min(.7, visibility * .55 * glow) * opacity;
       context.lineWidth = Math.max(.5, glint.size * .32);
       for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
@@ -779,6 +789,7 @@ export function createVisualizerScene(
       const maximumRadius = scale * .46;
       const effectSize = .5 + settings.lineWidth / 3;
       const galaxyGlow = Math.max(0, Math.min(3, glowStrength));
+      const galaxyGlintGlow = glintGlowOf(galaxyGlow);
       context.shadowBlur = 0;
       context.globalCompositeOperation = "lighter";
       context.fillStyle = accent;
@@ -986,10 +997,10 @@ export function createVisualizerScene(
         context.globalAlpha = Math.min(1, (.16 + star.response * .2 + energy * .22 + sparkle * (.24 + galaxyHigh * .42) + sharedBeatFlash + pointerLift * .5) * barOpacity * star.ridgeLift * shade);
         context.fillRect(x - starSize / 2, y - starSize / 2, starSize, starSize);
         const glintStrength = sparkle * (.55 + galaxyHigh * .6) + sharedBeatFlash * .5;
-        if (glintStrength > GLINT_THRESHOLD && glintLimit && galaxyGlow > 0)
+        if (glintStrength > GLINT_THRESHOLD && glintLimit && galaxyGlintGlow > 0)
           glints.push({ x, y, size: starSize, strength: glintStrength, color: group.tint === "warm" ? glintColors.warm : glintColors.ice });
       }); });
-      drawGlints(glints, galaxyGlow);
+      drawGlints(glints, galaxyGlintGlow);
 
       // Like the Black Hole Pulse motes, these particles orbit independently
       // on softly tilted ellipses. They keep the outer galaxy alive without
@@ -1181,6 +1192,7 @@ export function createVisualizerScene(
       const coreRadius = scale * (.073 + low * .018 + pulseCoreMotion + breath * .0012) * pulseEffectScale;
       const orbitRadius = scale * (.35 + low * .015 + pulseBeat * .016 + coreRebound * .007) * pulseEffectScale;
       const glow = Math.min(2.2, Math.max(0, glowStrength));
+      const pulseGlintGlow = glintGlowOf(glow);
       const pulseOpacity = barOpacity;
 
       // Pointer: a press drops a clump of matter that spirals in, flattening
@@ -1314,10 +1326,10 @@ export function createVisualizerScene(
         context.fill();
         // The same glints as the galaxy's arms, on the star's own twinkle.
         const glintStrength = sparkle * (.55 + pulseHighLevel * .6) + sharedBeatFlash * .5;
-        if (glintStrength > GLINT_THRESHOLD && glintLimit && glow > 0)
+        if (glintStrength > GLINT_THRESHOLD && glintLimit && pulseGlintGlow > 0)
           pulseGlints.push({ x, y, size: starRadius * 2, strength: glintStrength, color: group.tint === "warm" ? glintColors.warm : glintColors.ice });
       }); });
-      drawGlints(pulseGlints, glow);
+      drawGlints(pulseGlints, pulseGlintGlow);
 
       // Low-frequency transients release restrained gravitational waves.
       // Keep their travel independent from coreRadius: a fresh beat briefly
@@ -1579,6 +1591,7 @@ export function createVisualizerScene(
       // them show up as single-frame strobe pops.
       const maximumTwinkleRate = visualizerTargetFps(options) * .175;
       const starGlow = Math.max(0, Math.min(3, glowStrength));
+      const starGlintGlow = glintGlowOf(starGlow);
       const starfieldOpacity = barOpacity;
       const starfieldEffectSize = starEffectSize * .6;
       context.globalCompositeOperation = "lighter";
@@ -1649,7 +1662,7 @@ export function createVisualizerScene(
         const nearness = Math.min(1, Math.max(0, (depth - .3) / .3));
         const glintSparkle = Math.pow(Math.max(0, Math.sin(particle.twinkle + particle.frequency)), 8);
         const glintStrength = (glintSparkle * (.55 + energy * .6) + starBeatFlash * .5) * nearness;
-        if (glintStrength > GLINT_THRESHOLD && glintLimit && starGlow > 0)
+        if (glintStrength > GLINT_THRESHOLD && glintLimit && starGlintGlow > 0)
           starGlints.push({ x, y, size: starRadius * 2, strength: glintStrength, color: group.tint === "warm" ? glintColors.warm : glintColors.ice });
         const haloFade = Math.min(1, Math.max((depth - .18) / .1, (musicalFlash - .18) / .2));
         if (starGlow > 0 && haloFade > 0) {
@@ -1666,13 +1679,26 @@ export function createVisualizerScene(
           context.fill();
         }
       }); });
-      drawGlints(starGlints, starGlow);
+      drawGlints(starGlints, starGlintGlow);
       context.globalCompositeOperation = "source-over";
       context.globalAlpha = 1;
       context.fillStyle = context.strokeStyle = accent;
     } else {
       const data = audio.getFrequencyData();
       const bars = Math.max(12, Math.min(settings.barCount, data.length));
+      // A glint on a peak marker once its bar has topped out: it swells and
+      // fades over PEAK_GLINT_MS from the moment the peak was set, so it never
+      // pops in, and only high peaks get one.
+      const barGlints: Glint[] = [];
+      const barGlintGlow = glintGlowOf(Math.min(2, Math.max(0, glowStrength)));
+      const peakGlint = (index: number, x: number, y: number, glintSize: number) => {
+        const peak = peakBars[index] ?? 0;
+        const age = now - (peakTimes[index] ?? -Infinity);
+        if (!glintLimit || barGlintGlow <= 0 || peak < PEAK_GLINT_LEVEL || age <= 0 || age >= PEAK_GLINT_MS) return;
+        const lift = Math.min(1, (peak - PEAK_GLINT_LEVEL) / (1 - PEAK_GLINT_LEVEL) * 1.6);
+        const strength = GLINT_THRESHOLD + (1 - GLINT_THRESHOLD) * lift * Math.sin(Math.PI * age / PEAK_GLINT_MS);
+        if (strength > GLINT_THRESHOLD) barGlints.push({ x, y, size: glintSize, strength, color: glintColors.ice });
+      };
       if (mode === "radial") {
         const scale = Math.min(width, height);
         let bass = 0;
@@ -1712,6 +1738,7 @@ export function createVisualizerScene(
           context.fillStyle = accent;
           context.fillRect(-markerThickness / 2, -markerWidth / 2, markerThickness, markerWidth);
           context.restore();
+          peakGlint(i, markerX, markerY, Math.max(1.2 * ratio, Math.min(2.6 * ratio, markerWidth * .8)));
         }
         context.globalAlpha = 1;
       } else {
@@ -1743,6 +1770,7 @@ export function createVisualizerScene(
             context.globalAlpha = barOpacity * .55;
             context.fillRect(x, lowerPeakY, barWidth, mirrorPeakThickness);
             context.globalAlpha = 1;
+            peakGlint(i, x + barWidth / 2, upperPeakY, Math.max(1.2 * ratio, Math.min(2.6 * ratio, barWidth * .7)));
           } else {
             context.globalAlpha = barOpacity;
             context.fillRect(x, height - h, barWidth, h);
@@ -1750,8 +1778,15 @@ export function createVisualizerScene(
             context.globalAlpha = barOpacity * .75;
             context.fillRect(x, peakY, barWidth, Math.max(1, ratio));
             context.globalAlpha = 1;
+            peakGlint(i, x + barWidth / 2, peakY, Math.max(1.2 * ratio, Math.min(2.6 * ratio, barWidth * .7)));
           }
         }
+      }
+      if (barGlints.length) {
+        context.globalCompositeOperation = "lighter";
+        drawGlints(barGlints, barGlintGlow);
+        context.globalCompositeOperation = "source-over";
+        context.globalAlpha = 1;
       }
     }
     frame++;

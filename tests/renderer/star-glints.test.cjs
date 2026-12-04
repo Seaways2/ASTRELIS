@@ -78,7 +78,8 @@ function run(mode, sceneSettings = settings, seconds = 10) {
   return frames.slice(120);
 }
 
-for (const [mode, limit] of [["waveform", 14], ["particles", 10], ["pulse", 8]]) {
+// 2.18.40 doubled the caps (many small glints, each a quarter shorter); they were 14/10/8.
+for (const [mode, limit] of [["waveform", 28], ["particles", 20], ["pulse", 16]]) {
   test(`${mode} draws up to ${limit} galaxy-style glints`, () => {
     const frames = run(mode);
     const counts = frames.map(glints => glints.length);
@@ -89,7 +90,33 @@ for (const [mode, limit] of [["waveform", 14], ["particles", 10], ["pulse", 8]])
   });
 }
 
-test("ECO mode draws no glints", () => {
-  for (const mode of ["waveform", "particles", "pulse"])
-    assert.equal(run(mode, { ...settings, lowPerformance: true }, 4).flat().length, 0);
+test("glints are a quarter shorter than before, with no per-glint envelope", () => {
+  const scene = fs.readFileSync(path.join(root, "src/visualizers/visualizerScene.ts"), "utf8");
+  assert.match(scene, /const length = glint\.size \* \(3\.4 \+ visibility \* 3\.75\) \* \(\.75 \+ glow \* \.25\);/);
+  assert.doesNotMatch(scene, /glintSlots|glintAge|glint\.fade/);
+});
+
+test("ECO keeps a handful of glints, though its scene glow is off", () => {
+  // ECO draws at 30 FPS: every other test frame is skipped.
+  for (const [mode, limit] of [["waveform", 6], ["particles", 5], ["pulse", 4]]) {
+    const drawn = run(mode, { ...settings, lowPerformance: true }, 4).filter((_, index) => index % 2 === 0);
+    const counts = drawn.map(glints => glints.length);
+    assert.ok(Math.max(...counts) <= limit, `${mode}: ${Math.max(...counts)} glints in an ECO frame`);
+    assert.ok(counts.reduce((sum, count) => sum + count, 0) / counts.length > limit * .3, `${mode}: too few ECO glints`);
+  }
+});
+
+test("the bar spectra show an occasional glint on a fresh high peak, and none in silence", () => {
+  for (const mode of ["spectrum", "mirror", "radial"]) {
+    const frames = run(mode, settings, 6);
+    const counts = frames.map(glints => glints.length);
+    assert.ok(Math.max(...counts) <= 4, `${mode}: ${Math.max(...counts)} glints in one frame`);
+    assert.ok(counts.filter(Boolean).length > frames.length * .2, `${mode}: glints should appear on the peaks`);
+    const frame = { strokes: [] };
+    const scene = createVisualizerScene(glintCanvas(frame), { mode, accent: "#38d3e1", settings, glowStrength: 1, playbackActive: true, backgroundBrightness: 1, backgroundOpacity: 1 });
+    scene.resize(layout);
+    const silence = new Uint8Array(256);
+    for (let index = 0; index < 120; index++) scene.draw(10000 + index * 1000 / 60, { getFrequencyData: () => silence, meters: () => ({ sampleRate: 48000 }) });
+    assert.equal(frame.strokes.length, 0, `${mode}: no glints without sound`);
+  }
 });

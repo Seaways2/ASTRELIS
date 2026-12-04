@@ -185,6 +185,8 @@ interface PlayerState {
   /** ONLINE-RACK-DEMO: the online entry being downloaded and decoded for the rack (progress toast). */
   onlineRackDemoPreparing: OnlineRackDemoPreparing | null;
   libraryScanProgress: LibraryScanProgress | null;
+  /** False until the first hydrateLibrary finished (loaded, failed or no desktop bridge): the media centre shows skeleton cards, not "no library yet". */
+  libraryHydrated: boolean;
   hydrateLibrary: () => Promise<void>;
   addTracks: (files: File[]) => Promise<void>;
   openExternalFiles: (paths: string[]) => Promise<void>;
@@ -765,8 +767,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   libraryError: "",
   onlineRackDemoPreparing: null, // ONLINE-RACK-DEMO
   libraryScanProgress: null,
+  libraryHydrated: false,
   hydrateLibrary: async () => {
-    if (!window.desktop) return;
+    // Every way out (no desktop bridge, a load error, success) ends the startup skeleton.
+    const settled = () => { if (!get().libraryHydrated) set({ libraryHydrated: true }); };
+    if (!window.desktop) { settled(); return; }
     try {
       await loadFolderVisibility();
       let importMessage = "";
@@ -806,6 +811,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           : "")
       });
     } catch (error) { set({ libraryError: error instanceof Error ? error.message : "音乐库索引加载失败" }); }
+    finally { settled(); }
   },
   addTracks: async (files) => {
       acceptUserQueueEdit();

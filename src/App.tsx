@@ -41,6 +41,7 @@ import type { OutputDevice, Track, VisualizerMode } from "./types/audio";
 import { isOnlineStreamTrack } from "./utils/onlineTrack";
 import { ONLINE_RACK_DEMO_FALLBACK, markOnlineRackDemoFallback, onlineRackDemoNeedsPrepare, onlineRackDemoReady, withoutOnlineRackDemo } from "./features/onlineRackDemo/onlineRackDemo"; // ONLINE-RACK-DEMO
 import { OnlineRackDemoToast } from "./features/onlineRackDemo/OnlineRackDemoToast"; // ONLINE-RACK-DEMO
+import { OnlineRackDemoOffer } from "./features/onlineRackDemo/OnlineRackDemoOffer"; // ONLINE-RACK-DEMO
 import { VisualizerCanvas } from "./visualizers/VisualizerCanvas";
 import { resolveVisualizerSettings } from "./utils/visualizerSettings";
 import { useI18n } from "./i18n";
@@ -695,6 +696,13 @@ export default function App() {
       if (entry?.id === track.id && awaitsDecodedSource(entry) && !now.hasPendingPlay() && now.playing) now.setPlaying(false);
     });
   }, []);
+  // ONLINE-RACK-DEMO: the demo or native output was switched on (in settings, or from the VST
+  // notice) while an online entry plays web direct: prepare it now, it moves into the rack
+  // from where it is. Paused, Play prepares it.
+  useEffect(() => {
+    const live = usePlayerStore.getState();
+    if (live.playing && onlineRackDemoNeedsPrepare(live.tracks[live.currentIndex], live.uiSettings)) void prepareCurrentEntry();
+  }, [state.uiSettings.onlineRackDemo, state.uiSettings.nativeOutputEnabled, state.uiSettings.hdmiDirectEnabled, prepareCurrentEntry]);
 
   const rememberedOutputLabel = (id: string) => {
     if (id === "default") return "";
@@ -1499,9 +1507,10 @@ export default function App() {
   }, [activeError, dismissError]);
   useEffect(() => {
     if (!vstNotice || windowBackgrounded || !pageVisible) return;
-    const timer = window.setTimeout(() => setVstNotice(""), 6500);
+    // ONLINE-RACK-DEMO: the online notice carries a button (OnlineRackDemoOffer), so it stays longer.
+    const timer = window.setTimeout(() => setVstNotice(""), vstNotice === t("vst.onlineWebDirect") ? 12000 : 6500);
     return () => window.clearTimeout(timer);
-  }, [vstNotice, windowBackgrounded, pageVisible]);
+  }, [vstNotice, windowBackgrounded, pageVisible, t]);
   // A substitute device is a passing notice; a lost or stalled one stays until
   // the device is back (the status poll clears it) or it is closed.
   useEffect(() => {
@@ -1859,7 +1868,9 @@ export default function App() {
     </div>}
     <OnlineRackDemoToast />{/* ONLINE-RACK-DEMO: download/decode progress */}
     {activeError && <div className="error-toast" role="status" aria-live="polite"><div><b>{t("common.operationFailed")}</b><span>{tm(activeError)}</span></div><button title={t("common.close")} onClick={dismissError}><X /></button></div>}
-    {vstNotice && <div className="vst-notice-toast" role="status" aria-live="polite"><Power /><div><b>{t("vst.modeNotice")}</b><span>{vstNotice}</span></div><button title={t("common.close")} onClick={() => setVstNotice("")}><X /></button></div>}
+    {vstNotice && <div className="vst-notice-toast" role="status" aria-live="polite"><Power /><div><b>{t("vst.modeNotice")}</b><span>{vstNotice}</span>
+      {vstNotice === t("vst.onlineWebDirect") && <OnlineRackDemoOffer onPrepare={() => void prepareCurrentEntry()} onDone={setVstNotice} />}{/* ONLINE-RACK-DEMO */}
+    </div><button title={t("common.close")} onClick={() => setVstNotice("")}><X /></button></div>}
     {outputNotice && <div className="vst-notice-toast output-notice-toast" role="status" aria-live="polite"><Volume2 /><div><b>{t("native.outputNotice")}</b><span>{outputNotice.text}</span></div><button title={t("common.close")} onClick={() => setOutputNotice(null)}><X /></button></div>}
     {dragging && !immersiveMode && <div className="drop-overlay"><div><Zap /><b>{t("drop.releaseImport")}</b><span>{t("drop.addToQueue")}</span></div></div>}
     <LibraryMatchTaskHost/>

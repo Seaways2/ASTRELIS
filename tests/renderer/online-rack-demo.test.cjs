@@ -267,7 +267,7 @@ test("the demo never pushes PCM from the renderer and every touch point carries 
   assert.doesNotMatch(readAppSource(), /type: "online-start"|type: "stream-start"/);
   const touchPoints = {
     "electron/main.ts": 2, "electron/preload.ts": 1, "electron/audioCacheMaintenance.ts": 1, "src/types/global.d.ts": 1, "src/types/audio.ts": 1,
-    "src/stores/playerStore.ts": 10, "src/App.tsx": 8, "src/components/SystemSettings.tsx": 1, "src/i18n/index.ts": 3,
+    "src/stores/playerStore.ts": 10, "src/App.tsx": 12, "src/components/SystemSettings.tsx": 1, "src/i18n/index.ts": 3,
     "tests/renderer/helpers/player-store-harness.cjs": 1, "tests/renderer/audio-baseline.test.cjs": 1, "tests/renderer/online-track.test.cjs": 1
   };
   const readme = read("electron/online/rackDemo/README.md");
@@ -279,4 +279,40 @@ test("the demo never pushes PCM from the renderer and every touch point carries 
   const dictionary = read("src/i18n/index.ts");
   assert.equal(dictionary.match(/"settings\.onlineRackDemo":/g).length, 3);
   assert.equal(dictionary.match(/"settings\.onlineRackDemoHint":/g).length, 3);
+});
+
+test("the VST notice offers to switch the demo on, retries a fallen-back entry and is silent otherwise", () => {
+  const entry = onlineTrack();
+  assert.equal(demo.onlineRackDemoOffer(entry, settings({ onlineRackDemo: false })), "enable", "demo off");
+  assert.equal(demo.onlineRackDemoOffer(entry, settings({ nativeOutputEnabled: false })), "enable", "native output off");
+  assert.equal(demo.onlineRackDemoOffer(entry, settings({ onlineRackDemo: false, nativeOutputEnabled: false })), "enable");
+  assert.equal(demo.onlineRackDemoOffer(entry, settings(), entry.id), "preparing");
+  assert.equal(demo.onlineRackDemoOffer(entry, settings(), "another"), "retry", "on, not in the rack, not being prepared");
+  assert.equal(demo.onlineRackDemoOffer(onlineTrack({ nativePath: WAV, onlineRackPath: WAV }), settings()), null, "already in the rack");
+  assert.equal(demo.onlineRackDemoOffer(entry, settings({ onlineRackDemo: false, hdmiDirectEnabled: true })), null, "HDMI direct");
+  assert.equal(demo.onlineRackDemoOffer(onlineTrack({ onlineSource: { provider: "youtube", id: "x" } }), settings({ onlineRackDemo: false })), null, "embedded YouTube page");
+  assert.equal(demo.onlineRackDemoOffer({ id: "local", format: "FLAC", sourcePath: "a.flac" }, settings({ onlineRackDemo: false })), null, "local file");
+  assert.equal(demo.onlineRackDemoOffer(null, settings()), null);
+  // A fallen-back entry is not prepared again on Play until the notice's button clears that.
+  demo.markOnlineRackDemoFallback(entry.id);
+  assert.equal(demo.onlineRackDemoNeedsPrepare(entry, settings()), false);
+  demo.retryOnlineRackDemo(entry.id);
+  assert.equal(demo.onlineRackDemoNeedsPrepare(entry, settings()), true);
+});
+
+test("App shows the offer in the online VST notice and prepares a playing entry when the demo is switched on", () => {
+  const app = readAppSource();
+  assert.match(app, /vstNotice === t\("vst\.onlineWebDirect"\) && <OnlineRackDemoOffer onPrepare=\{\(\) => void prepareCurrentEntry\(\)\} onDone=\{setVstNotice\} \/>/);
+  assert.match(app, /if \(live\.playing && onlineRackDemoNeedsPrepare\(live\.tracks\[live\.currentIndex\], live\.uiSettings\)\) void prepareCurrentEntry\(\);\n\s*\}, \[state\.uiSettings\.onlineRackDemo, state\.uiSettings\.nativeOutputEnabled, state\.uiSettings\.hdmiDirectEnabled, prepareCurrentEntry\]\);/);
+  const offer = read("src/features/onlineRackDemo/OnlineRackDemoOffer.tsx");
+  // Native output is asked for the way the VST button does (output page + guide), never switched on silently.
+  assert.match(offer, /state\.requestNativeOutputForVst\(\)/);
+  assert.doesNotMatch(offer, /setUiSetting\("nativeOutputEnabled"/);
+  assert.match(offer, /retryOnlineRackDemo\(live\.id\)/);
+  assert.match(offer, /if \(state\.playing\) \{ onPrepare\(\); onDone\(""\); \}/);
+  const dictionary = read("src/i18n/index.ts");
+  for (const key of ["offerText", "enable", "retryText", "retry", "offerPreparing", "offerArmed", "offerNeedsNative"])
+    assert.equal(dictionary.match(new RegExp(`"onlineRackDemo\\.${key}":`, "g")).length, 3, key);
+  // The button must not take the 30px icon-button size of the notice's close button.
+  assert.match(read("src/features/onlineRackDemo/OnlineRackDemoToast.css"), /\.vst-notice-toast \.online-rack-demo-offer-button \{[^}]*width: auto;/);
 });

@@ -29,3 +29,29 @@
 .online-rack-demo-toast button { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; color: #9cc3c9; background: transparent; border-radius: 3px; }
 .online-rack-demo-toast button:hover { color: white; background: rgba(255,255,255,.08); }
 .online-rack-demo-toast button svg { width: 14px; }
+
+/* The offer inside the VST notice (OnlineRackDemoOffer): a line and one button
+   under the notice text. Two classes beat `.vst-notice-toast button` (30px icon button). */
+.vst-notice-toast .online-rack-demo-offer {
+  display: block;
+  margin-top: 6px;
+  font-size: 10px; /* the notice text above (.vst-notice-toast span) */
+  font-style: normal;
+  line-height: 1.45;
+  color: #f0dfb4;
+}
+.vst-notice-toast .online-rack-demo-offer-button {
+  width: auto;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+  padding: 0 11px;
+  font-size: var(--font-ui, 11px);
+  font-weight: 600;
+  color: #fff1cc;
+  background: rgba(215,169,71,.2);
+  border: 1px solid rgba(221,174,81,.6);
+  border-radius: 3px;
+}
+.vst-notice-toast .online-rack-demo-offer-button:hover { color: white; background: rgba(215,169,71,.34); }

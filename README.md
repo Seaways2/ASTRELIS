@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.33
+# ASTRELIS 2.18.34
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,18 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.34 VST 提示里可以直接把在线歌曲送进机架
+
+（只更新源码，未打安装包。）
+
+- 放在线歌曲时点 VST 按键，提示「在线音乐固定使用 Web Direct」下面多了一个按钮（用户反馈 2.18.33 的开关只在设置里，找不到）：
+  - 实验功能或原生输出没开：「开启并送进机架」。会打开实验开关；原生输出没开时跳到「音频设备」页，请你在那里打开（不会偷偷打开）。
+  - 已开但这首还没进机架（比如上次下载失败）：「送进机架」。
+  - 正在下载解码：提示稍等。
+- 正在播放时，点按钮或在设置里打开开关，这首歌会马上开始下载解码，好了之后从当前位置切进机架；暂停时等你按播放。
+- 带按钮的这条提示显示 12 秒（其他 VST 提示还是 6.5 秒）。内嵌 YouTube 网页、HDMI 直通、本地文件不显示按钮。
+- 在内置浏览器用假的在线歌曲看过两种按钮和点击后的跳转；真实下载、切进机架没在真实界面验证。
 
 ## 2.18.33 实验：在线音乐进机架（Demo）
 

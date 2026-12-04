@@ -84,6 +84,26 @@ const fallenBack = new Set<string>();
 /** The native host could not load the demo's WAV: this entry plays web direct until it is chosen again. */
 export const markOnlineRackDemoFallback = (trackId: string) => { fallenBack.add(trackId); };
 
+/** The VST notice's "send to rack" button: this entry may be prepared again (on Play, or now). */
+export const retryOnlineRackDemo = (trackId: string) => { fallenBack.delete(trackId); };
+
+/**
+ * What the VST notice offers for the current entry while it plays web direct:
+ * "enable" (the demo or native output is off), "preparing" (it is being
+ * downloaded and decoded), "retry" (the demo applies but the entry is not in
+ * the rack: it fell back, or it was never played since the demo was switched
+ * on) or null (not an entry the demo can take, HDMI direct, or already in the rack).
+ */
+export type OnlineRackDemoOffer = "enable" | "preparing" | "retry" | null;
+export const onlineRackDemoOffer = (track: (DemoTrack & { id: string }) | null | undefined, settings: OnlineRackDemoSettings,
+  preparingTrackId?: string): OnlineRackDemoOffer => {
+  if (!track || settings.hdmiDirectEnabled) return null;
+  if (!onlineRackDemoWanted(track, { onlineRackDemo: true, nativeOutputEnabled: true, hdmiDirectEnabled: false })) return null;
+  if (onlineRackDemoReady(track, settings)) return null;
+  if (!settings.onlineRackDemo || !settings.nativeOutputEnabled) return "enable";
+  return preparingTrackId === track.id ? "preparing" : "retry";
+};
+
 /**
  * The current entry should go into the rack but is not prepared (it became
  * current without playTrack: added to an empty queue, a queue switch, a

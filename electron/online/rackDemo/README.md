@@ -16,6 +16,13 @@
   3. 结果放在 `userData\decoded-audio\<40 位 sha1>.wav`（key 是 `online-rack|provider|id`），所以现有的「解码音频缓存」统计和清理会算上它、清掉它，它也已经在允许访问的程序目录里。
   4. 同一首歌同时请求只下载、解码一次。demo 自己在 `userData\online-rack-demo\index.json` 里最多记 12 首、合计最多 16 GB，超出时删最旧的，**正在被播放器固定（`AudioCacheMaintenance.protect`）的文件永远不删**；index 里只认 40 位十六进制名字。完整歌曲的 WAV 下次直接复用；试听片段每次重新下载（登录后可能能拿到整首）。
 - **放弃的准备会停下来**：换了别的歌、暂停、取消播放请求时，渲染端调用 `onlineRackDemo.cancel(请求号)`（通道 `online-rack-demo:cancel`）。主进程按「哪个窗口的哪个请求」记着等待者，一首歌没人等了就中止：下载立刻停（读流取消），ffmpeg 进程被杀掉并等它退出后再删临时文件，不写缓存、不触发淘汰。同一首歌再次请求会加入同一个任务，不会取消重来。
+- **VST 提示里的入口**（2.18.34）：放在线歌曲时点 VST 按键（或机架、VST 权限入口），提示「在线音乐固定使用 Web Direct」下面多一行和一个按钮（`OnlineRackDemoOffer`，判断在 `onlineRackDemoOffer`）：
+  - demo 或原生输出没开：「开启并送进机架」。打开 demo；原生输出没开时和 VST 按键一样跳到输出页并显示引导（不偷偷打开）；
+  - demo 已开但这首没进机架（回退过，或开关打开后还没播过）：「送进机架」，先清掉这首的「已回退」记录；
+  - 正在准备：只说明正在下载解码；
+  - 内嵌 YouTube 网页、HDMI 直通、本地文件、已经在机架里：不显示。
+  点了之后：正在播放就马上准备（`prepareCurrentEntry`），好了从当前位置切进机架；暂停时等按播放。这条提示有按钮，显示 12 秒（其他 VST 提示仍是 6.5 秒）。
+  另外 `App.tsx` 有一个只看 `onlineRackDemo` / `nativeOutputEnabled` / `hdmiDirectEnabled` 的 effect：在设置页或输出页打开它们时，正在网页直出的在线歌曲也会马上准备。
 - **进度提示**：准备期间右上角有一个单独的提示（`OnlineRackDemoToast`，转圈 + 歌名 + 取消按钮），不会 4.5 秒自动消失，也不是「操作失败」样式；准备好、改回网页直出或被放弃时消失。
 - 成功后这条队列项的 `nativePath` 和 `onlineRackPath` 都是这个 WAV，`url` 仍是原来的 `auralis-online://` 地址。`App.tsx` 里 `streamOnlineSource` 对它为 false，于是它像本地文件一样走原生播放：VST、淡入淡出、原生电平表都可用。同一首歌再次加入队列（「+」按钮、「全部加入」）时，`onlineRackPath` 和试听标记跟着 `nativePath` 一起保留。
 - **不经过 `playTrack` 就成为当前曲目的在线歌**（加入空队列、切换队列、删掉当前行后顺延、打开开关时正放着在线歌）：`App.tsx` 不会直接网页直出，而是在按播放时（以及加载链里正在播放时）先走 `prepareCurrentEntry` 准备，和本地需要解码的文件同一个办法。
@@ -31,7 +38,7 @@
 新文件（删掉整个文件 / 文件夹即可）：
 
 - `electron/online/rackDemo/`（本文件夹）：`index.ts`（main 里一次调用的接线、ffmpeg 参数）、`onlineRackDemoCache.ts`、`onlineRackDemoDownload.ts`、`onlineRackDemoIpc.ts`、`README.md`
-- `src/features/onlineRackDemo/`：`onlineRackDemo.ts`、`OnlineRackDemoToast.tsx`、`OnlineRackDemoToast.css`
+- `src/features/onlineRackDemo/`：`onlineRackDemo.ts`、`OnlineRackDemoToast.tsx`、`OnlineRackDemoToast.css`（也有提示里按钮的样式）、`OnlineRackDemoOffer.tsx`
 - `tests/electron/online-rack-demo.test.cjs`
 - `tests/renderer/online-rack-demo.test.cjs`
 
@@ -45,7 +52,7 @@
 | `src/types/global.d.ts` | `onlineRackDemo?` 类型 | 删掉 |
 | `src/types/audio.ts` | `Track.onlineRackPath?` | 删掉 |
 | `src/stores/playerStore.ts` | import；`UiSettings.onlineRackDemo`、默认值 `false`、读取 `stored.onlineRackDemo === true`；`PlayerState.onlineRackDemoPreparing` 和初始值 `null`；`cancelPendingPlay` 和 `playTrack` 开头各一行 `abandonOnlineRackDemo(...)`；`addQueueTracks` 的 `refresh` 外面包了 `keepOnlineRackDemo(queued, …)`；`playTrack` 里 `if (isOnlineStreamTrack(track)) { …prepareOnlineRackDemo… }` 一段 | 删掉这几处（`refresh` 改回 `{ ...added, url: queued.url, nativePath: queued.nativePath }`，`playTrack` 那段整块删） |
-| `src/App.tsx` | 两行 import（`onlineRackDemo`、`OnlineRackDemoToast`）；`streamOnlineSource` 加了 `&& !onlineRackDemoReady(current, state.uiSettings)`；`onlineTransition` 改成 `streamOnlineSource \|\| (isOnlineStreamTrack(previousBackend) && !previousBackend.native)`；原生加载失败时的 demo 回退一段（含 `markOnlineRackDemoFallback`）；加载链里 `if (onlineRackDemoNeedsPrepare(...)) { …prepareCurrentEntry… }` 一行；播放控制里 `if (onlineRackDemoNeedsPrepare(...)) void prepareCurrentEntry();` 一行（下一行的 `else if (awaitsDecodedSource…` 改回 `if`）；`<OnlineRackDemoToast />` | `streamOnlineSource` 改回 `isOnlineStreamTrack(current);`，`onlineTransition` 改回 `isOnlineStreamTrack(current) \|\| isOnlineStreamTrack(previousBackend);`，其余删掉 |
+| `src/App.tsx` | 三行 import（`onlineRackDemo`、`OnlineRackDemoToast`、`OnlineRackDemoOffer`）；`prepareCurrentEntry` 后面一个看开关的 `useEffect`；VST 提示里的 `<OnlineRackDemoOffer … />`；VST 提示计时改成 `vstNotice === t("vst.onlineWebDirect") ? 12000 : 6500`（依赖多了 `t`）；`streamOnlineSource` 加了 `&& !onlineRackDemoReady(current, state.uiSettings)`；`onlineTransition` 改成 `streamOnlineSource \|\| (isOnlineStreamTrack(previousBackend) && !previousBackend.native)`；原生加载失败时的 demo 回退一段（含 `markOnlineRackDemoFallback`）；加载链里 `if (onlineRackDemoNeedsPrepare(...)) { …prepareCurrentEntry… }` 一行；播放控制里 `if (onlineRackDemoNeedsPrepare(...)) void prepareCurrentEntry();` 一行（下一行的 `else if (awaitsDecodedSource…` 改回 `if`）；`<OnlineRackDemoToast />` | `streamOnlineSource` 改回 `isOnlineStreamTrack(current);`，`onlineTransition` 改回 `isOnlineStreamTrack(current) \|\| isOnlineStreamTrack(previousBackend);`，VST 提示计时改回 `6500`（依赖去掉 `t`），其余删掉 |
 | `src/components/SystemSettings.tsx` | 「播放」一节里的开关 `SettingRow` | 删掉 |
 | `src/i18n/index.ts` | 三种语言各一组 `settings.onlineRackDemo*`、`onlineRackDemo.*` | 删掉这三组 |
 | `tests/renderer/helpers/player-store-harness.cjs` | 给 playerStore 的新 import 提供模块，并作为 `exports.onlineRackDemo` 交给测试 | 删掉那几行和 `requireModule` 里那一个分支 |

@@ -3494,9 +3494,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 /* Bright desktop content remains visible through native glass. Keep the light
    theme's foreground scale dark enough at every window-opacity setting. */
 .app-shell.theme-light:not(.obs-mode):not(.immersive-mode) {
-  --ice-text: #10272e;
-  --ice-text-secondary: #314b53;
-  --ice-text-muted: #465f66;
+  --ice-text: var(--ink-primary);
+  --ice-text-secondary: var(--ink-secondary);
+  --ice-text-muted: var(--ink-tertiary);
   color: var(--ice-text);
 }
 .theme-light:not(.obs-mode):not(.immersive-mode) :is(
@@ -3533,19 +3533,67 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   .device-card span
 ) { color: var(--ice-text-muted); }
 
-/* Neutral light-mode copy and controls use a high-contrast black foreground.
-   Do not blanket every descendant: accent/status children must keep their
-   semantic theme colors and icons inherit from their owning control. */
+/* Light-theme text tiers (values and contrast at the top of this file):
+     primary   #0e1c21  titles, values, controls       16.0:1 / 9.8:1
+     secondary #35505a  meta lines, counts, hints        7.9:1 / 4.8:1
+     tertiary  #4f6970  eyebrows, scale ticks, indices   5.4:1 / 3.3:1
+   (on rgb(239 247 248) / rgb(178 198 202), the light window at full and at the
+   lowest window opacity). The first rule gives every neutral text element the
+   primary ink; the next two put the elements that are secondary or decorative
+   in the dark theme on the lower tiers. They repeat the first rule's element
+   list, so all three carry the same specificity (0,2,1) and the accent, status
+   and photo-overlay restores below still win exactly as they did over the old
+   black foreground. Do not blanket every descendant: accent/status children
+   keep their semantic theme colors and icons inherit from their owning control. */
 .app-shell.theme-light,
 .app-shell.theme-light :is(
   h1, h2, h3, h4, p, label, small, b, strong, span, em, time, dt, dd,
   button, a, select, input, textarea, summary
 ) {
-  color: #000 !important;
+  color: var(--ink-primary) !important;
   text-shadow: none !important;
 }
+.app-shell.theme-light :is(
+  h1, h2, h3, h4, p, label, small, b, strong, span, em, time, dt, dd,
+  button, a, select, input, textarea, summary
+):where(
+  .queue-row small, .transport-track-copy small, .transport-status-card b, .drop-overlay span,
+  .output-status span, .transport-meta span, .system-health,
+  .channel b, .energy small, .readouts span, .data-panel dt, .cd-track-artist,
+  .visual-settings-panel label > span, .visual-reset,
+  .table-row small, .table-row > span,
+  .library-stat span, .library-command p, .scan-copy p, .library-empty span,
+  .favorite-bulk-actions label, .favorite-bulk-actions em, .facet-tabs button:not(.active),
+  .library-controls select, .category-back, .folder-breadcrumb span, .folder-breadcrumb-root,
+  .library-entry-primary, .library-entry-secondary, .library-entry-type, .library-entry-size,
+  .online-provider-tabs button, .youtube-sign-in-title span, .loopback-status,
+  .netease-status span, .netease-status b, .netease-song span, .netease-song small,
+  .netease-results time, .netease-playlists span, .netease-playlist-toolbar > div span,
+  .netease-qr-panel > div:last-of-type small, .netease-login-entry p, .netease-login-qr p,
+  .netease-login-qr small,
+  .theme-card small, .appearance-controls span small, .appearance-effect-row small,
+  .appearance-effects p, .settings-list small, .device-card span,
+  .system-settings-intro, .system-setting-row small, .system-runtime-info,
+  .native-overview-intro, .native-overview-status > small, .native-overview-status > em:not(.ready),
+  .native-mode-options button > small, .native-advanced-settings label,
+  .native-signal-flow small, .native-guide-grid p, .native-output-vst-guide span,
+  .animation-transition-field > small, .gpu-quality-field > small,
+  .vst-engine-status span, .vst-scan-summary small, .vst-scan-meta > em,
+  .vst-directory:not(.ready, .missing, .access-denied, .scanner-error) small,
+  .vst-plugin-list small, .vst-plugin-list span, .vst-scan-progress small,
+  .vst-chain > header > b, .vst-slot small
+) { color: var(--ink-secondary) !important; }
+.app-shell.theme-light :is(
+  h1, h2, h3, h4, p, label, small, b, strong, span, em, time, dt, dd,
+  button, a, select, input, textarea, summary
+):where(
+  .brand span, .eyebrow, .now-status span, .device-select span, .scale > span,
+  .track-number, .transport-status-card span, .cd-deck-head b,
+  .table-head > span, .library-detail-head > span, .netease-index,
+  .vst-plugin-list em, .vst-slot > span
+) { color: var(--ink-tertiary) !important; }
 .app-shell.theme-light svg { filter: none; }
-.app-shell.theme-light :is(input, textarea)::placeholder { color: rgba(0,0,0,.62) !important; }
+.app-shell.theme-light :is(input, textarea)::placeholder { color: var(--ink-secondary) !important; }
 
 /* Mosaic text and controls sit on photographs with a dark lower scrim.
    The light theme's universal black foreground must not reach these overlays. */

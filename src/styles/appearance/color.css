@@ -1,1 +1,13 @@
 /* Styles for the 2.18.40 appearance upgrades (color). Loaded after the other stylesheets. */
+
+/* Light theme: the cover-tinted reflection (surfaces.css, [data-fx-edges]) used
+   to replace the pale glass's white highlight with the cover colour itself, a
+   dark tint over light panels. Here it stays a light highlight, white with a
+   hint of the cover colour, brightening with the music as before. */
+.app-shell.theme-light[data-fx-edges="true"] {
+  --surface-glass-highlight: color-mix(in srgb, color-mix(in srgb, var(--fx-color-a) 30%, #fff) calc(16% + var(--fx-strength) * var(--fx-reflection-gain, 1) * 30%), transparent);
+  --surface-glass-glow: color-mix(in srgb, color-mix(in srgb, var(--fx-color-a) 45%, #fff) calc(var(--fx-strength) * var(--fx-reflection-gain, 1) * 18%), transparent);
+}
+.app-shell.theme-light.has-custom-background[data-fx-edges="true"] {
+  --surface-glass-highlight: color-mix(in srgb, color-mix(in srgb, var(--fx-color-a) 30%, #fff) calc(20% + var(--fx-strength) * var(--fx-reflection-gain, 1) * 30%), transparent);
+}

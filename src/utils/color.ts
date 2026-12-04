@@ -171,3 +171,18 @@ export function coverAccent(colors: readonly string[]): string | undefined {
   const [lightness, chroma, hue] = vivid;
   return toHex(fromOklch(Math.max(.62, Math.min(.86, lightness)), Math.max(chroma, .09), hue * Math.PI / 180));
 }
+
+/**
+ * The colours shown on the way from `from` to `to` in `steps` writes (eased,
+ * mixed in OKLab); the last frame is exactly `to`. Colour changes are written
+ * in a few steps rather than every frame: each write repaints whatever uses them.
+ */
+export function colorStepFrames(from: readonly string[], to: readonly string[], steps: number): string[][] {
+  const count = Math.max(1, Math.round(steps));
+  return Array.from({ length: count }, (_, index) => {
+    if (index === count - 1) return [...to];
+    const t = (index + 1) / count;
+    const eased = t * t * (3 - 2 * t);
+    return to.map((color, slot) => mixColors(from[slot] ?? color, color, eased));
+  });
+}

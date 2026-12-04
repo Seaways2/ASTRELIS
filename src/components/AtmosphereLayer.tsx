@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAtmosphereStore } from "../stores/atmosphereStore";
-import { LIT_SURFACES, coverPalette } from "../utils/atmosphere";
+import { LIT_SURFACES } from "../utils/atmosphere";
+import { useCoverPalette } from "../app/useCoverPalette";
+import { useSteppedColors } from "../app/useSteppedColors";
 import { ReflectionPulse, pulseDepth, reflectionGain } from "../utils/reflectionPulse";
 import { audioEngine } from "../audio/AudioEngine";
 
@@ -14,14 +16,18 @@ export function AtmosphereLayer({ accent, cover, trackKey, playing, disabled, mo
   const layer = useRef<HTMLDivElement>(null);
   const pulse = useRef<ReflectionPulse | null>(null);
   const [reduced, setReduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [palette, setPalette] = useState([accent, accent]);
 
   const enabled = !disabled && settings.intensity > 0;
   const moving = enabled && motion && !reduced && visible;
+  // While the next cover loads the previous track's colours stay; then the
+  // tint moves straight from the old colours to the new ones in a few steps.
+  const coverColors = useCoverPalette(cover, enabled && settings.coverColors);
+  const target = useMemo(() => [coverColors?.[0] || accent, coverColors?.[1] || accent], [coverColors, accent]);
+  const palette = useSteppedColors(target, moving);
 
   useEffect(() => {
     const shell = layer.current?.parentElement;
-    return () => { shell?.style.removeProperty("--fx-reflection-gain"); };
+    return () => { for (const key of ["--fx-reflection-gain", "--fx-color-a", "--fx-color-b"]) shell?.style.removeProperty(key); };
   }, []);
 
   useEffect(() => {
@@ -32,47 +38,25 @@ export function AtmosphereLayer({ accent, cover, trackKey, playing, disabled, mo
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    const commit = (colors: string[]) => {
-      if (!cancelled) setPalette(old => old.join() === colors.join() ? old : colors);
-    };
-    // Clear the previous track's tint immediately while the new artwork loads.
-    commit([accent, accent]);
-    if (!enabled || !settings.coverColors || !cover) return;
-    const image = new Image();
-    image.crossOrigin = "anonymous";
-    image.referrerPolicy = "no-referrer";
-    image.decoding = "async";
-    image.onload = () => {
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 32;
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        if (!ctx) return;
-        ctx.drawImage(image, 0, 0, 32, 32);
-        commit(coverPalette(ctx.getImageData(0, 0, 32, 32).data, accent));
-      } catch { commit([accent, accent]); }
-    };
-    image.onerror = () => commit([accent, accent]);
-    image.src = cover;
-    return () => { cancelled = true; image.onload = image.onerror = null; image.removeAttribute("src"); };
-  }, [accent, cover, enabled, settings.coverColors]);
-
-
-  useEffect(() => {
     const shell = layer.current?.parentElement;
     if (!shell) return;
     shell.dataset.fxEdges = String(enabled && settings.glassEdges);
     shell.dataset.fxOrbit = String(enabled && settings.orbitParticles);
     shell.dataset.fxMotion = String(moving);
     shell.style.setProperty("--fx-strength", String(enabled ? settings.intensity : 0));
-    shell.style.setProperty("--fx-color-a", palette[0]);
-    shell.style.setProperty("--fx-color-b", palette[1]);
     return () => {
       for (const key of ["fxEdges", "fxOrbit", "fxMotion"]) delete shell.dataset[key];
-      for (const key of ["--fx-strength", "--fx-color-a", "--fx-color-b"]) shell.style.removeProperty(key);
+      shell.style.removeProperty("--fx-strength");
     };
-  }, [enabled, moving, settings, palette]);
+  }, [enabled, moving, settings]);
+
+  // Two variables per step (useSteppedColors): every write repaints the lit glass.
+  useEffect(() => {
+    const shell = layer.current?.parentElement;
+    if (!shell) return;
+    shell.style.setProperty("--fx-color-a", palette[0]);
+    shell.style.setProperty("--fx-color-b", palette[1]);
+  }, [palette]);
 
   // Brightness follows the song's relative level and its kicks (ReflectionPulse).
   // Analysis runs every frame; CSS is only written when the stepped value changes.

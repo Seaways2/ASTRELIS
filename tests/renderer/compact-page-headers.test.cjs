@@ -80,7 +80,10 @@ test("settings use compact, aligned rows and fill wide windows", () => {
   // Appearance: one title column and one title style per page.
   assert.match(modules, /--setting-title-width: 150px; --setting-control-width: 360px;/);
   assert.match(modules, /grid-template-columns: var\(--setting-title-width\) minmax\(0, var\(--setting-control-width\)\) 52px;/);
-  assert.match(modules, /\.appearance-layout \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); align-items: stretch; \}/);
+  // 2.18.40: two columns follow the page's own width (container query), not the window's.
+  assert.match(modules, /\.page-content:has\(> \.appearance-layout\) \{ container: appearance-page \/ inline-size; \}/);
+  assert.match(modules, /@container appearance-page \(min-width: 1000px\) \{\s*\.app-shell \.appearance-layout \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); align-items: stretch; \}/);
+  assert.doesNotMatch(modules, /@media \(min-width: 1280px\) \{\s*\.app-shell \.appearance-layout/);
   // System settings: three narrow cards; the audio cache fills the two columns beside performance.
   assert.match(modules, /\.settings-layout \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); align-items: stretch; \}/);
   assert.match(modules, /\.settings-layout > \.cache-settings \{ grid-column: span 2; \}/);

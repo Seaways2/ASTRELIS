@@ -3463,7 +3463,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .appearance-performance { margin-top: 18px; }
 .appearance-performance summary { cursor: pointer; padding: 12px 0; color: var(--accent); }
 .app-shell.theme-light .appearance-effect-row small, .app-shell.theme-light .appearance-effects p { color: #506b77; }
-@media(max-width: 900px) { .appearance-section { padding: 16px; } .appearance-section .appearance-controls > label { grid-template-columns: minmax(110px, 1fr) minmax(100px, 1fr) 46px; gap: 10px; } }
 
 /* Bright desktop content remains visible through native glass. Keep the light
    theme's foreground scale dark enough at every window-opacity setting. */

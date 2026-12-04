@@ -41,6 +41,7 @@ import type { OutputDevice, Track, VisualizerMode } from "./types/audio";
 import { isOnlineStreamTrack } from "./utils/onlineTrack";
 import { ONLINE_RACK_DEMO_FALLBACK, markOnlineRackDemoFallback, onlineRackDemoNeedsPrepare, onlineRackDemoReady, withoutOnlineRackDemo } from "./features/onlineRackDemo/onlineRackDemo"; // ONLINE-RACK-DEMO
 import { OnlineRackDemoToast } from "./features/onlineRackDemo/OnlineRackDemoToast"; // ONLINE-RACK-DEMO
+import { ToastStack, ToastText } from "./components/ToastStack";
 import { OnlineRackDemoOffer } from "./features/onlineRackDemo/OnlineRackDemoOffer"; // ONLINE-RACK-DEMO
 import { VisualizerCanvas } from "./visualizers/VisualizerCanvas";
 import { resolveVisualizerSettings } from "./utils/visualizerSettings";
@@ -1866,12 +1867,14 @@ export default function App() {
       <div className="queue-title"><div><Volume2 size={18} /> {t("video.sidebar.volume")}</div><button title={t("common.close")} onClick={() => setVideoVolumeOpen(false)}><X size={18} /></button></div>
       {videoSidebarControls}
     </div>}
+    <ToastStack>
     <OnlineRackDemoToast />{/* ONLINE-RACK-DEMO: download/decode progress */}
-    {activeError && <div className="error-toast" role="status" aria-live="polite"><div><b>{t("common.operationFailed")}</b><span>{tm(activeError)}</span></div><button title={t("common.close")} onClick={dismissError}><X /></button></div>}
+    {activeError && <div className="error-toast" role="status" aria-live="polite"><div><b>{t("common.operationFailed")}</b><ToastText text={tm(activeError)} /></div><button title={t("common.close")} onClick={dismissError}><X /></button></div>}
     {vstNotice && <div className="vst-notice-toast" role="status" aria-live="polite"><Power /><div><b>{t("vst.modeNotice")}</b><span>{vstNotice}</span>
       {vstNotice === t("vst.onlineWebDirect") && <OnlineRackDemoOffer onPrepare={() => void prepareCurrentEntry()} onDone={setVstNotice} />}{/* ONLINE-RACK-DEMO */}
     </div><button title={t("common.close")} onClick={() => setVstNotice("")}><X /></button></div>}
-    {outputNotice && <div className="vst-notice-toast output-notice-toast" role="status" aria-live="polite"><Volume2 /><div><b>{t("native.outputNotice")}</b><span>{outputNotice.text}</span></div><button title={t("common.close")} onClick={() => setOutputNotice(null)}><X /></button></div>}
+    {outputNotice && <div className="vst-notice-toast output-notice-toast" role="status" aria-live="polite"><Volume2 /><div><b>{t("native.outputNotice")}</b><ToastText text={outputNotice.text} /></div><button title={t("common.close")} onClick={() => setOutputNotice(null)}><X /></button></div>}
+    </ToastStack>
     {dragging && !immersiveMode && <div className="drop-overlay"><div><Zap /><b>{t("drop.releaseImport")}</b><span>{t("drop.addToQueue")}</span></div></div>}
     <LibraryMatchTaskHost/>
   </main>;

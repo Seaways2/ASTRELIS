@@ -1,1 +1,119 @@
 /* Styles for the 2.18.40 appearance upgrades (chrome). Loaded after the other stylesheets. */
+
+/* ---- Toast stack (ToastStack.tsx) ----
+   One column above the transport, bottom right: errors, VST/output notices, the
+   library's "queue updated" and the online rack demo progress stack instead of
+   sitting at fixed offsets and covering each other. */
+.app-shell { --toast-bottom: calc(clamp(126px, 13vh, 142px) + 6px); }
+@media (max-height: 949px) { .app-shell { --toast-bottom: 116px; } }
+.app-shell.immersive-mode { --toast-bottom: 18px; }
+.toast-stack {
+  position: fixed;
+  z-index: 145;
+  right: 15px;
+  bottom: var(--toast-bottom);
+  width: min(430px, calc(100vw - 30px));
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.toast-stack-slot { display: contents; }
+.toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  width: 100%;
+  min-height: 0;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  pointer-events: auto;
+  border-radius: var(--radius-panel, 8px);
+  /* No glass blur: the cards are nearly opaque, and a column of blurred cards
+     costs a backdrop pass each on a 4K panel. */
+  backdrop-filter: none;
+  animation: toast-stack-in .18s ease-out both;
+}
+.toast-stack .error-toast { grid-template-columns: minmax(0, 1fr) 34px; }
+.toast-stack :is(.error-toast, .vst-notice-toast) button { border-radius: var(--radius-control, 6px); }
+@keyframes toast-stack-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.app-shell.animations-off .toast-stack > *, .app-shell.animations-off .toast-stack-slot > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .toast-stack > *, .toast-stack-slot > * { animation: none !important; } }
+
+/* Long errors wrap up to three lines; a click shows all of it (ToastText). */
+.toast-stack .toast-text {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  cursor: pointer;
+}
+.toast-stack .toast-text.expanded { display: block; -webkit-line-clamp: unset; max-height: 40vh; overflow-y: auto; cursor: pointer; }
+.toast-stack .toast-text:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+.toast-stack .library-queue-notice span { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.toast-stack .online-rack-demo-toast span { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* Light theme: pale cards with the same tone colour on the left edge. */
+.app-shell.theme-light .toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) {
+  box-shadow: 0 10px 28px rgba(28, 58, 74, .2);
+}
+.app-shell.theme-light .toast-stack .error-toast { color: #6d1d24; background: rgba(253, 236, 238, .97); border-color: rgba(200, 64, 76, .38); border-left-color: #d04a57; }
+.app-shell.theme-light .toast-stack .error-toast button { color: #a3434d; }
+.app-shell.theme-light .toast-stack .vst-notice-toast { color: #5c4210; background: rgba(252, 245, 228, .97); border-color: rgba(190, 140, 40, .4); border-left-color: #c48f24; }
+.app-shell.theme-light .toast-stack .vst-notice-toast > svg { color: #b07d16; }
+.app-shell.theme-light .toast-stack .vst-notice-toast button { color: #8d6a24; }
+.app-shell.theme-light .toast-stack .vst-notice-toast .online-rack-demo-offer { color: #6b4c12; }
+.app-shell.theme-light .toast-stack .vst-notice-toast .online-rack-demo-offer-button { color: #5c4210; background: rgba(196, 143, 36, .16); border-color: rgba(176, 125, 22, .5); }
+.app-shell.theme-light .toast-stack .library-queue-notice { color: #14523d; background: rgba(232, 248, 240, .97); border-color: rgba(38, 160, 105, .36); border-left-color: #27a56c; }
+.app-shell.theme-light .toast-stack .library-queue-notice > svg { color: #1f9862; }
+.app-shell.theme-light .toast-stack .library-queue-notice span { color: #2e6b55; }
+.app-shell.theme-light .toast-stack .online-rack-demo-toast { color: #1f4650; background: rgba(233, 244, 247, .97); border-color: rgba(70, 140, 152, .38); border-left-color: #3f97a5; }
+.app-shell.theme-light .toast-stack .online-rack-demo-toast > svg { color: #2f8794; }
+.app-shell.theme-light .toast-stack .online-rack-demo-toast button { color: #3d6f78; }
+.app-shell.theme-light .toast-stack :is(.error-toast, .vst-notice-toast, .online-rack-demo-toast) button:hover { color: #000; background: rgba(0, 0, 0, .06); }
+
+/* Compact window (420x124): only the newest notice, as a one-line strip under the
+   title bar; its full text is the tooltip and a click opens it. */
+.app-shell.compact-mode .toast-stack {
+  top: 46px;
+  right: 6px;
+  bottom: auto;
+  left: 6px;
+  width: auto;
+  max-height: calc(100vh - 50px);
+  justify-content: flex-start;
+}
+/* The slot (queue notice) is always the last child, so "newest" is the last card in
+   source order: a card followed by another card, or by a filled slot, is hidden. */
+.app-shell.compact-mode .toast-stack > :not(.toast-stack-slot):has(~ :not(.toast-stack-slot)),
+.app-shell.compact-mode .toast-stack:has(> .toast-stack-slot > *) > :not(.toast-stack-slot),
+.app-shell.compact-mode .toast-stack-slot > :not(:last-child) { display: none; }
+.app-shell.compact-mode .toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) {
+  min-height: 0;
+  padding: 4px 4px 4px 9px;
+  gap: 6px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .35);
+}
+.app-shell.compact-mode .toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) b { display: none; }
+.app-shell.compact-mode .toast-stack :is(.vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) > svg { width: 14px; }
+.app-shell.compact-mode .toast-stack :is(.toast-text:not(.expanded), .vst-notice-toast span, .library-queue-notice span, .online-rack-demo-toast span) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+.app-shell.compact-mode .toast-stack .toast-text.expanded { max-height: 52px; font-size: 11px; }
+.app-shell.compact-mode .toast-stack :is(.error-toast, .vst-notice-toast, .online-rack-demo-toast) button { width: 24px; height: 24px; }
+.app-shell.compact-mode .toast-stack .online-rack-demo-offer, .app-shell.compact-mode .toast-stack .online-rack-demo-offer-button { display: none; }
+
+/* The background menu (right-click on Now Playing) follows the menu tokens in the light theme. */
+.app-shell.theme-light > div[style] > button[role="menuitem"]:only-child {
+  color: var(--menu-text) !important;
+  background: var(--menu-surface) !important;
+  border-color: var(--library-control-border) !important;
+}

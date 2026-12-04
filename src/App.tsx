@@ -1702,8 +1702,8 @@ export default function App() {
             <VisualizerCanvas mode={state.visualizer} accent={state.accent} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive ? state.uiSettings.customBackgroundUrl : undefined} backgroundBrightness={1} backgroundOpacity={1 - state.uiSettings.windowOpacity} interactive={visualizerInteractive} ink={visualizerInk} />
           </div>}
           {!videoActive && visualSettingsOpen && <VisualTuningPanel onClose={() => setVisualSettingsOpen(false)} />}
-          {/* Synced lyrics of the current queue entry (not for videos or the YouTube web player). */}
-          {!videoActive && !videoLanding && <NowPlayingLyrics track={onlineSession ? undefined : current} />}
+          {/* Synced lyrics of the current queue entry (not for videos, the YouTube web player or OBS output). */}
+          {!videoActive && !videoLanding && !state.obsMode && <NowPlayingLyrics track={onlineSession ? undefined : current} />}
           {/* Immersive and fullscreen hide the player bar: a card names the track after each change. Not in OBS output. */}
           {immersiveMode && !state.obsMode && !videoActive && <NowPlayingCaption trackKey={onlineSession ? `online|${displayName}` : current?.id || ""}
             title={displayName} artist={displayArtist} cover={displayCover} wake={immersiveControlsVisible} />}
@@ -1738,6 +1738,7 @@ export default function App() {
                   }
                 }}
               ><SlidersHorizontal /></button>
+              <LyricsToggle hidden={videoActive || state.obsMode} className="" />
               <button className={state.obsMode ? "active" : ""} title={t("visual.obsTransparent")} onClick={() => state.setObsMode(!state.obsMode)}><Blend /></button>
               {/* No click-through in fullscreen (see the effect after useImmersiveMode). */}
               {!immersiveFullscreen && <button

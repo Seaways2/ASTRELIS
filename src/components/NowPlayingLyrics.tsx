@@ -20,24 +20,35 @@ export function lyricsKeyOf(track: Track | undefined) {
   return file ? `local:${file}` : "";
 }
 
-/** Fetches the lyrics a key names: the online source's lyrics API or the main process (sidecar .lrc, tags). */
-async function loadLyrics(key: string): Promise<{ lrc: string; translated?: string } | null> {
+/** Online errors that will not change on a retry; anything else (network, login, rate limit, disabled source) may. */
+const LASTING_ONLINE_ERRORS: ReadonlySet<string> = new Set(["UNSUPPORTED", "INVALID_INPUT"]);
+
+/**
+ * Fetches the lyrics a key names: the online source's lyrics API or the main
+ * process (sidecar .lrc, tags). `lasting` says whether a miss is a real answer
+ * ("this song has none") that may be remembered, rather than a failure.
+ */
+async function loadLyrics(key: string): Promise<{ lyrics: { lrc: string; translated?: string } | null; lasting: boolean }> {
   if (key.startsWith("online:")) {
     const rest = key.slice("online:".length);
     const split = rest.indexOf(":");
-    if (split <= 0) return null;
+    if (split <= 0) return { lyrics: null, lasting: true };
     const result = await window.desktop?.onlineSources?.lyrics(rest.slice(0, split) as OnlineProviderId, rest.slice(split + 1));
-    return result?.ok && result.lyrics?.lrc ? result.lyrics : null;
+    if (!result) return { lyrics: null, lasting: false };
+    if (!result.ok) return { lyrics: null, lasting: LASTING_ONLINE_ERRORS.has(result.error) };
+    return { lyrics: result.lyrics?.lrc ? result.lyrics : null, lasting: true };
   }
   if (key.startsWith("local:")) {
+    // A local miss is never remembered: an .lrc may be added beside the file.
     const result = await window.desktop?.library?.lyrics?.(key.slice("local:".length));
-    return result?.ok && result.lyrics?.lrc ? { lrc: result.lyrics.lrc } : null;
+    return { lyrics: result?.ok && result.lyrics?.lrc ? { lrc: result.lyrics.lrc } : null, lasting: false };
   }
-  return null;
+  return { lyrics: null, lasting: false };
 }
 
 // Parsed lyrics of recent tracks, so leaving and reopening the page does not ask again.
-// Online misses are kept too; a local miss is asked again (an .lrc may have been added).
+// An online song the source answered "no lyrics" for is kept too; a failed request
+// (timeout, network, not signed in yet) and a local miss are asked again next time.
 const CACHE_LIMIT = 40;
 const cache = new Map<string, LyricLine[]>();
 const remember = (key: string, lines: LyricLine[]) => {
@@ -45,6 +56,23 @@ const remember = (key: string, lines: LyricLine[]) => {
   cache.set(key, lines);
   while (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
 };
+
+/**
+ * Moves the list so `index` sits in the middle of the box. `instant` skips the
+ * scroll transition (a first placement, a seek or a resize would otherwise sweep
+ * through every line in between).
+ */
+function centreLine(box: HTMLElement, ol: HTMLElement, index: number, instant: boolean) {
+  const line = ol.children[Math.max(0, index)] as HTMLElement | undefined;
+  if (!line) return;
+  const offset = box.clientHeight / 2 - (line.offsetTop + line.offsetHeight / 2);
+  const transform = `translate3d(0, ${Math.round(offset)}px, 0)`;
+  if (!instant) { ol.style.transform = transform; return; }
+  ol.style.transition = "none";
+  ol.style.transform = transform;
+  ol.getBoundingClientRect(); // commit the jump before the transition comes back
+  ol.style.transition = "";
+}
 
 /** How long "no lyrics" stays after a track without them starts. */
 const EMPTY_HINT_MS = 4000;
@@ -74,13 +102,14 @@ export const NowPlayingLyrics = memo(function NowPlayingLyrics({ track }: { trac
     if (known) { setLoaded({ key, lines: known }); return; }
     let cancelled = false;
     void (async () => {
-      let lines: LyricLine[] = [];
+      let lines: LyricLine[] = [], lasting = false;
       try {
-        const lyrics = await loadLyrics(key);
-        lines = lyrics ? parseLrc(lyrics.lrc, lyrics.translated) : [];
+        const answer = await loadLyrics(key);
+        lines = answer.lyrics ? parseLrc(answer.lyrics.lrc, answer.lyrics.translated) : [];
+        lasting = answer.lasting;
       } catch { lines = []; }
       if (cancelled) return;
-      if (lines.length || key.startsWith("online:")) remember(key, lines);
+      if (lines.length || lasting) remember(key, lines);
       setLoaded({ key, lines });
     })();
     return () => { cancelled = true; };
@@ -96,9 +125,10 @@ export const NowPlayingLyrics = memo(function NowPlayingLyrics({ track }: { trac
     return () => clearTimeout(timer);
   }, [lines, key]);
 
-  // Follow the playback position.
+  // Follow the playback position. A layout effect, so the starting line is set
+  // before the first paint: opening the page mid-song shows that line at once.
   const indexRef = useRef(-1);
-  useEffect(() => {
+  useLayoutEffect(() => {
     indexRef.current = -1;
     setIndex(-1);
     if (!lines?.length) return;
@@ -123,14 +153,29 @@ export const NowPlayingLyrics = memo(function NowPlayingLyrics({ track }: { trac
   }, [lines]);
 
   // Centre the current line (before the first one, the first line waits in the middle).
+  // A step of a line or two scrolls; the first placement of a list and a seek jump.
+  const centred = useRef<{ ol: HTMLOListElement | null; lines: LyricLine[] | null; index: number }>({ ol: null, lines: null, index: -1 });
   useLayoutEffect(() => {
     const box = viewport.current, ol = list.current;
-    if (!box || !ol) return;
-    const line = ol.children[Math.max(0, index)] as HTMLElement | undefined;
-    if (!line) return;
-    const offset = box.clientHeight / 2 - (line.offsetTop + line.offsetHeight / 2);
-    ol.style.transform = `translate3d(0, ${Math.round(offset)}px, 0)`;
+    if (!box || !ol || !lines) return;
+    // The follow effect has just picked a newer line; its render centres that one.
+    if (index !== indexRef.current) return;
+    const last = centred.current;
+    const instant = last.ol !== ol || last.lines !== lines || Math.abs(index - last.index) > 2;
+    centred.current = { ol, lines, index };
+    centreLine(box, ol, index, instant);
   }, [index, lines]);
+
+  // The font size and width follow the window (immersive, fullscreen, the meters
+  // folding away), which moves every line: re-centre when the box or list resizes.
+  useLayoutEffect(() => {
+    const box = viewport.current, ol = list.current;
+    if (!box || !ol || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => centreLine(box, ol, centred.current.index, true));
+    observer.observe(box);
+    observer.observe(ol);
+    return () => observer.disconnect();
+  }, [lines]);
 
   if (!key) return null;
   if (!lines) return null;
@@ -146,12 +191,12 @@ export const NowPlayingLyrics = memo(function NowPlayingLyrics({ track }: { trac
   </div>;
 });
 
-/** The now-playing page's lyrics switch (remembered). */
-export function LyricsToggle({ hidden = false }: { hidden?: boolean }) {
+/** The lyrics switch (remembered): in the now-playing head, and among the immersive controls. */
+export function LyricsToggle({ hidden = false, className = "visual-tune-toggle" }: { hidden?: boolean; className?: string }) {
   const { t } = useI18n();
   const shown = useNowPlayingStore(store => store.settings.showLyrics);
   const update = useNowPlayingStore(store => store.update);
   const label = t(shown ? "nowplaying.lyrics.hide" : "nowplaying.lyrics.show");
-  return <button type="button" style={hidden ? { display: "none" } : undefined} className={`visual-tune-toggle lyrics-toggle ${shown ? "active" : ""}`}
+  return <button type="button" style={hidden ? { display: "none" } : undefined} className={`${className} lyrics-toggle ${shown ? "active" : ""}`}
     title={label} aria-label={label} aria-pressed={shown} onClick={() => update({ showLyrics: !shown })}><MicVocal /></button>;
 }

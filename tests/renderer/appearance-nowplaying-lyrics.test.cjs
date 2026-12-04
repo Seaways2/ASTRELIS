@@ -59,8 +59,10 @@ test("lyrics come from the online source or the local file; videos and the YouTu
   assert.match(component, /window\.desktop\?\.library\?\.lyrics\?\.\(key\.slice\("local:"\.length\)\)/);
   assert.match(component, /if \(!track \|\| isVideoTrack\(track\) \|\| track\.missing\) return "";/);
   const app = read("src/App.tsx");
-  assert.match(app, /\{!videoActive && !videoLanding && <NowPlayingLyrics track=\{onlineSession \? undefined : current\} \/>\}/);
+  // Not in OBS output (like the immersive card); immersive has its own switch.
+  assert.match(app, /\{!videoActive && !videoLanding && !state\.obsMode && <NowPlayingLyrics track=\{onlineSession \? undefined : current\} \/>\}/);
   assert.match(app, /<LyricsToggle hidden=\{videoActive\} \/>/);
+  assert.match(app, /<LyricsToggle hidden=\{videoActive \|\| state\.obsMode\} className="" \/>/);
   assert.match(read("src/types/global.d.ts"), /lyrics\?\(path: string\): Promise<\{ ok: boolean; lyrics\?: \{ lrc: string; source: "sidecar" \| "embedded" \} \| null; error\?: string \}>;/);
 });
 
@@ -70,7 +72,36 @@ test("React renders only on a line change; between reports one timer waits for t
   assert.match(component, /if \(state\.currentTime === previous\.currentTime && state\.playing === previous\.playing\) return;/);
   assert.doesNotMatch(component, /requestAnimationFrame/);
   // The list scrolls by transform, written to the element.
-  assert.match(component, /ol\.style\.transform = `translate3d\(0, \$\{Math\.round\(offset\)\}px, 0\)`;/);
+  assert.match(component, /const transform = `translate3d\(0, \$\{Math\.round\(offset\)\}px, 0\)`;/);
+  assert.match(component, /if \(!instant\) \{ ol\.style\.transform = transform; return; \}/);
+});
+
+test("the list starts on the right line, jumps on a seek and re-centres on a resize", () => {
+  // The starting line is found before the first paint, so opening the page mid-song does not sweep from line 0.
+  assert.match(component, /const indexRef = useRef\(-1\);\n  useLayoutEffect\(\(\) => \{\n    indexRef\.current = -1;/);
+  assert.match(component, /const instant = last\.ol !== ol \|\| last\.lines !== lines \|\| Math\.abs\(index - last\.index\) > 2;/);
+  assert.match(component, /ol\.style\.transition = "none";\n  ol\.style\.transform = transform;\n  ol\.getBoundingClientRect\(\);[^\n]*\n  ol\.style\.transition = "";/);
+  assert.match(component, /const observer = new ResizeObserver\(\(\) => centreLine\(box, ol, centred\.current\.index, true\)\);/);
+  assert.match(component, /observer\.observe\(box\);\n    observer\.observe\(ol\);\n    return \(\) => observer\.disconnect\(\);/);
+});
+
+test("only a real 'no lyrics' answer is remembered; failed requests are asked again", async () => {
+  const run = async (reply, key = "online:netease:1") => {
+    const source = component.match(/const LASTING_ONLINE_ERRORS[\s\S]*?\n\}\n/)[0];
+    const js = ts.transpileModule(`${source}\nexports.loadLyrics = loadLyrics;`, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const exports = {};
+    const window = { desktop: { onlineSources: { lyrics: async () => reply }, library: { lyrics: async () => reply } } };
+    Function("exports", "window", js)(exports, window);
+    return exports.loadLyrics(key);
+  };
+  assert.deepEqual(await run({ ok: true, lyrics: null }), { lyrics: null, lasting: true });
+  assert.deepEqual(await run({ ok: true, lyrics: { lrc: "[00:01.00]a" } }), { lyrics: { lrc: "[00:01.00]a" }, lasting: true });
+  assert.deepEqual(await run({ ok: false, error: "UNSUPPORTED" }), { lyrics: null, lasting: true });
+  for (const error of ["NETWORK", "UPSTREAM", "LOGIN_REQUIRED", "DISABLED", "RATE_LIMITED", "DEVICE_VERIFY"])
+    assert.deepEqual(await run({ ok: false, error }), { lyrics: null, lasting: false }, error);
+  assert.deepEqual(await run(undefined), { lyrics: null, lasting: false });
+  assert.deepEqual(await run({ ok: true, lyrics: null }, "local:D:\\a.flac"), { lyrics: null, lasting: false });
+  assert.match(component, /if \(lines\.length \|\| lasting\) remember\(key, lines\);/);
 });
 
 test("the switch is remembered, and the lyrics style stays cheap and readable in both themes", () => {

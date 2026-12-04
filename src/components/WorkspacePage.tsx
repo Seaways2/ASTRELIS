@@ -15,6 +15,7 @@ import { useI18n } from "../i18n";
 import type { PageId } from "../types/audio";
 import { audioEngine } from "../audio/AudioEngine";
 import { AtmosphereSettings } from "./AtmosphereSettings";
+import { VisualQualitySetting } from "./VisualQualitySetting";
 import { probeGpuVisualCapabilities, type GpuVisualQuality } from "../visualizers/gpuVisualRuntime";
 
 // Pages off the startup path load on first visit, keeping them out of the main bundle.
@@ -498,6 +499,26 @@ export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, 
         <label><span><span className="setting-title"><b>{t("background.auto")}</b><Hint>{t("background.autoHint")}</Hint></span></span><select disabled={state.uiSettings.backgroundImages.length<2} value={state.uiSettings.backgroundInterval} onChange={e=>state.setUiSetting("backgroundInterval",Number(e.target.value))}>{[[0,t("duration.off")],[15,t("duration.s15")],[30,t("duration.s30")],[60,t("duration.m1")],[300,t("duration.m5")],[600,t("duration.m10")],[1800,t("duration.m30")]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
       </div>
     </section>
+    {/* Beside the theme card on wide windows: the quality choice is the other everyday setting. */}
+    <section className="appearance-section appearance-motion panel"><SectionHeading icon={Sparkles} hint={t("fx.motionHint")}>{t("appearance.group.motion")}</SectionHeading>
+    <div className="appearance-controls">
+      <VisualQualitySetting />
+      <div className={`appearance-animation-module ${state.uiSettings.animations && !state.uiSettings.lowPerformanceMode ? "active" : "disabled"}`}>
+        <span><span className="setting-title"><b>{t("appearance.animations")}</b><Hint>{t("appearance.animationsHint")}</Hint></span></span>
+        <label className="animation-transition-field"><small>{t("appearance.transition")}</small><select disabled={!state.uiSettings.animations || state.uiSettings.lowPerformanceMode} value={state.uiSettings.visualTransition} onChange={(event) => state.setUiSetting("visualTransition", event.target.value as "dissolve" | "fade" | "zoom" | "slide" | "scan")}><option value="dissolve">{t("appearance.transitionDissolve")}</option><option value="fade">{t("appearance.transitionFade")}</option><option value="zoom">{t("appearance.transitionZoom")}</option><option value="slide">{t("appearance.transitionSlide")}</option><option value="scan">{t("appearance.transitionScan")}</option></select></label>
+        <label className="animation-master-switch"><input aria-label={t("appearance.animations")} disabled={state.uiSettings.lowPerformanceMode} type="checkbox" checked={state.uiSettings.animations} onChange={(event) => state.setUiSetting("animations", event.target.checked)} /></label>
+      </div>
+    </div>
+    <AtmosphereSettings section="motion" lowPerformance={lowPerformanceMode} />
+    {/* The global low-performance mode is a level of the quality select above. */}
+    <details className="appearance-performance"><summary>{t("appearance.group.performance")}</summary><div className="appearance-controls">
+      <div className={`gpu-render-module ${state.uiSettings.gpuAccelerationEnabled && gpuCapabilities.webgl2 ? "active" : ""} ${gpuCapabilities.webgl2 ? "" : "unavailable"}`}>
+        <span><b>{t("appearance.gpuAcceleration")}</b><small title={gpuCapabilities.renderer}>{gpuCapabilities.webgl2 ? `${t("appearance.gpuReady")} · ${gpuCapabilities.renderer}` : t("appearance.gpuUnavailable")}</small></span>
+        <label className="gpu-quality-field"><small>{t("appearance.gpuQuality")}</small><select aria-label={t("appearance.gpuQuality")} disabled={!state.uiSettings.gpuAccelerationEnabled || !gpuCapabilities.webgl2} value={state.uiSettings.gpuQuality} onChange={(event) => state.setUiSetting("gpuQuality", event.target.value as GpuVisualQuality)}><option value="eco">{t("appearance.gpuEco")}</option><option value="standard">{t("appearance.gpuStandard")}</option><option value="cosmic">{t("appearance.gpuCosmic")}</option></select></label>
+        <label className="gpu-master-switch"><input aria-label={t("appearance.gpuAcceleration")} disabled={!gpuCapabilities.webgl2} type="checkbox" checked={state.uiSettings.gpuAccelerationEnabled && gpuCapabilities.webgl2} onChange={(event) => state.setUiSetting("gpuAccelerationEnabled", event.target.checked)} /></label>
+      </div>
+    </div></details>
+    </section>
     <section className="appearance-section panel"><SectionHeading icon={Layers}>{t("appearance.group.glass")}</SectionHeading>
     <div className="appearance-controls">
       <label><span><span className="setting-title"><b>{t("appearance.glass")}</b><Hint>{t("appearance.glassHint")}</Hint></span></span><select value={state.uiSettings.glassMaterial} onChange={(event) => state.setUiSetting("glassMaterial", event.target.value as "mica" | "acrylic" | "none")}><option value="mica">{t("appearance.mica")}</option><option value="acrylic">{t("appearance.acrylic")}</option><option value="none">{t("appearance.transparent")}</option></select></label>
@@ -508,23 +529,6 @@ export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, 
     </section>
     <section className="appearance-section panel"><SectionHeading icon={Music2}>{t("appearance.group.music")}</SectionHeading>
     <AtmosphereSettings section="music" lowPerformance={lowPerformanceMode} />
-    </section>
-    <section className="appearance-section panel"><SectionHeading icon={Sparkles} hint={t("fx.motionHint")}>{t("appearance.group.motion")}</SectionHeading>
-    <div className="appearance-controls">      <div className={`appearance-animation-module ${state.uiSettings.animations && !state.uiSettings.lowPerformanceMode ? "active" : "disabled"}`}>
-        <span><span className="setting-title"><b>{t("appearance.animations")}</b><Hint>{t("appearance.animationsHint")}</Hint></span></span>
-        <label className="animation-transition-field"><small>{t("appearance.transition")}</small><select disabled={!state.uiSettings.animations || state.uiSettings.lowPerformanceMode} value={state.uiSettings.visualTransition} onChange={(event) => state.setUiSetting("visualTransition", event.target.value as "dissolve" | "fade" | "zoom" | "slide" | "scan")}><option value="dissolve">{t("appearance.transitionDissolve")}</option><option value="fade">{t("appearance.transitionFade")}</option><option value="zoom">{t("appearance.transitionZoom")}</option><option value="slide">{t("appearance.transitionSlide")}</option><option value="scan">{t("appearance.transitionScan")}</option></select></label>
-        <label className="animation-master-switch"><input aria-label={t("appearance.animations")} disabled={state.uiSettings.lowPerformanceMode} type="checkbox" checked={state.uiSettings.animations} onChange={(event) => state.setUiSetting("animations", event.target.checked)} /></label>
-      </div>
-</div>
-    <AtmosphereSettings section="motion" lowPerformance={lowPerformanceMode} />
-    <details className="appearance-performance"><summary>{t("appearance.group.performance")}</summary><div className="appearance-controls">
-      <div className={`gpu-render-module ${state.uiSettings.gpuAccelerationEnabled && gpuCapabilities.webgl2 ? "active" : ""} ${gpuCapabilities.webgl2 ? "" : "unavailable"}`}>
-        <span><b>{t("appearance.gpuAcceleration")}</b><small title={gpuCapabilities.renderer}>{gpuCapabilities.webgl2 ? `${t("appearance.gpuReady")} · ${gpuCapabilities.renderer}` : t("appearance.gpuUnavailable")}</small></span>
-        <label className="gpu-quality-field"><small>{t("appearance.gpuQuality")}</small><select aria-label={t("appearance.gpuQuality")} disabled={!state.uiSettings.gpuAccelerationEnabled || !gpuCapabilities.webgl2} value={state.uiSettings.gpuQuality} onChange={(event) => state.setUiSetting("gpuQuality", event.target.value as GpuVisualQuality)}><option value="eco">{t("appearance.gpuEco")}</option><option value="standard">{t("appearance.gpuStandard")}</option><option value="cosmic">{t("appearance.gpuCosmic")}</option></select></label>
-        <label className="gpu-master-switch"><input aria-label={t("appearance.gpuAcceleration")} disabled={!gpuCapabilities.webgl2} type="checkbox" checked={state.uiSettings.gpuAccelerationEnabled && gpuCapabilities.webgl2} onChange={(event) => state.setUiSetting("gpuAccelerationEnabled", event.target.checked)} /></label>
-      </div>
-      <label className={`low-performance-setting ${state.uiSettings.lowPerformanceMode ? "active" : ""}`}><span><span className="setting-title"><b>{t("appearance.lowPerformanceMode")}</b><Hint>{t("appearance.lowPerformanceModeHint")}</Hint></span></span><em>{t(state.uiSettings.lowPerformanceMode ? "appearance.lowPerformanceActive" : "appearance.lowPerformanceFull")}</em><input aria-label={t("appearance.lowPerformanceMode")} type="checkbox" checked={state.uiSettings.lowPerformanceMode} onChange={(event) => state.setUiSetting("lowPerformanceMode", event.target.checked)} /></label>
-    </div></details>
     </section>
     </div>
   </Page>;

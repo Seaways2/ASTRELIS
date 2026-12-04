@@ -648,9 +648,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .animation-transition-field select { min-width: 0; }
 .animation-master-switch { display: grid; place-items: center end; }
 .animation-master-switch input { accent-color: var(--accent); }
-.low-performance-setting input { justify-self: end; accent-color: #e8b45f; }
-.appearance-controls > label.low-performance-setting.active { border-color: rgba(232,180,95,.42); background: linear-gradient(90deg, rgba(89,59,18,.2), rgba(15,24,28,.52)); }
-.low-performance-setting.active em { color: #e8b45f; }
+/* The global low-performance level of the quality select keeps the amber ECO mark. */
+.app-shell .appearance-layout .visual-quality-setting.level-eco select { color: #e8b45f; border-color: rgba(232,180,95,.42); }
+.app-shell.theme-light .appearance-layout .visual-quality-setting.level-eco select { color: #9a6210; border-color: rgba(176,112,20,.45); }
 .gpu-master-switch { display: grid; place-items: center end; }
 .gpu-master-switch input { accent-color: var(--accent); }
 .gpu-render-module.active {
@@ -3603,7 +3603,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   .favorite-track-action.active, .channel-mute:hover, .channel-mute.active,
   .volume-mute-trigger.muted, .volume-trigger-group .volume-popover-trigger.muted
 ) { color: #ff789d !important; }
-.app-shell.theme-light .low-performance-setting.active em { color: #e8b45f !important; }
 
 /* Fixed dark tuning surfaces retain their foreground in immersive/OBS mode. */
 .app-shell.theme-light:is(.immersive-mode, .obs-mode) .visual-settings-panel,

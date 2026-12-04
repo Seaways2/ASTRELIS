@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.38
+# ASTRELIS 2.18.39
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,18 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.39 外观设置：画面质量
+
+（只更新源码，未打安装包。）
+
+- 「外观设置 → 动画与性能」第一行新增「画面质量」：高、中、低、全局低性能、自定义。一次调好光晕强度、装饰光效强度、音乐响应反光、轨道微粒和 GPU 光效。
+  - 高：GPU 宇宙级光效，光晕 1.4 倍，装饰光效 50%，开反光和轨道微粒，适合独显。
+  - 中：和原来的默认值一样（GPU 标准，光晕 1 倍，装饰光效 30%，开反光，不开微粒），推荐。
+  - 低：GPU ECO 光效，光晕 0.5 倍，装饰光效 15%，关反光和微粒，适合核显或笔记本省电。
+  - 全局低性能：就是原来的全局低性能模式（暂停 VST、毛玻璃、背景图和全部光效），原来性能选项里单独的开关去掉了。
+  - 自定义：在「玻璃与光影」「音乐响应」和性能选项里单独调；改了其中任何一项，这里就显示「自定义」。档位不单独保存，每次按当前设置推算，所以没调过设置的人看到的是「中」。
+- 卡片顺序改成「主题与背景｜动画与性能」一排、「玻璃与光影｜音乐响应」一排（窗口宽于 1280 像素时两列）。
 
 ## 2.18.38 修复：人脸裁切在 2.18.37 里没有生效
 

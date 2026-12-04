@@ -56,7 +56,7 @@ test("setting explanations show when hovering the title, with no icon", () => {
   assert.match(modules, /\.hint \{ display: contents; \}/);
   assert.match(modules, /\.app-shell \.has-hint \{ cursor: help; \}/);
   const page = read("src/components/WorkspacePage.tsx");
-  for (const key of ["appearance.colorMode", "background.auto", "appearance.glass", "appearance.opacity", "appearance.glow", "appearance.animations", "appearance.lowPerformanceMode"]) {
+  for (const key of ["appearance.colorMode", "background.auto", "appearance.glass", "appearance.opacity", "appearance.glow", "appearance.animations"]) {
     assert.ok(page.includes(`<b>{t("${key}")}</b><Hint>{t("${key}Hint")}</Hint>`), key);
   }
   assert.doesNotMatch(page, /<p>\{t\("device\.hdmiHint"\)\}<\/p>|<small>\{t\("device\.hdmiFormats"\)\}<\/small>/);

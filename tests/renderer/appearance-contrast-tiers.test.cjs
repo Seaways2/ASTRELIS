@@ -107,3 +107,12 @@ test("playlist and media centre: column heads are tertiary, meta lines and paths
   assert.match(css, /\.library-detail-head \{[^}]*color: var\(--ink-tertiary\);[^}]*font: 10px "JetBrains Mono"; \}/);
   assert.match(read("src/styles/workspace-modules.css"), /\.app-shell \.library-header \.library-stat span \{ margin: 0; font-size: 10px; \}/);
 });
+
+test("online page: artist, album, duration and status lines read at the secondary ink and at least 10px", () => {
+  assert.match(css, /\.netease-song span \{ color: var\(--ink-secondary\); font-size: 10px; \}\n\.netease-song small \{ color: var\(--ink-secondary\); font-size: 10px; \}/);
+  assert.match(css, /\.netease-results time \{ color: var\(--ink-secondary\); font: 10px "JetBrains Mono";/);
+  assert.match(css, /\.netease-status \{[^}]*color: var\(--ink-secondary\); font: 10px "JetBrains Mono";/);
+  assert.match(css, /\.netease-index \{ color: var\(--ink-tertiary\); font: 10px "JetBrains Mono";/);
+  // The roomier stream-source rows keep the artist a step above the album.
+  assert.match(css, /\.netease-provider:not\(\.netease-login-gate\) \.netease-song span \{ font-size: 11px; \}\n\.netease-provider:not\(\.netease-login-gate\) \.netease-song small \{ font-size: 10px; \}/);
+});

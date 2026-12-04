@@ -880,12 +880,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .online-browser { width: 100%; height: 100%; min-height: 0; display: grid; grid-template-rows: 43px minmax(0, 1fr); border: 1px solid rgba(126,169,176,.14); background: rgba(8,14,17,.72); overflow: hidden; }
 .online-browser.online-multi { grid-template-rows: 56px minmax(0, 1fr); }
 .online-provider-tabs { z-index: 3; display: flex; align-items: stretch; padding: 0 12px; gap: 5px; background: rgba(7,13,16,.94); border-bottom: 1px solid rgba(126,169,176,.14); }
-.online-provider-tabs button { position: relative; min-width: 174px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 20px; color: #718388; background: transparent; border-bottom: 2px solid transparent; font: 11px "JetBrains Mono", "Yu Gothic UI", sans-serif; letter-spacing: .07em; }
+.online-provider-tabs button { position: relative; min-width: 174px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 20px; color: var(--ink-secondary); background: transparent; border-bottom: 2px solid transparent; font: 11px "JetBrains Mono", "Yu Gothic UI", sans-serif; letter-spacing: .07em; }
 .online-provider-tabs button:hover { color: #b8c8cb; background: rgba(255,255,255,.018); }
 .online-provider-tabs button.active { color: var(--accent); border-bottom-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .online-provider-tabs button > svg { width: 18px; }
-.online-provider-tabs button > span { width: 23px; height: 23px; display: grid; place-items: center; border: 1px solid currentColor; font-size: 8px; }
-.online-provider-tabs button > i { color: #49df9a; font: normal 7px "JetBrains Mono"; }
+.online-provider-tabs button > span { width: 23px; height: 23px; display: grid; place-items: center; border: 1px solid currentColor; font-size: 10px; }
+.online-provider-tabs button > i { color: #49df9a; font: normal 10px "JetBrains Mono"; }
 .online-provider-content { min-width: 0; min-height: 0; }
 .youtube-provider { display: grid; grid-template-rows: 43px minmax(0, 1fr); }
 /* The YouTube Music tab: the stream page, with Google sign-in laid over it while it runs. */
@@ -895,11 +895,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .browser-toolbar.youtube-sign-in-bar { grid-template-columns: auto minmax(0, 1fr) auto; }
 .youtube-sign-in-title { min-width: 0; display: flex; align-items: center; gap: 9px; color: #c8d5d8; font-size: 10px; }
 .youtube-sign-in-title svg { width: 14px; flex: none; color: #45e397; }
-.youtube-sign-in-title span { overflow: hidden; color: #66787d; font-size: 9px; white-space: nowrap; text-overflow: ellipsis; }
-.youtube-sign-in-close, .youtube-mode-switch { height: 29px; padding: 0 12px; display: flex; align-items: center; gap: 6px; color: #9db0b4; background: transparent; border: 1px solid rgba(126,169,176,.18); font: 9px "JetBrains Mono", "Yu Gothic UI", sans-serif; white-space: nowrap; }
+.youtube-sign-in-title span { overflow: hidden; color: var(--ink-secondary); font-size: 10px; white-space: nowrap; text-overflow: ellipsis; }
+.youtube-sign-in-close, .youtube-mode-switch { height: 29px; padding: 0 12px; display: flex; align-items: center; gap: 6px; color: #9db0b4; background: transparent; border: 1px solid rgba(126,169,176,.18); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; white-space: nowrap; }
 .youtube-sign-in-close svg, .youtube-mode-switch svg { width: 13px; }
 .youtube-sign-in-close:hover, .youtube-mode-switch:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-.netease-user-toolbar button.youtube-mode-switch { margin-left: auto; color: #8a9da1; background: transparent; border-color: rgba(126,169,176,.16); }
+.netease-user-toolbar button.youtube-mode-switch { margin-left: auto; color: var(--ink-secondary); background: transparent; border-color: rgba(126,169,176,.16); }
 .browser-toolbar.with-mode { grid-template-columns: auto minmax(220px, 1fr) 112px auto; }
 .browser-toolbar { z-index: 2; display: grid; grid-template-columns: auto minmax(220px, 1fr) 112px; align-items: center; gap: 10px; padding: 0 9px; background: #0b1316; border-bottom: 1px solid rgba(126,169,176,.14); }
 .browser-nav { display: flex; gap: 2px; }
@@ -909,67 +909,67 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .browser-nav svg { width: 14px; }
 .browser-toolbar form { height: 28px; display: grid; grid-template-columns: 25px 1fr; align-items: center; background: #111c20; border: 1px solid rgba(126,169,176,.15); }
 .browser-toolbar form svg { width: 13px; justify-self: center; color: #45e397; }
-.browser-toolbar input { min-width: 0; width: 100%; padding: 0 7px 0 0; color: #a9b7ba; background: transparent; border: 0; font: 8px "JetBrains Mono"; }
-.loopback-status { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0; color: #607277; background: transparent; font: 7px "JetBrains Mono"; }
+.browser-toolbar input { min-width: 0; width: 100%; padding: 0 7px 0 0; color: #a9b7ba; background: transparent; border: 0; font: 10px "JetBrains Mono"; }
+.loopback-status { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0; color: var(--ink-secondary); background: transparent; font: 10px "JetBrains Mono"; }
 .loopback-status i { width: 5px; height: 5px; border-radius: 50%; background: #45e397; box-shadow: 0 0 6px #45e397; }
 .loopback-status svg { width: 12px; color: var(--accent); }
 .loopback-status.active { color: #45e397; }
 .loopback-status.error { color: #ef777f; }
 .loopback-status.error i { background: #ef777f; box-shadow: 0 0 6px #ef777f; }
 .browser-surface { min-width: 0; min-height: 0; position: relative; display: grid; place-items: center; background: #080d10; }
-.browser-surface > div { display: grid; justify-items: center; gap: 10px; color: #66787d; font-size: 9px; }
+.browser-surface > div { display: grid; justify-items: center; gap: 10px; color: var(--ink-secondary); font-size: 10px; }
 .browser-surface svg { width: 25px; color: var(--accent); }
 .netease-provider { display: flex; flex-direction: column; background: radial-gradient(circle at 82% 0, color-mix(in srgb, var(--accent) 7%, transparent), transparent 35%), rgba(7,13,16,.62); }
 .netease-search { margin: 9px 12px 5px; display: grid; grid-template-columns: 31px minmax(0, 1fr) 70px; align-items: center; border: 1px solid rgba(126,169,176,.2); background: rgba(5,11,14,.72); }
 .netease-search > svg { width: 13px; justify-self: center; color: var(--accent); }
-.netease-search input { min-width: 0; height: 33px; padding: 0 5px; color: #c8d5d8; background: transparent; border: 0; outline: 0; font: 9px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
-.netease-search button { align-self: stretch; color: #071013; background: var(--accent); font: 8px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.netease-search input { min-width: 0; height: 33px; padding: 0 5px; color: #c8d5d8; background: transparent; border: 0; outline: 0; font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.netease-search button { align-self: stretch; color: #071013; background: var(--accent); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
 .netease-search button:disabled { opacity: .4; }
 .netease-search button svg { width: 13px; }
-.netease-status { margin: 0 12px; display: flex; justify-content: space-between; align-items: center; color: #52666b; font: 6px "JetBrains Mono"; letter-spacing: .08em; }
+.netease-status { margin: 0 12px; display: flex; justify-content: space-between; align-items: center; color: var(--ink-secondary); font: 10px "JetBrains Mono"; letter-spacing: .08em; }
 .netease-status span { display: flex; align-items: center; gap: 6px; }
 .netease-status i { width: 4px; height: 4px; border-radius: 50%; background: #45e397; box-shadow: 0 0 7px #45e397; }
-.netease-status b { color: #688086; font-weight: 400; }
+.netease-status b { color: var(--ink-secondary); font-weight: 400; }
 .netease-user-toolbar { min-height: 54px; margin: 5px 17px 0; display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 7px 12px; border: 1px solid rgba(126,169,176,.14); background: rgba(8,15,18,.66); }
 .netease-user-toolbar img { width: 31px; height: 31px; border-radius: 50%; object-fit: cover; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 9%, transparent); }
 .netease-user-toolbar > b { min-width: 105px; flex: 1; color: #c8d5d8; font-size: 10px; font-weight: 600; }
-.netease-user-toolbar button { height: 32px; padding: 0 14px; display: flex; align-items: center; gap: 6px; color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, rgba(8,15,18,.8)); border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); font: 8px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.netease-user-toolbar button { height: 32px; padding: 0 14px; display: flex; align-items: center; gap: 6px; color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, rgba(8,15,18,.8)); border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
 .netease-user-toolbar button svg { width: 13px; }
 .netease-user-toolbar button:hover:not(:disabled) { color: #061013; background: var(--accent); }
 .netease-qr-panel { position: relative; margin: 6px 12px 1px; min-height: 126px; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 11px 36px 11px 14px; border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 8%, rgba(5,11,14,.92)), rgba(5,11,14,.95)); box-shadow: inset 0 0 35px rgba(0,0,0,.22); }
 .netease-qr-image { width: 104px; height: 104px; flex: 0 0 auto; display: grid; place-items: center; padding: 5px; background: #fff; }
 .netease-qr-image img { width: 100%; height: 100%; object-fit: contain; image-rendering: crisp-edges; }
-.netease-qr-image a { color: #111; font-size: 8px; text-align: center; }
+.netease-qr-image a { color: #111; font-size: 10px; text-align: center; }
 .netease-qr-panel > div:last-of-type { display: grid; gap: 7px; }
 .netease-qr-panel > div:last-of-type b { color: #d4e0e2; font-size: 11px; }
-.netease-qr-panel > div:last-of-type span { color: var(--accent); font-size: 8px; }
-.netease-qr-panel > div:last-of-type small { max-width: 270px; color: #62767b; font-size: 7px; line-height: 1.6; }
+.netease-qr-panel > div:last-of-type span { color: var(--accent); font-size: 10px; }
+.netease-qr-panel > div:last-of-type small { max-width: 270px; color: var(--ink-secondary); font-size: 10px; line-height: 1.6; }
 .netease-qr-close { position: absolute; right: 8px; top: 7px; width: 24px; height: 24px; color: #6f8388; background: transparent; font-size: 17px; }
 .netease-qr-close:hover { color: #fff; }
-.netease-error { margin: 5px 12px 0; padding: 7px 9px; color: #f1a2a7; border: 1px solid rgba(239,119,127,.25); background: rgba(90,20,26,.16); font: 8px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.netease-error { margin: 5px 12px 0; padding: 7px 9px; color: #f1a2a7; border: 1px solid rgba(239,119,127,.25); background: rgba(90,20,26,.16); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
 .netease-results { flex: 1; min-height: 0; margin-top: 5px; padding: 0 12px 12px; overflow: auto; }
-.netease-results article { min-height: 52px; display: grid; grid-template-columns: 25px 38px minmax(0, 1fr) 50px 28px 32px; align-items: center; gap: 8px; border-bottom: 1px solid rgba(126,169,176,.1); color: #84969a; }
+.netease-results article { min-height: 52px; display: grid; grid-template-columns: 25px 38px minmax(0, 1fr) 50px 28px 32px; align-items: center; gap: 8px; border-bottom: 1px solid rgba(126,169,176,.1); color: var(--ink-secondary); }
 .netease-results article:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent); }
 .netease-results article.active { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 11%, transparent), transparent); box-shadow: inset 2px 0 var(--accent); }
 .netease-results article.active .netease-song b, .netease-results article.active .netease-song small { color: var(--accent); }
-.netease-index { color: #52666b; font: 7px "JetBrains Mono"; text-align: center; }
-.netease-cover { width: 34px; height: 34px; display: grid; place-items: center; overflow: hidden; border: 1px solid rgba(126,169,176,.15); background: #0a1215; color: #536a70; }
+.netease-index { color: var(--ink-tertiary); font: 10px "JetBrains Mono"; text-align: center; }
+.netease-cover { width: 34px; height: 34px; display: grid; place-items: center; overflow: hidden; border: 1px solid rgba(126,169,176,.15); background: #0a1215; color: var(--ink-tertiary); }
 .netease-cover img { width: 100%; height: 100%; object-fit: cover; }
 .netease-cover svg { width: 15px; }
 .netease-song { min-width: 0; display: grid; gap: 2px; }
 .netease-song b, .netease-song span, .netease-song small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.netease-song b { color: #c8d5d8; font-size: 9px; font-weight: 600; }
-.netease-song span { color: #82969a; font-size: 7px; }
-.netease-song small { color: #52666b; font-size: 6px; }
-.netease-results time { color: #62767b; font: 7px "JetBrains Mono"; text-align: right; }
+.netease-song b { color: #c8d5d8; font-size: 10px; font-weight: 600; }
+.netease-song span { color: var(--ink-secondary); font-size: 10px; }
+.netease-song small { color: var(--ink-secondary); font-size: 10px; }
+.netease-results time { color: var(--ink-secondary); font: 10px "JetBrains Mono"; text-align: right; }
 .netease-results article > button { width: 25px; height: 25px; display: grid; place-items: center; color: #71868b; background: rgba(15,27,31,.72); border: 1px solid rgba(126,169,176,.14); }
 .netease-results article > button:hover:not(:disabled) { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .netease-results article > button svg { width: 12px; }
 .netease-results article > button.netease-play { color: #071013; background: var(--accent); }
-.netease-empty { height: 100%; min-height: 180px; display: grid; place-content: center; justify-items: center; gap: 8px; color: #50656a; }
+.netease-empty { height: 100%; min-height: 180px; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--ink-secondary); }
 .netease-empty svg { width: 34px; color: color-mix(in srgb, var(--accent) 55%, #50656a); }
 .netease-empty b { color: #82969a; font-size: 10px; }
-.netease-empty span { font-size: 8px; }
+.netease-empty span { font-size: 10px; }
 .netease-playlists { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 9px; padding: 7px 0; }
 .netease-playlists > button { position: relative; min-width: 0; padding: 8px; display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: 1fr 1fr; column-gap: 8px; text-align: left; border: 1px solid rgba(126,169,176,.13); background: rgba(7,14,17,.62); }
 .netease-playlists > button:hover { border-color: color-mix(in srgb, var(--accent) 34%, transparent); background: color-mix(in srgb, var(--accent) 6%, rgba(7,14,17,.7)); }
@@ -977,15 +977,15 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .netease-playlists img { width: 100%; height: 100%; object-fit: cover; }
 .netease-playlists svg { width: 18px; }
 .netease-playlists b, .netease-playlists span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.netease-playlists b { align-self: end; color: #c4d1d4; font-size: 8px; }
-.netease-playlists span { align-self: start; color: #5f7378; font-size: 6px; }
-.netease-playlists em { position: absolute; left: 5px; top: 5px; padding: 2px 4px; color: #fff; background: rgba(225,49,73,.84); font: normal 5px "Yu Gothic UI", sans-serif; }
+.netease-playlists b { align-self: end; color: #c4d1d4; font-size: 10px; }
+.netease-playlists span { align-self: start; color: var(--ink-secondary); font-size: 10px; }
+.netease-playlists em { position: absolute; left: 5px; top: 5px; padding: 2px 4px; color: #fff; background: rgba(225,49,73,.84); font: normal 10px "Yu Gothic UI", sans-serif; }
 /* Sticky over the songs, so it stays one slim row: controls are 30px tall and the sides take only what they need. */
 .netease-playlist-toolbar { position: sticky; z-index: 8; top: 0; min-height: 0; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 5px 8px; border: 1px solid rgba(126,169,176,.16); background: rgba(7,14,17,.96); box-shadow: 0 4px 12px rgba(0,0,0,.18); }
 .netease-playlist-toolbar > div { min-width: 0; display: grid; justify-items: center; gap: 1px; }
 .netease-playlist-toolbar > div b { max-width: 100%; overflow: hidden; color: #d3dfe1; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.netease-playlist-toolbar > div span { color: #60757a; font-size: 8px; }
-.netease-playlist-toolbar > button { height: 30px; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 9px; color: #9db0b4; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font: 9px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.netease-playlist-toolbar > div span { color: var(--ink-secondary); font-size: 10px; }
+.netease-playlist-toolbar > button { height: 30px; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 9px; color: #9db0b4; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
 .netease-playlist-toolbar > button svg { width: 14px; }
 /* "Back to home" glows in the accent colour, like the media centre's "up one level". */
 .netease-playlist-toolbar > button.netease-home-button { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 52%, transparent); background: color-mix(in srgb, var(--accent) 12%, rgba(8,15,18,.82)); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 34%, transparent), inset 0 0 9px color-mix(in srgb, var(--accent) 13%, transparent); text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent); transition: color .16s ease, border-color .16s ease, background .16s ease, box-shadow .16s ease; }
@@ -999,7 +999,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .netease-provider:not(.netease-login-gate) .netease-playlist-toolbar .netease-search input { height: 28px; font-size: 10px; }
 .netease-provider:not(.netease-login-gate) .netease-playlist-toolbar .netease-search > svg { width: 14px; }
 .netease-playlist-toolbar > div.netease-selection-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.netease-selection-actions button { height: 30px; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; color: #9db0b4; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font: 8px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.netease-selection-actions button { height: 30px; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; color: #9db0b4; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
 .netease-selection-actions button svg { width: 14px; }
 .netease-selection-actions button:last-child { min-width: 112px; color: #061013; background: var(--accent); border-color: var(--accent); font-weight: 700; }
 .netease-selection-actions button:disabled { opacity: .32; cursor: default; }
@@ -1012,28 +1012,28 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .netease-song-check input:checked + span::after { content: ""; width: 6px; height: 3px; border-left: 1.5px solid #061013; border-bottom: 1.5px solid #061013; transform: translateY(-1px) rotate(-45deg); }
 .netease-login-gate { align-items: center; justify-content: center; overflow: auto; background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 38%), rgba(4,9,12,.8); }
 .netease-login-gate > svg { width: 34px; color: var(--accent); }
-.netease-login-gate > b { margin-top: 12px; color: #8da0a5; font-size: 11px; }
+.netease-login-gate > b { margin-top: 12px; color: var(--ink-secondary); font-size: 11px; }
 .netease-login-entry, .netease-login-qr { width: min(520px, calc(100% - 50px)); min-height: 390px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 38px; text-align: center; border: 1px solid rgba(126,169,176,.18); background: linear-gradient(145deg, rgba(15,26,30,.82), rgba(5,11,14,.92)); box-shadow: 0 28px 80px rgba(0,0,0,.38), inset 0 0 50px color-mix(in srgb, var(--accent) 3%, transparent); }
 .netease-login-mark { width: 92px; height: 92px; display: grid; place-items: center; margin-bottom: 24px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 50%; color: var(--accent); background: radial-gradient(circle, color-mix(in srgb, var(--accent) 15%, transparent), transparent 70%); box-shadow: 0 0 38px color-mix(in srgb, var(--accent) 12%, transparent); }
 .netease-login-mark svg { width: 40px; }
-.netease-login-entry > span, .netease-login-qr > span { color: var(--accent); font: 8px "JetBrains Mono"; letter-spacing: .22em; }
+.netease-login-entry > span, .netease-login-qr > span { color: var(--accent); font: 10px "JetBrains Mono"; letter-spacing: .22em; }
 .netease-login-entry h2, .netease-login-qr h2 { margin: 11px 0 8px; color: #e0eaec; font-size: 25px; }
-.netease-login-entry p, .netease-login-qr p { max-width: 380px; margin: 0; color: #75898e; font-size: 11px; line-height: 1.75; }
+.netease-login-entry p, .netease-login-qr p { max-width: 380px; margin: 0; color: var(--ink-secondary); font-size: 11px; line-height: 1.75; }
 .netease-login-entry > button { min-width: 210px; height: 45px; margin-top: 27px; display: flex; align-items: center; justify-content: center; gap: 9px; color: #061013; background: var(--accent); box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 15%, transparent); font-size: 11px; font-weight: 700; }
 .netease-login-entry > button svg { width: 17px; }
 .netease-login-entry .netease-error { margin-top: 18px; }
 .netease-login-qr { position: relative; min-height: 500px; }
 .netease-login-qr .netease-qr-image { width: 230px; height: 230px; margin-bottom: 22px; padding: 10px; box-shadow: 0 0 45px rgba(255,255,255,.08); }
-.netease-login-qr small { margin-top: 10px; color: #53676c; font-size: 8px; }
+.netease-login-qr small { margin-top: 10px; color: var(--ink-secondary); font-size: 10px; }
 .netease-provider:not(.netease-login-gate) .netease-search { min-height: 47px; grid-template-columns: 42px minmax(0,1fr) 88px; margin: 12px 17px 6px; }
 .netease-provider:not(.netease-login-gate) .netease-search input { height: 45px; font-size: 11px; }
 /* Stream sources (OnlineBrowser / StreamSourceSurface / OnlineLoginDialog) reuse the .netease-* look. */
 .online-provider-tabs button.disabled { opacity: .5; }
-.stream-source-more { width: 100%; height: 38px; margin-top: 8px; display: grid; place-items: center; color: #9db0b4; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font: 8px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.stream-source-more { width: 100%; height: 38px; margin-top: 8px; display: grid; place-items: center; color: #9db0b4; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
 .stream-source-more:hover:not(:disabled) { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .stream-source-more svg { width: 14px; }
 .stream-login-methods { display: flex; gap: 6px; margin-bottom: 16px; }
-.stream-login-methods button { height: 28px; padding: 0 12px; color: #8da0a5; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font-size: 9px; }
+.stream-login-methods button { height: 28px; padding: 0 12px; color: var(--ink-secondary); background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font-size: 10px; }
 .stream-login-methods button.active { color: #061013; background: var(--accent); border-color: var(--accent); }
 .netease-login-qr .netease-qr-image.stale img { opacity: .25; }
 .netease-login-qr .netease-qr-image svg { width: 30px; color: #536a70; }
@@ -1042,7 +1042,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .netease-login-entry > button.stream-source-consent-cancel { min-width: 210px; margin-top: 10px; height: 36px; color: #9db0b4; background: transparent; box-shadow: none; font-weight: 400; }
 .netease-provider:not(.netease-login-gate) .netease-search > svg { width: 16px; }
 .netease-provider:not(.netease-login-gate) .netease-search button { font-size: 10px; }
-.netease-provider:not(.netease-login-gate) .netease-status { min-height: 30px; margin: 0 17px; font-size: 7px; }
+.netease-provider:not(.netease-login-gate) .netease-status { min-height: 30px; margin: 0 17px; font-size: 10px; }
 /* Stream sources: search and account share one slim row so the covers keep the space. */
 .netease-user-toolbar.stream-source-topbar { min-height: 0; margin: 10px 17px 6px; padding: 5px 8px; gap: 8px; flex-wrap: nowrap; }
 .netease-provider:not(.netease-login-gate) .stream-source-topbar .netease-search { flex: 1 1 260px; min-width: 180px; min-height: 32px; margin: 0; grid-template-columns: 32px minmax(0,1fr) 64px; }
@@ -1058,8 +1058,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .netease-provider:not(.netease-login-gate) .netease-cover { width: 46px; height: 46px; }
 .netease-provider:not(.netease-login-gate) .netease-song { gap: 4px; }
 .netease-provider:not(.netease-login-gate) .netease-song b { font-size: 11px; }
-.netease-provider:not(.netease-login-gate) .netease-song span { font-size: 9px; }
-.netease-provider:not(.netease-login-gate) .netease-song small { font-size: 8px; }
+.netease-provider:not(.netease-login-gate) .netease-song span { font-size: 11px; }
+.netease-provider:not(.netease-login-gate) .netease-song small { font-size: 10px; }
 .netease-provider:not(.netease-login-gate) .netease-results article > button { width: 31px; height: 31px; }
 .spinning { animation: browser-spin .8s linear infinite; }
 @keyframes browser-spin { to { transform: rotate(360deg); } }

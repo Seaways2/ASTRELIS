@@ -209,54 +209,86 @@ const parseAccent = (value: string): Rgb => {
   return Number.isFinite(parsed) ? [(parsed >> 16) & 255, (parsed >> 8) & 255, parsed & 255] : [48, 211, 225];
 };
 
-/** The bar spectra's logarithmic scale runs between these frequencies. */
-const SPECTRUM_LOW_HZ = 40;
-const SPECTRUM_HIGH_HZ = 16000;
-/**
- * Music has far less energy in the treble than in the bass; on a logarithmic
- * scale the right half of the row would barely move. Each octave above 1 kHz
- * adds this much (analyser bytes, 80 dB over 255: about 2.5 dB), each octave
- * below takes away half of it.
- */
-const SPECTRUM_TILT_PER_OCTAVE = 8;
+/** The bar spectra's top frequency (above it the analyser mostly reads its noise floor). */
+const SPECTRUM_TOP_HZ = 12000;
+/** The lowest bins (bass, ~94 Hz each at 48 kHz) are drawn as this many pairs of identical bars. */
+const SPECTRUM_BASS_PAIRS = 4;
+/** Treble tilt, analyser bytes per octave above 1 kHz (80 dB over 255: about 3.8 dB); the bass is lowered down to two octaves' worth. */
+const SPECTRUM_TILT_PER_OCTAVE = 12;
+/** The per-bar quiet-level floor climbs over this long and drops over this long (seconds). */
+const SPECTRUM_FLOOR_RISE = 3, SPECTRUM_FLOOR_FALL = .4;
+/** Expander: a bar shows (level - share × floor) × gain, so steady sound sinks and changes jump. */
+const SPECTRUM_FLOOR_SHARE = .7, SPECTRUM_GAIN = 1.8;
+
+/** What barSpectrumLevels keeps between frames; start with {} and keep it for the scene's life. */
+export interface BarSpectrumState {
+  bars?: number; bins?: number; rate?: number;
+  from?: Int16Array; to?: Int16Array; tilt?: Float32Array;
+  floor?: Float32Array; out?: Float32Array; fresh?: boolean;
+}
 
 /**
- * The analyser's linear bins (0 Hz to half the sample rate) as `bars` bands on
- * a logarithmic frequency scale, in analyser bytes. A band narrower than a bin
- * (the bass, with ~94 Hz bins) reads between the two nearest bins, so
- * neighbouring bars still differ; a wider one leans towards its loudest bin,
- * so a single tone in a wide treble band still shows.
+ * The bar spectra's levels (analyser bytes) from the 256 smoothed bins.
+ *
+ * 2.18.40 spread ~10 bass bins over ~48 bars by interpolation, so neighbouring
+ * bars rose and fell together like smooth hills and sat at twice the old
+ * height: the bounce was gone. Measured on the 12 songs in tuning/captures,
+ * this layout and expander bring the neighbours back apart (0.62 of moves
+ * shared, old linear 0.55, 2.18.40 0.91), let the bars rest low (row mean 0.21)
+ * and give every third of the row about twice the old hits per second, while
+ * the right half no longer sleeps.
+ *
+ * Layout: no bin is interpolated or read by two bars, except the lowest bins,
+ * drawn as identical pairs so the bass keeps 8 bars; then one bin per bar
+ * while a log scale would be finer than a bin; then log bands up to 12 kHz,
+ * each showing its loudest bin.
+ * Level: a 2-byte noise gate (the app's byte smoothing leaves 1–2 bytes after
+ * the music stops), a treble tilt faded in over the first bytes, then an
+ * expander against a slow per-bar floor. No adaptive gain, so quiet music
+ * stays quiet; time constants use dt, so the frame rate does not matter.
  */
-export function logSpectrumLevels(data: ArrayLike<number>, bars: number, sampleRate: number, out: Float32Array = new Float32Array(bars)) {
-  const bins = data.length;
-  if (!bins) { out.fill(0); return out; }
-  const hzPerBin = (sampleRate || 48000) / 2 / bins;
-  const top = Math.max(SPECTRUM_LOW_HZ * 2, Math.min(SPECTRUM_HIGH_HZ, hzPerBin * (bins - 1)));
-  const span = top / SPECTRUM_LOW_HZ;
-  for (let bar = 0; bar < bars; bar++) {
-    const fromHz = SPECTRUM_LOW_HZ * span ** (bar / bars);
-    const toHz = SPECTRUM_LOW_HZ * span ** ((bar + 1) / bars);
-    const from = fromHz / hzPerBin, to = toHz / hzPerBin;
-    let level: number;
-    if (to - from < 1) {
-      const center = Math.min(bins - 1, Math.sqrt(fromHz * toHz) / hzPerBin);
-      const lower = Math.floor(center);
-      const upper = Math.min(bins - 1, lower + 1);
-      level = data[lower] + (data[upper] - data[lower]) * (center - lower);
-    } else {
-      const start = Math.max(0, Math.floor(from));
-      const end = Math.min(bins, Math.max(start + 1, Math.ceil(to)));
-      let sum = 0, loudest = 0;
-      for (let bin = start; bin < end; bin++) {
-        sum += data[bin];
-        loudest = Math.max(loudest, data[bin]);
+export function barSpectrumLevels(data: ArrayLike<number>, bars: number, sampleRate: number, state: BarSpectrumState, dt: number): Float32Array {
+  const bins = data.length, rate = sampleRate || 48000;
+  if (state.bars !== bars || state.bins !== bins || state.rate !== rate || !state.out) {
+    const hzPerBin = rate / 2 / Math.max(1, bins);
+    const topBin = Math.max(2, Math.min(bins - 1, Math.round(SPECTRUM_TOP_HZ / hzPerBin)));
+    const pairs = Math.min(SPECTRUM_BASS_PAIRS, Math.floor(bars / 4));
+    const rest = bars - pairs * 2;
+    // One bin per bar until a log band from here to the top would be wider than a bin.
+    let linear = 0;
+    while (linear < rest - 2 && (pairs + linear) * Math.log(topBin / (pairs + linear)) / (rest - linear) < 1) linear++;
+    const first = pairs + linear;
+    const from = new Int16Array(bars), to = new Int16Array(bars), tilt = new Float32Array(bars);
+    for (let i = 0; i < pairs * 2; i++) { from[i] = i >> 1; to[i] = from[i] + 1; }
+    for (let j = 0; j < rest; j++) {
+      const i = pairs * 2 + j;
+      let a = pairs + j, b = a + 1;
+      if (j >= linear) {
+        a = Math.round(first * (topBin / first) ** ((j - linear) / (rest - linear)));
+        b = Math.max(a + 1, Math.round(first * (topBin / first) ** ((j + 1 - linear) / (rest - linear))));
       }
-      level = (sum / (end - start) + loudest) / 2;
+      if (i > pairs * 2 && a < to[i - 1]) a = to[i - 1];
+      from[i] = Math.max(0, Math.min(bins - 1, a));
+      to[i] = Math.min(bins, Math.max(from[i] + 1, b));
     }
-    const octaves = Math.log2(Math.sqrt(fromHz * toHz) / 1000);
-    const tilt = level > 8 ? SPECTRUM_TILT_PER_OCTAVE * (octaves > 0 ? octaves : octaves / 2) : 0;
-    out[bar] = Math.max(0, Math.min(255, level + tilt));
+    for (let i = 0; i < bars; i++) tilt[i] = SPECTRUM_TILT_PER_OCTAVE * Math.max(-2, Math.log2((from[i] + to[i]) / 2 * hzPerBin / 1000));
+    Object.assign(state, { bars, bins, rate, from, to, tilt, floor: new Float32Array(bars), out: new Float32Array(bars), fresh: true });
   }
+  const from = state.from!, to = state.to!, tilt = state.tilt!, floor = state.floor!, out = state.out!;
+  const up = 1 - Math.exp(-dt / SPECTRUM_FLOOR_RISE), down = 1 - Math.exp(-dt / SPECTRUM_FLOOR_FALL);
+  for (let i = 0; i < bars; i++) {
+    let x = 0;
+    for (let bin = from[i]; bin < to[i]; bin++) if (data[bin] > x) x = data[bin];
+    x = x > 2 ? x - 2 : 0;
+    x += tilt[i] * Math.max(0, Math.min(1, (x - 1) / 6));
+    if (x < 0) x = 0;
+    // The first frame starts the floor at the current level, so a new scene does not burst.
+    if (state.fresh) floor[i] = x;
+    floor[i] += (x - floor[i]) * (x < floor[i] ? down : up);
+    const y = (x - SPECTRUM_FLOOR_SHARE * floor[i]) * SPECTRUM_GAIN;
+    out[i] = y < 0 ? 0 : y > 255 ? 255 : y;
+  }
+  state.fresh = false;
   return out;
 }
 
@@ -523,6 +555,8 @@ export function createVisualizerScene(
   const displayedBars: number[] = [];
   /** The bar spectra's logarithmic band levels (analyser bytes), filled each frame. */
   let bandLevels = new Float32Array(256);
+  /** barSpectrumLevels' layout and per-bar floors; kept while the scene updates in place. */
+  const barSpectrum: BarSpectrumState = {};
   /** The radial ring's bass swell (0–1). */
   let radialBass = 0;
   // Beat, band and per-bin levels for the galaxy, starfield and black hole.
@@ -1888,13 +1922,11 @@ export function createVisualizerScene(
       music.update(data, audio.meters().sampleRate, now / 1000, deltaSeconds);
       const barGlow = Math.min(2, Math.max(0, glowStrength));
       const beatGlow = Math.min(1.5, music.beat * flashGain);
-      // Logarithmic frequency bands by default, so bass, mids and treble each
-      // get a share of the row; the tuning panel can bring back the old linear scale.
+      // By default every bar follows its own bins and jumps on changes, with
+      // the bass, mids and treble each given a share of the row; the tuning
+      // panel can bring back the old linear scale.
       const linear = Boolean(settings.linearSpectrum);
-      if (!linear) {
-        if (bandLevels.length < bars) bandLevels = new Float32Array(bars);
-        logSpectrumLevels(data, bars, audio.meters().sampleRate, bandLevels);
-      }
+      if (!linear) bandLevels = barSpectrumLevels(data, bars, audio.meters().sampleRate, barSpectrum, deltaSeconds);
       const bandLevel = (index: number, linearShare: number) => linear
         ? data[Math.floor(index * data.length / bars * linearShare)]
         : bandLevels[index];

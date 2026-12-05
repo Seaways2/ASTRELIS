@@ -1,5 +1,6 @@
-// 2.18.40: the bar, mirror and radial spectra read logarithmic frequency
-// bands (the old linear scale stays as an option), glow softly on the kick,
+// 2.18.40: the bar, mirror and radial spectra spread the bass over more of
+// the row (2.18.41: own bins per bar, see barSpectrumLevels; the old linear
+// scale stays as an option), glow softly on the kick,
 // let the radial ring breathe with the bass, and no longer use shadowBlur.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -15,24 +16,60 @@ const modules = {
   "./galaxyPalette": load("src/visualizers/galaxyPalette.ts"),
   "./musicDynamics": load("src/visualizers/musicDynamics.ts")
 };
-const { logSpectrumLevels } = load("src/visualizers/visualizerScene.ts", name => modules[name]);
+const { barSpectrumLevels } = load("src/visualizers/visualizerScene.ts", name => modules[name]);
 
-test("logarithmic bands: the bass gets many bars that still differ, the treble a fair share", () => {
-  // A falling spectrum, as music has: 230 at the bottom, 1 byte less per bin.
-  const data = Uint8Array.from({ length: 256 }, (_, index) => Math.max(0, 230 - index));
-  const levels = logSpectrumLevels(data, 90, 48000);
-  assert.equal(levels.length, 90);
-  // 40 Hz to 16 kHz in 90 bars: about a fifth of them sit below 150 Hz,
-  // where the linear scale had only the first two bars.
-  const hzOf = bar => 40 * (16000 / 40) ** ((bar + .5) / 90);
-  assert.ok(hzOf(19) < 150 && hzOf(21) > 150);
-  // Bars narrower than a bin read between bins, so neighbours differ.
-  for (let bar = 1; bar < 20; bar++) assert.notEqual(levels[bar], levels[bar - 1], `bar ${bar}`);
-  // The tilt keeps the treble up: the top bar (16 kHz, bin ~170) reads well above its bins.
-  assert.ok(levels[89] > data[170] + 20, `top bar ${levels[89].toFixed(0)}`);
-  assert.ok(levels.every(value => value >= 0 && value <= 255));
-  // Silence stays silent (the tilt only lifts real signal).
-  assert.ok(logSpectrumLevels(new Uint8Array(256), 90, 48000).every(value => value === 0));
+// 2.18.41: 2.18.40 interpolated ~10 bass bins over ~48 bars, so neighbours
+// moved together and the bounce was gone (user). Each bar now reads its own bins.
+test("bar layout: no shared or interpolated bins except the bass pairs, up to 12 kHz", () => {
+  for (const [bars, rate] of [[90, 48000], [12, 48000], [160, 44100], [256, 48000]]) {
+    const state = {};
+    barSpectrumLevels(new Uint8Array(256), bars, rate, state, 1 / 60);
+    const { from, to } = state;
+    assert.equal(from.length, bars);
+    for (let i = 0; i < bars; i++) {
+      assert.ok(from[i] >= 0 && to[i] > from[i] && to[i] <= 256, `${bars} bar ${i}`);
+      if (i > 0 && i >= 8) assert.ok(from[i] >= to[i - 1], `${bars}: bar ${i} overlaps bar ${i - 1}`);
+    }
+  }
+  const state = {};
+  barSpectrumLevels(new Uint8Array(256), 90, 48000, state, 1 / 60);
+  // The bass keeps 8 bars below 375 Hz (bins 0-3 as pairs); the linear scale had 3.
+  for (let i = 0; i < 8; i++) assert.equal(state.from[i], i >> 1);
+  assert.ok(state.from[8] >= 4);
+  // The top bar ends near 12 kHz (bin 128 at 48 kHz).
+  assert.ok(Math.abs(state.to[89] - 129) <= 2, `top ${state.to[89]}`);
+});
+
+test("bar levels: silence is 0, steady sound sinks, a hit jumps, quiet stays quiet, frame rate does not matter", () => {
+  const frames = (seconds, fps, level) => Array.from({ length: Math.round(seconds * fps) }, () => level);
+  const run = (sequence, fps) => {
+    const state = {};
+    let out;
+    for (const frame of sequence) out = barSpectrumLevels(frame, 90, 48000, state, 1 / fps);
+    return Float32Array.from(out);
+  };
+  const silence = new Uint8Array(256);
+  const leftover = new Uint8Array(256).fill(2);
+  const steady = Uint8Array.from({ length: 256 }, (_, bin) => Math.max(0, 200 - bin));
+  const hit = Uint8Array.from(steady, value => Math.min(255, value + 40));
+  assert.ok(run([silence], 60).every(value => value === 0));
+  // The 1–2 bytes the app's smoothing leaves after the music stops read as silence.
+  assert.ok(run([...frames(5, 60, steady), ...frames(2, 60, leftover)], 60).every(value => value === 0));
+  // The first frame does not burst: well under the input.
+  const first = run([steady], 60);
+  assert.ok(first[10] < steady[6] * .7, `first ${first[10]}`);
+  // A steady sound settles low; a hit on top of it jumps.
+  const settled = run(frames(10, 60, steady), 60);
+  const jumped = run([...frames(10, 60, steady), hit], 60);
+  assert.ok(settled[20] < 120, `settled ${settled[20]}`);
+  assert.ok(jumped[20] > settled[20] + 50, `hit ${jumped[20]} vs ${settled[20]}`);
+  // No adaptive gain: a quiet version of the same sound stays lower.
+  const quiet = Uint8Array.from(steady, value => Math.max(0, value - 60));
+  assert.ok(run(frames(10, 60, quiet), 60)[20] < settled[20]);
+  // Time constants follow dt: 60 and 144 fps settle to the same height.
+  const at144 = run(frames(10, 144, steady), 144);
+  for (const bar of [5, 20, 60, 85]) assert.ok(Math.abs(at144[bar] - settled[bar]) < 2, `bar ${bar}`);
+  assert.ok(jumped.every(value => value >= 0 && value <= 255 && Number.isFinite(value)));
 });
 
 /** The share of the spectrum's bars that light up when only the bass and low mids (below ~500 Hz) sound. */
@@ -54,11 +91,10 @@ function barsLitByBass(settings) {
   return heights.filter(h => h > 900 * .1).length / heights.length;
 }
 
-test("the logarithmic scale gives the bass and low mids a fair share of the row", () => {
-  const logarithmic = barsLitByBass({ ...defaultSettings, linearSpectrum: false });
+test("the default scale gives the bass more of the row than the linear one", () => {
+  const spread = barsLitByBass({ ...defaultSettings, linearSpectrum: false });
   const linear = barsLitByBass({ ...defaultSettings, linearSpectrum: true });
-  assert.ok(logarithmic > .3, `log: ${(logarithmic * 100).toFixed(0)}% of the bars`);
-  assert.ok(linear < .1, `linear: ${(linear * 100).toFixed(0)}% of the bars`);
+  assert.ok(spread > linear * 1.5, `default: ${(spread * 100).toFixed(0)}%, linear: ${(linear * 100).toFixed(0)}% of the bars`);
 });
 
 test("no shadowBlur; a halo, a beat glow and a breathing ring instead", () => {
@@ -66,7 +102,8 @@ test("no shadowBlur; a halo, a beat glow and a breathing ring instead", () => {
   assert.doesNotMatch(scene, /shadowBlur = (?!0;)/, "every shadowBlur is 0");
   assert.match(scene, /const beatGlow = Math\.min\(1\.5, music\.beat \* flashGain\);/);
   assert.match(scene, /radius = scale \* \(\.17 \+ radialBass \* \.035/);
-  assert.match(scene, /if \(!linear\) \{[\s\S]{0,140}logSpectrumLevels\(data, bars, audio\.meters\(\)\.sampleRate, bandLevels\);/);
+  assert.match(scene, /if \(!linear\) bandLevels = barSpectrumLevels\(data, bars, audio\.meters\(\)\.sampleRate, barSpectrum, deltaSeconds\);/);
+  assert.doesNotMatch(scene, /logSpectrumLevels/);
 });
 
 test("the linear scale is an option in the tuning panel, off by default and stored as a boolean", () => {

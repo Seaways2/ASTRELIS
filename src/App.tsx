@@ -257,14 +257,15 @@ export default function App() {
     immersiveSensorHovered, exitImmersiveMode, cancelImmersiveHide, scheduleImmersiveHide,
     immersiveFullscreen, immersiveCursorHidden, toggleImmersiveFullscreen, consumeFullscreenEscape
   } = useImmersiveMode({ clickThrough, holdControls: visualSettingsOpen && !videoActive, onEnter: () => { dragDepth.current = 0; setDragging(false); } });
-  // Click-through cannot coexist with fullscreen: the window would pass clicks to
-  // the hidden windows behind it and could not hide the cursor. Fullscreen turns
-  // it off (whether entered locked, or locked later by Ctrl+Shift+L).
+  // 2.18.43: click-through works in fullscreen too (2.18.15 turned it off there):
+  // a transparent fullscreen window, locked, is a desktop background (user). While
+  // locked, fullscreen behaves as the locked window does (useImmersiveMode).
+  // Locked while the pointer already rests on the sensor (the lock button, or
+  // Ctrl+Shift+L): its mouseenter has passed, so the buttons would show but
+  // let clicks through to the window behind. Let them take clicks now.
   useEffect(() => {
-    if (!immersiveFullscreen || !clickThrough) return;
-    setClickThrough(false);
-    window.desktop?.setClickThrough(false);
-  }, [immersiveFullscreen, clickThrough, setClickThrough]);
+    if (clickThrough && immersiveMode && immersiveSensorHovered.current) window.desktop?.setClickThroughBypass(true);
+  }, [clickThrough, immersiveMode, immersiveSensorHovered]);
   const visualsVisible = pageVisible && !windowBackgrounded && !videoActive;
   const [channelStripOpen, setChannelStripOpen] = useState(false);
   const atmosphere = useAtmosphereStore(store => store.settings);
@@ -1777,8 +1778,8 @@ export default function App() {
             aria-label={t("visual.sensor")}
             onMouseEnter={() => {
               immersiveSensorHovered.current = true;
-              // In fullscreen resting on the controls still hides them (useImmersiveMode).
-              if (immersiveFullscreen) scheduleImmersiveHide(); else cancelImmersiveHide();
+              // In fullscreen resting on the controls still hides them (useImmersiveMode), unless locked.
+              if (immersiveFullscreen && !clickThrough) scheduleImmersiveHide(); else cancelImmersiveHide();
               setImmersiveControlsVisible(true);
               if (clickThrough) window.desktop?.setClickThroughBypass(true);
             }}
@@ -1805,17 +1806,17 @@ export default function App() {
               ><SlidersHorizontal /></button>
               <LyricsToggle hidden={videoActive || state.obsMode} className="" />
               <button className={state.obsMode ? "active" : ""} title={t("visual.obsTransparent")} onClick={() => state.setObsMode(!state.obsMode)}><Blend /></button>
-              {/* No click-through in fullscreen (see the effect after useImmersiveMode). */}
-              {!immersiveFullscreen && <button
+              {/* Locks in fullscreen too: a transparent fullscreen window, locked, is a desktop background. */}
+              <button
                 className={clickThrough ? "active locked" : ""}
-                title={t(clickThrough ? "visual.unlockClickThrough" : "visual.lockClickThrough")}
+                title={`${t(clickThrough ? "visual.unlockClickThrough" : "visual.lockClickThrough")}（Ctrl+Shift+L）`}
                 onClick={() => {
                   const enabled = !clickThrough;
                   setClickThrough(enabled);
                   setImmersiveControlsVisible(true);
                   window.desktop?.setClickThrough(enabled);
                 }}
-              ><Lock /></button>}
+              ><Lock /></button>
               <button className={immersiveFullscreen ? "active" : ""} title={t(immersiveFullscreen ? "visual.exitFullscreen" : "visual.fullscreen")} aria-pressed={immersiveFullscreen} onDoubleClick={(event) => event.stopPropagation()} onClick={() => void toggleImmersiveFullscreen()}>{immersiveFullscreen ? <Minimize /> : <Maximize />}</button>
               {!immersiveFullscreen && <button title={t(maximized ? "visual.restore" : "visual.maximize")} onDoubleClick={(event) => event.stopPropagation()} onClick={toggleMaximize}>{maximized ? <Copy /> : <Square />}</button>}
               <button title={`${t("visual.exitImmersive")}（${immersiveFullscreen ? "F11" : "Esc / F11"}）`} onClick={() => void exitImmersiveMode()}><X /></button>

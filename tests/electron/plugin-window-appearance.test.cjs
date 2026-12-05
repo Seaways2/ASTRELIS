@@ -71,8 +71,14 @@ test("the native host draws the title bar from the appearance, not fixed colours
   const titleBar = style.slice(style.indexOf("void drawDocumentWindowTitleBar"), style.indexOf("private:\n    PluginWindowAppearance current;"));
   const button = style.slice(style.indexOf("inline void PluginFrameButton::paintButton"), style.indexOf("inline void applyPluginWindowAppearance"));
   for (const part of [titleBar, button]) assert.doesNotMatch(part, /0xff72dce7|0x3039d9e9/);
-  assert.match(titleBar, /g\.setColour\(a\.accentText\);g\.fillRoundedRectangle\(12/);
-  assert.match(button, /pinned \? a\.accent\.withAlpha\(\.19f\)/);
+  // 2.18.43: one flat theme-accent fill, no gradient (user); text and buttons pick dark ink or white for contrast.
+  assert.doesNotMatch(titleBar, /Gradient/);
+  assert.match(titleBar, /const auto fill = current\.titleBar\(\);\s*g\.fillAll\(fill\);/);
+  assert.match(titleBar, /PluginWindowAppearance::inkOn\(fill\)/);
+  assert.match(style, /juce::Colour titleBar\(\) const \{ return accent; \}/);
+  // The bar and its buttons share one fill and one ink (JUCE's last title-bar argument is not the focus).
+  assert.match(button, /const auto fill = a\.titleBar\(\);\s*const auto ink = PluginWindowAppearance::inkOn\(fill\);/);
+  assert.doesNotMatch(titleBar + button, /isActiveWindow/);
   // Repainting changes colours only: no new peer, no LookAndFeel swap, the window stays opaque.
   const apply = style.slice(style.indexOf("inline void applyPluginWindowAppearance"), style.indexOf("inline void configurePluginPin"));
   assert.doesNotMatch(apply, /setOpaque|setLookAndFeel|sendLookAndFeelChange|addToDesktop/);

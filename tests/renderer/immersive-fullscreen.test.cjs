@@ -42,7 +42,8 @@ test("fullscreen hides the cursor and the controls while the pointer rests", () 
   assert.match(hook, /if \(documentFullscreen\(\)\) await document\.exitFullscreen\(\)\.catch\(\(\) => undefined\);\s*setImmersiveMode\(false\);/);
   assert.match(hook, /if \(!immersiveMode && documentFullscreen\(\)\) void document\.exitFullscreen\(\)/);
   // The sensor unmounts under the pointer; a stale hover kept the next session's controls up.
-  assert.match(hook, /immersiveSensorHovered\.current = false;\s*window\.desktop\?\.setImmersive\(immersiveMode\);/);
+  // Its mouseleave never comes, so the lock's bypass is given back here too (2.18.43).
+  assert.match(hook, /immersiveSensorHovered\.current = false;\s*\/\/[^\n]*\n\s*window\.desktop\?\.setClickThroughBypass\(false\);\s*window\.desktop\?\.setImmersive\(immersiveMode\);/);
   const css = read("src/styles/global.css");
   assert.match(css, /\.app-shell\.immersive-mode\.immersive-cursor-hidden,\s*\.app-shell\.immersive-mode\.immersive-cursor-hidden \* \{ cursor: none !important; \}/);
 });
@@ -64,10 +65,18 @@ test("the immersive toolbar has a fullscreen button; the tuning panel keeps ever
   assert.match(main, /htmlFullscreen: windowInFullscreen/);
   for (const [target, event, value] of [["mainWindow", "enter-full-screen", true], ["mainWindow", "leave-full-screen", false], ["mainWindow.webContents", "enter-html-full-screen", true], ["mainWindow.webContents", "leave-html-full-screen", false]])
     assert.match(main, new RegExp(`${target.replace(".", "\\.")}\\.on\\("${event}", \\(\\) => \\{ windowInFullscreen = ${value}; \\}\\);`), event);
-  // No click-through in fullscreen: clicks would reach hidden windows and the cursor could not hide.
-  assert.match(app, /if \(!immersiveFullscreen \|\| !clickThrough\) return;\s*setClickThrough\(false\);\s*window\.desktop\?\.setClickThrough\(false\);/);
-  assert.match(app, /\{!immersiveFullscreen && <button\s*className=\{clickThrough \? "active locked" : ""\}/);
-  assert.match(app, /if \(immersiveFullscreen\) scheduleImmersiveHide\(\); else cancelImmersiveHide\(\);/);
+  // 2.18.43: the lock stays in fullscreen (a transparent fullscreen window, locked,
+  // is a desktop background; 2.18.15 had turned click-through off there). Locked,
+  // fullscreen behaves as a locked window: no hidden cursor, only the sensor wakes the controls.
+  assert.doesNotMatch(app, /if \(!immersiveFullscreen \|\| !clickThrough\) return;/);
+  assert.doesNotMatch(app, /\{!immersiveFullscreen && <button\s*className=\{clickThrough \? "active locked" : ""\}/);
+  assert.match(app, /\{\/\* Locks in fullscreen too[^}]*\*\/\}\s*<button\s*className=\{clickThrough \? "active locked" : ""\}/);
+  assert.match(app, /if \(immersiveFullscreen && !clickThrough\) scheduleImmersiveHide\(\); else cancelImmersiveHide\(\);/);
+  assert.match(read("src/app/useImmersiveMode.ts"), /const fullscreenIdle = immersiveMode && immersiveFullscreen && !clickThrough;/);
+  // Locked with the pointer already on the sensor: the buttons take clicks at once.
+  assert.match(app, /if \(clickThrough && immersiveMode && immersiveSensorHovered\.current\) window\.desktop\?\.setClickThroughBypass\(true\);/);
+  // Esc / F11 cannot reach a window the desktop took focus from: the lock names its global shortcut.
+  assert.match(app, /title=\{`\$\{t\(clickThrough \? "visual\.unlockClickThrough" : "visual\.lockClickThrough"\)\}（Ctrl\+Shift\+L）`\}/);
   assert.match(app, /onClick=\{\(\) => void toggleImmersiveFullscreen\(\)\}>\{immersiveFullscreen \? <Minimize \/> : <Maximize \/>\}<\/button>/);
   // In fullscreen the window cannot be dragged, resized or maximized.
   assert.match(app, /\{immersiveMode && !immersiveFullscreen && <div\s*className="immersive-drag-zone"/);

@@ -13,7 +13,8 @@ const documentFullscreen = () => document.fullscreenElement === document.documen
  * overlay controls hide after 3 s unless the pointer is over their sensor.
  * Fullscreen inside it works like a film: after IMMERSIVE_IDLE_MS without
  * pointer movement the cursor and the controls hide, and any movement brings
- * them back. `holdControls` (the tuning panel is open) keeps everything shown.
+ * them back; locked, fullscreen behaves as a locked window. `holdControls`
+ * (the tuning panel is open) keeps everything shown.
  */
 export function useImmersiveMode({ clickThrough, holdControls = false, onEnter }: { clickThrough: boolean; holdControls?: boolean; onEnter(): void }) {
   const [immersiveMode, setImmersiveMode] = useState(false);
@@ -31,6 +32,8 @@ export function useImmersiveMode({ clickThrough, holdControls = false, onEnter }
     // it), so its mouseleave never comes: a stale "hovered" kept the next
     // session's controls from ever hiding.
     immersiveSensorHovered.current = false;
+    // For the same reason a lock's bypass (taken on the sensor) is never given back: give it back here.
+    window.desktop?.setClickThroughBypass(false);
     window.desktop?.setImmersive(immersiveMode);
     if (immersiveMode) onEnterRef.current();
     return () => window.desktop?.setImmersive(false);
@@ -71,7 +74,10 @@ export function useImmersiveMode({ clickThrough, holdControls = false, onEnter }
     return performance.now() - fullscreenExitedAt.current < FULLSCREEN_ESCAPE_GRACE_MS;
   }, []);
 
-  const fullscreenIdle = immersiveMode && immersiveFullscreen;
+  // Locked (click-through), fullscreen is a desktop background: the pointer
+  // belongs to the desktop, so it neither hides the cursor nor wakes the
+  // controls; only the sensor brings them back, as in a locked window (2.18.43).
+  const fullscreenIdle = immersiveMode && immersiveFullscreen && !clickThrough;
   const hidesWhenIdle = immersiveMode && (clickThrough || immersiveFullscreen) && !holdControls;
   const cancelImmersiveHide = useCallback(() => {
     window.clearTimeout(immersiveHideTimer.current);

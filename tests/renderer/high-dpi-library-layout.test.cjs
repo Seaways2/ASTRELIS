@@ -187,3 +187,13 @@ test("the compact transport applies below 950 px tall only", () => {
 test("fullscreen cards move up only where they would cover the slider", () => {
   assert.match(flowCss, /\.music-library\.library-mosaic-fullscreen:fullscreen \.media-flow-item \{ top:max\(8px, min\(calc\(\(100% - var\(--flow-card-height, 316px\)\) \/ 2 \+ 48px\), calc\(100% - var\(--flow-card-height, 316px\) - 18px\)\)\); \}/);
 });
+
+// 2.18.43: scrolled down a folder, the back button and the path went off the top (user).
+// They stick to the top of .page-content (the page scrolls, not .music-library), opaque.
+test("the folder breadcrumb stays at the top while the library scrolls", () => {
+  const css = stripComments(read("src/styles/workspace-modules.css"));
+  assert.match(css, /\.music-library > \.folder-breadcrumb \{ position: sticky; top: 0; z-index: 7; background: rgba\(7,14,17,\.94\);/);
+  assert.match(css, /\.theme-light \.music-library > \.folder-breadcrumb \{ background: rgba\(239,247,248,\.94\);/);
+  // Nothing between it and the scroller may clip or scroll on its own, or sticky stops working.
+  assert.doesNotMatch(stripComments(read("src/styles/global.css")), /\.music-library \{[^}]*overflow(-y)?: (hidden|auto|scroll)/);
+});

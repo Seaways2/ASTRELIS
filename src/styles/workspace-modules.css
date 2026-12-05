@@ -311,6 +311,10 @@
 .app-shell .library-header .facet-tabs svg,
 .app-shell .library-header .library-media-filter svg { width: 14px; height: 14px; flex-shrink: 0; }
 .music-library > .folder-breadcrumb { min-height: 28px; padding: 4px 10px; margin: 4px 0; background: transparent; }
+/* 2.18.43: the back button and the path stay at the top of the page (.page-content scrolls)
+   while the media scrolls under them (user: scrolled down, the back button was gone). */
+.music-library > .folder-breadcrumb { position: sticky; top: 0; z-index: 7; background: rgba(7,14,17,.94); box-shadow: 0 6px 14px rgba(0,0,0,.22); backdrop-filter: blur(12px); }
+.theme-light .music-library > .folder-breadcrumb { background: rgba(239,247,248,.94); box-shadow: 0 6px 16px rgba(42,70,78,.1); }
 
 /* Equal-width category controls with room for icon and label. */
 .app-shell .library-header .facet-tabs { width: 400px; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }

@@ -16,7 +16,10 @@ const info = (id, enabled, playback = "stream") => ({ id, enabled, capabilities:
 test("the two YouTube sources are one tab, on when either is", () => {
   const list = (web, stream) => [info("netease", true), info("youtube", web, "embedded-web"), info("youtube-stream", stream), info("kugou", false)];
   assert.deepEqual(tabs.onlineTabsOf(list(true, false)).map(tab => [tab.id, tab.enabled, tab.stream]),
-    [["netease", true, true], ["youtube", true, false], ["kugou", false, true]]);
+    [["youtube", true, false], ["netease", true, true], ["kugou", false, true]]);
+  // 2.18.44: YouTube Music is the first tab (user); the others keep their order.
+  assert.deepEqual(tabs.onlineTabsOf([info("netease", true), info("qq", false), info("youtube", true, "embedded-web"), info("youtube-stream", true), info("kugou", false)]).map(tab => tab.id),
+    ["youtube", "netease", "qq", "kugou"]);
   assert.deepEqual(tabs.onlineTabsOf(list(false, true)).find(tab => tab.id === "youtube"), { id: "youtube", enabled: true, stream: true });
   assert.deepEqual(tabs.onlineTabsOf(list(false, false)).find(tab => tab.id === "youtube"), { id: "youtube", enabled: false, stream: false });
   // Without the web source registered the stream source keeps its own tab.

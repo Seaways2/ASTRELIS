@@ -9,11 +9,14 @@ export type OnlineTab = { id: OnlineProviderId; enabled: boolean; stream: boolea
 export const onlineTabsOf = (providers: OnlineProviderInfo[]): OnlineTab[] => {
   const stream = providers.find(item => item.id === "youtube-stream");
   const web = providers.find(item => item.id === "youtube");
-  return providers.flatMap((item): OnlineTab[] => {
+  const tabs = providers.flatMap((item): OnlineTab[] => {
     if (item.id === "youtube-stream" && web) return [];
     if (item.id === "youtube") return [{ id: "youtube", enabled: item.enabled || Boolean(stream?.enabled), stream: Boolean(stream?.enabled) }];
     return [{ id: item.id, enabled: item.enabled, stream: item.capabilities.playback === "stream" }];
   });
+  // YouTube Music comes first (user, 2.18.44); the rest keep the registry's order.
+  const isYoutube = (tab: OnlineTab) => tab.id === "youtube" || tab.id === "youtube-stream";
+  return [...tabs.filter(isYoutube), ...tabs.filter(tab => !isYoutube(tab))];
 };
 
 /** A switched-off YouTube Music tab asks about the stream source: it is the tab's main mode. */

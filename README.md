@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.42
+# ASTRELIS 2.18.44
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,12 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.44 在线音乐 YouTube Music 排第一
+
+（只更新源码，未打安装包。）
+
+- 在线音乐的标签顺序改成 YouTube Music 在最前，其余（网易云、QQ、酷狗）保持原来的顺序（用户要求）。改在 `src/utils/onlineTabs.ts` 的 `onlineTabsOf`；记住的标签关掉了时，退回的「第一个开着的标签」也就先看 YouTube。
 
 ## 2.18.43 全屏也能锁定当桌面背景；媒体中心路径条吸顶；插件窗口标题栏改成纯主题色
 

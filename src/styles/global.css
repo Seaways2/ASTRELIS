@@ -981,8 +981,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .netease-playlists b { align-self: end; color: #c4d1d4; font-size: 10px; }
 .netease-playlists span { align-self: start; color: var(--ink-secondary); font-size: 10px; }
 .netease-playlists em { position: absolute; left: 5px; top: 5px; padding: 2px 4px; color: #fff; background: rgba(225,49,73,.84); font: normal 10px "Yu Gothic UI", sans-serif; }
-/* Sticky over the songs, so it stays one slim row: controls are 30px tall and the sides take only what they need. */
-.netease-playlist-toolbar { position: sticky; z-index: 8; top: 0; min-height: 0; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 5px 8px; border: 1px solid rgba(126,169,176,.16); background: rgba(7,14,17,.96); box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+/* Sticky over the songs, so it stays one slim row: controls are 30px tall and the sides take only what they need.
+   2.18.50: drawn like the media centre's path bar (user): transparent with an accent line on the left;
+   once the songs scroll under it, the shared stuck-bar glass (workspace-modules.css) instead of a near-black box. */
+.netease-playlist-toolbar { position: sticky; z-index: 8; top: 0; min-height: 0; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 5px 8px; border: 0; border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); background: transparent; }
 .netease-playlist-toolbar > div { min-width: 0; display: grid; justify-items: center; gap: 1px; }
 .netease-playlist-toolbar > div b { max-width: 100%; overflow: hidden; color: #d3dfe1; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .netease-playlist-toolbar > div span { color: var(--ink-secondary); font-size: 10px; }
@@ -1251,9 +1253,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .theme-light .library-track,
 .theme-light .vst-rack,
 .theme-light .queue-drawer,
-.theme-light .netease-results,
-.theme-light .netease-user-toolbar,
-.theme-light .netease-playlist-toolbar {
+.theme-light .netease-user-toolbar {
   background-color: rgba(239, 247, 248, .72);
   border-color: rgba(48, 91, 101, .19);
   box-shadow: 0 12px 34px rgba(42, 70, 78, .08);
@@ -1324,7 +1324,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .theme-light .online-provider-tabs button.active { color: #173139; background: color-mix(in srgb, var(--accent) 12%, #eef7f8); }
 .theme-light .netease-search,
 .theme-light .netease-user-toolbar,
-.theme-light .netease-playlist-toolbar,
 .theme-light .netease-playlist-toolbar > button,
 .theme-light .netease-selection-actions button,
 .theme-light .netease-results article > button,
@@ -1498,9 +1497,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .theme-light .meter-card,
 .theme-light .readouts,
 .theme-light .data-panel,
-.theme-light .netease-results,
-.theme-light .netease-user-toolbar,
-.theme-light .netease-playlist-toolbar {
+.theme-light .netease-user-toolbar {
   background: linear-gradient(145deg,
     color-mix(in srgb, var(--light-surface) calc(30% + var(--window-opacity) * 48%), transparent),
     color-mix(in srgb, var(--light-surface) calc(24% + var(--window-opacity) * 42%), transparent));
@@ -3401,7 +3398,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page :is(
   .panel, .setting-card, .device-card, .theme-card, .playlist-table,
   .library-card, .folder-card, .vst-browser, .vst-chain,
-  .netease-results, .netease-user-toolbar, .netease-playlist-toolbar
+  .netease-user-toolbar
 ) {
   background: var(--light-menu-fill);
   box-shadow: none;

@@ -7,6 +7,7 @@ import { usePlayerStore } from "../stores/playerStore";
 import type { Track } from "../types/audio";
 import { hasOwnLogin, onlineErrorKey } from "../utils/onlineLogin";
 import { appendUnique, loadRemainingPages, nextPageOffset } from "../utils/onlinePaging";
+import { trackScrollbarWidth } from "../utils/scrollbarWidth";
 import { onlineStreamUrl, onlineTrackFormat, onlineTrackId } from "../utils/onlineTrack";
 import { MediaFlow } from "./MediaFlow";
 import { NowPlayingBars } from "./NowPlayingBars";
@@ -28,6 +29,12 @@ const PLAYLIST_PAGE = 50;
 /** Main refuses offsets past this; a longer playlist shows its first 5000 tracks. */
 const MAX_OFFSET = 5000;
 const signedOut: OnlineAccount = { loggedIn: false, userId: "", nickname: "", avatarUrl: "" };
+/**
+ * Marks the result list as scrolled: an open playlist's bar (sticky at its top) then turns to the
+ * media centre's stuck-bar glass over the songs under it (workspace-modules.css). An attribute React
+ * does not own, so a re-render never drops it; set on every scroll and when a position is restored.
+ */
+const markScrolled = (list: HTMLElement) => list.toggleAttribute("data-scrolled", list.scrollTop > 0);
 
 /** Each source's page survives switching tabs or pages during this session. */
 interface SourceMemory {
@@ -146,10 +153,18 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
     Object.assign(memory, { query, searchedQuery, songs, searchHasMore, searchOffset, playlists, view, selectedPlaylist, playlistComplete, playlistFocus });
   }, [memory, query, searchedQuery, songs, searchHasMore, searchOffset, playlists, view, selectedPlaylist, playlistComplete, playlistFocus]);
 
+  // The list fades out over its last 56px (workspace-modules.css); the scrollbar keeps out of that
+  // fade, which needs its width. The list mounts once the account is read and no login gate shows.
+  useEffect(() => {
+    const list = resultsRef.current;
+    return list ? trackScrollbarWidth(list) : undefined;
+  }, [accountLoading, account.loggedIn, ownLogin]);
+
   useLayoutEffect(() => {
     const element = resultsRef.current;
     if (!element) return;
     element.scrollTop = memory.scrollTop;
+    markScrolled(element);
   }, [memory, view]);
 
   const logout = async () => {
@@ -351,7 +366,7 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
       </>}
     </div>}
     {errorBanner}
-    <div className="netease-results" ref={resultsRef} onScroll={event => { memory.scrollTop = event.currentTarget.scrollTop; }}>
+    <div className="netease-results" ref={resultsRef} onScroll={event => { memory.scrollTop = event.currentTarget.scrollTop; markScrolled(event.currentTarget); }}>
       {!skeleton && view === "playlists" && playlists.length > 0 && (() => {
         // The media centre's 3D cover flow with square covers; only the cards near the selected one mount.
         const focus = Math.max(0, Math.min(playlistFocus, playlists.length - 1));

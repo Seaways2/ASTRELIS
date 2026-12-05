@@ -6,6 +6,7 @@ import { useMatchTask } from "../stores/matchTaskStore";
 import { MediaFlow } from "./MediaFlow";
 import { mosaicGridSize, mosaicSlots } from "./mosaicLayout";
 import { isVideoTrack } from "../utils/videoTrack";
+import { trackScrollbarWidth } from "../utils/scrollbarWidth";
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { LibraryThumbnail } from "./LibraryThumbnail";
 import { NowPlayingMark } from "./NowPlayingBars";
@@ -688,6 +689,13 @@ export const MusicLibrary = memo(function MusicLibrary() {
       {covers.map(cover => <LibraryThumbnail source={cover} key={cover} coverFlow highResolution={videoCoverSources.has(cover)} fullscreen={previewFullscreen} />)}
     </div></div> : null;
   };
+
+  // 2.18.50: the page fades out over its last 72px, down to the transport (workspace-modules.css);
+  // the scrollbar keeps out of that fade, which needs its width.
+  useEffect(() => {
+    const scroller = libraryRootRef.current?.closest<HTMLElement>(".page-content");
+    return scroller ? trackScrollbarWidth(scroller) : undefined;
+  }, [protection.state.ready]);
 
   // 2.18.43: the folder bar sticks to the top of .page-content, below the page's
   // 18px top padding, where the scrolled media showed through a gap (user). Stuck,

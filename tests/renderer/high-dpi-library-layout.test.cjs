@@ -188,6 +188,9 @@ test("fullscreen cards move up only where they would cover the slider", () => {
   assert.match(flowCss, /\.music-library\.library-mosaic-fullscreen:fullscreen \.media-flow-item \{ top:max\(8px, min\(calc\(\(100% - var\(--flow-card-height, 316px\)\) \/ 2 \+ 48px\), calc\(100% - var\(--flow-card-height, 316px\) - 18px\)\)\); \}/);
 });
 
+// The bars that share the stuck-bar glass (see "a stuck bar is frosted glass ...").
+const stuckBars = String.raw`:is\(\.music-library > \.folder-breadcrumb\.is-stuck, \.netease-results\[data-scrolled\] > \.netease-playlist-toolbar\)`;
+
 // 2.18.43: scrolled down a folder, the back button and the path went off the top (user).
 // They stick to the top of .page-content (the page scrolls, not .music-library).
 test("the folder breadcrumb stays at the top while the library scrolls", () => {
@@ -195,21 +198,106 @@ test("the folder breadcrumb stays at the top while the library scrolls", () => {
   assert.match(css, /\.music-library > \.folder-breadcrumb \{ position: sticky; top: 0; z-index: 7;/);
   // 2.18.47: not stuck it stays transparent; a filled bar under the toolbar read as a seam (user).
   assert.doesNotMatch(css, /\.music-library > \.folder-breadcrumb \{ position: sticky;[^}]*background:/);
-  // Stuck: frosted glass that follows the window opacity, not a fixed near-black (2.18.49, user) ...
-  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck \{ --crumb-glass: color-mix\(in srgb, #0a1114 calc\(var\(--window-opacity\) \* 58%\), transparent\); overflow: visible; background: transparent; border-left-color: transparent; padding-top: 0; padding-bottom: 8px; \}/);
-  assert.doesNotMatch(css, /rgb\(7,14,17\)/);
-  assert.match(css, /\.theme-light \.music-library > \.folder-breadcrumb\.is-stuck \{ --crumb-glass: color-mix\(in srgb, var\(--light-surface, #eef6f7\) calc\(20% \+ var\(--window-opacity\) \* 50%\), transparent\); \}/);
-  // ... the glass (::before) also fills the page's 18px top padding above it (2.18.45) and keeps the accent line ...
-  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck::before \{ content: ""; position: absolute; z-index: -1; left: -2px; right: 0; top: -20px; bottom: 0; pointer-events: none; background: linear-gradient\(90deg, color-mix\(in srgb, var\(--accent\) 45%, transparent\) 0 2px, transparent 2px\) left bottom \/ 100% calc\(100% - 20px\) no-repeat, var\(--crumb-glass\); backdrop-filter: blur\(18px\) saturate\(1\.15\); \}/);
-  // 2.18.48: the fill above made the band taller than the bar, so its content sat low (user): the padding moves 4px from top to bottom, same height.
+  // Stuck, the glass reaches 20px up over the page's 18px top padding (2.18.45); 2.18.48: that made the
+  // band taller than the bar, so its content sat low (user): the padding moves 4px from top to bottom, same height.
+  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck \{ --crumb-glass-above: 20px; overflow: visible; padding-top: 0; padding-bottom: 8px; \}/);
   assert.match(css, /transition: background-color \.18s ease, box-shadow \.18s ease, padding \.18s ease;/);
-  // ... and the media fades and blurs in below it instead of meeting a hard edge (2.18.47).
-  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck::after \{ content: ""; position: absolute;[^}]*top: 100%; height: 22px; pointer-events: none; background: linear-gradient\(var\(--crumb-glass\), transparent\); backdrop-filter: blur\(6px\);[^}]*mask-image: linear-gradient\(#000, transparent\); \}/);
-  // The bar's own backdrop-filter would make it a backdrop root and blind both blurs.
-  assert.doesNotMatch(css, /\.music-library > \.folder-breadcrumb(\.is-stuck)? \{[^}]*backdrop-filter/);
+  // The glass itself is shared with the online playlist's bar (2.18.50): see the next test.
+  assert.match(css, new RegExp(`${stuckBars}::before \\{`));
   const library = read("src/components/MusicLibrary.tsx");
   assert.match(library, /bar\.classList\.toggle\("is-stuck", scroller\.scrollTop > 0 && bar\.getBoundingClientRect\(\)\.top <= stickAt \+ \.5\)/);
   assert.match(library, /scroller\.addEventListener\("scroll", update, \{ passive: true \}\);/);
   // Nothing between it and the scroller may clip or scroll on its own, or sticky stops working.
   assert.doesNotMatch(stripComments(read("src/styles/global.css")), /\.music-library \{[^}]*overflow(-y)?: (hidden|auto|scroll)/);
+});
+
+// The stuck-bar glass (2.18.49, user: "why is it black once scrolled?"), shared since 2.18.50 by the media
+// centre's path bar and an open online playlist's bar (user: carry the media centre's design over).
+test("a stuck bar is frosted glass that follows the window opacity, in the media centre and online", () => {
+  const css = stripComments(read("src/styles/workspace-modules.css"));
+  assert.doesNotMatch(css, /rgb\(7,14,17\)/);
+  assert.match(css, new RegExp(`${stuckBars} \\{ --crumb-glass: color-mix\\(in srgb, #0a1114 calc\\(var\\(--window-opacity\\) \\* 58%\\), transparent\\); background: transparent; border-left-color: transparent; \\}`));
+  assert.match(css, new RegExp(`\\.theme-light ${stuckBars} \\{ --crumb-glass: color-mix\\(in srgb, var\\(--light-surface, #eef6f7\\) calc\\(20% \\+ var\\(--window-opacity\\) \\* 50%\\), transparent\\); \\}`));
+  // ::before is the glass, reaching up by --crumb-glass-above (0 online) and 32px below the bar, where a mask
+  // fades the whole layer (blur and tint together) so it ends without a line (2.18.50, user; before: 2.18.47's
+  // separate 6px-blur fade under an 18px glass met in a visible line).
+  const fade = String.raw`linear-gradient\(#000 calc\(100% - 32px\), rgba\(0,0,0,\.82\) calc\(100% - 26px\), rgba\(0,0,0,\.5\) calc\(100% - 17px\), rgba\(0,0,0,\.2\) calc\(100% - 8px\), transparent\)`;
+  assert.match(css, new RegExp(`${stuckBars}::before \\{ content: ""; position: absolute; z-index: -1; left: -2px; right: 0; top: calc\\(-1 \\* var\\(--crumb-glass-above, 0px\\)\\); bottom: -32px; pointer-events: none; background: var\\(--crumb-glass\\); backdrop-filter: blur\\(18px\\) saturate\\(1\\.15\\); -webkit-mask-image: ${fade}; mask-image: ${fade}; \\}`));
+  // ::after redraws the accent line the glass covers, for the bar's height only; no second blurred layer
+  // (with its own blur it would meet the glass in a line again).
+  assert.match(css, new RegExp(`${stuckBars}::after \\{ content: ""; position: absolute; left: -2px; top: 0; bottom: 0; width: 2px; pointer-events: none; background: color-mix\\(in srgb, var\\(--accent\\) 45%, transparent\\); \\}`));
+  // A bar's own backdrop-filter would make it a backdrop root and blind both blurs.
+  const global = stripComments(read("src/styles/global.css"));
+  assert.doesNotMatch(css, /\.music-library > \.folder-breadcrumb(\.is-stuck)? \{[^}]*backdrop-filter/);
+  assert.doesNotMatch(css, new RegExp(`${stuckBars} \\{[^}]*backdrop-filter`));
+  assert.doesNotMatch(global, /\.netease-playlist-toolbar \{[^}]*backdrop-filter/);
+
+  // Online, the playlist's bar is drawn like the path bar: transparent with the accent line, no near-black box.
+  assert.match(global, /\.netease-playlist-toolbar \{ position: sticky; z-index: 8; top: 0;[^}]*border: 0; border-left: 2px solid color-mix\(in srgb, var\(--accent\) 45%, transparent\); background: transparent; \}/);
+  assert.doesNotMatch(global, /rgba\(7,14,17,\.96\)/);
+  // No light-theme fill or full outline paints over it again.
+  assert.doesNotMatch(global, /\.theme-light \.netease-playlist-toolbar\s*[,{]/);
+  assert.doesNotMatch(global, /\.netease-user-toolbar, \.netease-playlist-toolbar/);
+  assert.doesNotMatch(css, /\.netease-user-toolbar, \.netease-playlist-toolbar/);
+  // The list says when it is scrolled: on every scroll and when a position is restored (an attribute React does not own).
+  const surface = read("src/components/StreamSourceSurface.tsx");
+  assert.match(surface, /const markScrolled = \(list: HTMLElement\) => list\.toggleAttribute\("data-scrolled", list\.scrollTop > 0\);/);
+  assert.match(surface, /onScroll=\{event => \{ memory\.scrollTop = event\.currentTarget\.scrollTop; markScrolled\(event\.currentTarget\); \}\}/);
+  assert.match(surface, /element\.scrollTop = memory\.scrollTop;\s*markScrolled\(element\);/);
+  // Low-performance mode drops every backdrop-filter: the tint goes almost opaque there instead.
+  assert.match(css, new RegExp(`\\.app-shell\\.low-performance-mode ${stuckBars} \\{ --crumb-glass: color-mix\\(in srgb, #0a1114 95%, transparent\\); \\}`));
+  assert.match(css, new RegExp(`\\.app-shell\\.theme-light\\.low-performance-mode ${stuckBars} \\{ --crumb-glass: color-mix\\(in srgb, var\\(--light-surface, #eef6f7\\) 95%, transparent\\); \\}`));
+  // The bar is the list's first child, so it is stuck exactly when the list is scrolled.
+  assert.match(surface, /<div className="netease-results" ref=\{resultsRef\} onScroll=\{[^\n]*?\}\}>\s*\{!skeleton && view === "playlists"[\s\S]*?\}\)\(\)\}\s*\{view === "playlist" && selectedPlaylist && <div className=\{`netease-playlist-toolbar/);
+});
+
+// 2.18.50: the media centre's bottom showed two edges, the end of its 22px fade and, 24px lower, the
+// transport (user: "widen it"). The page now reaches the transport and fades out over 72px; the online
+// list does the same over 56px. The scrollbar keeps out of the mask.
+test("scrolling lists fade out at the bottom without a second edge, the scrollbar left whole", () => {
+  const css = stripComments(read("src/styles/workspace-modules.css"));
+  const lists = String.raw`:is\(\.page-content:has\(> \.music-library:not\(\.library-flow-layout\)\), \.netease-provider:not\(\.netease-login-gate\) \.netease-results:not\(:has\(> \.online-flow\)\)\)`;
+  // The media centre's page loses the workspace's bottom padding, so it ends at the transport.
+  assert.match(css, /\.app-shell \.workspace-page:has\(> \.page-content > \.music-library:not\(\.library-flow-layout\)\) \{ padding-bottom: 0; \}/);
+  const rule = css.match(new RegExp(`${lists} \\{([^}]*)\\}`));
+  assert.ok(rule, "the shared bottom-fade rule");
+  const body = rule[1];
+  assert.match(body, /--fade-bottom: 56px;/);
+  // The list's end clears the fade.
+  assert.match(body, /padding-bottom: var\(--fade-bottom\);/);
+  // An eased fade over --fade-bottom (the top fade only where --fade-top is set) ...
+  const fade = String.raw`linear-gradient\(transparent 0, #000 var\(--fade-top, 0px\), #000 calc\(100% - var\(--fade-bottom\)\), rgba\(0,0,0,\.86\) calc\(100% - var\(--fade-bottom\) \* \.83\), rgba\(0,0,0,\.6\) calc\(100% - var\(--fade-bottom\) \* \.61\), rgba\(0,0,0,\.3\) calc\(100% - var\(--fade-bottom\) \* \.36\), rgba\(0,0,0,\.1\) calc\(100% - var\(--fade-bottom\) \* \.14\), transparent\), linear-gradient\(#000, #000\), linear-gradient\(#000, #000\)`;
+  assert.match(body, new RegExp(`-webkit-mask-image: ${fade};`));
+  assert.match(body, new RegExp(`(^|[^-])mask-image: ${fade};`));
+  // ... with the vertical scrollbar's column and the horizontal one's row (the details view scrolls
+  // sideways on a narrow page) left solid, and the fade ending above that row (review).
+  const size = String.raw`calc\(100% - var\(--scrollbar-width, 0px\)\) calc\(100% - var\(--scrollbar-height, 0px\)\), var\(--scrollbar-width, 0px\) 100%, 100% var\(--scrollbar-height, 0px\);`;
+  assert.match(body, new RegExp(`-webkit-mask-size: ${size}`));
+  assert.match(body, new RegExp(`(^|[^-])mask-size: ${size}`));
+  assert.match(body, /(^|[^-])mask-position: left top, right top, left bottom;/);
+  assert.match(body, /(^|[^-])mask-repeat: no-repeat;/);
+  // The media centre keeps its 22px top fade under the heading (the stuck bar's glass relies on it) and fades over 72px.
+  assert.match(css, /\.app-shell \.page-content:has\(> \.music-library:not\(\.library-flow-layout\)\) \{ --fade-top: 22px; --fade-bottom: 72px; \}/);
+  // The cover flows fill the page and keep no fade.
+  assert.match(read("src/components/MediaFlow.css"), /\.page-content:has\(\.library-flow-layout\) \{ overflow:hidden; padding-top:0; mask-image:none; -webkit-mask-image:none; \}/);
+
+  // --scrollbar-width follows the scrollbar: set at once and whenever the content box changes.
+  const util = read("src/utils/scrollbarWidth.ts");
+  assert.match(util, /scroller\.offsetWidth - scroller\.clientWidth - across/);
+  assert.match(util, /scroller\.offsetHeight - scroller\.clientHeight - down/);
+  assert.match(util, /scroller\.style\.setProperty\("--scrollbar-width", `\$\{width\}px`\)/);
+  assert.match(util, /scroller\.style\.setProperty\("--scrollbar-height", `\$\{height\}px`\)/);
+  // The masked lists have no fill or outline of their own for the fade to dissolve: in the light theme the
+  // online list is rows on the online panel's glass, as in the dark theme (review).
+  const global = stripComments(read("src/styles/global.css"));
+  assert.doesNotMatch(global, /\.theme-light \.netease-results\s*[,{]/);
+  assert.doesNotMatch(global, /\.netease-results, \.netease-user-toolbar/);
+  assert.doesNotMatch(css, /\.netease-results, \.netease-user-toolbar/);
+  assert.doesNotMatch(global, /\.netease-results \{[^}]*(border|background)/);
+  assert.match(util, /new ResizeObserver\(update\)/);
+  assert.match(util, /return \(\) => observer\.disconnect\(\);/);
+  const library = read("src/components/MusicLibrary.tsx");
+  assert.match(library, /const scroller = libraryRootRef\.current\?\.closest<HTMLElement>\("\.page-content"\);\s*return scroller \? trackScrollbarWidth\(scroller\) : undefined;\s*\}, \[protection\.state\.ready\]\);/);
+  const surface = read("src/components/StreamSourceSurface.tsx");
+  assert.match(surface, /const list = resultsRef\.current;\s*return list \? trackScrollbarWidth\(list\) : undefined;\s*\}, \[accountLoading, account\.loggedIn, ownLogin\]\);/);
 });

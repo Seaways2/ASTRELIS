@@ -313,14 +313,17 @@
 .music-library > .folder-breadcrumb { min-height: 28px; padding: 4px 10px; margin: 4px 0; background: transparent; }
 /* 2.18.43: the back button and the path stay at the top of the page (.page-content scrolls)
    while the media scrolls under them (user: scrolled down, the back button was gone). */
-.music-library > .folder-breadcrumb { position: sticky; top: 0; z-index: 7; transition: background-color .18s ease, box-shadow .18s ease; }
+.music-library > .folder-breadcrumb { position: sticky; top: 0; z-index: 7; transition: background-color .18s ease, box-shadow .18s ease, padding .18s ease; }
 /* Not stuck it stays as it was, transparent: a filled bar under the toolbar read as a seam (user, 2.18.47).
    Stuck (MusicLibrary marks it), it sits below the page's 18px top padding:
    - a solid shadow fills that strip, and the page's top fade (mask, 0-22px) turns it into a gradient;
    - below, the media fades and blurs in under it (::after) instead of meeting a hard edge (user).
    The bar itself has no backdrop-filter: that would make it a backdrop root and blind the ::after's blur.
    Without its blur it must be opaque: at .94 bright covers and titles read through it. */
-.music-library > .folder-breadcrumb.is-stuck { overflow: visible; background: rgb(7,14,17); box-shadow: 0 -20px 0 rgb(7,14,17); }
+.music-library > .folder-breadcrumb.is-stuck { overflow: visible; background: rgb(7,14,17); box-shadow: 0 -20px 0 rgb(7,14,17); padding-top: 0; padding-bottom: 8px; }
+/* 2.18.48: with the fill above it the dark band is taller than the bar, so its content,
+   centred in the bar, sat low (user). Stuck, the padding moves 4px from top to bottom:
+   same height (nothing below moves), the button and path 4px higher. */
 .music-library > .folder-breadcrumb.is-stuck::after { content: ""; position: absolute; left: -2px; right: 0; top: 100%; height: 22px; pointer-events: none; background: linear-gradient(rgb(7,14,17), rgba(7,14,17,0)); backdrop-filter: blur(6px); -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
 .theme-light .music-library > .folder-breadcrumb.is-stuck { background: rgb(239,247,248); box-shadow: 0 -20px 0 rgb(239,247,248); }
 .theme-light .music-library > .folder-breadcrumb.is-stuck::after { background: linear-gradient(rgb(239,247,248), rgba(239,247,248,0)); }

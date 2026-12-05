@@ -196,7 +196,9 @@ test("the folder breadcrumb stays at the top while the library scrolls", () => {
   // 2.18.47: not stuck it stays transparent; a filled bar under the toolbar read as a seam (user).
   assert.doesNotMatch(css, /\.music-library > \.folder-breadcrumb \{ position: sticky;[^}]*background:/);
   // Stuck: opaque, and it fills the page's 18px top padding above it (2.18.45) ...
-  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck \{ overflow: visible; background: rgb\(7,14,17\); box-shadow: 0 -20px 0 rgb\(7,14,17\); \}/);
+  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck \{ overflow: visible; background: rgb\(7,14,17\); box-shadow: 0 -20px 0 rgb\(7,14,17\); padding-top: 0; padding-bottom: 8px; \}/);
+  // 2.18.48: the fill above made the dark band taller than the bar, so its content sat low (user): the padding moves 4px from top to bottom, same height.
+  assert.match(css, /transition: background-color \.18s ease, box-shadow \.18s ease, padding \.18s ease;/);
   assert.match(css, /\.theme-light \.music-library > \.folder-breadcrumb\.is-stuck \{ background: rgb\(239,247,248\); box-shadow: 0 -20px 0 rgb\(239,247,248\); \}/);
   // ... and the media fades and blurs in below it instead of meeting a hard edge (2.18.47).
   assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck::after \{ content: ""; position: absolute;[^}]*top: 100%; height: 22px; pointer-events: none;[^}]*backdrop-filter: blur\(6px\);[^}]*mask-image: linear-gradient\(#000, transparent\); \}/);

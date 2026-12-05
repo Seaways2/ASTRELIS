@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.47
+# ASTRELIS 2.18.48
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,12 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.48 吸顶路径条的按钮和文字不再偏下
+
+（只更新源码，未打安装包。）
+
+- 停住时路径条上方有一段补色，深色区比路径条本身高，按钮和路径在路径条里居中，看起来偏下（用户）。停住时上下内边距从 4 + 4 换成 0 + 8：高度不变（下面的内容不跳），按钮和文字上移 4 像素，0.18 秒过渡。在内置浏览器量过：两种状态高度都是 40 像素，停住时按钮在 19～49 像素，深色区约 9～58 像素。
 
 ## 2.18.47 媒体中心吸顶路径条：下沿渐变模糊，未吸顶时恢复透明
 

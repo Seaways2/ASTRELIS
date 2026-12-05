@@ -58,6 +58,7 @@ import { visualizerBudgetOf, visualQualityOf } from "./utils/visualQuality";
 import { useI18n } from "./i18n";
 import type { PageId } from "./types/audio";
 import { DARK_THEME_SURFACE, coverAccent, readableAccent } from "./utils/color";
+import { pluginWindowAppearanceOf } from "./utils/pluginWindowAppearance";
 import { useCoverPalette } from "./app/useCoverPalette";
 import { useSteppedAccent } from "./app/useSteppedAccent";
 import { useSystemAccent } from "./app/useSystemAccent";
@@ -1381,6 +1382,10 @@ export default function App() {
       state.obsMode || lowPerformanceMode || customBackgroundActive ? "none" : state.uiSettings.glassMaterial
     );
   }, [state.obsMode, lowPerformanceMode, customBackgroundActive, state.uiSettings.glassMaterial]);
+  useEffect(() => {
+    // The native plugin windows draw their title bar in the player's theme (open ones repaint).
+    window.desktop?.setPluginWindowAppearance?.(pluginWindowAppearanceOf(lightTheme, accentTarget, interfaceAccent));
+  }, [lightTheme, accentTarget, interfaceAccent]);
   useEffect(() => {
     window.desktop?.setColorTheme(state.uiSettings.colorMode);
     document.documentElement.style.colorScheme = lightTheme ? "light" : "dark";

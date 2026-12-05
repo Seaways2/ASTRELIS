@@ -115,6 +115,22 @@ int PlaybackEngine::runLifecycleSelfTest()
             require(light.hasProperty("position") && !light.hasProperty("nativeFrequency"), "Light status lost transport or computed FFT");
             require(command("status").hasProperty("nativeFrequency"), "Analysis did not resume");
         }
+        {
+            // window-style: the player's theme for plugin windows; works with no window open, bad values fall back.
+            auto appearance = std::make_unique<juce::DynamicObject>();
+            appearance->setProperty("theme", "light"); appearance->setProperty("accent", "#D9A441"); appearance->setProperty("accentText", "#8a5a00");
+            auto request = std::make_unique<juce::DynamicObject>();
+            request->setProperty("type", "window-style"); request->setProperty("appearance", juce::var(appearance.release()));
+            require(static_cast<bool>(engine->handleCommand(juce::var(request.release())).getProperty("ok", false)), "window-style was refused");
+            require(engine->windowAppearance.light && engine->windowAppearance.accent == juce::Colour(0xffd9a441u)
+                && engine->windowAppearance.accentText == juce::Colour(0xff8a5a00u), "window-style was not kept");
+            auto garbage = std::make_unique<juce::DynamicObject>();
+            garbage->setProperty("type", "window-style"); garbage->setProperty("appearance", "blue");
+            require(static_cast<bool>(engine->handleCommand(juce::var(garbage.release())).getProperty("ok", false)), "bad window-style was refused");
+            require(!engine->windowAppearance.light && engine->windowAppearance.accent == PluginWindowAppearance {}.accent, "bad window-style did not fall back");
+            const auto parsed = PluginWindowAppearance::fromArgument("light,#123abc,#zzzzzz");
+            require(parsed.light && parsed.accent == juce::Colour(0xff123abcu) && parsed.accentText == PluginWindowAppearance {}.accentText, "--editor appearance argument");
+        }
         const auto assertStoppedQuickly = [&](auto&& stop, const char* message) {
             const auto start = Clock::now();
             stop();

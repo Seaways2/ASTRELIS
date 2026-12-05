@@ -5,6 +5,8 @@ test('cold editor gets a bounded startup budget without relaxing playback deadli
  const fn=src.slice(src.indexOf('function nativeCommandTimeoutMs'),src.indexOf('\nexport async function sendPlaybackCommand')).replace(': unknown','');
  const timeout=Function(fn+';return nativeCommandTimeoutMs')();
  assert.equal(timeout('editor'),30000);assert.equal(timeout('status'),5000);assert.equal(timeout('rack'),12000);
+ // 2.18.41: a theme change queued behind a cold editor must not be taken for a lost host.
+ assert.equal(timeout('window-style'),30000);
 });
 test('concurrent editor clicks are deduplicated and failure releases the guard',async()=>{
  const src=fs.readFileSync(path.join(root,'src/stores/vstRackStore.ts'),'utf8');

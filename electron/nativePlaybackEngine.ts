@@ -706,6 +706,9 @@ function nativeCommandTimeoutMs(type: unknown) {
   if (type === "device-apply") return 20000;
   if (type === "device-enumerate" || type === "device-capabilities" || type === "device-status" || type === "output") return 12000;
   if (type === "rack" || type === "state-save") return 12000;
+  // The host runs commands one at a time: a theme change queued behind a cold
+  // editor must not time out and be taken for a lost host.
+  if (type === "window-style") return 30000;
   return 5000;
 }
 
@@ -727,6 +730,36 @@ export async function ensureNativeOutputRestored() {
   const engine = playbackEngineGate?.current();
   if (!engine || !isEngineAlive(engine)) return;
   await restoreOutputFor(engine);
+}
+
+let pluginWindowStyleSending = false;
+let pluginWindowStylePending: Record<string, unknown> | null = null;
+
+/**
+ * Sends the player's theme to the plugin windows of a host that is already
+ * running (2.18.41). Never starts a host: one that starts later gets the theme
+ * with its first editor command. Changes that arrive while one is in flight
+ * collapse into the latest; a failure is only logged.
+ */
+export function pushPluginWindowStyle(appearance: Record<string, unknown>) {
+  pluginWindowStylePending = appearance;
+  if (pluginWindowStyleSending) return;
+  const next = async () => {
+    pluginWindowStyleSending = true;
+    try {
+      while (pluginWindowStylePending) {
+        const value = pluginWindowStylePending;
+        pluginWindowStylePending = null;
+        const engine = playbackEngineGate?.current();
+        if (!engine || !isEngineAlive(engine)) continue;
+        try { await requestFromEngine(engine, { type: "window-style", appearance: value }); }
+        catch (error) { writeLog("AUDIO", `Plugin window style was not applied: ${errorText(error)}`); }
+      }
+    } finally {
+      pluginWindowStyleSending = false;
+    }
+  };
+  void next();
 }
 
 /** Current crash and output-health state, for diagnostics. */

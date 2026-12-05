@@ -8,6 +8,7 @@
 #include "AuralisAudioSource.h"
 #include "BrowserPcmPipeServer.h"
 #include "HdmiDirectOutput.h"
+#include "PluginWindowStyle.h"
 
 class EnginePluginWindow;
 
@@ -83,6 +84,8 @@ private:
     // closed. Keep replaced instances/modules alive until engine shutdown.
     std::vector<HostedPlugin> retiredPlugins;
     std::vector<std::unique_ptr<EnginePluginWindow>> retiredEditorWindows;
+    /** The player's theme for plugin windows (window-style / editor commands). */
+    PluginWindowAppearance windowAppearance;
     juce::String pluginStateDirectory;
     std::unordered_map<std::string, std::string> pluginStateHashes;
     juce::CriticalSection processLock;

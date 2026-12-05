@@ -64,6 +64,7 @@ import { registerLibraryIpc } from "./ipc/libraryIpc";
 import { registerLyricsIpc } from "./ipc/lyricsIpc";
 import { registerAppearanceIpc, customBackgroundDirectory } from "./ipc/appearanceIpc";
 import { registerSystemAccentIpc } from "./ipc/systemAccentIpc";
+import { currentPluginWindowAppearance, pluginWindowEditorArgument, registerPluginWindowAppearanceIpc } from "./ipc/pluginWindowAppearanceIpc";
 import { registerQueueIpc } from "./ipc/queueIpc";
 import { QueueStore } from "./queue/QueueStore";
 import { registerMediaProtocols } from "./mediaProtocols";
@@ -73,6 +74,7 @@ import {
   ensureNativeOutputRestored,
   pcmTransportStats,
   playbackEngineGate,
+  pushPluginWindowStyle,
   resetNativeRuntimeAfterEngineLoss,
   resetPcmTransportStats,
   sendPlaybackCommand,
@@ -1566,7 +1568,7 @@ app.whenReady().then(async () => {
         if (typeof value !== "string" || !videoRackPluginIds.has(value)) throw new Error("PLUGIN_NOT_IN_LIVE_CHAIN");
         await enqueueVideoPcm(async () => {
           if (!videoRackAudio || !videoPcm || !videoRackPluginIds.has(value)) throw new Error("VIDEO_RACK_EDITOR_UNAVAILABLE");
-          const result = await videoPcm.withStatusPaused(() => sendPlaybackCommand({ type: "editor", id: value, owner: mainWindowHandle() })) as { ok?: boolean; error?: string };
+          const result = await videoPcm.withStatusPaused(() => sendPlaybackCommand({ type: "editor", id: value, owner: mainWindowHandle(), appearance: currentPluginWindowAppearance() })) as { ok?: boolean; error?: string };
           if (!result.ok) throw new Error(result.error || "VIDEO_RACK_EDITOR_FAILED");
         });
       } else if (action === "rack") {
@@ -1867,7 +1869,7 @@ app.whenReady().then(async () => {
       return { ok: false, error: rejected === "PLUGIN_NOT_SCANNED" ? "该插件尚未通过扫描，请先重新扫描插件" : rejected };
     }
     try {
-      const child = spawn(executable, ["--editor", pluginPath, typeof pluginId === "string" ? pluginId : "", String(mainWindowHandle())], { detached: true, stdio: "ignore", windowsHide: false });
+      const child = spawn(executable, ["--editor", pluginPath, typeof pluginId === "string" ? pluginId : "", String(mainWindowHandle()), pluginWindowEditorArgument()], { detached: true, stdio: "ignore", windowsHide: false });
       child.unref();
       return { ok: true };
     } catch (error) {
@@ -1930,7 +1932,7 @@ app.whenReady().then(async () => {
       // through the IPC command handler.
       await ensureNativeOutputRestored();
       const generation = ["load", "direct-close", "device-apply", "output"].includes(String(command.type)) ? ++directGeneration : directGeneration;
-      let enriched: Record<string, unknown> = command.type === "editor" ? { ...command, owner: mainWindowHandle() } : { ...command };
+      let enriched: Record<string, unknown> = command.type === "editor" ? { ...command, owner: mainWindowHandle(), appearance: currentPluginWindowAppearance() } : { ...command };
       if (command.type === "load" && command.direct === true) {
         const source = parseAbsolutePath(command.sourcePath, "direct audio source");
         if (!AUDIO_EXTENSIONS.has(path.extname(source).toLowerCase()) || !(await localMediaAccess?.isAllowedAsync(source)))
@@ -2095,6 +2097,8 @@ app.whenReady().then(async () => {
   queueStore = new QueueStore(app.getPath("userData"));
   registerQueueIpc({ getMainWindow: () => mainWindow, queueStore, writeLog });
   registerSystemAccentIpc({ getMainWindow: () => mainWindow });
+  // The plugin windows follow the player's dark/light mode and theme accent (open ones live).
+  registerPluginWindowAppearanceIpc({ getMainWindow: () => mainWindow, onChange: appearance => pushPluginWindowStyle({ ...appearance }) });
   ipcMain.on("window:display-language", (event, language: unknown) => {
     if (event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) return;
     if (language !== "zh-CN" && language !== "en-US" && language !== "ja-JP") return;

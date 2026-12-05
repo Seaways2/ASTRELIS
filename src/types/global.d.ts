@@ -48,6 +48,8 @@ declare global {
       };
       setWindowGlass(material: "acrylic" | "mica" | "none"): void;
       setColorTheme(theme: "dark" | "light" | "system"): void;
+      /** The native plugin windows' title bar follows this (dark/light, theme accent, readable accent). */
+      setPluginWindowAppearance?(appearance: { theme: "dark" | "light"; accent: string; accentText: string }): void;
       /** The Windows accent colour as "#rrggbb" (null where unavailable), and its changes. */
       systemAccent?: {
         get(): Promise<string | null>;

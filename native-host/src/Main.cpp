@@ -142,9 +142,10 @@ bool looksLikeArchitectureMismatch(const juce::String& message)
 class PluginEditorWindow final : public juce::DocumentWindow
 {
 public:
-    PluginEditorWindow(std::unique_ptr<juce::AudioPluginInstance> instance, std::uintptr_t ownerHandle)
-        : DocumentWindow(instance->getName(), juce::Colour(0xff090e11), DocumentWindow::minimiseButton | DocumentWindow::closeButton, false), plugin(std::move(instance))
+    PluginEditorWindow(std::unique_ptr<juce::AudioPluginInstance> instance, std::uintptr_t ownerHandle, const PluginWindowAppearance& appearance)
+        : DocumentWindow(instance->getName(), appearance.contentBackground(), DocumentWindow::minimiseButton | DocumentWindow::closeButton, false), plugin(std::move(instance))
     {
+        hostLookAndFeel.setAppearance(appearance);
         setLookAndFeel(&hostLookAndFeel);
         plugin->prepareToPlay(44100.0, 512);
         if (auto* editor = plugin->createEditorIfNeeded())
@@ -160,8 +161,9 @@ public:
         centreWithSize(getWidth(), getHeight());
         setUsingNativeTitleBar(false);
         setTitleBarHeight(36); configurePluginPin(*this);
-        setColour(juce::DocumentWindow::textColourId, juce::Colour(0xffdbe5e8));
-        setColour(juce::DocumentWindow::backgroundColourId, juce::Colour(0xff080d10));
+        setColour(juce::DocumentWindow::textColourId, appearance.ink());
+        setColour(juce::DocumentWindow::backgroundColourId, appearance.contentBackground());
+        if (auto* note = dynamic_cast<juce::Label*>(getContentComponent())) note->setColour(juce::Label::textColourId, appearance.ink());
         addToDesktop(getDesktopWindowStyleFlags());
 #if JUCE_WINDOWS
         if (auto* peer = getPeer()) {
@@ -205,7 +207,7 @@ private:
     std::unique_ptr<juce::AudioPluginInstance> plugin;
 };
 
-int openPluginEditor(const juce::String& pluginPath, const juce::String& pluginIdentifier, std::uintptr_t ownerHandle)
+int openPluginEditor(const juce::String& pluginPath, const juce::String& pluginIdentifier, std::uintptr_t ownerHandle, const PluginWindowAppearance& appearance)
 {
     juce::AudioPluginFormatManager formats;
     formats.addDefaultFormats();
@@ -231,7 +233,7 @@ int openPluginEditor(const juce::String& pluginPath, const juce::String& pluginI
     if (instance == nullptr)
         return 3;
 
-    PluginEditorWindow window(std::move(instance), ownerHandle);
+    PluginEditorWindow window(std::move(instance), ownerHandle, appearance);
     juce::MessageManager::getInstance()->runDispatchLoop();
     return 0;
 }
@@ -489,9 +491,13 @@ int main(int argc, char* argv[])
 {
     juce::ScopedJuceInitialiser_GUI juceInitialiser;
     if (argc >= 3 && juce::String(argv[1]) == "--plugin-frame-preview") {
+        // Never added to the desktop: the title bar is drawn into an image only.
+        // argv[3] (optional): an appearance as the --editor process takes it, e.g. "light,#d9a441,#8a5a00".
         std::cerr << "preview:start" << std::endl; PluginWindowLookAndFeel style;
+        const auto appearance = argc >= 4 ? PluginWindowAppearance::fromArgument(juce::String::fromUTF8(argv[3])) : PluginWindowAppearance {};
+        style.setAppearance(appearance);
         struct PreviewWindow : juce::DocumentWindow { using DocumentWindow::DocumentWindow; void minimiseButtonPressed() override { setAlwaysOnTop(!isAlwaysOnTop()); repaint(); } };
-        PreviewWindow window("Gem Comp LA", juce::Colour(0xff111c22), juce::DocumentWindow::minimiseButton | juce::DocumentWindow::closeButton, false);
+        PreviewWindow window("Gem Comp LA", appearance.contentBackground(), juce::DocumentWindow::minimiseButton | juce::DocumentWindow::closeButton, false);
         window.setLookAndFeel(&style);
         window.setUsingNativeTitleBar(false);
         window.setTitleBarHeight(36);
@@ -513,7 +519,8 @@ int main(int argc, char* argv[])
     }
     if (argc >= 3 && juce::String(argv[1]) == "--editor")
         return openPluginEditor(juce::String::fromUTF8(argv[2]), argc >= 4 ? juce::String::fromUTF8(argv[3]) : juce::String(),
-                                argc >= 5 ? static_cast<std::uintptr_t>(juce::String(argv[4]).getLargeIntValue()) : 0);
+                                argc >= 5 ? static_cast<std::uintptr_t>(juce::String(argv[4]).getLargeIntValue()) : 0,
+                                argc >= 6 ? PluginWindowAppearance::fromArgument(juce::String::fromUTF8(argv[5])) : PluginWindowAppearance {});
     if (argc >= 2 && juce::String(argv[1]) == "--engine-info")
         return printAudioEngineInfo();
     if (argc >= 2 && juce::String(argv[1]) == "--build-info")

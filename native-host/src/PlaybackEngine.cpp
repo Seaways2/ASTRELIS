@@ -41,9 +41,10 @@ juce::String stableStateHash(const void* data, size_t size)
 class EnginePluginWindow final : public juce::DocumentWindow
 {
 public:
-    EnginePluginWindow(juce::AudioPluginInstance& plugin, std::uintptr_t ownerHandle, juce::String pluginIdentifier)
-        : DocumentWindow(plugin.getName(), juce::Colour(0xff080d10), minimiseButton | closeButton, false), identifier(std::move(pluginIdentifier))
+    EnginePluginWindow(juce::AudioPluginInstance& plugin, std::uintptr_t ownerHandle, juce::String pluginIdentifier, const PluginWindowAppearance& appearance)
+        : DocumentWindow(plugin.getName(), appearance.contentBackground(), minimiseButton | closeButton, false), identifier(std::move(pluginIdentifier))
     {
+        look.setAppearance(appearance);
         setLookAndFeel(&look);
         if (auto* editor = plugin.createEditorIfNeeded()) { setContentNonOwned(editor, true); setResizable(editor->isResizable(), false); }
         else { setSize(480, 180); setContentOwned(new juce::Label("noEditor", "该插件没有提供原生编辑器界面"), true); }
@@ -64,6 +65,8 @@ public:
     void closeButtonPressed() override { setVisible(false); }
     void minimiseButtonPressed() override { setAlwaysOnTop(!isAlwaysOnTop()); }
     const juce::String& getPluginIdentifier() const { return identifier; }
+    /** The player's theme changed: repaint in its colours (the editor itself is untouched). */
+    void applyAppearance(const PluginWindowAppearance& appearance) { applyPluginWindowAppearance(*this, look, appearance); }
 private:
     int getDesktopWindowStyleFlags() const override
     {
@@ -1228,6 +1231,12 @@ juce::var PlaybackEngine::handleCommand(const juce::var& command)
         analysisRequested.store(analysis, std::memory_order_relaxed);
         return makeStatus(true, {}, analysis);
     }
+    // The player's theme for the plugin windows (2.18.41): kept for windows opened later, applied to open ones now.
+    if (type == "window-style") {
+        windowAppearance = PluginWindowAppearance::fromVar(object->getProperty("appearance"));
+        for (auto& window : editorWindows) window->applyAppearance(windowAppearance);
+        return result(true);
+    }
     if (type == "direct-analysis") {
         if (!directOutput || object->getProperty("playbackToken").toString() != localPlaybackToken)
             return result(false, "STALE_ANALYSIS_SOURCE");
@@ -1321,13 +1330,14 @@ juce::var PlaybackEngine::handleCommand(const juce::var& command)
     }
     if (type == "editor") {
         const auto pluginId = object->getProperty("id").toString();
+        if (object->hasProperty("appearance")) windowAppearance = PluginWindowAppearance::fromVar(object->getProperty("appearance"));
         for (auto& window : editorWindows) {
-            if (window->getPluginIdentifier() == pluginId) { window->setVisible(true); window->toFront(true); return makeStatus(true); }
+            if (window->getPluginIdentifier() == pluginId) { window->applyAppearance(windowAppearance); window->setVisible(true); window->toFront(true); return makeStatus(true); }
         }
         for (auto& plugin : plugins) {
             if (plugin.id == pluginId) {
                 const auto owner = static_cast<std::uintptr_t>(static_cast<juce::int64>(object->getProperty("owner")));
-                editorWindows.push_back(std::make_unique<EnginePluginWindow>(*plugin.instance, owner, plugin.id));
+                editorWindows.push_back(std::make_unique<EnginePluginWindow>(*plugin.instance, owner, plugin.id, windowAppearance));
                 return makeStatus(true);
             }
         }

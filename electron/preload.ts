@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld("desktop", {
   },
   setWindowGlass: (material: "acrylic" | "mica" | "none") => ipcRenderer.send("window:glass", material),
   setColorTheme: (theme: "dark" | "light" | "system") => ipcRenderer.send("window:theme", theme),
+  setPluginWindowAppearance: (appearance: { theme: "dark" | "light"; accent: string; accentText: string }) => ipcRenderer.send("window:plugin-appearance", appearance),
   systemAccent: {
     get: () => ipcRenderer.invoke("system-accent:get"),
     onChanged: (listener: (color: string | null) => void) => subscribe("system-accent:changed", listener)

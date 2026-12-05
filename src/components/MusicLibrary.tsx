@@ -12,7 +12,7 @@ import { LibraryThumbnail } from "./LibraryThumbnail";
 import { NowPlayingMark } from "./NowPlayingBars";
 import { LoadingSkeleton } from "./LoadingSkeleton";
 import { createPortal } from "react-dom";
-import { Expand, EyeOff, ImagePlus, LockKeyhole, Album, ArrowUp, ArrowUpDown, AudioWaveform, CheckCircle2, ChevronRight, Folder, FolderOpen, FolderPlus, Folders, Film, Grid2X2, Grid3X3, Heart, ListPlus, RefreshCw, Rows3, Search, TableProperties, Tags, UserRound, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Expand, EyeOff, ImagePlus, LockKeyhole, Album, ArrowUp, ArrowUpDown, AudioWaveform, CheckCircle2, ChevronRight, Folder, FolderOpen, FolderPlus, Folders, Film, Grid2X2, Grid3X3, Heart, ListPlus, RefreshCw, Rows3, Search, Shrink, TableProperties, Tags, UserRound, ZoomIn, ZoomOut } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { favoriteTrackKey, usePlayerStore } from "../stores/playerStore";
 import { useI18n } from "../i18n";
@@ -165,6 +165,8 @@ export const MusicLibrary = memo(function MusicLibrary() {
   const mosaicInertiaFrame = useRef<number | null>(null);
   const suppressMosaicClickUntil = useRef(0);
   const fullscreenBreadcrumbPointerAt = useRef(0);
+  // The window and fullscreen path bars each have their own toggle: focus follows to the one shown.
+  const refocusFullscreenToggle = useRef(false);
   const [previewFullscreen, setPreviewFullscreen] = useState(false);
   const [previewZoom, setPreviewZoom] = useState(() => librarySession.previewZoom);
   const [mosaicPanning, setMosaicPanning] = useState(false);
@@ -180,10 +182,22 @@ export const MusicLibrary = memo(function MusicLibrary() {
     } catch { return true; }
   });
   useEffect(() => {
-    const syncFullscreen = () => setPreviewFullscreen(document.fullscreenElement === libraryRootRef.current);
+    const syncFullscreen = () => {
+      // Leaving with Escape unmounts the fullscreen bar: keep keyboard focus on the window's toggle.
+      if (document.activeElement instanceof HTMLElement && document.activeElement.closest(".library-preview-breadcrumb")) refocusFullscreenToggle.current = true;
+      setPreviewFullscreen(document.fullscreenElement === libraryRootRef.current);
+    };
     document.addEventListener("fullscreenchange", syncFullscreen);
     return () => document.removeEventListener("fullscreenchange", syncFullscreen);
   }, []);
+  useEffect(() => {
+    if (!refocusFullscreenToggle.current) return;
+    refocusFullscreenToggle.current = false;
+    // The window bar may sit in the page title row (a portal), so look in the whole document.
+    const bar = previewFullscreen ? ".library-preview-breadcrumb" : ".folder-breadcrumb";
+    const shown = [...document.querySelectorAll<HTMLElement>(`${bar} .library-mosaic-preview-toggle`)].find(toggle => toggle.getClientRects().length > 0);
+    shown?.focus({ preventScroll: true });
+  }, [previewFullscreen]);
   // Library stats sit in the page title row so the controls fit one row.
   const [statsSlot, setStatsSlot] = useState<HTMLElement | null>(null);
   const [shortWindow, setShortWindow] = useState(() => matchMedia(FLOW_TITLE_ROW_QUERY).matches);
@@ -497,6 +511,7 @@ export const MusicLibrary = memo(function MusicLibrary() {
   const toggleMosaicFullscreen = async () => {
     const root = libraryRootRef.current;
     if (!root) return;
+    refocusFullscreenToggle.current = document.activeElement instanceof HTMLElement && document.activeElement.classList.contains("library-mosaic-preview-toggle");
     if (document.fullscreenElement === root) {
       try { await document.exitFullscreen(); } catch { /* The native Escape shortcut can finish the exit first. */ }
       return;
@@ -508,7 +523,7 @@ export const MusicLibrary = memo(function MusicLibrary() {
       setCategoryId("");
       setQuery("");
     }
-    try { await root.requestFullscreen(); } catch { /* Fullscreen is available when the host grants the user gesture. */ }
+    try { await root.requestFullscreen(); } catch { refocusFullscreenToggle.current = false; /* Fullscreen is available when the host grants the user gesture. */ }
   };
   const applyInfiniteMosaicPan = useCallback((deltaX: number, deltaY: number, width: number, height: number) => {
     const current = mosaicCanvasOffset.current;
@@ -737,12 +752,18 @@ export const MusicLibrary = memo(function MusicLibrary() {
   const flowTitleRow = shortWindow && libraryView === "flow" && totalListItems > 0 && !previewFullscreen && Boolean(statsSlot);
   const favoritesInTitleRow = flowTitleRow && wideWindow;
   const toolsToggle = <button className="library-tools-toggle" aria-expanded={toolsOpen} onClick={() => setToolsOpen(open => !open)}><Grid3X3 />{toolsOpen ? t("media.toolsHide") : t("media.toolsShow")}</button>;
+  // 2.18.55: the fullscreen toggle lives in the path bar, right of Up one level; in fullscreen the
+  // same button (in the fullscreen path bar) leaves it. The bars show at the root and while
+  // searching too, so the toggle is always there. Up one level stays in place (disabled where
+  // there is nothing above), so the toggle never slides under a repeated click on Up.
+  const fullscreenLabel = t(previewFullscreen ? "library.previewExit" : "library.previewFullscreen");
+  const fullscreenToggle = <button type="button" className="library-mosaic-preview-toggle" title={fullscreenLabel} aria-label={fullscreenLabel} aria-pressed={previewFullscreen} onClick={() => void toggleMosaicFullscreen()}>{previewFullscreen ? <Shrink /> : <Expand />}<span>{fullscreenLabel}</span></button>;
   const breadcrumbs = <>
-    {facet === "文件夹" && folderPath && !deferredQuery && <div className="folder-breadcrumb"><button className="folder-parent-action" aria-label={t("library.parent")} title={t("library.parent")} onClick={navigateToParentFolder}><ArrowUp /> {t("library.parent")}</button><i className="folder-breadcrumb-divider" aria-hidden="true" /><em className="folder-breadcrumb-root"><Grid3X3 /> {t("library.root")}</em><ChevronRight /><span>{folderPath}</span></div>}
-    {facet !== "文件夹" && facet !== "收藏" && !deferredQuery && <div className="folder-breadcrumb"><button onClick={() => { setValue("全部"); setCategoryId(""); }}><Grid3X3 /> {facetLabel} · {t("library.categoryOverview")}</button>{value !== "全部" && <><ChevronRight /><span>{value}</span></>}</div>}
+    {facet === "文件夹" && <div className="folder-breadcrumb"><button className="folder-parent-action" aria-label={t("library.parent")} title={t("library.parent")} disabled={!folderPath || Boolean(deferredQuery)} onClick={navigateToParentFolder}><ArrowUp /> {t("library.parent")}</button>{fullscreenToggle}<i className="folder-breadcrumb-divider" aria-hidden="true" />{deferredQuery ? <em className="folder-breadcrumb-root"><Search /> {t("library.searchResults")}</em> : <><em className="folder-breadcrumb-root"><Grid3X3 /> {t("library.root")}</em>{folderPath && <><ChevronRight /><span>{folderPath}</span></>}</>}</div>}
+    {facet !== "文件夹" && facet !== "收藏" && <div className="folder-breadcrumb"><button onClick={() => { setValue("全部"); setCategoryId(""); }}><Grid3X3 /> {facetLabel} · {t("library.categoryOverview")}</button>{fullscreenToggle}{value !== "全部" && <><ChevronRight /><span>{value}</span></>}</div>}
   </>;
   // The favorites bar joins the title row only where it is wide enough for its bulk actions.
-  const favoritesBreadcrumb = facet === "收藏" && <div className="folder-breadcrumb favorites-breadcrumb"><div className="favorites-title"><Heart fill="currentColor" /> {t("library.favorites")} · {viewModel.trackTotal}</div><div className="favorite-bulk-actions"><label><input type="checkbox" checked={allFilteredFavoritesSelected} disabled={!viewModel.trackTotal} onChange={toggleAllFilteredFavorites} /><span>{t("library.selectAll")}</span></label><em>{t("library.selectedCount").replace("{count}", String(selectedFavoriteCount))}</em><button className="favorite-add-selected" type="button" disabled={!selectedFavoriteCount} onClick={enqueueSelectedFavorites}><ListPlus /> {t("library.addSelected")}</button></div></div>;
+  const favoritesBreadcrumb = facet === "收藏" && <div className="folder-breadcrumb favorites-breadcrumb"><div className="favorites-title"><Heart fill="currentColor" /> {t("library.favorites")} · {viewModel.trackTotal}</div>{fullscreenToggle}<div className="favorite-bulk-actions"><label><input type="checkbox" checked={allFilteredFavoritesSelected} disabled={!viewModel.trackTotal} onChange={toggleAllFilteredFavorites} /><span>{t("library.selectAll")}</span></label><em>{t("library.selectedCount").replace("{count}", String(selectedFavoriteCount))}</em><button className="favorite-add-selected" type="button" disabled={!selectedFavoriteCount} onClick={enqueueSelectedFavorites}><ListPlus /> {t("library.addSelected")}</button></div></div>;
   const stats = <div className="library-page-stats">
       <b>{state.libraryTracks.length ? `${visibleMediaCount} ${t("library.stats.tracks")} · ${(libraryStats.totalBytes / 1024 ** 3).toFixed(1)} GB` : t(state.libraryHydrated ? "library.create" : "media.libraryLoading")}</b>
       <span>{state.libraryFolders.length ? `${visibleLibraryFolders.length} · ${t("library.folder")}` : t("library.scanHint")}</span>
@@ -793,15 +814,20 @@ export const MusicLibrary = memo(function MusicLibrary() {
     <div className="library-view-toolbar">
       {previewFullscreen && <div className="library-preview-breadcrumb">
         {/* As in the window (2.18.19): Up one level is the only button, first and in every folder; the root is a label, not a target to misclick. */}
-        {facet === "文件夹" && folderPath && <><button type="button" className="library-preview-parent" onMouseDown={event => onFullscreenBreadcrumbMouseDown(event, navigateToParentFolder)} onClick={() => onFullscreenBreadcrumbClick(navigateToParentFolder)}><ArrowUp />{t("library.parent")}</button><i className="folder-breadcrumb-divider" aria-hidden="true" /></>}
-        {facet !== "文件夹" && facet !== "收藏" && value !== "全部" && <><button type="button" className="library-preview-parent" onClick={() => { setValue("全部"); setCategoryId(""); }}><ArrowUp />{t("common.back")} · {facetLabel}</button><i className="folder-breadcrumb-divider" aria-hidden="true" /></>}
-        <em className="library-preview-root"><Grid3X3 />{t("library.root")}</em>
-        {facet === "文件夹" && folderPath && <><ChevronRight /><span title={folderPath}>{folderPath}</span></>}
-        {facet !== "文件夹" && facet !== "收藏" && value !== "全部" && <><ChevronRight /><span>{value}</span></>}
+        {/* 2.18.55: Up stays in place (disabled at the root and in favorites), so neither the toggle nor the facet tabs shift. */}
+        {(facet === "文件夹" || facet === "收藏") && <button type="button" className="library-preview-parent" disabled={facet !== "文件夹" || !folderPath} onMouseDown={event => onFullscreenBreadcrumbMouseDown(event, navigateToParentFolder)} onClick={() => onFullscreenBreadcrumbClick(navigateToParentFolder)}><ArrowUp />{t("library.parent")}</button>}
+        {facet !== "文件夹" && facet !== "收藏" && value !== "全部" && <button type="button" className="library-preview-parent" onClick={() => { setValue("全部"); setCategoryId(""); }}><ArrowUp />{t("common.back")} · {facetLabel}</button>}
+        {fullscreenToggle}
+        <i className="folder-breadcrumb-divider" aria-hidden="true" />
+        {/* A folder search lists the whole library (as the window bar says); Up still clears it. */}
+        {facet === "文件夹" && deferredQuery ? <em className="library-preview-root"><Search />{t("library.searchResults")}</em> : <>
+          <em className="library-preview-root"><Grid3X3 />{t("library.root")}</em>
+          {facet === "文件夹" && folderPath && <><ChevronRight /><span title={folderPath}>{folderPath}</span></>}
+          {facet !== "文件夹" && facet !== "收藏" && value !== "全部" && <><ChevronRight /><span>{value}</span></>}
+        </>}
       </div>}
       <div className="facet-tabs">{facets.filter(item => previewFullscreen ? item === "文件夹" || item === "收藏" : mediaFilter !== "video" || item === "文件夹" || item === "收藏").map(item => <button className={facet === item ? "active" : ""} key={item} onClick={() => { setFacet(item); setValue("全部"); setCategoryId(""); if (item !== "文件夹") setFolderPath(""); }}>{item === "文件夹" ? <FolderOpen /> : item === "收藏" ? <Heart /> : item === "艺术家" ? <UserRound /> : <Album />}<span>{t(`library.${facetTranslationKey(item)}`)}</span></button>)}</div>
       <LibrarySelect className="library-view-select" label={t("library.viewMode")} value={libraryView} options={libraryViews.map(view => ({ value: view.id, label: t(view.labelKey) }))} onChange={setLibraryView} />
-      <button type="button" className="library-mosaic-preview-toggle" title={t(previewFullscreen ? "library.previewExit" : "library.previewFullscreen")} aria-label={t(previewFullscreen ? "library.previewExit" : "library.previewFullscreen")} aria-pressed={previewFullscreen} onClick={() => void toggleMosaicFullscreen()}>{previewFullscreen ? <X /> : <Expand />}<span>{t(previewFullscreen ? "library.previewExit" : "library.previewFullscreen")}</span></button>
       {/* Every view, cover flow included, shows the order it lists in and lets it be changed there. */}
       <LibraryMenu className="library-sort-controls" label={`${t("library.sort" + librarySort[0].toUpperCase() + librarySort.slice(1))} ${sortAscending ? "↑" : "↓"}`}>
         {LIBRARY_SORTS.map(sort => <button key={sort} aria-pressed={librarySort === sort} onClick={() => chooseSort(sort as LibrarySort)}>{t("library.sort" + sort[0].toUpperCase() + sort.slice(1))}</button>)}

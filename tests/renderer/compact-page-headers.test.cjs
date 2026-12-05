@@ -116,7 +116,8 @@ test("the library control row shares one height and one text size", () => {
   const modules = read("src/styles/workspace-modules.css");
   assert.doesNotMatch(modules, /\.library-sort-controls button \{ height: 30px/);
   assert.match(modules, /\.app-shell \.library-header-simple \.library-menu-trigger \{[^}]*height: 34px;/);
-  assert.match(modules, /\.library-header-simple \.library-mosaic-preview-toggle \{ width: 34px; height: 34px; min-height: 34px; padding: 0; \}/);
+  // 2.18.55: the fullscreen toggle left this row for the path bar.
+  assert.doesNotMatch(modules, /\.library-header-simple \.library-mosaic-preview-toggle/);
   assert.match(modules, /\.app-shell \.library-header-simple \.library-search :is\(input, kbd\) \{ font-size: 12px; \}/);
   assert.match(modules, /\.app-shell \.library-header-simple :is\(select,\.library-menu-trigger\) \{[^}]*font-size: 12px;/);
 });

@@ -35,7 +35,10 @@ test("the folder breadcrumb: Up one level is its only button, shown in every fol
   // The user feared clicking the root by mistake: it is plain text now, and the
   // first level below the root also gets Up one level (it leads to the root).
   const library = read("src/components/MusicLibrary.tsx");
-  assert.match(library, /<div className="folder-breadcrumb"><button className="folder-parent-action"[^>]*onClick=\{navigateToParentFolder\}><ArrowUp \/> \{t\("library\.parent"\)\}<\/button><i className="folder-breadcrumb-divider" aria-hidden="true" \/><em className="folder-breadcrumb-root"><Grid3X3 \/> \{t\("library\.root"\)\}<\/em><ChevronRight \/><span>\{folderPath\}<\/span><\/div>/);
+  // 2.18.55: the fullscreen toggle follows Up one level, and the bar shows at the root and while
+  // searching too. Up stays in place, disabled there, so the toggle never slides under a click on Up.
+  assert.match(library, /\{facet === "文件夹" && <div className="folder-breadcrumb"><button className="folder-parent-action"[^>]*disabled=\{!folderPath \|\| Boolean\(deferredQuery\)\} onClick=\{navigateToParentFolder\}><ArrowUp \/> \{t\("library\.parent"\)\}<\/button>\{fullscreenToggle\}<i className="folder-breadcrumb-divider" aria-hidden="true" \/>\{deferredQuery \? <em className="folder-breadcrumb-root"><Search \/> \{t\("library\.searchResults"\)\}<\/em> : <><em className="folder-breadcrumb-root"><Grid3X3 \/> \{t\("library\.root"\)\}<\/em>\{folderPath && <><ChevronRight \/><span>\{folderPath\}<\/span><\/>\}<\/>\}<\/div>\}/);
+  assert.match(library, /\{facet !== "文件夹" && facet !== "收藏" && <div className="folder-breadcrumb"><button[^>]*>[^]*?<\/button>\{fullscreenToggle\}/, "the category bar keeps the toggle while searching");
   // At the first level parentFolder is "", which is the root.
   assert.match(library, /const navigateToParentFolder = \(\) => \{\s*setFacet\("文件夹"\);\s*setFolderPath\(parentFolder\);/);
   assert.doesNotMatch(library, /folder-root-action/);
@@ -51,13 +54,43 @@ test("the fullscreen mosaic breadcrumb follows the window's: Up one level first,
   const block = crumb.slice(0, crumb.indexOf("</div>"));
   assert.ok(block.length > 0);
   // Up one level in every folder (no `parentFolder &&` guard), before the root label.
-  assert.match(block, /\{facet === "文件夹" && folderPath && <><button type="button" className="library-preview-parent" onMouseDown=\{event => onFullscreenBreadcrumbMouseDown\(event, navigateToParentFolder\)\} onClick=\{\(\) => onFullscreenBreadcrumbClick\(navigateToParentFolder\)\}><ArrowUp \/>\{t\("library\.parent"\)\}<\/button><i className="folder-breadcrumb-divider" aria-hidden="true" \/><\/>\}/);
+  assert.match(block, /\{\(facet === "文件夹" \|\| facet === "收藏"\) && <button type="button" className="library-preview-parent" disabled=\{facet !== "文件夹" \|\| !folderPath\} onMouseDown=\{event => onFullscreenBreadcrumbMouseDown\(event, navigateToParentFolder\)\} onClick=\{\(\) => onFullscreenBreadcrumbClick\(navigateToParentFolder\)\}><ArrowUp \/>\{t\("library\.parent"\)\}<\/button>\}/);
   assert.doesNotMatch(block, /parentFolder &&/);
+  // 2.18.55: the same toggle, now Exit fullscreen, right after it; then the divider.
+  assert.match(block, /<\/button>\}\n\s*\{fullscreenToggle\}\n\s*<i className="folder-breadcrumb-divider" aria-hidden="true" \/>\n[^\n]*\n\s*\{facet === "文件夹" && deferredQuery \? <em className="library-preview-root"><Search \/>\{t\("library\.searchResults"\)\}<\/em> : <>\n\s*<em className="library-preview-root">/);
   assert.match(block, /<em className="library-preview-root"><Grid3X3 \/>\{t\("library\.root"\)\}<\/em>/);
   assert.doesNotMatch(block, /<button[^>]*>\s*<Grid3X3/, "the root is not a button");
   assert.ok(block.indexOf("library-preview-parent") < block.indexOf("library-preview-root"));
   const css = read("src/styles/global.css");
   assert.match(css, /\.library-preview-breadcrumb > \.library-preview-root \{[^}]*cursor: default;/);
+});
+
+test("one fullscreen toggle in the path bar; the fullscreen toolbar is on top (2.18.55)", () => {
+  const library = read("src/components/MusicLibrary.tsx");
+  // Defined once, used by the folder, category and favorites bars and the fullscreen bar.
+  assert.equal((library.match(/className="library-mosaic-preview-toggle"/g) || []).length, 1);
+  assert.equal((library.match(/\{fullscreenToggle\}/g) || []).length, 4);
+  assert.match(library, /\{previewFullscreen \? <Shrink \/> : <Expand \/>\}/);
+  const toolbar = library.slice(library.indexOf('<div className="library-view-toolbar">'), library.indexOf("</section>", library.indexOf('<div className="library-view-toolbar">')));
+  assert.equal((toolbar.match(/\{fullscreenToggle\}/g) || []).length, 1, "only inside the fullscreen path bar");
+  assert.ok(toolbar.indexOf("{fullscreenToggle}") < toolbar.indexOf('<div className="facet-tabs">'));
+  const i18n = read("src/i18n/index.ts");
+  assert.match(i18n, /"library\.previewExit": "退出全屏"/);
+  assert.doesNotMatch(i18n, /退出预览/);
+  const css = read("src/styles/global.css");
+  assert.match(css, /\.music-library\.library-mosaic-fullscreen:fullscreen \.library-view-toolbar \{ order: 0;/);
+  assert.doesNotMatch(css, /\.library-mosaic-fullscreen:fullscreen \.library-mosaic-preview-toggle \{ order:/);
+  assert.match(css, /\.folder-breadcrumb \.library-mosaic-preview-toggle \{ width: 30px; height: 30px;/);
+  assert.match(css, /\.folder-breadcrumb \.library-mosaic-preview-toggle > span \{ display: none; \}/);
+  assert.match(css, /\.folder-breadcrumb \.folder-parent-action:disabled \{[^}]*pointer-events: none;/);
+  assert.match(css, /\.music-library\.library-mosaic-fullscreen:fullscreen \.library-preview-breadcrumb \.library-preview-parent:disabled \{[^}]*pointer-events: none;/);
+  assert.equal((read("src/i18n/index.ts").match(/"library\.searchResults": /g) || []).length, 3);
+  // Focus follows to the toggle that is shown after switching (the other bar's is hidden or gone).
+  assert.match(library, /refocusFullscreenToggle\.current = document\.activeElement instanceof HTMLElement && document\.activeElement\.classList\.contains\("library-mosaic-preview-toggle"\);/);
+  assert.match(library, /if \(document\.activeElement instanceof HTMLElement && document\.activeElement\.closest\("\.library-preview-breadcrumb"\)\) refocusFullscreenToggle\.current = true;\s*setPreviewFullscreen/, "Escape keeps focus too");
+  assert.match(css, /\.library-view-toolbar \.library-preview-breadcrumb button:focus-visible \{ outline-offset: -3px; \}/);
+  assert.match(library, /const bar = previewFullscreen \? "\.library-preview-breadcrumb" : "\.folder-breadcrumb";/);
+  assert.match(library, /\.find\(toggle => toggle\.getClientRects\(\)\.length > 0\);\s*shown\?\.focus\(\{ preventScroll: true \}\);\s*\}, \[previewFullscreen\]\);/);
 });
 
 test("long names wrap in dialogs and settings instead of running out of their box", () => {

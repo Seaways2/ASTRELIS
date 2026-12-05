@@ -526,8 +526,17 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .folder-breadcrumb .folder-parent-action:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 76%, transparent); background: color-mix(in srgb, var(--accent) 20%, rgba(8,15,18,.76)); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 15%, transparent); }
 .folder-breadcrumb .folder-parent-action:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 78%, white); outline-offset: 2px; }
 .folder-breadcrumb .folder-parent-action svg { width: 13px; height: 13px; }
-/* "Up one level" is the only button: it comes first and stands apart. The location
-   after it is text, so the root cannot be clicked by mistake. */
+/* At the root and while searching there is nothing above: Up stays in place, dimmed and inert. */
+.folder-breadcrumb .folder-parent-action:disabled { opacity: .38; box-shadow: none; pointer-events: none; }
+/* 2.18.55: the fullscreen toggle sits right of "Up one level" as a square in the same style;
+   its label is the tooltip. */
+.folder-breadcrumb .library-mosaic-preview-toggle { width: 30px; height: 30px; min-height: 30px; padding: 0; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent); border-radius: 4px; background: color-mix(in srgb, var(--accent) 12%, rgba(8,15,18,.76)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 8%, transparent); transition: color .16s ease, border-color .16s ease, background .16s ease, box-shadow .16s ease; }
+.folder-breadcrumb .library-mosaic-preview-toggle:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 76%, transparent); background: color-mix(in srgb, var(--accent) 20%, rgba(8,15,18,.76)); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 15%, transparent); }
+.folder-breadcrumb .library-mosaic-preview-toggle:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 78%, white); outline-offset: 2px; }
+.folder-breadcrumb .library-mosaic-preview-toggle svg { width: 13px; height: 13px; }
+.folder-breadcrumb .library-mosaic-preview-toggle > span { display: none; }
+/* "Up one level" (and the fullscreen toggle) are the only buttons: they come first and stand
+   apart. The location after them is text, so the root cannot be clicked by mistake. */
 .folder-breadcrumb-divider { flex: 0 0 auto; width: 1px; height: 18px; margin: 0 3px; background: color-mix(in srgb, var(--accent) 28%, transparent); }
 .folder-breadcrumb-root { flex: 0 0 auto; display: flex; align-items: center; gap: 5px; padding: 4px 2px; color: var(--ink-secondary); font-size: var(--font-caption); font-style: normal; cursor: default; }
 .folder-breadcrumb-root svg { width: 12px; }
@@ -2959,9 +2968,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .library-preview-breadcrumb > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-preview-breadcrumb > svg { width: 12px; flex: 0 0 auto; color: var(--ink-tertiary); }
 .library-preview-breadcrumb .library-preview-parent { color: #b3c4c8; }
+/* Specific enough to beat the fullscreen toolbar's pointer-events: auto on its buttons. */
+.music-library.library-mosaic-fullscreen:fullscreen .library-preview-breadcrumb .library-preview-parent:disabled { opacity: .38; pointer-events: none; }
 .library-preview-breadcrumb > .library-preview-root { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 2px; color: #82969c; font-style: normal; white-space: nowrap; cursor: default; }
 .library-preview-breadcrumb > .library-preview-root svg { width: 13px; height: 13px; }
-.music-library.library-mosaic-fullscreen:fullscreen { position: fixed; inset: 0; z-index: 10000; box-sizing: border-box; width: 100vw; height: 100vh; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden; padding: 28px 22px 16px; background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 12%, #0a1114), #080e11 72%); color: #c8d5d8; }
+.music-library.library-mosaic-fullscreen:fullscreen { position: fixed; inset: 0; z-index: 10000; box-sizing: border-box; width: 100vw; height: 100vh; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden; padding: 16px 22px; background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 12%, #0a1114), #080e11 72%); color: #c8d5d8; }
 .music-library.library-mosaic-fullscreen:fullscreen > .library-tools-toggle { display: none; }
 .music-library.library-mosaic-fullscreen:fullscreen > .library-header { display: contents; }
 .music-library.library-mosaic-fullscreen:fullscreen .library-command,
@@ -2973,18 +2984,17 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .music-library.library-mosaic-fullscreen:fullscreen .library-preview-breadcrumb { position: relative; z-index: 5; order: 0; min-height: 32px; display: flex; flex: 0 0 auto; gap: 5px; pointer-events: auto; -webkit-app-region: no-drag; }
 .music-library.library-mosaic-fullscreen:fullscreen .library-preview-breadcrumb button { min-height: 32px; padding: 0 8px; font-size: 10px; }
 .music-library.library-mosaic-fullscreen:fullscreen .library-preview-breadcrumb > span { max-width: min(28vw, 320px); }
-.music-library.library-mosaic-fullscreen:fullscreen .library-view-toolbar { order: 3; width: 100%; min-width: 0; box-sizing: border-box; min-height: 38px; display: flex; flex: 0 0 auto; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 8px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; position: relative; z-index: 20; pointer-events: auto; -webkit-app-region: no-drag; }
+/* 2.18.55: the toolbar is back on top (it sat at the bottom since 2.17.7, which read oddly). */
+.music-library.library-mosaic-fullscreen:fullscreen .library-view-toolbar { order: 0; width: 100%; min-width: 0; box-sizing: border-box; min-height: 38px; display: flex; flex: 0 0 auto; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 8px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; position: relative; z-index: 20; pointer-events: auto; -webkit-app-region: no-drag; }
 .music-library.library-mosaic-fullscreen:fullscreen .library-view-toolbar :is(button, select, input, [role="button"], [role="combobox"], .library-menu) { pointer-events: auto; -webkit-app-region: no-drag; }
 .music-library.library-mosaic-fullscreen:fullscreen .facet-tabs { width: auto; max-width: none; min-width: 0; flex: 0 0 auto; display: flex; gap: 4px; border: 0; background: transparent; }
 .music-library.library-mosaic-fullscreen:fullscreen .facet-tabs button { width: auto; height: 30px; min-height: 30px; flex: 0 0 auto; padding: 0 9px; font-size: 11px; }
 .music-library.library-mosaic-fullscreen:fullscreen .library-view-select { width: auto; min-width: 0; flex: 0 0 auto; }
-.music-library.library-mosaic-fullscreen:fullscreen .library-mosaic-preview-toggle { min-height: 30px; flex: 0 0 auto; }
 .music-library.library-mosaic-fullscreen:fullscreen .library-preview-breadcrumb { order: 0; }
 .music-library.library-mosaic-fullscreen:fullscreen .facet-tabs { order: 1; }
 .music-library.library-mosaic-fullscreen:fullscreen .library-sort-controls { order: 2; display: flex; flex: 0 0 auto; margin-left: auto; }
 .music-library.library-mosaic-fullscreen:fullscreen .library-preview-zoom { order: 3; }
 .music-library.library-mosaic-fullscreen:fullscreen .library-view-select { order: 4; }
-.music-library.library-mosaic-fullscreen:fullscreen .library-mosaic-preview-toggle { order: 5; }
 .music-library.library-mosaic-fullscreen:fullscreen .library-preview-zoom {
   box-sizing: border-box; height: 32px; min-height: 32px; display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto;
   margin: 0; padding: 0 8px; color: var(--accent); border: 1px solid var(--library-control-border); border-radius: 5px; background: var(--library-control-fill);
@@ -3010,6 +3020,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 }
 .music-library.library-mosaic-fullscreen:fullscreen .library-view-toolbar :is(.library-preview-breadcrumb button, .facet-tabs button, .library-menu-trigger, .library-mosaic-preview-toggle) svg { width: 14px; height: 14px; flex: 0 0 auto; }
 .music-library.library-mosaic-fullscreen:fullscreen .library-view-toolbar :is(.library-preview-breadcrumb button, .facet-tabs button, .library-menu-trigger, .library-mosaic-preview-toggle):focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+/* The path bar clips its overflow (long paths), so its buttons draw the focus ring inside. */
+.music-library.library-mosaic-fullscreen:fullscreen .library-view-toolbar .library-preview-breadcrumb button:focus-visible { outline-offset: -3px; }
 .music-library.library-mosaic-fullscreen:fullscreen .library-grid { position: relative; z-index: 1; order: 2; flex: 1 1 0; width: 100%; min-height: 0; height: auto !important; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 30%, transparent) transparent; }
 .music-library.library-mosaic-fullscreen:fullscreen .library-fullscreen-scroll { cursor: grab; touch-action: pan-y; }
 .music-library.library-mosaic-fullscreen:fullscreen .library-fullscreen-scroll.mosaic-panning { cursor: grabbing; user-select: none; }

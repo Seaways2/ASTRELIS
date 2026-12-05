@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.53
+# ASTRELIS 2.18.54
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,14 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.54 音量弹窗的竖向电平表也有峰值保持
+
+（只更新源码，未打安装包。）
+
+- 用户问为什么只有右侧「声道监视」有峰值保持：2.18.40 只做在 `MeterPanel` 上，音量弹窗（通道条）的两列竖向电平表只画当前电平。现在两处用同一套 `meterPeakHold`，保持时间同样跟「可视化调校 → 峰值保持」。
+- 竖向的保持格从下往上数、对齐整格；接近 0 dBFS 时最上面一格亮削波红灯，最后一次过载后 1.5 秒淡出。标记直接写到列上（CSS 变量），不增加渲染；弹窗每次打开从零开始。电平刷新的计时器单独放一个 effect，在插件搜索框里打字不会再让它重启。
+- 审核：两个角度、逐条双人复核；一条两票分歧的（保持格没有电平柱那层提亮，电平上升时顶格偏暗约 8%）也照改了。第 2 级里跑了 lint 和 renderer（696：695 + 1 跳过），没动主进程，electron 没跑。内置浏览器用假电平看过保持格和削波灯；真实窗口没看。
 
 ## 2.18.53 媒体中心和播放列表的滚动条：换配色、播放列表加回来、挪到仪表栏旁的空隙里
 

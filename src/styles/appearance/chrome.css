@@ -198,6 +198,38 @@
 .meter-track[data-clip="true"]::before { opacity: 1; transition-duration: .15s; }
 .app-shell.low-performance-mode .meter-track::before, .app-shell.animations-off .meter-track::before { transition: none; }
 @media (prefers-reduced-motion: reduce) { .meter-track::before { transition: none; } }
+/* 2.18.54: the channel strip's two level columns (ChannelStripPopover writes --meter-hold and
+   data-clip on each column) hold their peaks the same way, upright: one cell counted from the
+   bottom, and the top cell for the clip light (the popover is portalled into .app-shell, so the
+   shell's meter colours and calm-motion classes reach it). */
+.channel-meter i .channel-meter-hold {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  clip-path: inset(calc(100% - round(down, var(--meter-hold, 0%), var(--led-pitch))) 0 calc(round(down, var(--meter-hold, 0%), var(--led-pitch)) - var(--led-pitch)) 0);
+  background:
+    repeating-linear-gradient(to top, transparent 0 var(--led-cell), var(--led-lit-gap) var(--led-cell) var(--led-pitch)),
+    linear-gradient(to top, var(--accent) 0 78%, var(--meter-warning) 87%, var(--meter-danger) 96%, var(--meter-clip) 100%);
+  opacity: .9;
+  /* The lit run (global.css .channel-meter i span) is brightened; without the same lift the held
+     cell would cap a rising run with a dimmer top cell (review). */
+  filter: brightness(calc(1 + (.1 * var(--glow-strength))));
+}
+.channel-meter i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  clip-path: inset(calc(100% - round(down, 100%, var(--led-pitch))) 0 calc(round(down, 100%, var(--led-pitch)) - var(--led-pitch)) 0);
+  background: var(--meter-clip);
+  opacity: 0;
+  transition: opacity .6s ease-out;
+}
+.channel-meter i[data-clip="true"]::before { opacity: 1; transition-duration: .15s; }
+.app-shell.low-performance-mode .channel-meter i::before, .app-shell.animations-off .channel-meter i::before { transition: none; }
+@media (prefers-reduced-motion: reduce) { .channel-meter i::before { transition: none; } }
 
 /* Stream data rows that describe the native output carry a small tag. */
 .data-panel .data-output dt em {

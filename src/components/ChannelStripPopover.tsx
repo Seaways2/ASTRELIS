@@ -6,6 +6,8 @@ import { useVstPluginSearch } from "../hooks/useVstPluginSearch";
 import { useVstRackStore } from "../stores/vstRackStore";
 import { contrastPeakColor } from "../utils/color";
 import { amplitudeToMeterPosition, dbToMeterPosition, formatFaderScaleTick, METER_DB_TICKS } from "../utils/meterScale";
+import { clipLit, PEAK_HOLD_EMPTY, stepPeakHold, type PeakHold } from "../utils/meterPeakHold";
+import { usePlayerStore } from "../stores/playerStore";
 import { amplitudeToFaderPercent, formatFaderDb } from "../utils/volumeFaderScale";
 import { useI18n } from "../i18n";
 import { VolumeLevelIcon } from "./VolumeLevelIcon";
@@ -53,6 +55,8 @@ export function ChannelStripPopover({
   const [query, setQuery] = useState("");
   const [position, setPosition] = useState({ left: 8, top: 8 });
   const [meter, setMeter] = useState({ left: 0, right: 0 });
+  const columns = useRef<Record<"left" | "right", HTMLElement | null>>({ left: null, right: null });
+  const holds = useRef<Record<"left" | "right", PeakHold>>({ left: PEAK_HOLD_EMPTY, right: PEAK_HOLD_EMPTY });
   const openerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const draggingSlotRef = useRef<number | null>(null);
@@ -122,17 +126,37 @@ export function ChannelStripPopover({
     };
     document.addEventListener("pointerdown", closeOutside, true);
     document.addEventListener("keydown", closeOnEscape);
-    const timer = visible ? window.setInterval(() => {
-      const levels = audioEngine.meters();
-      const left = clamp(levels.left), right = clamp(levels.right);
-      setMeter(previous => previous.left === left && previous.right === right ? previous : { left, right });
-    }, lowPerformance ? 240 : 50) : undefined;
     return () => {
       document.removeEventListener("pointerdown", closeOutside, true);
       document.removeEventListener("keydown", closeOnEscape);
-      if (timer !== undefined) window.clearInterval(timer);
     };
-  }, [open, query, lowPerformance, visible]);
+  }, [open, query]);
+
+  // The level columns, with the same peak hold as the channel monitor (MeterPanel): the
+  // held cell and the clip cell are written straight to the columns (CSS variables), so
+  // they add no render. Opening the strip starts from no marks, not from stale ones.
+  useEffect(() => {
+    if (!open || !visible) return;
+    holds.current = { left: PEAK_HOLD_EMPTY, right: PEAK_HOLD_EMPTY };
+    const timer = window.setInterval(() => {
+      const levels = audioEngine.meters();
+      const left = clamp(levels.left), right = clamp(levels.right);
+      setMeter(previous => previous.left === left && previous.right === right ? previous : { left, right });
+      const now = performance.now();
+      const holdMs = usePlayerStore.getState().visualSettings.peakHoldMs;
+      for (const [side, level] of [["left", left], ["right", right]] as const) {
+        const hold = stepPeakHold(holds.current[side], amplitudeToMeterPosition(level), now, holdMs);
+        holds.current[side] = hold;
+        const column = columns.current[side];
+        if (!column) continue;
+        const position = `${hold.position.toFixed(2)}%`;
+        if (column.style.getPropertyValue("--meter-hold") !== position) column.style.setProperty("--meter-hold", position);
+        const clip = String(clipLit(hold, now));
+        if (column.dataset.clip !== clip) column.dataset.clip = clip;
+      }
+    }, lowPerformance ? 240 : 50);
+    return () => window.clearInterval(timer);
+  }, [open, lowPerformance, visible]);
 
   const toggleMute = () => {
     if (muted || volume <= .001) {
@@ -257,8 +281,7 @@ export function ChannelStripPopover({
       <div className="channel-fader-section">
         <MainVolumeFader volume={volume} muted={muted} restoreVolume={restoreVolume} onVolume={onVolume} onMuted={onMuted} />
         <div className="channel-meter" aria-label={t("channel.currentLevel")}>
-          <i style={{ "--meter-level": `${amplitudeToMeterPosition(meter.left)}%` } as React.CSSProperties}><span /></i>
-          <i style={{ "--meter-level": `${amplitudeToMeterPosition(meter.right)}%` } as React.CSSProperties}><span /></i>
+          {(["left", "right"] as const).map(side => <i key={side} ref={node => { columns.current[side] = node; }} style={{ "--meter-level": `${amplitudeToMeterPosition(meter[side])}%` } as React.CSSProperties}><span /><b className="channel-meter-hold" aria-hidden="true" /></i>)}
         </div>
         <div className="channel-fader-scale" aria-hidden="true">
           {METER_DB_TICKS.map(tick => <span key={tick} style={{ bottom: `${dbToMeterPosition(tick)}%` }}>{formatFaderScaleTick(tick)}</span>)}

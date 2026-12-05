@@ -55,6 +55,26 @@ test("MeterPanel writes the marks without extra renders and the CSS snaps them t
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.meter-track::before \{ transition: none; \}/);
 });
 
+test("the channel strip's level columns hold their peaks too, upright and without extra renders (2.18.54)", () => {
+  const strip = read("src/components/ChannelStripPopover.tsx");
+  assert.match(strip, /import \{ clipLit, PEAK_HOLD_EMPTY, stepPeakHold, type PeakHold \} from "\.\.\/utils\/meterPeakHold";/);
+  assert.match(strip, /holds\.current = \{ left: PEAK_HOLD_EMPTY, right: PEAK_HOLD_EMPTY \};/, "opening starts from no marks");
+  assert.match(strip, /stepPeakHold\(holds\.current\[side\], amplitudeToMeterPosition\(level\), now, holdMs\)/);
+  assert.match(strip, /usePlayerStore\.getState\(\)\.visualSettings\.peakHoldMs/, "the same hold time as the channel monitor");
+  assert.match(strip, /column\.style\.setProperty\("--meter-hold", position\)/);
+  assert.match(strip, /column\.dataset\.clip = clip/);
+  assert.match(strip, /ref=\{node => \{ columns\.current\[side\] = node; \}\}[^>]*><span \/><b className="channel-meter-hold" aria-hidden="true" \/><\/i>/);
+  assert.match(strip, /\}, \[open, lowPerformance, visible\]\);/, "the meter timer does not restart while typing in the plug-in search");
+  assert.doesNotMatch(strip, /setHold|useState\([^)]*PEAK_HOLD/);
+  const css = read("src/styles/appearance/chrome.css");
+  assert.match(css, /\.channel-meter i \.channel-meter-hold \{[^}]*clip-path: inset\(calc\(100% - round\(down, var\(--meter-hold, 0%\), var\(--led-pitch\)\)\) 0 calc\(round\(down, var\(--meter-hold, 0%\), var\(--led-pitch\)\) - var\(--led-pitch\)\) 0\);[^}]*linear-gradient\(to top,/);
+  assert.match(css, /\.channel-meter i \.channel-meter-hold \{[^}]*filter: brightness\(calc\(1 \+ \(\.1 \* var\(--glow-strength\)\)\)\);/, "as bright as the lit run it caps");
+  assert.match(css, /\.channel-meter i\[data-clip="true"\]::before \{ opacity: 1;/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.channel-meter i::before \{ transition: none; \}/);
+  // The lit run is a span and every span in the column is styled as one; the hold cell must not be.
+  assert.doesNotMatch(strip, /<span className="channel-meter-hold"/);
+});
+
 test("stream data: the native output's rate and bit depth, never a permanent 'unavailable'", () => {
   const panel = read("src/components/MeterPanel.tsx");
   assert.doesNotMatch(panel, /t\("meter\.unavailable"\)/);

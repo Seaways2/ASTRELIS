@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.55
+# ASTRELIS 2.18.56
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,13 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.56 在线歌单的滚动条和媒体中心统一
+
+（只更新源码，未打安装包。）
+
+- 打开在线歌单（或搜索结果）后，列表右边的滚动条原来是系统默认的灰色方条，上下带箭头；现在和媒体中心、播放列表用同一套样式：10 像素宽的半透明主题色圆角条，没有箭头，深浅主题各一组颜色。
+- 滚动条从歌单顶部的标题栏开始，到在线面板底边上方 8 像素结束。
 
 ## 2.18.55 全屏按钮挪进路径条，全屏时工具栏回到顶部
 

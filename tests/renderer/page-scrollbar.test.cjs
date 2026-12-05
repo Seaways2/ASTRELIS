@@ -34,6 +34,16 @@ test("the media centre and the play queue show the styled webkit scrollbar, not 
   assert.match(block(`.app-shell.theme-light ${scroller.slice(".app-shell ".length)}`), /--library-scroll-thumb:/);
 });
 
+test("the open online list shares the same scrollbar (2.18.56)", () => {
+  const online = ".app-shell .netease-results";
+  assert.match(menuCss, new RegExp(`${escape(online)},\\s*${escape(scroller)}\\s*\\{`));
+  assert.match(menuCss, new RegExp(`\\.app-shell\\.theme-light \\.netease-results,\\s*${escape(`.app-shell.theme-light ${scroller.slice(".app-shell ".length)}`)}\\s*\\{`));
+  for (const part of ["", "-button", "-corner", "-track", "-thumb", "-thumb:hover", "-thumb:active"])
+    assert.match(menuCss, new RegExp(`${escape(`${online}::-webkit-scrollbar${part}, ${scroller}::-webkit-scrollbar${part}`)}\\s*\\{`), `::-webkit-scrollbar${part}`);
+  assert.match(block(`${online}::-webkit-scrollbar-track:vertical`), /margin:0 0 8px/);
+  assert.doesNotMatch(read("src/styles/global.css"), /\.netease-results[^{]*\{[^}]*scrollbar-(color|width)/, "a scrollbar-color would turn the webkit rules off");
+});
+
 test("the bar sits in the gap before the meters, clear of the meters' fold toggle, and the content keeps its width", () => {
   const pages = ".page-content:is(:has(.music-library .library-grid), :has(> .playlist-section))";
   assert.match(modulesCss, new RegExp(`\\.app-shell ${escape(pages)}\\s*\\{\\s*scrollbar-gutter:\\s*stable;\\s*\\}`));

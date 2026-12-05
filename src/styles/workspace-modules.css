@@ -315,18 +315,22 @@
    while the media scrolls under them (user: scrolled down, the back button was gone). */
 .music-library > .folder-breadcrumb { position: sticky; top: 0; z-index: 7; transition: background-color .18s ease, box-shadow .18s ease, padding .18s ease; }
 /* Not stuck it stays as it was, transparent: a filled bar under the toolbar read as a seam (user, 2.18.47).
-   Stuck (MusicLibrary marks it), it sits below the page's 18px top padding:
-   - a solid shadow fills that strip, and the page's top fade (mask, 0-22px) turns it into a gradient;
-   - below, the media fades and blurs in under it (::after) instead of meeting a hard edge (user).
-   The bar itself has no backdrop-filter: that would make it a backdrop root and blind the ::after's blur.
-   Without its blur it must be opaque: at .94 bright covers and titles read through it. */
-.music-library > .folder-breadcrumb.is-stuck { overflow: visible; background: rgb(7,14,17); box-shadow: 0 -20px 0 rgb(7,14,17); padding-top: 0; padding-bottom: 8px; }
-/* 2.18.48: with the fill above it the dark band is taller than the bar, so its content,
+   Stuck (MusicLibrary marks it), it is frosted glass like the window around it, not a fixed
+   near-black (2.18.49, user: "why is it black once scrolled?"):
+   - ::before is the glass: it also covers the page's 18px top padding above the bar, and the page's
+     top fade (mask, 0-22px) turns that strip into a gradient. It blurs the media scrolled under it
+     and adds a light tint that follows the window opacity setting; where nothing is under it the
+     window shows through, the same as the page heading above.
+   - ::after: below, the media fades and blurs in under it instead of meeting a hard edge (user).
+   The bar itself has no backdrop-filter: that would make it a backdrop root and blind both blurs.
+   The accent line on the left is drawn by ::before (only the bar's height), since ::before covers the border. */
+.music-library > .folder-breadcrumb.is-stuck { --crumb-glass: color-mix(in srgb, #0a1114 calc(var(--window-opacity) * 58%), transparent); overflow: visible; background: transparent; border-left-color: transparent; padding-top: 0; padding-bottom: 8px; }
+.theme-light .music-library > .folder-breadcrumb.is-stuck { --crumb-glass: color-mix(in srgb, var(--light-surface, #eef6f7) calc(20% + var(--window-opacity) * 50%), transparent); }
+/* 2.18.48: the glass above it makes the band taller than the bar, so its content,
    centred in the bar, sat low (user). Stuck, the padding moves 4px from top to bottom:
    same height (nothing below moves), the button and path 4px higher. */
-.music-library > .folder-breadcrumb.is-stuck::after { content: ""; position: absolute; left: -2px; right: 0; top: 100%; height: 22px; pointer-events: none; background: linear-gradient(rgb(7,14,17), rgba(7,14,17,0)); backdrop-filter: blur(6px); -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
-.theme-light .music-library > .folder-breadcrumb.is-stuck { background: rgb(239,247,248); box-shadow: 0 -20px 0 rgb(239,247,248); }
-.theme-light .music-library > .folder-breadcrumb.is-stuck::after { background: linear-gradient(rgb(239,247,248), rgba(239,247,248,0)); }
+.music-library > .folder-breadcrumb.is-stuck::before { content: ""; position: absolute; z-index: -1; left: -2px; right: 0; top: -20px; bottom: 0; pointer-events: none; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, transparent) 0 2px, transparent 2px) left bottom / 100% calc(100% - 20px) no-repeat, var(--crumb-glass); backdrop-filter: blur(18px) saturate(1.15); }
+.music-library > .folder-breadcrumb.is-stuck::after { content: ""; position: absolute; left: -2px; right: 0; top: 100%; height: 22px; pointer-events: none; background: linear-gradient(var(--crumb-glass), transparent); backdrop-filter: blur(6px); -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
 
 /* Equal-width category controls with room for icon and label. */
 .app-shell .library-header .facet-tabs { width: 400px; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }

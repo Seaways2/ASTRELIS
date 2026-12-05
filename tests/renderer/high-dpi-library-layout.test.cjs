@@ -195,14 +195,17 @@ test("the folder breadcrumb stays at the top while the library scrolls", () => {
   assert.match(css, /\.music-library > \.folder-breadcrumb \{ position: sticky; top: 0; z-index: 7;/);
   // 2.18.47: not stuck it stays transparent; a filled bar under the toolbar read as a seam (user).
   assert.doesNotMatch(css, /\.music-library > \.folder-breadcrumb \{ position: sticky;[^}]*background:/);
-  // Stuck: opaque, and it fills the page's 18px top padding above it (2.18.45) ...
-  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck \{ overflow: visible; background: rgb\(7,14,17\); box-shadow: 0 -20px 0 rgb\(7,14,17\); padding-top: 0; padding-bottom: 8px; \}/);
-  // 2.18.48: the fill above made the dark band taller than the bar, so its content sat low (user): the padding moves 4px from top to bottom, same height.
+  // Stuck: frosted glass that follows the window opacity, not a fixed near-black (2.18.49, user) ...
+  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck \{ --crumb-glass: color-mix\(in srgb, #0a1114 calc\(var\(--window-opacity\) \* 58%\), transparent\); overflow: visible; background: transparent; border-left-color: transparent; padding-top: 0; padding-bottom: 8px; \}/);
+  assert.doesNotMatch(css, /rgb\(7,14,17\)/);
+  assert.match(css, /\.theme-light \.music-library > \.folder-breadcrumb\.is-stuck \{ --crumb-glass: color-mix\(in srgb, var\(--light-surface, #eef6f7\) calc\(20% \+ var\(--window-opacity\) \* 50%\), transparent\); \}/);
+  // ... the glass (::before) also fills the page's 18px top padding above it (2.18.45) and keeps the accent line ...
+  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck::before \{ content: ""; position: absolute; z-index: -1; left: -2px; right: 0; top: -20px; bottom: 0; pointer-events: none; background: linear-gradient\(90deg, color-mix\(in srgb, var\(--accent\) 45%, transparent\) 0 2px, transparent 2px\) left bottom \/ 100% calc\(100% - 20px\) no-repeat, var\(--crumb-glass\); backdrop-filter: blur\(18px\) saturate\(1\.15\); \}/);
+  // 2.18.48: the fill above made the band taller than the bar, so its content sat low (user): the padding moves 4px from top to bottom, same height.
   assert.match(css, /transition: background-color \.18s ease, box-shadow \.18s ease, padding \.18s ease;/);
-  assert.match(css, /\.theme-light \.music-library > \.folder-breadcrumb\.is-stuck \{ background: rgb\(239,247,248\); box-shadow: 0 -20px 0 rgb\(239,247,248\); \}/);
   // ... and the media fades and blurs in below it instead of meeting a hard edge (2.18.47).
-  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck::after \{ content: ""; position: absolute;[^}]*top: 100%; height: 22px; pointer-events: none;[^}]*backdrop-filter: blur\(6px\);[^}]*mask-image: linear-gradient\(#000, transparent\); \}/);
-  // The bar's own backdrop-filter would make it a backdrop root and blind the ::after's blur.
+  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck::after \{ content: ""; position: absolute;[^}]*top: 100%; height: 22px; pointer-events: none; background: linear-gradient\(var\(--crumb-glass\), transparent\); backdrop-filter: blur\(6px\);[^}]*mask-image: linear-gradient\(#000, transparent\); \}/);
+  // The bar's own backdrop-filter would make it a backdrop root and blind both blurs.
   assert.doesNotMatch(css, /\.music-library > \.folder-breadcrumb(\.is-stuck)? \{[^}]*backdrop-filter/);
   const library = read("src/components/MusicLibrary.tsx");
   assert.match(library, /bar\.classList\.toggle\("is-stuck", scroller\.scrollTop > 0 && bar\.getBoundingClientRect\(\)\.top <= stickAt \+ \.5\)/);

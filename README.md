@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.48
+# ASTRELIS 2.18.49
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,14 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.49 吸顶路径条改成半透明玻璃
+
+（只更新源码，未打安装包。）
+
+- 媒体中心往下滚、路径条停在顶部时，底色原来写死成近黑色 `rgb(7,14,17)`，和周围半透明的窗口对不上（用户：「为什么滑下来之后是黑色的？」）。现在停住时改用磨砂玻璃：背后的封面和文字模糊 18 像素，再盖一层淡底色（深色主题约 55%，跟着「窗口不透明度」设置变；浅色主题用浅色底）。下面没东西时直接透出窗口，和上方页头一样。
+- 上方补缝的那段和下沿的渐隐用同一种玻璃，接起来是连续的；左边那条主题色竖线照样在。路径条本身仍然不加 backdrop-filter（否则它下面两层的模糊都会失效）。
+- 在内置浏览器用鲜艳的假封面看过深浅两种主题；真实 Electron 窗口里透出桌面的样子没看。
 
 ## 2.18.48 吸顶路径条的按钮和文字不再偏下
 

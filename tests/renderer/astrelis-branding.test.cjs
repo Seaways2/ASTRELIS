@@ -23,6 +23,14 @@ test("the titlebar uses the approved combined theme-colored ASTRELIS lockup", ()
   assert.match(styles, /\.titlebar \.now-status\s*\{\s*border-left:\s*0;/);
 });
 
+test("the lockup mask keeps its 1511x216 frame so the 230x33 titlebar box does not stretch it (2.18.51 glowing-note emblem)", () => {
+  const png = fs.readFileSync(path.join(root, "src/assets/astrelis-lockup-mask.png"));
+  assert.equal(png.toString("ascii", 12, 16), "IHDR");
+  assert.equal(png.readUInt32BE(16), 1511);
+  assert.equal(png.readUInt32BE(20), 216);
+  assert.equal(png[25], 6, "the mask needs an alpha channel");
+});
+
 test("product-facing metadata is renamed while legacy identity keys remain compatible", () => {
   const appPackage = JSON.parse(read("package.json"));
   const html = read("index.html");

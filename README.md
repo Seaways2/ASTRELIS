@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.50
+# ASTRELIS 2.18.51
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,13 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.51 标题栏 logo 换成新图标的发光音符
+
+（只更新源码，未打安装包。）
+
+- 左上角 ASTRELIS 标志左边的星涡音符换成新应用图标（2.18.46「星轨音符」）里的高光部分：发光音符、绕过音符头的星轨和顶上的十字星，不带深色圆角底。字样不变，仍按主题色着色、带原来的发光。
+- 只换了 `src/assets/astrelis-lockup-mask.png`（尺寸仍是 1511×216，CSS 没改）。星轨前段和音符头之间留了一道细缝，单色时两者不会糊成一团。
 
 ## 2.18.50 在线歌单标题栏换成媒体中心的玻璃样式；玻璃和列表底部都不再有边线
 

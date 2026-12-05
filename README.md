@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.44
+# ASTRELIS 2.18.45
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,12 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.45 媒体中心吸顶路径条上方的缝补上
+
+（只更新源码，未打安装包。）
+
+- 2.18.43 的吸顶路径条停在页面顶部 18 像素内边距下面，那 18 像素里滚过去的封面会透出来，像一道裂缝（用户截图）。现在路径条停住后，用一道向上 20 像素的实色阴影把这条补满，页面原有的顶部淡出遮罩（0～22 像素）把它变成一段渐变接到路径条上；没停住时不加，免得盖住上面的工具栏。是否停住由 `MusicLibrary.tsx` 在 `.page-content` 的滚动事件里判断，给路径条加 `is-stuck`。在内置浏览器用彩色假封面滚过，深色下缝没了，浅色只换类名看过。
 
 ## 2.18.44 在线音乐 YouTube Music 排第一
 

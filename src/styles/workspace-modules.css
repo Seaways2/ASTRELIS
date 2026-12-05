@@ -315,6 +315,12 @@
    while the media scrolls under them (user: scrolled down, the back button was gone). */
 .music-library > .folder-breadcrumb { position: sticky; top: 0; z-index: 7; background: rgba(7,14,17,.94); box-shadow: 0 6px 14px rgba(0,0,0,.22); backdrop-filter: blur(12px); }
 .theme-light .music-library > .folder-breadcrumb { background: rgba(239,247,248,.94); box-shadow: 0 6px 16px rgba(42,70,78,.1); }
+/* Stuck (MusicLibrary marks it), it sits below the page's 18px top padding: a solid
+   shadow fills that strip so nothing shows through the gap, and the page's top fade
+   (mask, 0-22px) makes the strip a gradient into the bar. Not stuck it would cover
+   the toolbar above. The bar clips its overflow, but not its own box-shadow. */
+.music-library > .folder-breadcrumb.is-stuck { box-shadow: 0 -20px 0 rgba(7,14,17,.94), 0 6px 14px rgba(0,0,0,.22); }
+.theme-light .music-library > .folder-breadcrumb.is-stuck { box-shadow: 0 -20px 0 rgba(239,247,248,.94), 0 6px 16px rgba(42,70,78,.1); }
 
 /* Equal-width category controls with room for icon and label. */
 .app-shell .library-header .facet-tabs { width: 400px; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }

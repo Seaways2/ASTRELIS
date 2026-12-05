@@ -194,6 +194,11 @@ test("the folder breadcrumb stays at the top while the library scrolls", () => {
   const css = stripComments(read("src/styles/workspace-modules.css"));
   assert.match(css, /\.music-library > \.folder-breadcrumb \{ position: sticky; top: 0; z-index: 7; background: rgba\(7,14,17,\.94\);/);
   assert.match(css, /\.theme-light \.music-library > \.folder-breadcrumb \{ background: rgba\(239,247,248,\.94\);/);
-  // Nothing between it and the scroller may clip or scroll on its own, or sticky stops working.
+  // Stuck, it fills the page's 18px top padding above it, where the media showed through a gap (user, 2.18.45).
+  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck \{ box-shadow: 0 -20px 0 rgba\(7,14,17,\.94\),/);
+  assert.match(css, /\.theme-light \.music-library > \.folder-breadcrumb\.is-stuck \{ box-shadow: 0 -20px 0 rgba\(239,247,248,\.94\),/);
+  const library = read("src/components/MusicLibrary.tsx");
+  assert.match(library, /bar\.classList\.toggle\("is-stuck", scroller\.scrollTop > 0 && bar\.getBoundingClientRect\(\)\.top <= stickAt \+ \.5\)/);
+  assert.match(library, /scroller\.addEventListener\("scroll", update, \{ passive: true \}\);/);  // Nothing between it and the scroller may clip or scroll on its own, or sticky stops working.
   assert.doesNotMatch(stripComments(read("src/styles/global.css")), /\.music-library \{[^}]*overflow(-y)?: (hidden|auto|scroll)/);
 });

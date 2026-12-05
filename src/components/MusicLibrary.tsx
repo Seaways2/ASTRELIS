@@ -689,6 +689,29 @@ export const MusicLibrary = memo(function MusicLibrary() {
     </div></div> : null;
   };
 
+  // 2.18.43: the folder bar sticks to the top of .page-content, below the page's
+  // 18px top padding, where the scrolled media showed through a gap (user). Stuck,
+  // it fills that padding too (.is-stuck), and the page's top fade turns the fill
+  // into a gradient. Not stuck, the fill would cover the toolbar above it.
+  useEffect(() => {
+    const root = libraryRootRef.current;
+    const scroller = root?.closest<HTMLElement>(".page-content");
+    if (!root || !scroller) return;
+    // Scroll events already come at most once a frame: update right there.
+    const update = () => {
+      const stickAt = scroller.getBoundingClientRect().top + (parseFloat(getComputedStyle(scroller).paddingTop) || 0);
+      for (const bar of root.querySelectorAll<HTMLElement>(":scope > .folder-breadcrumb"))
+        bar.classList.toggle("is-stuck", scroller.scrollTop > 0 && bar.getBoundingClientRect().top <= stickAt + .5);
+    };
+    update();
+    scroller.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      scroller.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [protection.state.ready, facet, folderPath, value, libraryView, deferredQuery]);
+
   const virtualRows = [];
   const virtualStride = virtual.rowHeight + virtual.gap;
   for (let localIndex = 0; localIndex < visibleEntries.length; localIndex += virtual.columns) {

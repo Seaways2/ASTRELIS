@@ -77,7 +77,9 @@ function readJpegHeader(buffer: Buffer): ImageHeader | null {
     const length = buffer.readUInt16BE(offset + 2);
     const start = offset + 4, end = Math.min(buffer.length, offset + 2 + length);
     if (length < 2) return null;
-    if (marker === 0xe1) orientation = exifOrientation(buffer, start, end);
+    // Only the EXIF APP1 carries the orientation: an XMP APP1 after it (Photoshop,
+    // Lightroom, many phones) must not reset what it found (2.19.0 review).
+    if (marker === 0xe1 && buffer.toString("latin1", start, start + 6) === "Exif\0\0") orientation = exifOrientation(buffer, start, end);
     const frame = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
     if (frame) {
       if (start + 5 > buffer.length) return null;

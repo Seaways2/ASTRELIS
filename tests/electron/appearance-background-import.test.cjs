@@ -40,6 +40,10 @@ test("PNG and JPEG headers give the size without decoding", () => {
   assert.deepEqual(readImageHeader(jpeg(6000, 4000)), { width: 6000, height: 4000, orientation: 1, animated: false });
   assert.equal(readImageHeader(jpeg(6000, 4000, [exif(6)])).orientation, 6);
   assert.equal(readImageHeader(jpeg(6000, 4000, [exif(8, false)])).orientation, 8, "big-endian EXIF");
+  // 2.19.0 review: an XMP APP1 after the EXIF one (Photoshop, Lightroom, phones) kept resetting it to 1.
+  const xmp = segment(0xe1, Buffer.from("http://ns.adobe.com/xap/1.0/\0<x:xmpmeta/>", "latin1"));
+  assert.equal(readImageHeader(jpeg(6000, 4000, [exif(6), xmp])).orientation, 6, "EXIF then XMP");
+  assert.equal(readImageHeader(jpeg(6000, 4000, [xmp, exif(3)])).orientation, 3, "XMP then EXIF");
   assert.equal(readImageHeader(Buffer.from("RIFF....WEBPVP8 ", "latin1")), null);
   assert.equal(readImageHeader(Buffer.alloc(0)), null);
 });

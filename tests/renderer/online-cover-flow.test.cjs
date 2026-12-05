@@ -65,6 +65,13 @@ test("a playlist's songs: list or mosaic, remembered per source; the mosaic scro
   assert.match(surface, /<button aria-pressed=\{trackLayout === "mosaic"\}[^>]*onClick=\{\(\) => setTrackLayout\("mosaic"\)\}>/);
   assert.match(surface, /view === "playlist" && selectedPlaylist && trackLayout === "mosaic" && songs\.length > 0 && <OnlineSongMosaic /);
   assert.match(surface, /useVirtualLibraryGrid\(songs\.length, "mosaic", resetKey, session, false, "\.netease-results"\)/);
+  // 2.19.0 review: the mosaic reads the scroll memory but never writes it, so its unmount
+  // cannot undo the reset a search from the playlist makes in the same commit.
+  assert.match(surface, /session=\{mosaicSession\}/);
+  // ... and leaving a playlist whose first page is still loading clears the spinner (its stale load never does).
+  assert.match(surface, /onClick=\{\(\) => \{ playlistLoad\.current\+\+; setLoading\(false\); setLoadingMore\(false\); setPending\(null\); setView\("playlists"\); \}\}/);
+  assert.match(surface, /memory\.scrollTop = 0;\s*\/\/[^\n]*\n\s*setLoading\(false\); setPending\(null\);/);
+  assert.match(surface, /get scrollTop\(\) \{ return memory\.scrollTop; \},\s*set scrollTop\(_value: number\) \{ \/\* see above \*\/ \}/);
   assert.match(surface, /className=\{`library-mosaic-tile mosaic-slot-\$\{index \+ 1\}`\}/, "the media centre's tile layout");
   // Search results stay a table with "more".
   assert.match(surface, /view === "search" && searchHasMore && songs\.length > 0/);

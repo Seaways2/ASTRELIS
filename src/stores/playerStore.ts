@@ -376,6 +376,16 @@ export const WEB_DECODED_AUDIO_PATTERN = /\.(ape|dsf|wma|dts|ac3|eac3|wv|tta|aif
 export const awaitsDecodedSource = (track: Track | undefined) => Boolean(track?.sourcePath
   && WEB_DECODED_AUDIO_PATTERN.test(track.sourcePath)
   && (!track.nativePath || track.nativePath === track.sourcePath));
+/**
+ * A saved entry that was prepared (an APE…) points at last session's decoded
+ * cache file, which may be gone by now (the audio cache was cleared while it
+ * was not current). Restored unprepared, Play prepares it again; the keyed cache
+ * hands back a file that is still there at once (2.19.0 review: the stale path
+ * failed on every launch, since the refresh leaves unchanged files alone).
+ */
+export const withoutDecodedSource = (track: Track): Track => track.sourcePath && track.nativePath
+  && track.nativePath !== track.sourcePath && WEB_DECODED_AUDIO_PATTERN.test(track.sourcePath)
+  ? { ...track, nativePath: undefined } : track;
 const cleanName = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
 const libraryCommandMeta = (expectedRevision: number): LibraryCommandMeta => ({
   requestId: typeof crypto.randomUUID === "function"
@@ -703,7 +713,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       // waiting for every file to be read first kept a queue on a network
       // drive from showing for half a minute. Playback does not need the
       // refresh; the media protocol checks access per request.
-      const restored: Track[] = saved.tracks.filter((track: Track) => typeof track?.sourcePath === "string" && !isFolderLocked(track.sourcePath));
+      const restored: Track[] = saved.tracks.filter((track: Track) => typeof track?.sourcePath === "string" && !isFolderLocked(track.sourcePath)).map(withoutDecodedSource);
       refreshAfterRestore = restored;
       const restoredIds = new Set(restored.map(track => track.id));
       const queueBookmarks = Object.fromEntries(Object.entries(saved.bookmarks || {}).filter(([id, value]) => restoredIds.has(id) && typeof value === "number" && Number.isFinite(value) && value >= 0)) as Record<string, number>;

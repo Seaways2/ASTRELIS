@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, Cloud, Grid3X3, Home, List, ListMusic, LoaderCircle, LogOut, Pause, Play, Plus, Search } from "lucide-react";
 
 import { useVirtualLibraryGrid } from "../hooks/useVirtualLibraryGrid";
@@ -166,6 +166,14 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
     element.scrollTop = memory.scrollTop;
     markScrolled(element);
   }, [memory, view]);
+  // The playlist mosaic restores from the page's scroll memory but never writes it: the list's
+  // own onScroll keeps it, and the grid hook's write-back when the mosaic unmounts would undo a
+  // reset made in the same commit (searching from a playlist shown as a mosaic opened the
+  // results scrolled down; 2.19.0 review).
+  const mosaicSession = useMemo(() => ({
+    get scrollTop() { return memory.scrollTop; },
+    set scrollTop(_value: number) { /* see above */ }
+  }), [memory]);
 
   const logout = async () => {
     const sources = window.desktop?.onlineSources;
@@ -181,7 +189,8 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
   const clearSignedInPage = () => {
     playlistLoad.current++;
     memory.scrollTop = 0;
-    setPending(null);
+    // A playlist load cut off here never clears `loading` itself (its generation is stale).
+    setLoading(false); setPending(null);
     setPlaylists([]); setSongs([]); setSearchHasMore(false); setSearchOffset(0); setSelectedPlaylist(null); setPlaylistComplete(true); setView("search"); setLoginOpen(false);
   };
 
@@ -385,7 +394,7 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
         </div>;
       })()}
       {view === "playlist" && selectedPlaylist && <div className={`netease-playlist-toolbar${searchForm ? " with-search" : ""}`}>
-        <button className="netease-home-button" onClick={() => { playlistLoad.current++; setLoadingMore(false); setPending(null); setView("playlists"); }}><Home />{t("source.back")}</button>
+        <button className="netease-home-button" onClick={() => { playlistLoad.current++; setLoading(false); setLoadingMore(false); setPending(null); setView("playlists"); }}><Home />{t("source.back")}</button>
         <div><b title={selectedPlaylist.name || undefined}>{selectedPlaylist.name || t("source.untitledPlaylist")}</b><span>{t("source.playlistSummary", { count: songs.length, selected: selectedSongIds.size })}{loadingMore ? ` · ${t("source.loadingMore")}` : ""}</span></div>
         {searchForm}
         <div className="netease-selection-actions">
@@ -400,7 +409,7 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
       {/* The open playlist's bar (back, search) stays; only the results give way to the skeleton. */}
       {skeleton ? <LoadingSkeleton layout={pending === "playlists" ? "flow" : pending === "playlist" && trackLayout === "mosaic" ? "cards" : "rows"}
         count={pending === "playlists" ? 5 : 8} label={t("appearanceLibrary.onlineLoading")} /> : <>
-      {view === "playlist" && selectedPlaylist && trackLayout === "mosaic" && songs.length > 0 && <OnlineSongMosaic songs={songs} resetKey={`${provider}-${selectedPlaylist.id}`} session={memory}
+      {view === "playlist" && selectedPlaylist && trackLayout === "mosaic" && songs.length > 0 && <OnlineSongMosaic songs={songs} resetKey={`${provider}-${selectedPlaylist.id}`} session={mosaicSession}
         renderTile={song => {
           const active = currentTrackId === onlineTrackId(provider, song.id);
           return <OnlineSongTile song={song} devicePixels={mosaicArtPixels()} title={song.name || t("source.unknownTrack")} artist={song.artist || t("source.unknownArtist")}

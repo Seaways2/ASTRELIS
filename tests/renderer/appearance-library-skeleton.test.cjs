@@ -38,8 +38,9 @@ test("the online page shows skeletons while results load and an empty state for 
   assert.match(surface, /setPending\("playlists"\);/);
   assert.match(surface, /setPending\("playlist"\);/);
   // Every way a load is abandoned clears the skeleton.
-  assert.match(surface, /playlistLoad\.current\+\+; setLoadingMore\(false\); setPending\(null\); setView\("playlists"\);/);
-  assert.match(surface, /memory\.scrollTop = 0;\s*setPending\(null\);\s*setPlaylists\(\[\]\)/);
+  // (and the search button's spinner: a load cut off this way never clears `loading` itself, 2.19.0 review).
+  assert.match(surface, /playlistLoad\.current\+\+; setLoading\(false\); setLoadingMore\(false\); setPending\(null\); setView\("playlists"\);/);
+  assert.match(surface, /memory\.scrollTop = 0;\s*\/\/[^\n]*\n\s*setLoading\(false\); setPending\(null\);\s*setPlaylists\(\[\]\)/);
   assert.match(surface, /\{!skeleton && view === "playlists" && playlists\.length > 0 && /);
   assert.ok(surface.indexOf('className={`netease-playlist-toolbar') < surface.indexOf("{skeleton ? <LoadingSkeleton"), "the open playlist's bar stays above the skeleton");
   assert.match(surface, /view === "playlists" && !playlists\.length && !error && <div className="netease-empty"><ListMusic \/><b>\{t\("appearanceLibrary\.playlistsEmpty"\)\}/);

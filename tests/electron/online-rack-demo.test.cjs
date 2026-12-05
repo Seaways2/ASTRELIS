@@ -148,6 +148,17 @@ test("downloads left by a crash are swept before the first prepare", async t => 
   assert.deepEqual(fs.readdirSync(path.join(work, "downloads")), []);
 });
 
+test("two prepares that start together both wait for the one sweep (2.19.0 review)", async t => {
+  const { cache, work } = setupCache(t);
+  fs.mkdirSync(path.join(work, "downloads"), { recursive: true });
+  fs.writeFileSync(path.join(work, "downloads", "old.part"), "x");
+  const results = await Promise.all([cache.prepare("netease", "1"), cache.prepare("netease", "2")]);
+  for (const result of results) assert.ok(fs.existsSync(result.path), JSON.stringify(result));
+  const source = fs.readFileSync(path.join(__dirname, "../../electron/online/rackDemo/onlineRackDemoCache.ts"), "utf8");
+  assert.match(source, /return this\.sweeping \?\?= fs\.promises\.rm\(this\.downloads/);
+  assert.doesNotMatch(source, /this\.swept\b/);
+});
+
 test("the cap deletes the oldest demo WAVs but never a pinned one, and forgets files a cache clear removed", async t => {
   const { cache, pin, decoded } = setupCache(t, { maxEntries: 2 });
   const file = id => path.join(decoded, `${onlineRackDemoKey("netease", id)}.wav`);

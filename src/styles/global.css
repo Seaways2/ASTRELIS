@@ -670,7 +670,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .animation-master-switch input { accent-color: var(--accent); }
 /* The global low-performance level of the quality select keeps the amber ECO mark. */
 .app-shell .appearance-layout .visual-quality-setting.level-eco select { color: #e8b45f; border-color: rgba(232,180,95,.42); }
-.app-shell.theme-light .appearance-layout .visual-quality-setting.level-eco select { color: #9a6210; border-color: rgba(176,112,20,.45); }
+.app-shell.theme-light .appearance-layout .visual-quality-setting.level-eco select { color: #9a6210 !important; border-color: rgba(176,112,20,.45); }
 .gpu-master-switch { display: grid; place-items: center end; }
 .gpu-master-switch input { accent-color: var(--accent); }
 .gpu-render-module.active {

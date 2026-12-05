@@ -116,6 +116,31 @@ test("the refresh tells the main process what it already knows, so unchanged fil
   assert.equal(s().tracks[0].name, "A", "an unchanged entry keeps its saved details");
 });
 
+test("a decoded entry is restored unprepared, so Play prepares it again (2.19.0 review)", async () => {
+  // Its saved native path is last session's decoded cache file, which may have been cleared since;
+  // an unchanged source is not read again, so nothing else would replace the stale path.
+  const files = slowOpenFiles();
+  const ape = { ...makeTrack("P"), sourcePath: "C:/P.ape", nativePath: "C:/cache/decoded-audio/abc.wav", url: "auralis-media://local/C:/cache/decoded-audio/abc.wav", format: "APE", duration: 200, size: 4000 };
+  const saved = { kind: "music", tracks: [ape, music("F")], selection: { music: "P" }, bookmarks: {} };
+  const h = loadPlayerStore({ desktop: { library: { prepare, openFiles: files.openFiles }, queue: { load: async () => saved, save() {} } } });
+  const s = () => h.store.getState();
+  await s().restoreQueues();
+  const [restoredApe, restoredFlac] = s().tracks;
+  assert.equal(restoredApe.nativePath, undefined);
+  assert.equal(h.exports.awaitsDecodedSource(restoredApe), true, "Play prepares it");
+  assert.equal(restoredFlac.nativePath, "C:/F.flac", "a file played as it is keeps its path");
+  await settle();
+  files.calls[0].resolve({ tracks: [], errors: [], unchanged: ["C:/P.ape"] });
+  await settle();
+  assert.equal(s().tracks[0].nativePath, undefined, "unchanged on disk: still unprepared");
+  await s().playTrack(0);
+  assert.equal(s().tracks[0].nativePath, "C:/P.ape.wav", "preparing gives it a cache file again");
+  const warn = console.warn;
+  console.warn = () => {};
+  try { await new Promise(resolve => setTimeout(resolve, 1600)); files.calls[1]?.resolve({ tracks: [], errors: [] }); await h.exports.queueRefreshSettled(); }
+  finally { console.warn = warn; }
+});
+
 test("the refresh gives up on a batch that does not answer instead of retrying", () => {
   const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/stores/playerStore.ts"), "utf8");
   assert.match(source, /const QUEUE_REFRESH_TIMEOUT_MS = 10_000;/);

@@ -62,19 +62,19 @@
   box-shadow: 0 10px 28px rgba(28, 58, 74, .2);
 }
 .app-shell.theme-light .toast-stack .error-toast { color: #6d1d24; background: rgba(253, 236, 238, .97); border-color: rgba(200, 64, 76, .38); border-left-color: #d04a57; }
-.app-shell.theme-light .toast-stack .error-toast button { color: #a3434d; }
+.app-shell.theme-light .toast-stack .error-toast button { color: #a3434d !important; }
 .app-shell.theme-light .toast-stack .vst-notice-toast { color: #5c4210; background: rgba(252, 245, 228, .97); border-color: rgba(190, 140, 40, .4); border-left-color: #c48f24; }
 .app-shell.theme-light .toast-stack .vst-notice-toast > svg { color: #b07d16; }
-.app-shell.theme-light .toast-stack .vst-notice-toast button { color: #8d6a24; }
-.app-shell.theme-light .toast-stack .vst-notice-toast .online-rack-demo-offer { color: #6b4c12; }
-.app-shell.theme-light .toast-stack .vst-notice-toast .online-rack-demo-offer-button { color: #5c4210; background: rgba(196, 143, 36, .16); border-color: rgba(176, 125, 22, .5); }
+.app-shell.theme-light .toast-stack .vst-notice-toast button { color: #8d6a24 !important; }
+.app-shell.theme-light .toast-stack .vst-notice-toast .online-rack-demo-offer { color: #6b4c12 !important; }
+.app-shell.theme-light .toast-stack .vst-notice-toast .online-rack-demo-offer-button { color: #5c4210 !important; background: rgba(196, 143, 36, .16); border-color: rgba(176, 125, 22, .5); }
 .app-shell.theme-light .toast-stack .library-queue-notice { color: #14523d; background: rgba(232, 248, 240, .97); border-color: rgba(38, 160, 105, .36); border-left-color: #27a56c; }
 .app-shell.theme-light .toast-stack .library-queue-notice > svg { color: #1f9862; }
-.app-shell.theme-light .toast-stack .library-queue-notice span { color: #2e6b55; }
+.app-shell.theme-light .toast-stack .library-queue-notice span { color: #2e6b55 !important; }
 .app-shell.theme-light .toast-stack .online-rack-demo-toast { color: #1f4650; background: rgba(233, 244, 247, .97); border-color: rgba(70, 140, 152, .38); border-left-color: #3f97a5; }
 .app-shell.theme-light .toast-stack .online-rack-demo-toast > svg { color: #2f8794; }
-.app-shell.theme-light .toast-stack .online-rack-demo-toast button { color: #3d6f78; }
-.app-shell.theme-light .toast-stack :is(.error-toast, .vst-notice-toast, .online-rack-demo-toast) button:hover { color: #000; background: rgba(0, 0, 0, .06); }
+.app-shell.theme-light .toast-stack .online-rack-demo-toast button { color: #3d6f78 !important; }
+.app-shell.theme-light .toast-stack :is(.error-toast, .vst-notice-toast, .online-rack-demo-toast) button:hover { color: #000 !important; background: rgba(0, 0, 0, .06); }
 
 /* Compact window (420x124): only the newest notice, as a one-line strip under the
    title bar; its full text is the tooltip and a click opens it. */
@@ -165,7 +165,7 @@
   text-underline-offset: 3px;
   cursor: help;
 }
-.app-shell.theme-light .appearance-layout .visual-quality-summary > .differs { color: color-mix(in srgb, var(--accent) 55%, #000); }
+.app-shell.theme-light .appearance-layout .visual-quality-summary > .differs { color: color-mix(in srgb, var(--accent) 55%, #000) !important; }
 @container appearance-page (max-width: 560px) {
   .app-shell .appearance-layout .visual-quality-summary { padding-left: 0; }
 }

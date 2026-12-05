@@ -85,7 +85,7 @@ export const onlineRackDemoKey = (provider: string, id: string) =>
 export class OnlineRackDemoCache {
   private readonly pending = new Map<string, Job>();
   private index: Map<string, IndexEntry> | undefined;
-  private swept = false;
+  private sweeping: Promise<void> | undefined;
   private readonly maxEntries: number;
   private readonly maxTotalBytes: number;
   private readonly maxWavBytes: number;
@@ -130,10 +130,10 @@ export class OnlineRackDemoCache {
   }
 
   /** Downloads left behind by a crash: nothing is downloading before the first prepare of a run. */
-  private async sweepDownloads() {
-    if (this.swept) return;
-    this.swept = true;
-    await fs.promises.rm(this.downloads, { recursive: true, force: true }).catch(() => undefined);
+  private sweepDownloads() {
+    // Every prepare waits for the one sweep: a second prepare that started while the
+    // first one's rm was still running wrote into the folder that rm then deleted (2.19.0 review).
+    return this.sweeping ??= fs.promises.rm(this.downloads, { recursive: true, force: true }).then(() => undefined, () => undefined);
   }
 
   /**

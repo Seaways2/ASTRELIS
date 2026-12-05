@@ -38,5 +38,5 @@
   border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
 }
 .app-shell .appearance-layout .background-visibility-notice button:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-.app-shell.theme-light .appearance-layout .background-visibility-notice p { color: #7a4c08; background: rgba(176,112,20,.08); border-color: rgba(176,112,20,.32); }
+.app-shell.theme-light .appearance-layout .background-visibility-notice p { color: #7a4c08 !important; background: rgba(176,112,20,.08); border-color: rgba(176,112,20,.32); }
 .app-shell.theme-light .appearance-layout .background-visibility-notice button { color: var(--menu-accent-ink); background: rgba(255,255,255,.4); }

@@ -174,7 +174,7 @@
   color: #1b3339 !important;
 }
 .app-shell.theme-light .music-library.library-mosaic-fullscreen:fullscreen .library-preview-breadcrumb > .library-preview-root {
-  color: #4f676d;
+  color: #4f676d !important;
 }
 .app-shell.theme-light .music-library.library-mosaic-fullscreen:fullscreen .library-view-toolbar .facet-tabs button.active,
 .app-shell.theme-light .music-library.library-mosaic-fullscreen:fullscreen .library-view-toolbar .facet-tabs button.active span {

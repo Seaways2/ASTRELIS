@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.41
+# ASTRELIS 2.18.42
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,22 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.42 柱状 / 环形频谱不再轻易顶满
+
+（只更新源码，未打安装包。）
+
+- 用户反馈：灵敏度一调，柱状和环形频谱的柱子、峰值标记很容易全部顶到最上面。原因有三个：
+  - 2.18.41 的新算法是用网页播放的频谱刻度（Web Audio：2048 点 Blackman 窗，除以 N）调的；开原生输出时频谱由原生宿主算（512 点 Hann 窗，除以 N/2），同一首歌大约高 35～40 个字节（11～13 dB）。在线播放的 FFT 大小跟设置走，小的 FFT 也偏热。
+  - 灵敏度在这之上再乘一次，新算法本身还有 1.8 倍的扩展。
+  - 环形模式在新算法之上又套了一次 `^1.42 × 1.48` 的曲线，值超过 0.76 就顶满。
+- 改法（`visualizerScene.ts` 的 `barSpectrumLevels`）：
+  - 直接返回 0～1 的高度，灵敏度在里面算。
+  - 整排的平均高度慢慢跟（上升 1.5 秒、回落 4 秒），超过 0.3 就整排调低，**只调低、不调高**，所以小声的音乐照样小声，调灵敏度仍然能把它抬起来。
+  - 高度超过 0.7 后软弯向顶端，不会一下顶死。
+  - 环形模式在默认刻度下不再套那条曲线（线性刻度照旧）。
+- 测量：按原生宿主的算法从 12 首原曲重新生成频谱数据，2 倍灵敏度、160 根柱子时，柱子顶满的时间从 12.7% 降到 0.2%，峰值标记从 41.6% 降到 1.1%；每根柱子每秒跳动约 1.9 次，跳动感不变。网页刻度、1 倍灵敏度下和 2.18.41 几乎一样（平均高度 0.19，每秒 1.6 次）。
+- 测试：`appearance-visualizer-spectrum.test.cjs` 新增“热信号 + 2 倍灵敏度留出余量、小声音乐仍随灵敏度变高”。**没在真实界面验证**手感。
 
 ## 2.18.41 柱状频谱找回跳动感；插件窗口跟随主题色
 

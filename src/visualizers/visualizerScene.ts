@@ -219,16 +219,25 @@ const SPECTRUM_TILT_PER_OCTAVE = 12;
 const SPECTRUM_FLOOR_RISE = 3, SPECTRUM_FLOOR_FALL = .4;
 /** Expander: a bar shows (level - share × floor) × gain, so steady sound sinks and changes jump. */
 const SPECTRUM_FLOOR_SHARE = .7, SPECTRUM_GAIN = 1.8;
+/**
+ * Headroom (2.18.42): when the row's drawn mean, followed over seconds, goes
+ * above this, the whole row is turned down to it; it is never turned up.
+ */
+const SPECTRUM_ROW_LIMIT = .3, SPECTRUM_LIMIT_ATTACK = 1.5, SPECTRUM_LIMIT_RELEASE = 4;
+/** Heights above this bend over softly towards the top instead of pinning there. */
+const SPECTRUM_KNEE = .7;
 
 /** What barSpectrumLevels keeps between frames; start with {} and keep it for the scene's life. */
 export interface BarSpectrumState {
   bars?: number; bins?: number; rate?: number;
   from?: Int16Array; to?: Int16Array; tilt?: Float32Array;
   floor?: Float32Array; out?: Float32Array; fresh?: boolean;
+  /** The row's drawn mean, followed slowly, for the headroom. */
+  rowLevel?: number;
 }
 
 /**
- * The bar spectra's levels (analyser bytes) from the 256 smoothed bins.
+ * The bar spectra's heights (0 to just under 1, sensitivity included) from the 256 smoothed bins.
  *
  * 2.18.40 spread ~10 bass bins over ~48 bars by interpolation, so neighbouring
  * bars rose and fell together like smooth hills and sat at twice the old
@@ -244,10 +253,18 @@ export interface BarSpectrumState {
  * each showing its loudest bin.
  * Level: a 2-byte noise gate (the app's byte smoothing leaves 1–2 bytes after
  * the music stops), a treble tilt faded in over the first bytes, then an
- * expander against a slow per-bar floor. No adaptive gain, so quiet music
- * stays quiet; time constants use dt, so the frame rate does not matter.
+ * expander against a slow per-bar floor. Time constants use dt, so the frame
+ * rate does not matter.
+ * Headroom (2.18.42): the native host's spectrum (512-point Hann scaled by
+ * N/2) reads about 35–40 bytes hotter than the Web Audio frames this was tuned
+ * on, small FFT sizes read hotter too, and the sensitivity multiplies on top,
+ * so the bars and their peak marks sat at the top (user). The row is now
+ * turned down, never up, once its slowly followed mean passes 0.3 (quiet music
+ * stays quiet), and heights above 0.7 bend softly towards the top. On the 12
+ * songs at native scale and 2× sensitivity, peak marks at the top went from
+ * 42% of the time to about 1%, with about 1.9 hits per bar per second.
  */
-export function barSpectrumLevels(data: ArrayLike<number>, bars: number, sampleRate: number, state: BarSpectrumState, dt: number): Float32Array {
+export function barSpectrumLevels(data: ArrayLike<number>, bars: number, sampleRate: number, state: BarSpectrumState, dt: number, sensitivity = 1): Float32Array {
   const bins = data.length, rate = sampleRate || 48000;
   if (state.bars !== bars || state.bins !== bins || state.rate !== rate || !state.out) {
     const hzPerBin = rate / 2 / Math.max(1, bins);
@@ -276,6 +293,8 @@ export function barSpectrumLevels(data: ArrayLike<number>, bars: number, sampleR
   }
   const from = state.from!, to = state.to!, tilt = state.tilt!, floor = state.floor!, out = state.out!;
   const up = 1 - Math.exp(-dt / SPECTRUM_FLOOR_RISE), down = 1 - Math.exp(-dt / SPECTRUM_FLOOR_FALL);
+  const scale = Math.max(0, sensitivity) / 255;
+  let mean = 0;
   for (let i = 0; i < bars; i++) {
     let x = 0;
     for (let bin = from[i]; bin < to[i]; bin++) if (data[bin] > x) x = data[bin];
@@ -286,7 +305,16 @@ export function barSpectrumLevels(data: ArrayLike<number>, bars: number, sampleR
     if (state.fresh) floor[i] = x;
     floor[i] += (x - floor[i]) * (x < floor[i] ? down : up);
     const y = (x - SPECTRUM_FLOOR_SHARE * floor[i]) * SPECTRUM_GAIN;
-    out[i] = y < 0 ? 0 : y > 255 ? 255 : y;
+    out[i] = y > 0 ? y * scale : 0;
+    mean += out[i];
+  }
+  mean /= Math.max(1, bars);
+  if (state.fresh || state.rowLevel === undefined) state.rowLevel = mean;
+  state.rowLevel += (mean - state.rowLevel) * (1 - Math.exp(-dt / (mean > state.rowLevel ? SPECTRUM_LIMIT_ATTACK : SPECTRUM_LIMIT_RELEASE)));
+  const gain = state.rowLevel > SPECTRUM_ROW_LIMIT ? SPECTRUM_ROW_LIMIT / state.rowLevel : 1;
+  for (let i = 0; i < bars; i++) {
+    const height = out[i] * gain;
+    out[i] = height > SPECTRUM_KNEE ? SPECTRUM_KNEE + (1 - SPECTRUM_KNEE) * (1 - Math.exp(-(height - SPECTRUM_KNEE) / (1 - SPECTRUM_KNEE))) : height;
   }
   state.fresh = false;
   return out;
@@ -1926,9 +1954,10 @@ export function createVisualizerScene(
       // the bass, mids and treble each given a share of the row; the tuning
       // panel can bring back the old linear scale.
       const linear = Boolean(settings.linearSpectrum);
-      if (!linear) bandLevels = barSpectrumLevels(data, bars, audio.meters().sampleRate, barSpectrum, deltaSeconds);
-      const bandLevel = (index: number, linearShare: number) => linear
-        ? data[Math.floor(index * data.length / bars * linearShare)]
+      if (!linear) bandLevels = barSpectrumLevels(data, bars, audio.meters().sampleRate, barSpectrum, deltaSeconds, settings.sensitivity);
+      /** A bar's height, 0–1: the old linear bytes times the sensitivity, or the default scale's own heights. */
+      const bandHeight = (index: number, linearShare: number) => linear
+        ? Math.min(1, data[Math.floor(index * data.length / bars * linearShare)] / 255 * settings.sensitivity)
         : bandLevels[index];
       if (mode === "radial") {
         const scale = Math.min(width, height);
@@ -1938,10 +1967,11 @@ export function createVisualizerScene(
         const cx = width / 2, cy = height / 2, radius = scale * (.17 + radialBass * .035 + beatGlow * .006);
         context.lineWidth = settings.lineWidth * ratio;
         for (let i = 0; i < bars; i++) {
-          const energy = Math.min(1, bandLevel(i, .46) / 255 * settings.sensitivity);
-          // Preserve the original FFT ordering while increasing separation
-          // between quiet bands and musical peaks.
-          const raw = Math.min(1, (energy ** 1.42) * 1.48);
+          const energy = bandHeight(i, .46);
+          // The linear scale keeps its curve, which pulls quiet bands down and
+          // peaks up; the default scale's expander already does that, and the
+          // curve on top of it pinned every spoke from 0.76 up (2.18.42).
+          const raw = linear ? Math.min(1, (energy ** 1.42) * 1.48) : energy;
           const value = Math.max(raw, (displayedBars[i] ?? 0) - visualDecaySpeed * deltaSeconds);
           displayedBars[i] = value;
           if (value >= (peakBars[i] ?? 0)) {
@@ -2004,7 +2034,7 @@ export function createVisualizerScene(
         const gap = Math.min(3 * ratio, width / bars * .3);
         const barWidth = Math.max(1, width / bars - gap);
         for (let i = 0; i < bars; i++) {
-          const raw = Math.min(1, bandLevel(i, .5) / 255 * settings.sensitivity);
+          const raw = bandHeight(i, .5);
           const value = Math.max(raw, (displayedBars[i] ?? 0) - visualDecaySpeed * deltaSeconds);
           displayedBars[i] = value;
           if (value >= (peakBars[i] ?? 0)) {

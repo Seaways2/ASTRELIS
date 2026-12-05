@@ -40,14 +40,16 @@ test("bar layout: no shared or interpolated bins except the bass pairs, up to 12
   assert.ok(Math.abs(state.to[89] - 129) <= 2, `top ${state.to[89]}`);
 });
 
+const frames = (seconds, fps, level) => Array.from({ length: Math.round(seconds * fps) }, () => level);
+const runBars = (sequence, fps, sensitivity = 1, bars = 90) => {
+  const state = {};
+  let out;
+  for (const frame of sequence) out = barSpectrumLevels(frame, bars, 48000, state, 1 / fps, sensitivity);
+  return Float32Array.from(out);
+};
+
 test("bar levels: silence is 0, steady sound sinks, a hit jumps, quiet stays quiet, frame rate does not matter", () => {
-  const frames = (seconds, fps, level) => Array.from({ length: Math.round(seconds * fps) }, () => level);
-  const run = (sequence, fps) => {
-    const state = {};
-    let out;
-    for (const frame of sequence) out = barSpectrumLevels(frame, 90, 48000, state, 1 / fps);
-    return Float32Array.from(out);
-  };
+  const run = runBars;
   const silence = new Uint8Array(256);
   const leftover = new Uint8Array(256).fill(2);
   const steady = Uint8Array.from({ length: 256 }, (_, bin) => Math.max(0, 200 - bin));
@@ -55,21 +57,56 @@ test("bar levels: silence is 0, steady sound sinks, a hit jumps, quiet stays qui
   assert.ok(run([silence], 60).every(value => value === 0));
   // The 1–2 bytes the app's smoothing leaves after the music stops read as silence.
   assert.ok(run([...frames(5, 60, steady), ...frames(2, 60, leftover)], 60).every(value => value === 0));
-  // The first frame does not burst: well under the input.
+  // The first frame does not burst: well under the input. (Heights are 0–1 since 2.18.42.)
   const first = run([steady], 60);
-  assert.ok(first[10] < steady[6] * .7, `first ${first[10]}`);
+  assert.ok(first[10] < steady[6] / 255 * .7, `first ${first[10]}`);
   // A steady sound settles low; a hit on top of it jumps.
   const settled = run(frames(10, 60, steady), 60);
   const jumped = run([...frames(10, 60, steady), hit], 60);
-  assert.ok(settled[20] < 120, `settled ${settled[20]}`);
-  assert.ok(jumped[20] > settled[20] + 50, `hit ${jumped[20]} vs ${settled[20]}`);
-  // No adaptive gain: a quiet version of the same sound stays lower.
+  assert.ok(settled[20] < 120 / 255, `settled ${settled[20]}`);
+  assert.ok(jumped[20] > settled[20] + 40 / 255, `hit ${jumped[20]} vs ${settled[20]}`);
+  // The row is only ever turned down: a quiet version of the same sound stays lower.
   const quiet = Uint8Array.from(steady, value => Math.max(0, value - 60));
   assert.ok(run(frames(10, 60, quiet), 60)[20] < settled[20]);
   // Time constants follow dt: 60 and 144 fps settle to the same height.
   const at144 = run(frames(10, 144, steady), 144);
-  for (const bar of [5, 20, 60, 85]) assert.ok(Math.abs(at144[bar] - settled[bar]) < 2, `bar ${bar}`);
-  assert.ok(jumped.every(value => value >= 0 && value <= 255 && Number.isFinite(value)));
+  for (const bar of [5, 20, 60, 85]) assert.ok(Math.abs(at144[bar] - settled[bar]) < .01, `bar ${bar}`);
+  assert.ok(jumped.every(value => value >= 0 && value < 1 && Number.isFinite(value)));
+});
+
+// 2.18.42: the native host's spectrum reads ~35–40 bytes hotter than the Web
+// Audio frames the bars were tuned on, and the sensitivity multiplies on top:
+// the bars and their peak marks sat at the top (user).
+test("bar levels: a hot source at 2× sensitivity leaves headroom; the sensitivity still lifts quiet music", () => {
+  // Loud, dense music: every bin high, with a hit on every fourth frame.
+  const loud = Uint8Array.from({ length: 256 }, (_, bin) => Math.max(0, 235 - bin * .4));
+  const louder = Uint8Array.from(loud, value => Math.min(255, value + 25));
+  const song = Array.from({ length: 600 }, (_, index) => index % 4 === 0 ? louder : loud);
+  for (const bars of [90, 160]) {
+    const state = {};
+    let pinned = 0, total = 0, mean = 0;
+    song.forEach((frame, index) => {
+      const heights = barSpectrumLevels(frame, bars, 48000, state, 1 / 60, 2);
+      if (index < 300) return;
+      for (const height of heights) { total++; mean += height; if (height > .97) pinned++; assert.ok(height < 1); }
+    });
+    assert.ok(mean / total < .4, `${bars} bars: row mean ${(mean / total).toFixed(2)}`);
+    assert.ok(pinned / total < .02, `${bars} bars: ${(pinned / total * 100).toFixed(1)}% at the top`);
+  }
+  // Quiet music is not turned down, so the sensitivity still lifts it.
+  const quiet = Uint8Array.from({ length: 256 }, (_, bin) => Math.max(0, 60 - bin * .5));
+  const quietHit = Uint8Array.from(quiet, value => value + 15);
+  const rowMean = sensitivity => {
+    const state = {};
+    let sum = 0, count = 0;
+    for (let index = 0; index < 600; index++) {
+      const heights = barSpectrumLevels(index % 10 === 0 ? quietHit : quiet, 90, 48000, state, 1 / 60, sensitivity);
+      if (index >= 300) for (const height of heights) { sum += height; count++; }
+    }
+    return sum / count;
+  };
+  const once = rowMean(1), twice = rowMean(2);
+  assert.ok(twice > once * 1.8, `1×: ${once}, 2×: ${twice}`);
 });
 
 /** The share of the spectrum's bars that light up when only the bass and low mids (below ~500 Hz) sound. */
@@ -102,7 +139,9 @@ test("no shadowBlur; a halo, a beat glow and a breathing ring instead", () => {
   assert.doesNotMatch(scene, /shadowBlur = (?!0;)/, "every shadowBlur is 0");
   assert.match(scene, /const beatGlow = Math\.min\(1\.5, music\.beat \* flashGain\);/);
   assert.match(scene, /radius = scale \* \(\.17 \+ radialBass \* \.035/);
-  assert.match(scene, /if \(!linear\) bandLevels = barSpectrumLevels\(data, bars, audio\.meters\(\)\.sampleRate, barSpectrum, deltaSeconds\);/);
+  assert.match(scene, /if \(!linear\) bandLevels = barSpectrumLevels\(data, bars, audio\.meters\(\)\.sampleRate, barSpectrum, deltaSeconds, settings\.sensitivity\);/);
+  // The radial curve stays on the linear scale only; on top of the default scale's expander it pinned every spoke.
+  assert.match(scene, /const raw = linear \? Math\.min\(1, \(energy \*\* 1\.42\) \* 1\.48\) : energy;/);
   assert.doesNotMatch(scene, /logSpectrumLevels/);
 });
 

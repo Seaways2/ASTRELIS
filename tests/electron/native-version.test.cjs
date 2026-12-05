@@ -76,6 +76,14 @@ test("tray icon has a packaged asset and an executable fallback", () => {
   const main = readMainProcessSource();
   assert.equal(fs.existsSync(path.join(root, "build/icon.png")), true);
   assert.match(main, /resolveAppIconPath/);
+  // 2.18.46: the tray has its own small art (64 px PNG); the full art shrunk to 16-36 px was muddy.
+  const tray = fs.readFileSync(path.join(root, "build/tray-icon.png"));
+  assert.equal(tray.readUInt32BE(16), 64, "tray icon width");
+  assert.equal(tray.readUInt32BE(20), 64, "tray icon height");
+  assert.match(main, /const iconPath = resolveTrayIconPath\(\);/);
+  assert.match(main, /return candidates\.find\(candidate => fs\.existsSync\(candidate\)\) \|\| resolveAppIconPath\(\);/);
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  assert.ok(pkg.build.extraResources.some(item => item.from === "build/tray-icon.png" && item.to === "tray-icon.png"));
   assert.match(main, /nativeImage\.createFromPath/);
   assert.match(main, /app\.getFileIcon\(process\.execPath/);
   assert.match(main, /Tray ready/);

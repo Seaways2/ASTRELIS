@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.45
+# ASTRELIS 2.18.46
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,14 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.46 新应用图标「星轨音符」；托盘用简化小图
+
+（只更新源码，未打安装包。安装包的图标要等下次打包才会变。）
+
+- 换了应用图标（用户选的方案 A「星轨音符」：深空底、金属音符、一道星轨从音符后面绕到前面、符干上一颗闪星）。`build/icon.png`（1024，透明圆角）和 `build/icon.ico`（10 个 PNG 条目：16/20/24/32/40/48 用简化小图，64/96/128/256 用完整图）。源文件和生成脚本在仓库外的 `ASTRELIS重构版\图标设计-20261205\`（`astrelis-icon.svg`、`astrelis-icon-small.svg`、`gen.cjs`、`build.ps1`），旧图标备份在它的 `旧图标备份\`。
+- 托盘改用简化小图 `build/tray-icon.png`（64 像素，从 `astrelis-icon-small.svg` 渲染）。原来托盘拿 1024 的完整图缩到 32 像素，细节糊成一团。主进程新增 `resolveTrayIconPath`（找不到时退回 `resolveAppIconPath`），打包配置里 `tray-icon.png` 改从这个文件来。
+- 窗口图标：源码版仍用 `build/icon.png`；打包版不再拿托盘 PNG 当窗口图标，改用 exe 自带的 ICO（小尺寸是简化图）。没打包验证过。
 
 ## 2.18.45 媒体中心吸顶路径条上方的缝补上
 

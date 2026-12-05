@@ -960,11 +960,24 @@ function showMainWindow() {
   sendToMainWindow("window:presentation-state", { minimized: false, trayConcealed: false });
 }
 
+/**
+ * The window icon. From source, the full art (build/icon.png); packaged, none of
+ * these exists, so the window takes the exe's own icon: the ICO, whose small
+ * sizes (16-48 px) are the simplified art (2.18.46).
+ */
 function resolveAppIconPath() {
   const candidates = app.isPackaged
-    ? [path.join(process.resourcesPath, "tray-icon.png"), path.join(process.resourcesPath, "build", "icon.png")]
+    ? [path.join(process.resourcesPath, "build", "icon.png")]
     : [path.join(__dirname, "../build/icon.png"), path.join(app.getAppPath(), "build", "icon.png")];
   return candidates.find(candidate => fs.existsSync(candidate)) || "";
+}
+
+/** The tray icon: the simplified small art at 64 px (build/tray-icon.png), which stays clear at 16-36 px. */
+function resolveTrayIconPath() {
+  const candidates = app.isPackaged
+    ? [path.join(process.resourcesPath, "tray-icon.png")]
+    : [path.join(__dirname, "../build/tray-icon.png"), path.join(app.getAppPath(), "build", "tray-icon.png")];
+  return candidates.find(candidate => fs.existsSync(candidate)) || resolveAppIconPath();
 }
 
 let displayLanguage = "en-US";
@@ -998,7 +1011,7 @@ function refreshDisplayName() {
 async function createTray() {
   if (tray) return;
   try {
-    const iconPath = resolveAppIconPath();
+    const iconPath = resolveTrayIconPath();
     let trayIcon = iconPath ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
     if (trayIcon.isEmpty()) {
       writeLog("INFO", `Tray icon asset unavailable at ${iconPath || "all configured paths"}; using executable icon fallback`);

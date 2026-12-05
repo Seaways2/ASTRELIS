@@ -1,7 +1,7 @@
 {
   "name": "astrelis",
   "productName": "ASTRELIS",
-  "version": "2.18.45",
+  "version": "2.18.46",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Professional futuristic audio workstation and music visualizer for Windows",
@@ -128,7 +128,7 @@
         "to": "native-host/AuralisPluginHost.exe"
       },
       {
-        "from": "build/icon.png",
+        "from": "build/tray-icon.png",
         "to": "tray-icon.png"
       },
       {

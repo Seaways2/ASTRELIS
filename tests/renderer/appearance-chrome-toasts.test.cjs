@@ -8,14 +8,14 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
 
-test("the notices render inside one ToastStack, the demo toast still one removable line", () => {
+test("the notices render inside one ToastStack, the online-rack toast one marked line", () => {
   const app = read("src/App.tsx");
   const start = app.indexOf("<ToastStack>");
   const end = app.indexOf("</ToastStack>");
   assert.ok(start > 0 && end > start, "ToastStack wraps the notices");
   const stack = app.slice(start, end);
   for (const name of ["<OnlineRackDemoToast />", 'className="error-toast"', 'className="vst-notice-toast"', "output-notice-toast"]) assert.ok(stack.includes(name), name);
-  // ONLINE-RACK-DEMO: deleting the demo still removes one marked line.
+  // ONLINE-RACK-DEMO: the online-rack progress toast is one marked line.
   assert.match(stack, /<OnlineRackDemoToast \/>\{\/\* ONLINE-RACK-DEMO: download\/decode progress \*\/\}\n/);
   // Long errors and output notices are clamped, with the whole text as a tooltip.
   assert.match(stack, /<ToastText text=\{tm\(activeError\)\} \/>/);

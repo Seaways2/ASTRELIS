@@ -18,7 +18,7 @@ test("the reset whitelist covers the look and never the audio route, startup pag
   for (const key of ["colorMode", "windowOpacity", "glassMaterial", "glowStrength", "animations", "visualTransition", "gpuAccelerationEnabled", "gpuQuality"]) assert.ok(keys.has(key), key);
   // lowPerformanceMode is the System page's performance mode: it also suspends VST and fades.
   for (const key of ["lowPerformanceMode", "nativeOutputEnabled", "hdmiDirectEnabled", "hdmiEndpointId", "hdmiDeviceName", "onlineRackDemo", "startupPage",
-    "customBackgroundPath", "customBackgroundUrl", "backgroundImages", "backgroundFolder", "backgroundInterval", "youtubeVstLabEnabled", "youtubeProcessLoopbackEnabled"])
+    "customBackgroundPath", "customBackgroundUrl", "backgroundImages", "backgroundFolder", "backgroundInterval"])
     assert.ok(!keys.has(key), `${key} must survive a reset`);
   // Every whitelisted key is a real UiSettings field.
   const store = read("src/stores/playerStore.ts");

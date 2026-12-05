@@ -17,7 +17,7 @@ export const videoMessages = {
     "video.dsp.hint":"双声道 PCM 输出可处理单声道和多声道音轨；先混合为双声道再加音效。空间模拟加入延迟与早期反射；对白增强提升居中人声频段并压缩动态，也会影响居中乐器。高强度更明显，可能产生染色；不是人声分离，不生成中置声道。带峰值限制，设置自动保存，全屏继续生效。",
 
     "video.device":"视频输出设备", "video.defaultDevice":"跟随 Windows 默认设备", "video.deviceHint":"视频独立输出；不使用音乐页的设备设置",
-    "video.rack":"视频 VST 机架 · 实验", "video.rackStatus":"使用音乐机架输出 · 原视频音效已关闭", "video.rackHint":"双声道 PCM 使用已配置的音乐 VST 机架及其输出设备；原视频音效停用。请在播放前配置插件。",
+    "video.rack":"视频 VST 机架", "video.rackStatus":"使用音乐机架输出 · 原视频音效已关闭", "video.rackHint":"双声道 PCM 使用已配置的音乐 VST 机架及其输出设备；原视频音效停用。请在播放前配置插件。",
     "video.sidebar.volume":"音量", "video.sidebar.emptyRack":"机架为空；请先在音乐模式添加插件", "video.sidebar.rackOff":"当前视频未启用 VST 机架", "video.sidebar.directRack":"编码直通不经过 VST 机架",
     "video.title":"视频播放", "video.empty":"打开一部视频", "video.hint":"视频在独立窗口播放；关闭后可继续音乐。",
     "video.bypass":"视频 VST 旁路 · 可视化自动暂停", "video.open":"打开视频", "video.loading":"正在准备…", "video.failed":"视频操作失败",
@@ -47,7 +47,7 @@ export const videoMessages = {
     "video.dsp.hint":"Stereo PCM output processes mono and multichannel tracks after downmix. Space adds delays and early reflections; dialogue boosts and compresses centered voice frequencies, including centered instruments. High strength adds coloration. No voice isolation or discrete center channel. Peak limited; settings saved and retained in fullscreen.",
 
     "video.device":"Video output device", "video.defaultDevice":"Windows default device", "video.deviceHint":"Independent video output; music device settings do not apply",
-    "video.rack":"Video VST rack · Experimental", "video.rackStatus":"Music rack output · Video effects off", "video.rackHint":"Stereo PCM uses the configured music VST rack and its output device; video effects are disabled. Configure plugins before playback.",
+    "video.rack":"Video VST rack", "video.rackStatus":"Music rack output · Video effects off", "video.rackHint":"Stereo PCM uses the configured music VST rack and its output device; video effects are disabled. Configure plugins before playback.",
     "video.sidebar.volume":"Volume", "video.sidebar.emptyRack":"Rack empty · Add plugins in music mode first", "video.sidebar.rackOff":"VST rack is off for this video", "video.sidebar.directRack":"Bitstream bypasses the VST rack",
     "video.title":"Video", "video.empty":"Open a video", "video.hint":"Playback opens in a separate window. Return to music when finished.",
     "video.bypass":"VST bypassed · Visualizers suspended", "video.open":"Open video", "video.loading":"Preparing…", "video.failed":"Video operation failed",
@@ -77,7 +77,7 @@ export const videoMessages = {
     "video.dsp.hint":"2ch PCM 出力では多チャンネル音声をミックス後に処理。空間効果は遅延と初期反射を追加。声の強調は中央の声域を増幅・圧縮し、中央の楽器にも作用します。強い設定では音色が変化します。音声分離やセンター出力ではありません。ピーク制限あり。設定は全画面でも保持。",
 
     "video.device":"動画の出力デバイス", "video.defaultDevice":"既定の出力", "video.deviceHint":"動画専用の出力。音楽のデバイス設定は適用されません",
-    "video.rack":"動画 VST ラック · 実験", "video.rackStatus":"音楽ラックから出力 · 動画効果オフ", "video.rackHint":"2ch PCM は設定済みの音楽 VST ラックとその出力を使用します。従来の動画効果は無効です。再生前にプラグインを設定してください。",
+    "video.rack":"動画 VST ラック", "video.rackStatus":"音楽ラックから出力 · 動画効果オフ", "video.rackHint":"2ch PCM は設定済みの音楽 VST ラックとその出力を使用します。従来の動画効果は無効です。再生前にプラグインを設定してください。",
     "video.sidebar.volume":"音量", "video.sidebar.emptyRack":"ラックは空です。音楽モードで追加してください", "video.sidebar.rackOff":"この動画では VST ラックが無効です", "video.sidebar.directRack":"ビットストリームは VST ラックを通りません",
     "video.title":"動画再生", "video.empty":"動画を開く", "video.hint":"別ウィンドウで再生します。終了後に音楽へ戻れます。",
     "video.bypass":"VST バイパス · ビジュアライザー停止", "video.open":"動画を開く", "video.loading":"準備中…", "video.failed":"動画の操作に失敗しました",

@@ -20,7 +20,7 @@ type NativeReply = { ok?: boolean; error?: string; captureConsumedFrames?: numbe
 type PcmPacket = { protocolVersion: number; mediaSessionId: number; sequence: number;
   sourceFrameCounter: number; producerTimestamp: number; sampleRate: number; channels: number; frames: number; pcm: Buffer };
 
-/** Experimental local-video PCM producer. The native host owns the clock and VST output. */
+/** Local-video PCM producer for the video VST rack. The native host owns the clock and VST output. */
 export class VideoPcmBridge {
   private child?: ChildProcess;
   private generation = 0;

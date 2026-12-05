@@ -25,7 +25,8 @@ export const VISUAL_QUALITY_LEVELS: VisualQualityLevel[] = ["high", "medium", "l
 export const VISUAL_QUALITY_PRESETS: Record<VisualQualityPreset, VisualQualityValues> = {
   // Dedicated GPU: cosmic bloom, stronger glow and decoration, orbit particles.
   high: { gpuAccelerationEnabled: true, gpuQuality: "cosmic", glowStrength: 1.4, glassEdges: true, orbitParticles: true, intensity: .5 },
-  medium: { gpuAccelerationEnabled: true, gpuQuality: "standard", glowStrength: 1, glassEdges: true, orbitParticles: false, intensity: .3 },
+  // The deck star river is on from medium up (2.18.57, user); the deck draws it at .75 density here.
+  medium: { gpuAccelerationEnabled: true, gpuQuality: "standard", glowStrength: 1, glassEdges: true, orbitParticles: true, intensity: .3 },
   // Integrated GPU or battery: ECO bloom, half glow, no pointer reflection or particles.
   low: { gpuAccelerationEnabled: true, gpuQuality: "eco", glowStrength: .5, glassEdges: false, orbitParticles: false, intensity: .15 }
 };

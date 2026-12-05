@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.56
+# ASTRELIS 2.18.57
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,14 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.57 两个实验功能转正，删掉 YouTube VST 实验室，中档默认开唱盘星河
+
+（只更新源码，未打安装包。）
+
+- 「在线音乐进机架」和视频 VST 机架转为正式功能（用户决定）：设置项、提示和标题栏去掉「实验」「Demo」「BETA」字样（中日英三语），模块说明 `electron/online/rackDemo/README.md` 去掉删除步骤。默认开关不变（在线音乐进机架仍默认关闭）。
+- 删掉早已不能用的 YouTube VST「实验室模式」和「进程回环后端 · 实验」：三种语言的文案、两个设置项和设置页引导都删了，旧版本存下的这两个值读取时丢掉。
+- 画面质量「中」档（默认）打开唱盘星河（用户要求）。以前存过外观设置、而且还是旧的中档外观（玻璃反光开、装饰光效 .3、星河关）的，第一次启动时自动打开一次，之后手动关掉不会再被打开。画面质量说明同步改了。
 
 ## 2.18.56 在线歌单的滚动条和媒体中心统一
 

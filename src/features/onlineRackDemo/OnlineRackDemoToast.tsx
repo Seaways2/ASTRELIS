@@ -1,5 +1,5 @@
 /**
- * ONLINE-RACK-DEMO (experimental, removable: see electron/online/rackDemo/README.md).
+ * ONLINE-RACK-DEMO (online music in the rack; see electron/online/rackDemo/README.md).
  *
  * Progress while an online entry is downloaded and decoded for the rack. It
  * stays as long as that takes (no auto-dismiss, no "operation failed" title)

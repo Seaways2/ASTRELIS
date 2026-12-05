@@ -7,7 +7,7 @@ export interface AtmosphereSettings {
   response: number;
 }
 export const atmosphereDefaults: AtmosphereSettings = {
-  coverColors: true, glassEdges: true, orbitParticles: false,
+  coverColors: true, glassEdges: true, orbitParticles: true,
   trackTransition: true, intensity: .3, response: 1.6
 };
 export function normalizeAtmosphere(input: unknown): AtmosphereSettings {

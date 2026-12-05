@@ -1,5 +1,5 @@
 /**
- * ONLINE-RACK-DEMO (experimental, removable: see README.md in this folder).
+ * ONLINE-RACK-DEMO (online music in the rack; how it fits together: README.md in this folder).
  *
  * Wires the demo into the main process with one call from main.ts:
  * download (shared stream fetch path) → ffmpeg decode → WAV in

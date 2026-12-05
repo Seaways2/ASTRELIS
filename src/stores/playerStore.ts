@@ -170,7 +170,6 @@ interface PlayerState {
   visualSettings: VisualizerSettings;
   activePage: PageId;
   nativeOutputGuideRequest: number;
-  youtubeVstLabGuideRequest: number;
   accent: string;
   uiSettings: UiSettings;
   obsMode: boolean;
@@ -237,7 +236,6 @@ interface PlayerState {
   resetVisualSettings: () => void;
   setActivePage: (page: PageId) => void;
   requestNativeOutputForVst: () => boolean;
-  requestYoutubeVstLabGuide: () => void;
   setAccent: (accent: string) => void;
   setUiSetting: <K extends keyof UiSettings>(key: K, value: UiSettings[K]) => void;
   setObsMode: (enabled: boolean) => void;
@@ -271,9 +269,7 @@ export interface UiSettings {
   hdmiDirectEnabled: boolean;
   hdmiEndpointId: string;
   hdmiDeviceName: string;
-  youtubeVstLabEnabled: boolean;
-  youtubeProcessLoopbackEnabled: boolean;
-  /** ONLINE-RACK-DEMO: experimental; online entries are decoded to a WAV and played by the native rack. */
+  /** ONLINE-RACK-DEMO: online entries are decoded to a WAV and played by the native rack. */
   onlineRackDemo: boolean;
   customBackgroundPath: string;
   customBackgroundUrl: string;
@@ -305,8 +301,6 @@ export const defaultUiSettings: UiSettings = {
   hdmiDirectEnabled: false,
   hdmiEndpointId: "",
   hdmiDeviceName: "",
-  youtubeVstLabEnabled: false,
-  youtubeProcessLoopbackEnabled: false,
   onlineRackDemo: false, // ONLINE-RACK-DEMO
   customBackgroundPath: "",
   customBackgroundUrl: "",
@@ -321,6 +315,10 @@ export const defaultUiSettings: UiSettings = {
 const storedUiSettings = (() => {
   try {
     const stored = JSON.parse(localStorage.getItem("auralis.ui.settings") || "{}");
+    // The YouTube VST lab and its process loopback backend were removed (2.18.57):
+    // drop what older builds saved instead of carrying it along.
+    delete stored.youtubeVstLabEnabled;
+    delete stored.youtubeProcessLoopbackEnabled;
     const glassMaterial = stored.glassMaterial === "none" || stored.glassMaterial === "acrylic"
       ? stored.glassMaterial
       : "mica";
@@ -347,11 +345,6 @@ const storedUiSettings = (() => {
       hdmiDeviceName: typeof stored.hdmiDeviceName === "string" ? stored.hdmiDeviceName : "",
       nativeOutputEnabled: stored.nativeOutputEnabled === true
         || (stored.nativeOutputEnabled === undefined && localStorage.getItem("auralis.vst.enabled") === "true"),
-      // Stable online mode is intentionally non-configurable.  Ignore values
-      // left by experimental builds so an upgrade can never reactivate the
-      // YouTube Native/VST capture path from localStorage.
-      youtubeVstLabEnabled: false,
-      youtubeProcessLoopbackEnabled: false,
       onlineRackDemo: stored.onlineRackDemo === true, // ONLINE-RACK-DEMO
       customBackgroundPath: typeof stored.customBackgroundPath === "string" ? stored.customBackgroundPath : "",
       backgroundImages: Array.isArray(stored.backgroundImages) ? stored.backgroundImages.filter((item: {path?:unknown;url?:unknown}) => typeof item?.path === "string" && typeof item?.url === "string" && item.url.startsWith("auralis-media://local/")) : [],
@@ -770,7 +763,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   visualSettings: storedVisualizerSettings,
   activePage: storedUiSettings.startupPage,
   nativeOutputGuideRequest: 0,
-  youtubeVstLabGuideRequest: 0,
   accent: localStorage.getItem("auralis.accent") || "#d7dde2",
   uiSettings: storedUiSettings,
   obsMode: false,
@@ -1219,10 +1211,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     set({ visualSettings: { ...defaultVisualizerSettings } });
   },
   setActivePage: (activePage) => set({ activePage }),
-  requestYoutubeVstLabGuide: () => set(state => ({
-    activePage: "settings",
-    youtubeVstLabGuideRequest: state.youtubeVstLabGuideRequest + 1
-  })),
   requestNativeOutputForVst: () => {
     if (get().uiSettings.nativeOutputEnabled) return true;
     set(state => ({
@@ -1236,9 +1224,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     set({ accent });
   },
   setUiSetting: (key, value) => set((state) => {
-    const stableValue = key === "youtubeVstLabEnabled" || key === "youtubeProcessLoopbackEnabled"
-      ? false
-      : key === "startupPage" ? normalizeStartupPage(value) : value;
+    const stableValue = key === "startupPage" ? normalizeStartupPage(value) : value;
     const uiSettings = { ...state.uiSettings, [key]: stableValue };
     localStorage.setItem("auralis.ui.settings", JSON.stringify(uiSettings));
     return { uiSettings };

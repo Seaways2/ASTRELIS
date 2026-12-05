@@ -1,5 +1,5 @@
 /**
- * ONLINE-RACK-DEMO (experimental, removable: see README.md in this folder).
+ * ONLINE-RACK-DEMO (online music in the rack; how it fits together: README.md in this folder).
  *
  * Downloads a whole online track into a local file through the same paths
  * the auralis-online:// protocol uses, never a copy of them:

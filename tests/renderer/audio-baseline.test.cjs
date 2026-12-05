@@ -37,9 +37,12 @@ test("stable renderer does not subscribe to or start the experimental online Nat
   const dictionary = read("src/i18n/index.ts");
 
   assert.doesNotMatch(app, /nativeAudio\.onSafetyFallback|type: "online-start"|type: "stream-start"/);
-  assert.match(store, /youtubeVstLabEnabled:\s*false/);
-  assert.match(store, /youtubeProcessLoopbackEnabled:\s*false/);
-  assert.match(store, /key === "youtubeVstLabEnabled" \|\| key === "youtubeProcessLoopbackEnabled"[\s\S]{0,80}\? false/);
+  // 2.18.57: the YouTube VST lab and its process loopback backend are gone; values older
+  // builds saved are dropped on load, and none of their settings, texts or guides remain.
+  assert.match(store, /delete stored\.youtubeVstLabEnabled;\s*delete stored\.youtubeProcessLoopbackEnabled;/);
+  const code = store.replace(/delete stored\.youtube\w+;/g, "");
+  assert.doesNotMatch(code, /youtubeVstLab|youtubeProcessLoopback/);
+  assert.doesNotMatch(dictionary, /youtubeVstLab|youtubeProcessLoopback|youtubeDirectNative|"vst\.lab|"vst\.youtube(En|Dis)able|backgroundFallbackNotice|"settings\.knownLimit"/);
   assert.equal((dictionary.match(/"settings\.onlineStableMode"/g) || []).length, 3);
   assert.equal((dictionary.match(/"vst\.onlineWebDirect"/g) || []).length, 3);
 });

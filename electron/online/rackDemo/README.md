@@ -1,10 +1,10 @@
-# 实验：在线音乐进机架（Demo）
+# 在线音乐进机架
 
-这是一个**可以随时整块删掉**的 demo 模块：把网易云、酷狗、QQ 音乐、YouTube 直连的在线歌曲送进原生 VST 机架。
+把网易云、酷狗、QQ 音乐、YouTube 直连的在线歌曲送进原生 VST 机架。2.18.33 作为可删除的实验模块加入，2.18.57 起是正式功能（用户决定保留）。代码仍集中在 `electron/online/rackDemo/` 和 `src/features/onlineRackDemo/` 两个文件夹里，名字里的 demo / `ONLINE-RACK-DEMO` 是历史名称，没有改，方便按标记找到所有接入点。
 
 ## 它怎么做
 
-- **默认关闭**。在「设置 → 播放」里打开「实验：在线音乐进机架（Demo）」，并且「原生输出」开着（HDMI 直通时不生效）才起作用。
+- **默认关闭**。在「设置 → 播放」里打开「在线音乐进机架」，并且「原生输出」开着（HDMI 直通时不生效）才起作用。
 - 播放一首在线歌曲之前（`playerStore.playTrack`，和本地 APE/DSF 等需要先解码的文件同一个位置），渲染端调用 `window.desktop.onlineRackDemo.prepare(provider, id, 请求号)`，等它完成：
   1. 主进程把**整首歌下载**到 `userData\online-rack-demo\downloads\`（最多 400 MB，180 秒超时，下载完就删）。下载**复用**在线播放已有的取流逻辑，没有另写一份：
      - YouTube 直连这类自己开流的音源：先 `prepareStream`，再 `openStream(id, { GET, 不带 Range })`；
@@ -31,11 +31,11 @@
 - 关掉开关或关掉原生输出：正在放的在线歌曲立刻改回网页直出；下次播放时会把留下的 `nativePath` 清掉（在线歌曲本来没有自己的 `nativePath`，所以连丢了标记的残留路径也会清掉）。
 - 在线歌曲本来就不会被保存到播放队列文件（只保存有 `sourcePath` 的本地项），所以重启后不会留下指向缓存的死路径。
 
-## 改动点清单
+## 接入点清单
 
-除了 `electron/online/streamProtocol.ts` 的抽取（见表格最后几行，**没有标记，删 demo 时保留**），下面每一处都带 `ONLINE-RACK-DEMO` 注释。
+除了 `electron/online/streamProtocol.ts` 的抽取（见表格最后一行，没有标记），下面每一处都带 `ONLINE-RACK-DEMO` 注释（测试按文件数这些标记，改动接入点时一起改表和测试）。
 
-新文件（删掉整个文件 / 文件夹即可）：
+模块自己的文件：
 
 - `electron/online/rackDemo/`（本文件夹）：`index.ts`（main 里一次调用的接线、ffmpeg 参数）、`onlineRackDemoCache.ts`、`onlineRackDemoDownload.ts`、`onlineRackDemoIpc.ts`、`README.md`
 - `src/features/onlineRackDemo/`：`onlineRackDemo.ts`、`OnlineRackDemoToast.tsx`、`OnlineRackDemoToast.css`（也有提示里按钮的样式）、`OnlineRackDemoOffer.tsx`
@@ -44,31 +44,24 @@
 
 改到的已有文件：
 
-| 文件 | 改了什么 | 删除时 |
-|---|---|---|
-| `electron/main.ts` | 一行 import `registerOnlineRackDemo`；`registerOnlineSourceIpc(...)` 后面一次 `registerOnlineRackDemo({...})` 调用 | 删掉这两处 |
-| `electron/preload.ts` | 顶层 `onlineRackDemo: { prepare, cancel }` | 删掉这个对象 |
-| `electron/audioCacheMaintenance.ts` | 公开的 `isProtected(file)` | 删掉这个方法 |
-| `src/types/global.d.ts` | `onlineRackDemo?` 类型 | 删掉 |
-| `src/types/audio.ts` | `Track.onlineRackPath?` | 删掉 |
-| `src/stores/playerStore.ts` | import；`UiSettings.onlineRackDemo`、默认值 `false`、读取 `stored.onlineRackDemo === true`；`PlayerState.onlineRackDemoPreparing` 和初始值 `null`；`cancelPendingPlay` 和 `playTrack` 开头各一行 `abandonOnlineRackDemo(...)`；`addQueueTracks` 的 `refresh` 外面包了 `keepOnlineRackDemo(queued, …)`；`playTrack` 里 `if (isOnlineStreamTrack(track)) { …prepareOnlineRackDemo… }` 一段 | 删掉这几处（`refresh` 改回 `{ ...added, url: queued.url, nativePath: queued.nativePath }`，`playTrack` 那段整块删） |
-| `src/App.tsx` | 三行 import（`onlineRackDemo`、`OnlineRackDemoToast`、`OnlineRackDemoOffer`）；`prepareCurrentEntry` 后面一个看开关的 `useEffect`；VST 提示里的 `<OnlineRackDemoOffer … />`；VST 提示计时改成 `vstNotice === t("vst.onlineWebDirect") ? 12000 : 6500`（依赖多了 `t`）；`streamOnlineSource` 加了 `&& !onlineRackDemoReady(current, state.uiSettings)`；`onlineTransition` 改成 `streamOnlineSource \|\| (isOnlineStreamTrack(previousBackend) && !previousBackend.native)`；原生加载失败时的 demo 回退一段（含 `markOnlineRackDemoFallback`）；加载链里 `if (onlineRackDemoNeedsPrepare(...)) { …prepareCurrentEntry… }` 一行；播放控制里 `if (onlineRackDemoNeedsPrepare(...)) void prepareCurrentEntry();` 一行（下一行的 `else if (awaitsDecodedSource…` 改回 `if`）；`<OnlineRackDemoToast />` | `streamOnlineSource` 改回 `isOnlineStreamTrack(current);`，`onlineTransition` 改回 `isOnlineStreamTrack(current) \|\| isOnlineStreamTrack(previousBackend);`，VST 提示计时改回 `6500`（依赖去掉 `t`），其余删掉 |
-| `src/components/SystemSettings.tsx` | 「播放」一节里的开关 `SettingRow` | 删掉 |
-| `src/i18n/index.ts` | 三种语言各一组 `settings.onlineRackDemo*`、`onlineRackDemo.*` | 删掉这三组 |
-| `tests/renderer/helpers/player-store-harness.cjs` | 给 playerStore 的新 import 提供模块，并作为 `exports.onlineRackDemo` 交给测试 | 删掉那几行和 `requireModule` 里那一个分支 |
-| `tests/renderer/audio-baseline.test.cjs`、`tests/renderer/online-track.test.cjs` | `streamOnlineSource` / `onlineTransition` 的正则改成接受 demo 写法 | 改回 `isOnlineStreamTrack\(current\);` 和 `isOnlineStreamTrack\(current\) \|\| isOnlineStreamTrack\(previousBackend\);` |
-| `electron/online/streamProtocol.ts`（**无标记，保留**） | 把协议处理器里私有的取流逻辑抽成导出的 `createOnlineUpstreamFetch`，处理器自己也用它（行为不变，原有测试不变） | **保留**：它不依赖 demo；故意不加标记，免得按标记搜索时被误删 |
+| 文件 | 改了什么 |
+|---|---|
+| `electron/main.ts` | 一行 import `registerOnlineRackDemo`；`registerOnlineSourceIpc(...)` 后面一次 `registerOnlineRackDemo({...})` 调用 |
+| `electron/preload.ts` | 顶层 `onlineRackDemo: { prepare, cancel }` |
+| `electron/audioCacheMaintenance.ts` | 公开的 `isProtected(file)` |
+| `src/types/global.d.ts` | `onlineRackDemo?` 类型 |
+| `src/types/audio.ts` | `Track.onlineRackPath?` |
+| `src/stores/playerStore.ts` | import；`UiSettings.onlineRackDemo`、默认值 `false`、读取 `stored.onlineRackDemo === true`；`PlayerState.onlineRackDemoPreparing` 和初始值 `null`；`cancelPendingPlay` 和 `playTrack` 开头各一行 `abandonOnlineRackDemo(...)`；`addQueueTracks` 的 `refresh` 外面包了 `keepOnlineRackDemo(queued, …)`；`playTrack` 里 `if (isOnlineStreamTrack(track)) { …prepareOnlineRackDemo… }` 一段 |
+| `src/App.tsx` | 三行 import（`onlineRackDemo`、`OnlineRackDemoToast`、`OnlineRackDemoOffer`）；`prepareCurrentEntry` 后面一个看开关的 `useEffect`；VST 提示里的 `<OnlineRackDemoOffer … />`；VST 提示计时改成 `vstNotice === t("vst.onlineWebDirect") ? 12000 : 6500`（依赖多了 `t`）；`streamOnlineSource` 加了 `&& !onlineRackDemoReady(current, state.uiSettings)`；`onlineTransition` 改成 `streamOnlineSource \|\| (isOnlineStreamTrack(previousBackend) && !previousBackend.native)`；原生加载失败时的 demo 回退一段（含 `markOnlineRackDemoFallback`）；加载链里 `if (onlineRackDemoNeedsPrepare(...)) { …prepareCurrentEntry… }` 一行；播放控制里 `if (onlineRackDemoNeedsPrepare(...)) void prepareCurrentEntry();` 一行（下一行的 `else if (awaitsDecodedSource…` 改回 `if`）；`<OnlineRackDemoToast />` |
+| `src/components/SystemSettings.tsx` | 「播放」一节里的开关 `SettingRow` |
+| `src/i18n/index.ts` | 三种语言各一组 `settings.onlineRackDemo*`、`onlineRackDemo.*` |
+| `tests/renderer/helpers/player-store-harness.cjs` | 给 playerStore 的新 import 提供模块，并作为 `exports.onlineRackDemo` 交给测试 |
+| `tests/renderer/audio-baseline.test.cjs`、`tests/renderer/online-track.test.cjs` | `streamOnlineSource` / `onlineTransition` 的正则改成接受 demo 写法 |
+| `electron/online/streamProtocol.ts`（无标记） | 把协议处理器里私有的取流逻辑抽成导出的 `createOnlineUpstreamFetch`，处理器自己也用它（行为不变，原有测试不变） |
 
 `ONLINE_SOURCE_CHANNELS`（固定 12 个）没有动：demo 用自己的两个通道 `online-rack-demo:prepare`、`online-rack-demo:cancel`。
 
-## 删除步骤
+## 数据
 
-1. 删除 `electron/online/rackDemo/`、`src/features/onlineRackDemo/`、`tests/electron/online-rack-demo.test.cjs`、`tests/renderer/online-rack-demo.test.cjs`。
-2. 在 `electron/`、`src/`、`tests/` 里搜 `ONLINE-RACK-DEMO`，按上表把每一处删掉或改回（`streamProtocol.ts` 不在搜索结果里，保留）。
-3. 跑 `pnpm exec tsc -p electron/tsconfig.json`、`pnpm exec tsc --noEmit -p tsconfig.json`、`pnpm lint`、`pnpm test:renderer`、`pnpm test:electron`。
-
-## 删不掉 / 不需要删的
-
-- 已经解码出来的 WAV 在 `userData\decoded-audio\` 里，「缓存清理」会和其他解码缓存一起清掉（正在播放的除外）。
+- 解码出来的 WAV 在 `userData\decoded-audio\` 里，「缓存清理」会和其他解码缓存一起清掉（正在播放的除外）。
 - `userData\online-rack-demo\`（index.json 和可能残留的下载临时文件）可以手动删掉，不影响别的功能。
-- 用户设置里存的 `onlineRackDemo: true` 删掉代码后会被忽略。

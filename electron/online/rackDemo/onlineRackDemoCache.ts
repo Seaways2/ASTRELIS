@@ -1,5 +1,5 @@
 /**
- * ONLINE-RACK-DEMO (experimental, removable: see README.md in this folder).
+ * ONLINE-RACK-DEMO (online music in the rack; how it fits together: README.md in this folder).
  *
  * Turns an online track (provider, id) into a local float32 WAV the native
  * host plays like any local file: the whole track is downloaded first, then

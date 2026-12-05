@@ -1818,8 +1818,8 @@ app.whenReady().then(async () => {
     // Both YouTube switches off: the embedded view goes too, not only its next show.
     onEnabledChanged: () => { if (!youtubeEnabled()) destroyOnlineView(); }
   });
-  // ONLINE-RACK-DEMO: experimental "online music into the VST rack" demo (download + ffmpeg
-  // decode to a cached WAV the native host plays). Remove with electron/online/rackDemo/README.md.
+  // ONLINE-RACK-DEMO: "online music in the rack" (download + ffmpeg decode to a cached WAV
+  // the native host plays). How it fits together: electron/online/rackDemo/README.md.
   registerOnlineRackDemo({ ipc: ipcMain, registry: onlineRegistry, streamCache: onlineStreamCache, audioCache, userData: app.getPath("userData"), ffmpeg: findFfmpeg, trustedCacheRequest, writeLog });
   registerLibraryIpc({
     getMainWindow: () => mainWindow, localMediaAccess, folderVisibility, libraryService, libraryScanner,

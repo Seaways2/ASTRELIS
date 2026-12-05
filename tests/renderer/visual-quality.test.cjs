@@ -24,8 +24,8 @@ test("every preset reads back as itself, and medium is the shipped default", () 
   // Defaults from playerStore and atmosphere.ts.
   const store = read("src/stores/playerStore.ts");
   assert.match(store, /glowStrength: 1,\n\s*animations: true,[\s\S]{0,80}gpuAccelerationEnabled: true,\n\s*gpuQuality: "standard",/);
-  assert.match(read("src/utils/atmosphere.ts"), /glassEdges: true, orbitParticles: false,\n\s*trackTransition: true, intensity: \.3,/);
-  assert.equal(quality.visualQualityOf({ lowPerformanceMode: false, gpuAccelerationEnabled: true, gpuQuality: "standard", glowStrength: 1 }, { glassEdges: true, orbitParticles: false, intensity: .3 }), "medium");
+  assert.match(read("src/utils/atmosphere.ts"), /glassEdges: true, orbitParticles: true,\n\s*trackTransition: true, intensity: \.3,/);
+  assert.equal(quality.visualQualityOf({ lowPerformanceMode: false, gpuAccelerationEnabled: true, gpuQuality: "standard", glowStrength: 1 }, { glassEdges: true, orbitParticles: true, intensity: .3 }), "medium");
 });
 
 test("the levels step down in load", () => {
@@ -33,15 +33,17 @@ test("the levels step down in load", () => {
   assert.deepEqual([high.gpuQuality, medium.gpuQuality, low.gpuQuality], ["cosmic", "standard", "eco"]);
   assert.ok(high.glowStrength > medium.glowStrength && medium.glowStrength > low.glowStrength);
   assert.ok(high.intensity > medium.intensity && medium.intensity > low.intensity);
+  // 2.18.57: the deck star river is on from medium up (user); low still leaves it off.
   assert.equal(high.orbitParticles, true);
-  assert.equal(medium.orbitParticles, false);
+  assert.equal(medium.orbitParticles, true);
+  assert.equal(low.orbitParticles, false);
   assert.equal(low.glassEdges, false);
 });
 
 test("a hand-changed setting reads as custom; low-performance mode reads as eco", () => {
   const medium = quality.VISUAL_QUALITY_PRESETS.medium;
   assert.equal(quality.visualQualityOf(uiOf(medium, { glowStrength: 1.05 }), fxOf(medium)), "custom");
-  assert.equal(quality.visualQualityOf(uiOf(medium), fxOf(medium, { orbitParticles: true })), "custom");
+  assert.equal(quality.visualQualityOf(uiOf(medium), fxOf(medium, { orbitParticles: false })), "custom");
   assert.equal(quality.visualQualityOf(uiOf(medium, { gpuAccelerationEnabled: false }), fxOf(medium)), "custom");
   // Slider values are floats: a value saved as .30000000000000004 is still medium.
   assert.equal(quality.visualQualityOf(uiOf(medium), fxOf(medium, { intensity: .1 + .2 })), "medium");
@@ -60,6 +62,29 @@ test("the select writes the preset, and the eco level is the global low-performa
   for (const key of ["appearance.visualQuality", "appearance.visualQualityHint", ...quality.VISUAL_QUALITY_LEVELS.map(level => `appearance.visualQuality.${level}`)]) {
     assert.equal(i18n.split(`"${key}"`).length - 1, 3, `${key} in all three locales`);
   }
+});
+
+test("a profile saved with the old medium look gets the deck star river once (2.18.57)", () => {
+  const atmosphere = {};
+  Function("exports", "require", ts.transpileModule(read("src/utils/atmosphere.ts"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(atmosphere, name => {
+    throw new Error(`unexpected import ${name}`);
+  });
+  const store = {};
+  Function("exports", "require", ts.transpileModule(read("src/stores/atmosphereStore.ts"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(store, name => {
+    if (name === "zustand") return { create: () => () => undefined };
+    if (name === "../utils/atmosphere") return atmosphere;
+    throw new Error(`unexpected import ${name}`);
+  });
+  const oldMedium = atmosphere.normalizeAtmosphere({ glassEdges: true, orbitParticles: false, intensity: .1 + .2 });
+  assert.equal(store.withDeckFlowMedium(oldMedium, true, false).orbitParticles, true, "old medium look, not migrated yet");
+  assert.equal(store.withDeckFlowMedium(oldMedium, true, true).orbitParticles, false, "switched off again after the move: kept");
+  assert.equal(store.withDeckFlowMedium(oldMedium, false, false).orbitParticles, false, "nothing saved: defaults apply instead");
+  for (const other of [{ glassEdges: false, orbitParticles: false, intensity: .3 }, { glassEdges: true, orbitParticles: false, intensity: .15 }])
+    assert.equal(store.withDeckFlowMedium(atmosphere.normalizeAtmosphere(other), true, false).orbitParticles, false, "another look is kept");
+  assert.equal(atmosphere.normalizeAtmosphere(null).orbitParticles, true, "fresh profiles and the appearance reset");
+  const source = read("src/stores/atmosphereStore.ts");
+  assert.match(source, /migrated = localStorage\.getItem\(deckFlowMediumKey\) === "1"; localStorage\.setItem\(deckFlowMediumKey, "1"\);/);
+  assert.match(source, /withDeckFlowMedium\(normalizeAtmosphere\(JSON\.parse\(raw \|\| "null"\)\), Boolean\(raw\), migrated\)/);
 });
 
 test("animation & performance sits beside theme & background, with the quality select first", () => {

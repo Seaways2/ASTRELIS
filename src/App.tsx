@@ -458,7 +458,7 @@ export default function App() {
   const vstControlRequested = onlineDirectSource ? false : nativeVstEnabled;
   const vstControlNativeRequired = Boolean(!onlineDirectSource && vstControlRequested && !state.uiSettings.nativeOutputEnabled);
   const vstControlActive = Boolean((videoActive && videoRackEnabled && !videoDirect) || (!videoActive && !hdmiDirect && !onlineDirectSource && vstControlRequested && state.uiSettings.nativeOutputEnabled));
-  const vstControlLabel = videoActive ? (videoRackEnabled && !videoDirect ? "VIDEO · VST BETA" : "VIDEO · VST BYPASS") : hdmiDirect ? "HDMI · DIRECT" : onlineDirectSource
+  const vstControlLabel = videoActive ? (videoRackEnabled && !videoDirect ? "VIDEO · VST" : "VIDEO · VST BYPASS") : hdmiDirect ? "HDMI · DIRECT" : onlineDirectSource
     ? "ONLINE · WEB DIRECT"
     : vstControlLocked
       ? "VST · ECO LOCKED"

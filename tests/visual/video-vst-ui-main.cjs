@@ -47,7 +47,7 @@ require('../../dist-electron/main.js');
   assert.equal(state.dspStatus,'off');
   assert.equal((await js(`window.desktop.video.control('dsp','{}')`)).ok,false);
   assert.equal((await js(`window.desktop.video.control('device','auto')`)).ok,false);
-  assert.equal(await js(`document.body.textContent.includes('VIDEO · VST BETA')`),true);
+  assert.equal(await js(`document.body.textContent.includes('VIDEO · VST')&&!document.body.textContent.includes('VIDEO · VST BYPASS')&&!document.body.textContent.includes('VST BETA')`),true);
   await js(`document.querySelector('.video-queue-trigger').click()`);
   await until(()=>js(`Boolean(document.querySelector('.video-queue-drawer .queue-list'))`),'video queue');
   assert.equal(await js(`Boolean(document.querySelector('.video-queue-drawer .video-sidebar-strip'))`),false);

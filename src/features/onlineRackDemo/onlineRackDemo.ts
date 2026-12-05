@@ -1,5 +1,5 @@
 /**
- * ONLINE-RACK-DEMO (experimental, removable: see electron/online/rackDemo/README.md).
+ * ONLINE-RACK-DEMO (online music in the rack; see electron/online/rackDemo/README.md).
  *
  * With the demo switched on and native output in use, an online entry
  * (NetEase, Kugou, QQ Music, YouTube direct) is downloaded whole and decoded

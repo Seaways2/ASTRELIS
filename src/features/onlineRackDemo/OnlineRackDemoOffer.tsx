@@ -1,5 +1,5 @@
 /**
- * ONLINE-RACK-DEMO (experimental, removable: see electron/online/rackDemo/README.md).
+ * ONLINE-RACK-DEMO (online music in the rack; see electron/online/rackDemo/README.md).
  *
  * Shown inside the VST notice ("online music uses web direct") when the
  * current online entry could go into the rack: a line saying so and one

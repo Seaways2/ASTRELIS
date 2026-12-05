@@ -1,5 +1,5 @@
 /**
- * ONLINE-RACK-DEMO (experimental, removable: see README.md in this folder).
+ * ONLINE-RACK-DEMO (online music in the rack; how it fits together: README.md in this folder).
  *
  * "online-rack-demo:prepare" (provider, id, requestId?) →
  * { ok: true, path, preview } | { ok: false, error }. `path` is the decoded

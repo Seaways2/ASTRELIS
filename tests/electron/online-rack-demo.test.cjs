@@ -1,4 +1,4 @@
-// ONLINE-RACK-DEMO (experimental, removable: see electron/online/rackDemo/README.md).
+// ONLINE-RACK-DEMO (online music in the rack; see electron/online/rackDemo/README.md).
 // The demo turns an online track into a cached float32 WAV for the native
 // host: whole download through the shared stream fetch path, ffmpeg decode,
 // a 40-hex name in decoded-audio, a small cap that never deletes pinned

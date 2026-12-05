@@ -110,7 +110,7 @@ export function SystemSettings() {
         <SettingRow id="system-media-keys" title={t("settings.mediaKeys")} hint={t("settings.mediaKeysHelp")}>
           <input {...control("system-media-keys")} type="checkbox" disabled={unavailable} checked={preferences?.mediaKeysEnabled ?? true} onChange={event => void update({ mediaKeysEnabled: event.target.checked })} />
         </SettingRow>
-        {/* ONLINE-RACK-DEMO: experimental switch; see electron/online/rackDemo/README.md to remove it. */}
+        {/* ONLINE-RACK-DEMO: the switch for online music in the rack; see electron/online/rackDemo/README.md. */}
         <SettingRow id="system-online-rack-demo" title={t("settings.onlineRackDemo")} hint={t("settings.onlineRackDemoHint")}>
           <input {...control("system-online-rack-demo")} type="checkbox" checked={state.uiSettings.onlineRackDemo} onChange={event => state.setUiSetting("onlineRackDemo", event.target.checked)} />
         </SettingRow>

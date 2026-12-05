@@ -1,4 +1,4 @@
-/* ONLINE-RACK-DEMO (experimental, removable: see electron/online/rackDemo/README.md).
+/* ONLINE-RACK-DEMO (online music in the rack; see electron/online/rackDemo/README.md).
    Progress of the online rack demo's download/decode: top right, so it never
    covers or shifts the error and notice toasts stacked at the bottom. */
 .online-rack-demo-toast {

@@ -41,7 +41,7 @@ function loadPlayerStore({ desktop, parseBlob = async () => ({ common: {} }), in
   Function("exports", ts.transpileModule(fs.readFileSync(path.join(root, "src/utils/onlineTrack.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(onlineTrack.exports);
   const onlineTabs = { exports: {} };
   Function("exports", ts.transpileModule(fs.readFileSync(path.join(root, "src/utils/onlineTabs.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(onlineTabs.exports);
-  // ONLINE-RACK-DEMO: the experimental demo module playerStore imports (remove with the demo),
+  // ONLINE-RACK-DEMO: the online-rack module playerStore imports,
   // also handed to tests as exports.onlineRackDemo (its session state belongs to this store).
   const onlineRackDemo = { exports: {} };
   module.exports.onlineRackDemo = onlineRackDemo.exports;

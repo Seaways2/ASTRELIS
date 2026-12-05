@@ -1,4 +1,4 @@
-// ONLINE-RACK-DEMO (experimental, removable: see electron/online/rackDemo/README.md).
+// ONLINE-RACK-DEMO (online music in the rack; see electron/online/rackDemo/README.md).
 // Off by default; when on (with native output) an online entry is prepared
 // to a local WAV before it plays and is routed like a local file; anything
 // else (demo off, native off, HDMI, failure) stays web direct.
@@ -279,6 +279,18 @@ test("the demo never pushes PCM from the renderer and every touch point carries 
   const dictionary = read("src/i18n/index.ts");
   assert.equal(dictionary.match(/"settings\.onlineRackDemo":/g).length, 3);
   assert.equal(dictionary.match(/"settings\.onlineRackDemoHint":/g).length, 3);
+});
+
+test("online music in the rack and the video VST rack are formal features: no experiment labels (2.18.57)", () => {
+  const dictionary = read("src/i18n/index.ts");
+  const texts = [...dictionary.matchAll(/"(?:settings\.onlineRackDemo\w*|onlineRackDemo\.\w+)":\s*"([^"]*)"/g)].map(match => match[1]);
+  assert.equal(texts.length, 3 * 13, "every online-rack text in three languages");
+  for (const text of texts) assert.doesNotMatch(text, /实验|実験|[Ee]xperiment|Demo|demo|デモ/, text);
+  assert.match(dictionary, /"settings\.onlineRackDemo": "在线音乐进机架"/);
+  const video = read("src/i18n/video.ts");
+  assert.equal((video.match(/"video\.rack":"(视频|Video|動画) VST (机架|rack|ラック)"/g) || []).length, 3);
+  assert.doesNotMatch(readAppSource(), /VST BETA/);
+  assert.doesNotMatch(read("electron/online/rackDemo/README.md"), /删除步骤|可以随时整块删掉/);
 });
 
 test("the VST notice offers to switch the demo on, retries a fallen-back entry and is silent otherwise", () => {

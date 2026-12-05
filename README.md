@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.57
+# ASTRELIS 2.18.58
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,14 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.58 媒体中心全屏封面流铺满屏幕
+
+（只更新源码，未打安装包。）
+
+- 全屏 3D 封面流的卡片不再停在 660 像素高（用户说工具栏下面空得太多）：全屏时卡片和下面占卡片高度 12% 的倒影带一起铺满舞台，上下各留 20 像素，居中。仍不超过 2160 物理像素，也不会比窗口里小（`MediaFlow.tsx` 的 `flowCardHeight` 新参数 `fill`）。
+- 去掉按旧底部工具栏调的「中心往下 48 像素」偏移（2.18.55 起工具栏在顶部）。放大后卡片只在会压到滑块时才往上挪，和以前一样。
+- 1920×1080 下：卡片 660 → 818 像素，顶端离工具栏 32 像素，倒影带 118 像素。
 
 ## 2.18.57 两个实验功能转正，删掉 YouTube VST 实验室，中档默认开唱盘星河
 

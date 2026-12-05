@@ -90,11 +90,11 @@ test("the card cap is continuous where its rule changes", () => {
 });
 
 test("MediaFlow sizes cards through flowCardHeight and follows display scale changes", () => {
-  assert.match(flowSource, /const cardHeight = flowCardHeight\(element\.clientHeight, zoom, devicePixelRatio\);/);
+  assert.match(flowSource, /const cardHeight = flowCardHeight\(element\.clientHeight, zoom, devicePixelRatio, fill\);/);
   assert.match(flowSource, /const compact = cardHeight < FLOW_COMPACT_CARD_HEIGHT;/);
   assert.match(flowSource, /matchMedia\(`\(resolution: \$\{devicePixelRatio\}dppx\)`\)/);
   assert.match(flowSource, /scale\?\.removeEventListener\("change", rescale\)/);
-  assert.match(flowSource, /\}, \[navigationKey, zoom, artAspect\]\);/);
+  assert.match(flowSource, /\}, \[navigationKey, zoom, artAspect, fill\]\);/);
 });
 
 test("MediaFlow keeps 2:3 posters by default; other hosts may ask for another artwork shape", () => {
@@ -184,8 +184,28 @@ test("the compact transport applies below 950 px tall only", () => {
     }
 });
 
-test("fullscreen cards move up only where they would cover the slider", () => {
-  assert.match(flowCss, /\.music-library\.library-mosaic-fullscreen:fullscreen \.media-flow-item \{ top:max\(8px, min\(calc\(\(100% - var\(--flow-card-height, 316px\)\) \/ 2 \+ 48px\), calc\(100% - var\(--flow-card-height, 316px\) - 18px\)\)\); \}/);
+test("fullscreen cards and their reflection band fill the stage, centred (2.18.58)", () => {
+  // The user: the 660 px cap and the old +48px offset left a wide empty band under the toolbar.
+  const { FLOW_FILL_REFLECTION, FLOW_FILL_MARGIN } = flowModule.exports;
+  assert.equal(FLOW_FILL_REFLECTION, .12);
+  assert.match(flowCss, /\.music-library\.library-mosaic-fullscreen:fullscreen \.media-flow-item \{ top:max\(8px, min\(calc\(\(100% - var\(--flow-card-height, 316px\) \* 1\.12\) \/ 2\), calc\(100% - var\(--flow-card-height, 316px\) - 18px\)\)\); \}/);
+  assert.match(read("src/components/MusicLibrary.tsx"), /zoom=\{previewFullscreen \? previewZoom : 1\} fill=\{previewFullscreen\}/);
+  // A 1080p screen (a 998 px flow), also at 150%, and 4K at 200%: the card grows and the band above it is the margin.
+  for (const [height, dpr] of [[998, 1], [998, 1.5], [998, 2], [1400, 1]]) {
+    const card = flowCardHeight(height, 1, dpr, true);
+    assert.ok(card > flowCardHeight(height, 1, dpr), `${height} px at ${dpr}x grows`);
+    const top = Math.max(8, Math.min((height - 42 - card * 1.12) / 2, height - 42 - card - 18));
+    assert.ok(Math.abs(top - FLOW_FILL_MARGIN) <= 1, `${height} px at ${dpr}x: ${top}`);
+  }
+  assert.equal(flowCardHeight(998, 1, 1, true), Math.round((998 - 42 - 2 * FLOW_FILL_MARGIN) / 1.12));
+  for (let dpr = 1; dpr <= 4.001; dpr += .25)
+    for (let height = 248; height <= 2400; height += 13) {
+      const card = flowCardHeight(height, 1, dpr, true);
+      assert.ok(card >= flowCardHeight(height, 1, dpr), `${height} px at ${dpr}x: never smaller than windowed`);
+      assert.ok(card <= Math.max(180, height - 68), `${height} px at ${dpr}x fits above the slider`);
+      assert.ok(card <= Math.max(660, Math.round(2160 / dpr)), `${height} px at ${dpr}x: ${card} px`);
+      assert.ok(Math.abs(flowCardHeight(height, .5, dpr, true) - Math.max(150, Math.round(card * .5))) <= 1, `zoom at ${height} px, ${dpr}x`);
+    }
 });
 
 // The bars that share the stuck-bar glass (see "a stuck bar is frosted glass ...").

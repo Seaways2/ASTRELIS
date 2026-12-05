@@ -13,18 +13,28 @@ export const FLOW_COMPACT_TEXT_ROWS = 84;
 /** Card height in CSS px for a flow element `height` CSS px tall. `height - 68` leaves the
  *  navigation (42), the top offset (8) and the reflection (18). Up to 200% scaling the 660 px
  *  cap is unchanged; beyond that 660 CSS px is a minority of the device pixels (225% on 4K
- *  leaves 912 CSS px), so cards may grow with the stage, but never past 2160 device px. */
-export function flowCardHeight(height: number, zoom: number, devicePixelRatio: number) {
+ *  leaves 912 CSS px), so cards may grow with the stage, but never past 2160 device px.
+ *  `fill` (the media centre's fullscreen, 2.18.58): the 660 px cap left a wide empty band
+ *  under the toolbar (user), so the card and FLOW_FILL_REFLECTION of it as reflection fill
+ *  the stage, FLOW_FILL_MARGIN above and below; still never past 2160 device px, and never
+ *  smaller than the windowed card (above 200% that one may already fill the stage). */
+export function flowCardHeight(height: number, zoom: number, devicePixelRatio: number, fill = false) {
   const ratio = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
   const cap = Math.max(660, Math.min(660 * (ratio - 1), 2160 / ratio));
-  return Math.max(150, Math.round(Math.max(180, Math.min(cap, height - 68)) * zoom));
+  let card = Math.min(cap, height - 68);
+  if (fill) card = Math.max(card, Math.min(Math.max(660, 2160 / ratio), (height - 42 - 2 * FLOW_FILL_MARGIN) / (1 + FLOW_FILL_REFLECTION)));
+  return Math.max(150, Math.round(Math.max(180, card) * zoom));
 }
+/** Fullscreen: the share of the card kept free under it for the floor reflection. MediaFlow.css repeats it. */
+export const FLOW_FILL_REFLECTION = .12;
+/** Fullscreen: the space above the card and below its reflection band, in CSS px. */
+export const FLOW_FILL_MARGIN = 20;
 /** Artwork width over height: the media centre's posters are 2:3; album covers are square (1). */
 export const FLOW_POSTER_ASPECT = 2 / 3;
 /** `reflections[i]` is the artwork mirrored under card i (none when it is null). Outside the
  *  media centre the host element carries `media-flow-host`, so the glass and motion rules in
  *  MediaFlow.css reach these cards too. */
-export function MediaFlow({ count, selected, offset, navigationKey, zoom = 1, visibleRadius = 3, aspect = FLOW_POSTER_ASPECT, label = "MediaFlow", onSelect, onActivate, onItemContextMenu, children, reflections }: { navigationKey: string; count: number; selected: number; offset: number; zoom?: number; visibleRadius?: number; aspect?: number; label?: string; onSelect(index: number): void; onActivate(): void; onItemContextMenu?(index: number, event: MouseEvent): void; children: ReactNode[]; reflections?: ReactNode[] }) {
+export function MediaFlow({ count, selected, offset, navigationKey, zoom = 1, fill = false, visibleRadius = 3, aspect = FLOW_POSTER_ASPECT, label = "MediaFlow", onSelect, onActivate, onItemContextMenu, children, reflections }: { navigationKey: string; count: number; selected: number; offset: number; zoom?: number; fill?: boolean; visibleRadius?: number; aspect?: number; label?: string; onSelect(index: number): void; onActivate(): void; onItemContextMenu?(index: number, event: MouseEvent): void; children: ReactNode[]; reflections?: ReactNode[] }) {
   const artAspect = Number.isFinite(aspect) && aspect > 0 ? Math.min(2, Math.max(.4, aspect)) : FLOW_POSTER_ASPECT;
   const root = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -32,7 +42,7 @@ export function MediaFlow({ count, selected, offset, navigationKey, zoom = 1, vi
     const scroller = element?.closest<HTMLElement>(".page-content");
     if (!element || !scroller) return;
     const resize = () => {
-      const cardHeight = flowCardHeight(element.clientHeight, zoom, devicePixelRatio);
+      const cardHeight = flowCardHeight(element.clientHeight, zoom, devicePixelRatio, fill);
       const compact = cardHeight < FLOW_COMPACT_CARD_HEIGHT;
       element.classList.toggle("flow-compact", compact);
       const cardWidth = (cardHeight - (compact ? 88 : 126)) * artAspect + 18;
@@ -64,7 +74,7 @@ export function MediaFlow({ count, selected, offset, navigationKey, zoom = 1, vi
     const rescale = () => { watchScale(); resize(); };
     watchScale();
     return () => { observer.disconnect(); scale?.removeEventListener("change", rescale); };
-  }, [navigationKey, zoom, artAspect]);
+  }, [navigationKey, zoom, artAspect, fill]);
   const gesture = useRef<{ x: number; index: number; time: number }>();
   const wheelMotion = useRef(new CoverFlowWheel());
   const wheelIndex = useRef(selected);

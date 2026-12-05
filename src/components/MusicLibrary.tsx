@@ -847,7 +847,7 @@ export const MusicLibrary = memo(function MusicLibrary() {
     {!favoritesInTitleRow && favoritesBreadcrumb}
 
     {state.libraryError && <div className="library-status"><Tags />{hiddenFolders.length ? t("media.privacyError") : tm(state.libraryError)}</div>}
-    {libraryView === "flow" && totalListItems > 0 ? <MediaFlow navigationKey={`${facet}|${folderPath}|${categoryId}|${deferredQuery}|${mediaFilter}`} count={totalListItems} selected={selectedFlowIndex} offset={flowOffset} zoom={previewFullscreen ? previewZoom : 1} visibleRadius={previewFullscreen ? flowVisibleRadius : 3} onSelect={setFlowIndex} onItemContextMenu={(index, e) => { const entry = visibleEntries[index - flowOffset]; if (entry?.kind === "folder") protection.context(e, entry.item.path); else if (entry?.kind === "track") protection.context(e, undefined, entry.item); else protection.context(e); }} onActivate={() => {
+    {libraryView === "flow" && totalListItems > 0 ? <MediaFlow navigationKey={`${facet}|${folderPath}|${categoryId}|${deferredQuery}|${mediaFilter}`} count={totalListItems} selected={selectedFlowIndex} offset={flowOffset} zoom={previewFullscreen ? previewZoom : 1} fill={previewFullscreen} visibleRadius={previewFullscreen ? flowVisibleRadius : 3} onSelect={setFlowIndex} onItemContextMenu={(index, e) => { const entry = visibleEntries[index - flowOffset]; if (entry?.kind === "folder") protection.context(e, entry.item.path); else if (entry?.kind === "track") protection.context(e, undefined, entry.item); else protection.context(e); }} onActivate={() => {
       const entry = visibleEntries[selectedFlowIndex - flowOffset];
       if (!entry) return;
       if (entry.kind === "track") enqueueTrackWithFeedback(entry.item.id, true);

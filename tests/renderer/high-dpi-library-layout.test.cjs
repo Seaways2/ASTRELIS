@@ -189,16 +189,22 @@ test("fullscreen cards move up only where they would cover the slider", () => {
 });
 
 // 2.18.43: scrolled down a folder, the back button and the path went off the top (user).
-// They stick to the top of .page-content (the page scrolls, not .music-library), opaque.
+// They stick to the top of .page-content (the page scrolls, not .music-library).
 test("the folder breadcrumb stays at the top while the library scrolls", () => {
   const css = stripComments(read("src/styles/workspace-modules.css"));
-  assert.match(css, /\.music-library > \.folder-breadcrumb \{ position: sticky; top: 0; z-index: 7; background: rgba\(7,14,17,\.94\);/);
-  assert.match(css, /\.theme-light \.music-library > \.folder-breadcrumb \{ background: rgba\(239,247,248,\.94\);/);
-  // Stuck, it fills the page's 18px top padding above it, where the media showed through a gap (user, 2.18.45).
-  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck \{ box-shadow: 0 -20px 0 rgba\(7,14,17,\.94\),/);
-  assert.match(css, /\.theme-light \.music-library > \.folder-breadcrumb\.is-stuck \{ box-shadow: 0 -20px 0 rgba\(239,247,248,\.94\),/);
+  assert.match(css, /\.music-library > \.folder-breadcrumb \{ position: sticky; top: 0; z-index: 7;/);
+  // 2.18.47: not stuck it stays transparent; a filled bar under the toolbar read as a seam (user).
+  assert.doesNotMatch(css, /\.music-library > \.folder-breadcrumb \{ position: sticky;[^}]*background:/);
+  // Stuck: opaque, and it fills the page's 18px top padding above it (2.18.45) ...
+  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck \{ overflow: visible; background: rgb\(7,14,17\); box-shadow: 0 -20px 0 rgb\(7,14,17\); \}/);
+  assert.match(css, /\.theme-light \.music-library > \.folder-breadcrumb\.is-stuck \{ background: rgb\(239,247,248\); box-shadow: 0 -20px 0 rgb\(239,247,248\); \}/);
+  // ... and the media fades and blurs in below it instead of meeting a hard edge (2.18.47).
+  assert.match(css, /\.music-library > \.folder-breadcrumb\.is-stuck::after \{ content: ""; position: absolute;[^}]*top: 100%; height: 22px; pointer-events: none;[^}]*backdrop-filter: blur\(6px\);[^}]*mask-image: linear-gradient\(#000, transparent\); \}/);
+  // The bar's own backdrop-filter would make it a backdrop root and blind the ::after's blur.
+  assert.doesNotMatch(css, /\.music-library > \.folder-breadcrumb(\.is-stuck)? \{[^}]*backdrop-filter/);
   const library = read("src/components/MusicLibrary.tsx");
   assert.match(library, /bar\.classList\.toggle\("is-stuck", scroller\.scrollTop > 0 && bar\.getBoundingClientRect\(\)\.top <= stickAt \+ \.5\)/);
-  assert.match(library, /scroller\.addEventListener\("scroll", update, \{ passive: true \}\);/);  // Nothing between it and the scroller may clip or scroll on its own, or sticky stops working.
+  assert.match(library, /scroller\.addEventListener\("scroll", update, \{ passive: true \}\);/);
+  // Nothing between it and the scroller may clip or scroll on its own, or sticky stops working.
   assert.doesNotMatch(stripComments(read("src/styles/global.css")), /\.music-library \{[^}]*overflow(-y)?: (hidden|auto|scroll)/);
 });

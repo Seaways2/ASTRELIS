@@ -54,11 +54,16 @@ export const VISUALIZER_BUDGETS: Record<Exclude<VisualQualityLevel, "custom">, V
   eco: { maxBackingRatio: 1, maxBackingPixels: 2_500_000, particleScale: 1, glintScale: 1 }
 };
 
+/** The preset a level spends like: itself, or for "custom" the preset with the same GPU lighting; null for ECO. */
+export function effectiveQualityPreset(level: VisualQualityLevel, gpuQuality: GpuVisualQuality): VisualQualityPreset | null {
+  if (level === "eco") return null;
+  if (level !== "custom") return level;
+  return (["high", "medium", "low"] as const).find(name => VISUAL_QUALITY_PRESETS[name].gpuQuality === gpuQuality) ?? "medium";
+}
+
 /** The visualizer budget for a level; "custom" follows the preset with the same GPU lighting. */
 export function visualizerBudgetOf(level: VisualQualityLevel, gpuQuality: GpuVisualQuality): VisualizerBudget {
-  if (level !== "custom") return VISUALIZER_BUDGETS[level];
-  const preset = (["high", "medium", "low"] as const).find(name => VISUAL_QUALITY_PRESETS[name].gpuQuality === gpuQuality);
-  return VISUALIZER_BUDGETS[preset ?? "medium"];
+  return VISUALIZER_BUDGETS[effectiveQualityPreset(level, gpuQuality) ?? "eco"];
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < .001;

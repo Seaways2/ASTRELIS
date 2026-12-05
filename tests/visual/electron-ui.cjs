@@ -174,11 +174,11 @@ async function main() {
           const rect = node => { const r = node.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
           const stage = document.querySelector('.cd-stage');
           const scene = document.querySelector('.cd-scene');
-          const parts = [...document.querySelectorAll('.cd-scene .cd-disc, .cd-scene .cd-radar, .cd-scene .laser-arm, .cd-scene .laser-arm i')].map(node => {
+          const parts = [...document.querySelectorAll('.cd-scene .cd-disc, .cd-scene .cd-ticks, .cd-scene .laser-arm, .cd-scene .laser-arm i')].map(node => {
             const r = rect(node);
-            // The rotating CD/radar is circular. Axis-aligned bounds of its
+            // The rotating CD and the tick ring are circular. Axis-aligned bounds of its
             // transparent square corners are not the visible circle bounds.
-            if (node.matches('.cd-disc, .cd-radar')) { const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, radius = node.offsetWidth / 2; return { name: node.className, left: cx - radius, right: cx + radius, top: cy - radius, bottom: cy + radius }; }
+            if (node.matches('.cd-disc, .cd-ticks')) { const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, radius = node.offsetWidth / 2; return { name: node.className, left: cx - radius, right: cx + radius, top: cy - radius, bottom: cy + radius }; }
             return { name: node.className || `${node.parentElement.className} child`, ...r };
           });
           return { viewport: { width: innerWidth, height: innerHeight }, stage: rect(stage), scene: rect(scene), parts };

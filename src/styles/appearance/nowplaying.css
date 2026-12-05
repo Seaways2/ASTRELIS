@@ -117,14 +117,56 @@
    CSS spin would turn it twice and snapped back to 0 degrees on stop. */
 .cd-deck .cd-disc,
 .cd-deck:is(.playing, .paused, .stopped) .cd-disc { animation: none; }
-/* Bars scale instead of changing height: no layout on every write. */
-.cd-spectrum i {
-  --bar: .04;
-  height: 16px;
-  transform: scaleY(max(.125, var(--bar)));
-  transform-origin: 50% 100%;
-  transition: transform .07s linear, opacity .16s ease;
+/* ---- 2.18.51 star river ("落星成河", CdDeck + deck/deckFlow.ts) ----
+   The 22 spectrum bars and the radar are gone. Rows: head / scene / river / title;
+   the river row sits between the disc and the title, so falling stars never cross
+   the title. One canvas (.cd-flow) lies over the scene and the river row, under the
+   laser arm; it is sized from JS. Without it the river row is a still line.
+   No divider above the title (removed at the user's request). */
+.cd-deck { grid-template-rows: 29px minmax(166px, 1fr) 20px 34px; }
+@media (max-height: 700px) {
+  .cd-deck { grid-template-rows: 27px minmax(148px, 1fr) 18px 32px; }
 }
+.cd-deck .cd-stage { overflow: visible; }
+/* --flow-gain (CdDeck) dims the whole river with the decoration strength ("装饰光效强度"). */
+.cd-flow { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; opacity: var(--flow-gain, 1); transition: opacity 1.2s ease; }
+.cd-deck.stopped .cd-flow { opacity: calc(.55 * var(--flow-gain, 1)); }
+.cd-river { position: relative; min-height: 0; }
+.cd-deck:not(.flowing) .cd-river::before {
+  content: ""; position: absolute; left: 5%; right: 5%; top: 50%; height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 34%, transparent) 14% 86%, transparent);
+}
+/* A still tick ring in place of the radar (60 short ticks, a long one every 30 degrees). */
+.cd-ticks {
+  position: absolute; width: 79.2%; aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.cd-ticks::before, .cd-ticks::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+.cd-ticks::before {
+  background: repeating-conic-gradient(from -.25deg, rgba(118,170,178,.16) 0 .5deg, transparent .5deg 6deg);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 5px) calc(100% - 3px), transparent calc(100% - 3px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 5px) calc(100% - 3px), transparent calc(100% - 3px));
+}
+.cd-ticks::after {
+  background: repeating-conic-gradient(from -.4deg, rgba(118,170,178,.2) 0 .8deg, transparent .8deg 30deg);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 5px) calc(100% - 1px), transparent calc(100% - 1px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 5px) calc(100% - 1px), transparent calc(100% - 1px));
+}
+.app-shell.theme-light .cd-ticks { border-color: color-mix(in srgb, var(--accent) 24%, transparent); }
+.app-shell.theme-light .cd-ticks::before { background: repeating-conic-gradient(from -.25deg, rgba(48,91,101,.24) 0 .5deg, transparent .5deg 6deg); }
+.app-shell.theme-light .cd-ticks::after { background: repeating-conic-gradient(from -.4deg, rgba(48,91,101,.3) 0 .8deg, transparent .8deg 30deg); }
+/* The arm reads the disc: CdDeck writes --arm-angle once a second while playing. */
+.cd-deck.playing .laser-arm { transform: rotate(var(--arm-angle, -27deg)) translateX(-2px); }
+/* A small cross on the reading head; CdDeck writes its opacity with the glow. */
+.laser-spark {
+  position: absolute; left: -7px; top: -6px; width: 15px; height: 15px; opacity: 0; pointer-events: none;
+  transition: opacity .12s linear;
+  background:
+    linear-gradient(90deg, transparent, #f4fbff 50%, transparent) center / 100% 1px no-repeat,
+    linear-gradient(transparent, #f4fbff 50%, transparent) center / 1px 100% no-repeat,
+    radial-gradient(circle, color-mix(in srgb, var(--accent) 60%, transparent), transparent 45%);
+}
+.cd-deck:is(.paused, .stopped) .laser-spark { opacity: 0 !important; }
 /* Title (slides when too long) over the artist. */
 .cd-track-name {
   display: grid;

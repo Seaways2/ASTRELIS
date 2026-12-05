@@ -5,6 +5,7 @@ import { useCoverPalette } from "../app/useCoverPalette";
 import { useSteppedColors } from "../app/useSteppedColors";
 import { ReflectionPulse, pulseDepth, reflectionGain } from "../utils/reflectionPulse";
 import { audioEngine } from "../audio/AudioEngine";
+import { useDeckFlowStore } from "../stores/deckFlowStore";
 
 /** Brightness steps written to CSS, and the shortest gap between writes: every write repaints the glass. */
 const GAIN_STEPS = 50;
@@ -57,6 +58,14 @@ export function AtmosphereLayer({ accent, cover, trackKey, playing, disabled, mo
     shell.style.setProperty("--fx-color-a", palette[0]);
     shell.style.setProperty("--fx-color-b", palette[1]);
   }, [palette]);
+
+  // The optical deck's star river ("唱盘星河") is drawn by CdDeck in these colours,
+  // dimmed with the decoration strength like the old orbit ring.
+  const orbit = enabled && settings.orbitParticles;
+  useEffect(() => {
+    useDeckFlowStore.setState({ enabled: orbit, colors: [palette[0], palette[1] ?? palette[0]], accent, strength: settings.intensity });
+  }, [orbit, palette, accent, settings.intensity]);
+  useEffect(() => () => useDeckFlowStore.setState({ enabled: false }), []);
 
   // Brightness follows the song's relative level and its kicks (ReflectionPulse).
   // Analysis runs every frame; CSS is only written when the stepped value changes.

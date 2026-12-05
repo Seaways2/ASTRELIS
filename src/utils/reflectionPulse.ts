@@ -43,6 +43,9 @@ export class ReflectionPulse {
 
   get pulse() { return this.value; }
 
+  /** The analysis behind the pulse (level, beat, treble), for effects that follow the same music. */
+  get music(): Readonly<MusicDynamics> { return this.dynamics; }
+
   /**
    * Advances with one spectrum frame (256 bins on the analyser's byte scale),
    * or with null while nothing plays. Times are in seconds.

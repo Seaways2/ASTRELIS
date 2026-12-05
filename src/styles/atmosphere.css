@@ -3,20 +3,14 @@
 .atmosphere-layer { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: clip; border-radius: inherit; }
 .atmosphere-layer[data-enabled="false"] { display: none; }
 
-.app-shell[data-fx-orbit="true"] .cd-scene::after {
-  content: ""; position: absolute; width: 84%; aspect-ratio: 1; border-radius: 50%; pointer-events: none; z-index: 2;
-  border: 1px solid color-mix(in srgb, var(--fx-color-a) 14%, transparent);
-  background: radial-gradient(circle at 50% 1%, var(--fx-color-a) 0 2px, transparent 3px), radial-gradient(circle at 98% 57%, var(--fx-color-b) 0 1px, transparent 3px), radial-gradient(circle at 16% 85%, var(--fx-color-a) 0 1.5px, transparent 3px);
-  opacity: calc(.25 + var(--fx-strength) * .65); animation: atmosphere-orbit 28s linear infinite;
-}
-.atmosphere-layer[data-moving="false"] *, .app-shell[data-fx-motion="false"] .cd-scene::after { animation: none !important; transition: none !important; }
-@keyframes atmosphere-orbit { to { transform: rotate(360deg); } }
+/* The "orbit particles" option is now the deck's star river, drawn by CdDeck (deck/deckFlow.ts). */
+.atmosphere-layer[data-moving="false"] * { animation: none !important; transition: none !important; }
 .atmosphere-strength { display: flex; align-items: center; gap: 18px; margin-top: 20px; font-size: 13px; }
 .atmosphere-strength input { flex: 1; min-width: 50px; accent-color: var(--accent); }
 .atmosphere-strength output { width: 40px; font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) {
-  .atmosphere-layer *, .app-shell[data-fx-orbit="true"] .cd-scene::after { animation: none !important; transition: none !important; }
+  .atmosphere-layer * { animation: none !important; transition: none !important; }
 }
 
 /* Keep layout dimensions while removing the long structural dividing lines. */

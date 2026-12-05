@@ -297,7 +297,8 @@
 .library-flow-layout .media-flow-navigation { z-index:20; background:transparent; }
 /* Fullscreen (2.18.58): the card and a reflection band of .12 of its height
    (FLOW_FILL_REFLECTION in MediaFlow.tsx) are centred together; flowCardHeight
-   sizes them to fill the stage. Zoomed in, the card moves up only as far as it
+   sizes them so the tilted neighbours' near edges, enlarged by the stage's
+   perspective (1000px = FLOW_PERSPECTIVE), stay inside the stage. Zoomed in, the card moves up only as far as it
    must to keep it and an 18px reflection clear of the slider. (Before 2.18.58
    it sat 48px below centre, tuned for the old bottom toolbar.) */
 .music-library.library-mosaic-fullscreen:fullscreen .media-flow-item { top:max(8px, min(calc((100% - var(--flow-card-height, 316px) * 1.12) / 2), calc(100% - var(--flow-card-height, 316px) - 18px))); }

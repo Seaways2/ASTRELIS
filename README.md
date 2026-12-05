@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.58
+# ASTRELIS 2.18.59
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,14 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.59 全屏封面流的两侧卡片不再被切掉，上方留出空间
+
+（只更新源码，未打安装包。）
+
+- 2.18.58 只按中间那张平放的卡片算高度，两侧斜转 30° 的卡片靠近观众的那条边被透视放大，顶端被切掉（用户截图）。`flowCardHeight` 现在把透视放大（舞台 `perspective: 1000px`、侧卡转 30° 并后退 45 像素，常量 `FLOW_PERSPECTIVE` / `FLOW_TILT_DEG` / `FLOW_DEPTH_STEP`，卡片变换也改用这几个常量）和封面宽高比算进去。
+- 用户要「适中一点，上面留空间」：最高那张侧卡的顶边离舞台顶端 36 像素（`FLOW_FILL_MARGIN`）。
+- 实测（模拟全屏）：1920×1080 卡片 740 像素（原来 660，2.18.58 是 818），中间卡片离工具栏 76 像素；2560×1440 是 995；1366×768 是 500。三种尺寸下最高的侧卡都正好在舞台顶端下 36 像素。
 
 ## 2.18.58 媒体中心全屏封面流铺满屏幕
 

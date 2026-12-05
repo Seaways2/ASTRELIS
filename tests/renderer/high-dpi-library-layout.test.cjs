@@ -90,7 +90,7 @@ test("the card cap is continuous where its rule changes", () => {
 });
 
 test("MediaFlow sizes cards through flowCardHeight and follows display scale changes", () => {
-  assert.match(flowSource, /const cardHeight = flowCardHeight\(element\.clientHeight, zoom, devicePixelRatio, fill\);/);
+  assert.match(flowSource, /const cardHeight = flowCardHeight\(element\.clientHeight, zoom, devicePixelRatio, fill, artAspect\);/);
   assert.match(flowSource, /const compact = cardHeight < FLOW_COMPACT_CARD_HEIGHT;/);
   assert.match(flowSource, /matchMedia\(`\(resolution: \$\{devicePixelRatio\}dppx\)`\)/);
   assert.match(flowSource, /scale\?\.removeEventListener\("change", rescale\)/);
@@ -184,24 +184,42 @@ test("the compact transport applies below 950 px tall only", () => {
     }
 });
 
-test("fullscreen cards and their reflection band fill the stage, centred (2.18.58)", () => {
-  // The user: the 660 px cap and the old +48px offset left a wide empty band under the toolbar.
-  const { FLOW_FILL_REFLECTION, FLOW_FILL_MARGIN } = flowModule.exports;
+test("fullscreen cards grow until the tilted neighbours reach the margin, centred (2.18.58-59)", () => {
+  // The user: the 660 px cap and the old +48px offset left a wide empty band under the toolbar
+  // (2.18.58); then the neighbours' near edges, enlarged by the perspective, were cut off at
+  // the top, and the card should be moderate with some air above (2.18.59).
+  const { FLOW_FILL_REFLECTION, FLOW_FILL_MARGIN, FLOW_PERSPECTIVE, FLOW_TILT_DEG, FLOW_DEPTH_STEP } = flowModule.exports;
   assert.equal(FLOW_FILL_REFLECTION, .12);
+  assert.equal(FLOW_FILL_MARGIN, 36);
   assert.match(flowCss, /\.music-library\.library-mosaic-fullscreen:fullscreen \.media-flow-item \{ top:max\(8px, min\(calc\(\(100% - var\(--flow-card-height, 316px\) \* 1\.12\) \/ 2\), calc\(100% - var\(--flow-card-height, 316px\) - 18px\)\)\); \}/);
+  // The geometry the formula assumes is the one drawn.
+  assert.match(flowCss, new RegExp(String.raw`\.media-flow-stage \{[^}]*perspective: ${FLOW_PERSPECTIVE}px;`));
+  assert.ok(!/perspective-origin/.test(flowCss), "the perspective is about the stage's centre");
+  assert.match(flowSource, /translateZ\(\$\{-Math\.abs\(distance\) \* FLOW_DEPTH_STEP\}px\) rotateY\(\$\{distance === 0 \? 0 : distance > 0 \? -FLOW_TILT_DEG : FLOW_TILT_DEG\}deg\)/);
+  assert.match(flowSource, /flowCardHeight\(element\.clientHeight, zoom, devicePixelRatio, fill, artAspect\)/);
   assert.match(read("src/components/MusicLibrary.tsx"), /zoom=\{previewFullscreen \? previewZoom : 1\} fill=\{previewFullscreen\}/);
-  // A 1080p screen (a 998 px flow), also at 150%, and 4K at 200%: the card grows and the band above it is the margin.
-  for (const [height, dpr] of [[998, 1], [998, 1.5], [998, 2], [1400, 1]]) {
+  // Where the nearest neighbour's top edge lands, as the browser projects it (stage = flow - 42).
+  const nearTop = (height, card, aspect) => {
+    const stage = height - 42, top = Math.max(8, Math.min((stage - card * 1.12) / 2, stage - card - 18));
+    const width = (card - 126) * aspect + 18;
+    const z = width / 2 * Math.sin(FLOW_TILT_DEG * Math.PI / 180) - FLOW_DEPTH_STEP;
+    return stage / 2 - (stage / 2 - top) * FLOW_PERSPECTIVE / (FLOW_PERSPECTIVE - z);
+  };
+  // A 1080p screen (a 998 px flow), also at 150% and 200%, and 1440p: bigger than the old 660, the edge on the margin.
+  for (const [height, dpr] of [[998, 1], [998, 1.5], [998, 2], [1358, 1]]) {
     const card = flowCardHeight(height, 1, dpr, true);
-    assert.ok(card > flowCardHeight(height, 1, dpr), `${height} px at ${dpr}x grows`);
-    const top = Math.max(8, Math.min((height - 42 - card * 1.12) / 2, height - 42 - card - 18));
-    assert.ok(Math.abs(top - FLOW_FILL_MARGIN) <= 1, `${height} px at ${dpr}x: ${top}`);
+    assert.ok(card > 660, `${height} px at ${dpr}x: ${card}`);
+    assert.ok(Math.abs(nearTop(height, card, 2 / 3) - FLOW_FILL_MARGIN) <= 1, `${height} px at ${dpr}x: ${nearTop(height, card, 2 / 3)}`);
   }
-  assert.equal(flowCardHeight(998, 1, 1, true), Math.round((998 - 42 - 2 * FLOW_FILL_MARGIN) / 1.12));
+  for (const aspect of [2 / 3, 1, 2])
+    for (let dpr = 1; dpr <= 4.001; dpr += .25)
+      for (let height = 400; height <= 2400; height += 13) {
+        const card = flowCardHeight(height, 1, dpr, true, aspect);
+        if (card > 340) assert.ok(nearTop(height, card, aspect) >= FLOW_FILL_MARGIN - 1, `${height} px at ${dpr}x, aspect ${aspect}: ${nearTop(height, card, aspect)}`);
+      }
   for (let dpr = 1; dpr <= 4.001; dpr += .25)
     for (let height = 248; height <= 2400; height += 13) {
       const card = flowCardHeight(height, 1, dpr, true);
-      assert.ok(card >= flowCardHeight(height, 1, dpr), `${height} px at ${dpr}x: never smaller than windowed`);
       assert.ok(card <= Math.max(180, height - 68), `${height} px at ${dpr}x fits above the slider`);
       assert.ok(card <= Math.max(660, Math.round(2160 / dpr)), `${height} px at ${dpr}x: ${card} px`);
       assert.ok(Math.abs(flowCardHeight(height, .5, dpr, true) - Math.max(150, Math.round(card * .5))) <= 1, `zoom at ${height} px, ${dpr}x`);

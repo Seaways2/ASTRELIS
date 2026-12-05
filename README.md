@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.60
+# ASTRELIS 2.19.0
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,19 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.19.0 全面回归测试和修复，打安装包
+
+（已打安装包 `ASTRELIS-2.19.0-Setup-x64.exe`。2.18.4～2.18.60 的改动都在这一版里，详见下面各节。）
+
+- 对上次推送（2.18.15）以来的全部改动做了回归审核（六个方面，每条发现再由第二个审核者复核），确认的问题修了：
+  - 背景导入：JPEG 里 EXIF 后面再跟一段 XMP（Photoshop、Lightroom、手机常见）时，旋转方向被重置成 1，竖拍照片存成横的。现在只有 EXIF 那一段会设方向。
+  - 恢复队列：APE / DSF / WMA 等需要先解码的条目，恢复时带着上次的解码缓存路径；音频缓存清掉后，这条每次启动都播不了。现在恢复时把它们还原成未准备状态，播放时重新准备。
+  - 在线歌单：拼图视图里搜索，结果打开时是滚到下面的；歌单第一页还在加载时返回首页或退出登录，搜索按钮一直转圈、不能点。都修了。
+  - 在线音乐进机架：两首同时准备时，清理残留下载可能和下载互相踩，现在共用一次清理。
+  - 浅色主题：ECO 画质下拉框、预设差异高亮、提示里的按钮和文字、全屏路径条的「媒体中心」几处文字颜色被浅色主题的全局规则盖掉，修好了。
+- 没改：在线音乐进机架准备提示上点「取消」，即使网页直出还在出声也会停掉当前歌曲（要区分需要 store 里没有的播放状态，留到以后）。
+- 测试：lint、`tsc -b`、`vite build`、主进程 tsc、renderer 698（697 + 1 跳过）、electron 532、原生自检全过。原生模块这次没有重编（C++ 自 2.18.43 起没改，用的是 2.18.43 编好的那两个）。
 
 ## 2.18.60 右侧仪表栏改成记住的开关
 

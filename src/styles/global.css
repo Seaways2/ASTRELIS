@@ -1139,9 +1139,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   border-color: #e47781;
 }
 
-/* Narrowing the window folds the meters first (useMeterCrowding, METERS_FOLD_WIDTH
-   in src/utils/meterCrowding.ts): with them folded the sidebar keeps its names down
-   to 1000px. Only meters brought back by hand cost the sidebar its names here. */
+/* The meters are shown or folded by the user's remembered choice (src/utils/metersShown.ts),
+   never by the window width. With them folded the sidebar keeps its names down to
+   1000px; with them shown it gives up its names here so the stage keeps its room. */
 @media (max-width: 1250px) {
   .workspace { grid-template-columns: 66px minmax(500px,1fr) 262px; }
   .workspace.workspace-focus { grid-template-columns: 184px minmax(0, 1fr); }

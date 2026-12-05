@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.59
+# ASTRELIS 2.18.60
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,15 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.60 右侧仪表栏改成记住的开关
+
+（只更新源码，未打安装包。）
+
+- 用户说仪表栏边上那个三角「没法理解它的进出」，要「点击出来就一直出现，点击关闭就一直不显示，在任何菜单、任何缩放里统一，全屏除外」。
+- 现在只有一个开关 `astrelis.layout.metersShown`（localStorage，`src/utils/metersShown.ts`），默认显示。所有页面（含正在播放）都有这个三角，点一下切换，切页面、改窗口大小、改缩放、重启都保持。
+- 删掉自动收起：窗口 ≤1250 像素、正在播放页模式名放不下时不再自动收起（`meterCrowding.ts`、`useMeterCrowding.ts` 和它们的测试都删了）。窄窗口里显示仪表时，左边导航只剩图标，可视化模式名放不下的部分横向滚动。
+- 全屏除外：沉浸式和 OBS 透明模式不显示仪表也不显示三角，紧凑小窗、媒体中心全屏照旧盖住仪表；退出后回到记住的状态。
 
 ## 2.18.59 全屏封面流的两侧卡片不再被切掉，上方留出空间
 

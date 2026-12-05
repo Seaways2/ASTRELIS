@@ -44,16 +44,37 @@
   color: #d8f4fb; background: transparent; border: 0;
 }
 
-/* The page is the actual virtual-list scroller. Show its native, draggable
-   thumb for grid/list views, with a palette matching the active theme. */
-.app-shell .page-content:has(.music-library .library-grid) {
+/* The page is the actual scroller of the media centre's grid/list views and of
+   the play queue (2.18.53: the queue had no scrollbar at all). Show its native,
+   draggable thumb: a rounded, see-through accent pill on a faint
+   track, without arrow buttons.
+   2.18.53: scrollbar-color must stay auto here. Chromium ignores every
+   ::-webkit-scrollbar rule once scrollbar-color (or a non-auto
+   scrollbar-width) is set, and drew a flat, opaque pale block with arrows
+   (accent mixed into light grey: beige under a gold accent). */
+.app-shell .page-content:is(:has(.music-library .library-grid),:has(> .playlist-section)) {
+  --library-scroll-track: color-mix(in srgb,var(--accent) 6%,transparent);
+  --library-scroll-thumb: color-mix(in srgb,var(--accent) 36%,transparent);
+  --library-scroll-thumb-hover: color-mix(in srgb,var(--accent) 60%,transparent);
+  --library-scroll-thumb-active: color-mix(in srgb,var(--accent) 82%,transparent);
   scrollbar-width: auto;
-  scrollbar-color: color-mix(in srgb,var(--accent) 42%,var(--menu-muted)) color-mix(in srgb,var(--menu-surface) 72%,transparent);
+  scrollbar-color: auto;
 }
-.app-shell .page-content:has(.music-library .library-grid)::-webkit-scrollbar { display:block; width:12px; height:12px; }
-.app-shell .page-content:has(.music-library .library-grid)::-webkit-scrollbar-track { background:color-mix(in srgb,var(--menu-surface) 72%,transparent); border-radius:8px; }
-.app-shell .page-content:has(.music-library .library-grid)::-webkit-scrollbar-thumb { background:color-mix(in srgb,var(--accent) 42%,var(--menu-muted)); border:3px solid transparent; background-clip:padding-box; border-radius:8px; }
-.app-shell .page-content:has(.music-library .library-grid)::-webkit-scrollbar-thumb:hover { background-color:var(--menu-accent-ink); }
+.app-shell.theme-light .page-content:is(:has(.music-library .library-grid),:has(> .playlist-section)) {
+  --library-scroll-track: rgba(53,80,90,.07);
+  --library-scroll-thumb: color-mix(in srgb,var(--accent) 45%,rgba(53,80,90,.4));
+  --library-scroll-thumb-hover: color-mix(in srgb,var(--accent) 60%,#35505a);
+  --library-scroll-thumb-active: color-mix(in srgb,var(--accent) 45%,#0e1c21);
+}
+.app-shell .page-content:is(:has(.music-library .library-grid),:has(> .playlist-section))::-webkit-scrollbar { display:block; width:10px; height:10px; background:transparent; }
+.app-shell .page-content:is(:has(.music-library .library-grid),:has(> .playlist-section))::-webkit-scrollbar-button { display:none; width:0; height:0; }
+.app-shell .page-content:is(:has(.music-library .library-grid),:has(> .playlist-section))::-webkit-scrollbar-corner { background:transparent; }
+.app-shell .page-content:is(:has(.music-library .library-grid),:has(> .playlist-section))::-webkit-scrollbar-track { background:var(--library-scroll-track); background-clip:padding-box; border:2px solid transparent; border-radius:8px; }
+/* The bar starts level with the toolbar (the page's 18px top padding; user: it stuck out above it). */
+.app-shell .page-content:is(:has(.music-library .library-grid),:has(> .playlist-section))::-webkit-scrollbar-track:vertical { margin:18px 0 8px; }
+.app-shell .page-content:is(:has(.music-library .library-grid),:has(> .playlist-section))::-webkit-scrollbar-thumb { min-height:36px; min-width:36px; background:var(--library-scroll-thumb); background-clip:padding-box; border:2px solid transparent; border-radius:8px; }
+.app-shell .page-content:is(:has(.music-library .library-grid),:has(> .playlist-section))::-webkit-scrollbar-thumb:hover { background-color:var(--library-scroll-thumb-hover); }
+.app-shell .page-content:is(:has(.music-library .library-grid),:has(> .playlist-section))::-webkit-scrollbar-thumb:active { background-color:var(--library-scroll-thumb-active); }
 
 /* Match overlays, popovers and background-task controls to the same palette. */
 .app-shell .match-task-dock { background:var(--menu-surface); color:var(--menu-text); border-color:var(--library-control-border); backdrop-filter:var(--surface-glass-filter); }

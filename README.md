@@ -1,4 +1,4 @@
-# ASTRELIS 2.18.52
+# ASTRELIS 2.18.53
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)**
 
@@ -42,6 +42,16 @@ ASTRELIS is a local music and video player for Windows, with real-time audio vis
 - Download the Windows x64 installer from [Releases](https://github.com/Seaways2/ASTRELIS/releases/latest). Open source under the [GNU AGPL v3](LICENSE).
 
 ---
+
+## 2.18.53 媒体中心和播放列表的滚动条：换配色、播放列表加回来、挪到仪表栏旁的空隙里
+
+（只更新源码，未打安装包。）
+
+- 媒体中心的滚动条原来是一整块不透明的浅色方条带箭头（主题色混浅灰，金色主题下是米黄色），用户觉得违和。原因是同一处写了 `scrollbar-color`，Chromium 一看到它就忽略全部 `::-webkit-scrollbar` 样式。现在 `scrollbar-color` 为 auto，画成 10 像素宽、半透明主题色的圆角细条，轨道很淡，没有箭头；浅色主题另有配色。
+- 播放列表加回滚动条（用户以前删掉了，歌多时不方便拖）：所有页面的滚动区本来都隐藏滚动条，现在播放列表和媒体中心用同一套样式。上下 22 像素的渐隐不盖住滚动条那一列（`PlaylistTable` 用 `trackScrollbarWidth` 量宽度）。
+- 仪表栏显示时，滚动条挪到内容和仪表栏之间的空隙里，内容宽度不变（页面伸进工作区右边 14 像素的内边距，留 4 像素；`scrollbar-gutter: stable`，列表短时也不跳）。竖向轨道从顶部往下让 18 像素，和工具栏顶端对齐（用户说棒子高出了工具栏）。
+- 仪表栏的「收起」三角原来是一条盖在这道空隙中间的 28×220 像素隐形热区，会抢走滚动条中段的点击；这两个页面上它缩到仪表栏的 10 像素内边距里（收起时缩到页面的 14 像素内边距里，在滚动条右边）。
+- 测试 `tests/renderer/page-scrollbar.test.cjs`。两轮工作流审核（5 个审核角度）没有发现问题；第 2 级测试全过（lint；renderer 695：694 过 + 1 跳过；electron 531）。内置浏览器里看过深浅主题、媒体中心和播放列表、仪表栏展开和收起；真实窗口里的滚动条手感没看。
 
 ## 2.18.52 光学唱盘换成「落星成河」：星尘斜轨、落星、星河、读盘唱臂
 

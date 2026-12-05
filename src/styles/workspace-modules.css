@@ -361,6 +361,30 @@
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
 }
+/* The play queue's page keeps the plain 22px fades at both ends, but its scrollbar (2.18.53, menu-theme.css)
+   stays out of the mask like the media centre's, so the thumb is whole at the top and bottom of the list. */
+.app-shell .page-content:has(> .playlist-section) {
+  -webkit-mask-image: linear-gradient(transparent 0, #000 22px, #000 calc(100% - 22px), transparent), linear-gradient(#000, #000);
+  mask-image: linear-gradient(transparent 0, #000 22px, #000 calc(100% - 22px), transparent), linear-gradient(#000, #000);
+  -webkit-mask-size: calc(100% - var(--scrollbar-width, 0px)) 100%, var(--scrollbar-width, 0px) 100%;
+  mask-size: calc(100% - var(--scrollbar-width, 0px)) 100%, var(--scrollbar-width, 0px) 100%;
+  -webkit-mask-position: left top, right top;
+  mask-position: left top, right top;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+/* Where the page shows its scrollbar (media centre grid/list views, play queue), the bar sits in the gap
+   between the page and the meters (user: it was too far left and narrowed the page), not inside the content:
+   the page reaches over the workspace page's 14px right padding and keeps 4px of it, so the content does not
+   move and the 10px bar fills the rest. The page's own overflow:hidden ends there, so this is as far right as
+   it goes. The meters' fold toggle is an invisible 28x220 strip centred on that gap; it would take the
+   pointer from the bar's middle, so on these pages it shrinks to the meters' 10px padding (folded: to the
+   page's 14px padding, right of the bar, which then stays at the content's edge). */
+.app-shell .page-content:is(:has(.music-library .library-grid), :has(> .playlist-section)) { scrollbar-gutter: stable; }
+.app-shell .workspace:has(> .meter-edge-toggle.expanded) .page-content:is(:has(.music-library .library-grid), :has(> .playlist-section)) { margin-right: -14px; padding-right: 4px; }
+/* :has() cannot nest inside :has(), so these name the same pages from the workspace. */
+.app-shell .workspace:has(.page-content .music-library .library-grid, .page-content > .playlist-section) > .meter-edge-toggle.expanded { left: 0; width: 10px; }
+.app-shell .workspace:has(.page-content .music-library .library-grid, .page-content > .playlist-section) > .meter-edge-toggle.collapsed { width: 14px; padding-right: 3px; }
 /* The page keeps its 22px top fade under the heading (the stuck path bar's glass relies on it). */
 .app-shell .page-content:has(> .music-library:not(.library-flow-layout)) { --fade-top: 22px; --fade-bottom: 72px; }
 :is(.music-library > .folder-breadcrumb.is-stuck, .netease-results[data-scrolled] > .netease-playlist-toolbar)::after { content: ""; position: absolute; left: -2px; top: 0; bottom: 0; width: 2px; pointer-events: none; background: color-mix(in srgb, var(--accent) 45%, transparent); }

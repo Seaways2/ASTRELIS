@@ -1,0 +1,48 @@
+name: 问题反馈 / Bug report
+description: 播放、界面或安装出了问题 / Something doesn't work
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        谢谢反馈！请尽量写清楚怎样能重现问题。中文、日本語、English 都可以。
+        Thanks for the report! Steps to reproduce help the most. 中文, 日本語 or English are all fine.
+  - type: input
+    id: version
+    attributes:
+      label: ASTRELIS 版本 / Version
+      description: 看安装包文件名，或 Windows「设置 → 应用」里 ASTRELIS 的版本 / From the installer's file name, or ASTRELIS in Windows Settings → Apps
+      placeholder: "2.19.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows 版本 / Windows version
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么 / What happened
+      description: 也写一下你本来期望看到什么 / Also say what you expected to happen
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 重现步骤 / Steps to reproduce
+      placeholder: |
+        1. 打开…… / Open …
+        2. 点击…… / Click …
+        3. 看到…… / See …
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: 截图或其他信息 / Screenshots or anything else
+      description: 截图、出问题的文件格式、用到的 VST 插件、显示器缩放比例等。请不要贴账号、cookie 或其他隐私信息。/ Screenshots, file formats, VST plugins, display scaling. Please don't paste accounts, cookies or other private details.
+    validations:
+      required: false

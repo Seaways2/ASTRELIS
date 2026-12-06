@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASTRELIS · Windows 音乐与视频播放器 · 实时可视化 · VST3 插件机架</title>
+<meta name="description" content="ASTRELIS 是一款免费开源的 Windows 本地音乐与视频播放器：实时音频可视化、VST3 插件机架、媒体中心、mpv 视频播放和在线音乐。Free, open-source music and video player for Windows with real-time visualizers and a VST3 plugin rack.">
+<meta name="keywords" content="ASTRELIS, 音乐播放器, 视频播放器, 音频可视化, 频谱, VST3, 插件宿主, Windows, music player, audio visualizer, VST3 host, 音楽プレーヤー, ビジュアライザー">
+<meta name="theme-color" content="#060a14">
+<link rel="canonical" href="https://seaways2.github.io/ASTRELIS/">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ASTRELIS">
+<meta property="og:title" content="ASTRELIS · 让音乐被看见">
+<meta property="og:description" content="免费开源的 Windows 音乐与视频播放器：实时可视化、VST3 插件机架、媒体中心。Free, open-source music player for Windows with real-time visualizers and a VST3 rack.">
+<meta property="og:url" content="https://seaways2.github.io/ASTRELIS/">
+<meta property="og:image" content="https://seaways2.github.io/ASTRELIS/assets/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://seaways2.github.io/ASTRELIS/assets/og.png">
+<link rel="stylesheet" href="site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "ASTRELIS",
+  "operatingSystem": "Windows 10, Windows 11",
+  "applicationCategory": "MultimediaApplication",
+  "description": "Free, open-source local music and video player for Windows with real-time audio visualizers and a VST3 plugin rack.",
+  "url": "https://seaways2.github.io/ASTRELIS/",
+  "downloadUrl": "https://github.com/Seaways2/ASTRELIS/releases/latest",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "image": "https://seaways2.github.io/ASTRELIS/assets/og.png",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">跳到正文</a>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="ASTRELIS">
+      <img src="assets/icon-32.png" srcset="assets/icon-32.png 1x, assets/icon-64.png 2x, assets/icon-96.png 3x" width="28" height="28" alt="">
+      <span>ASTRELIS</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#features" data-i18n="nav.features">功能</a>
+      <a href="#screens" data-i18n="nav.screens">截图</a>
+      <a href="#changes" data-i18n="nav.changes">更新日志</a>
+      <a href="#faq" data-i18n="nav.faq">常见问题</a>
+      <a href="https://github.com/Seaways2/ASTRELIS" rel="noopener">GitHub</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Language / 语言 / 言語">
+      <button type="button" data-lang="zh-CN" lang="zh-CN">中文</button>
+      <button type="button" data-lang="ja" lang="ja">日本語</button>
+      <button type="button" data-lang="en" lang="en">EN</button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <canvas class="sky" aria-hidden="true"></canvas>
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <p class="eyebrow" data-i18n="hero.eyebrow">Windows 本地音乐与视频播放器</p>
+        <h1 data-i18n="hero.title">让音乐被看见</h1>
+        <p class="lead" data-i18n="hero.lead">实时音频可视化、VST3 插件机架、媒体中心和视频播放，放进一个安静好看的播放器里。免费，开源。</p>
+        <div class="cta">
+          <a class="button primary" id="download" href="https://github.com/Seaways2/ASTRELIS/releases/latest" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-i18n="hero.download">下载 Windows 版</span>
+          </a>
+          <a class="button ghost" href="https://github.com/Seaways2/ASTRELIS" rel="noopener" data-i18n="hero.source">查看源码</a>
+        </div>
+        <p class="meta" id="release-meta">Windows 10 / 11 · x64</p>
+      </div>
+      <figure class="hero-shot">
+        <img src="screenshots/01-now-playing.jpg" width="1335" height="759" alt="ASTRELIS 正在播放页面：银河旋涡可视化" data-i18n-alt="shot.1.alt">
+      </figure>
+    </div>
+  </section>
+
+  <section class="section" id="features" aria-labelledby="features-title">
+    <h2 id="features-title" data-i18n="features.title">功能</h2>
+    <div class="features">
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>
+        <h3 data-i18n="f.vis.title">实时可视化</h3>
+        <p data-i18n="f.vis.body">银河旋涡、星空律动、黑洞脉冲，柱状、镜像、环形频谱，跟着节拍和响度柔和起伏。可以全屏，也有给直播用的 OBS 透明模式。</p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8v8M12 8v8M17 8v8"/><circle cx="7" cy="11" r="1.5"/><circle cx="12" cy="14" r="1.5"/><circle cx="17" cy="10" r="1.5"/></svg>
+        <h3 data-i18n="f.vst.title">VST3 插件机架</h3>
+        <p data-i18n="f.vst.body">独立的原生音频宿主（JUCE）加载 VST3 插件。本地音乐、视频，连在线歌曲都能走插件链。</p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <h3 data-i18n="f.lib.title">媒体中心</h3>
+        <p data-i18n="f.lib.body">按文件夹、艺术家、专辑浏览本地音乐和视频。3D 封面流、拼图视图，在线匹配封面和元数据。</p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>
+        <h3 data-i18n="f.video.title">视频播放</h3>
+        <p data-i18n="f.video.body">基于 mpv：多音轨、外挂字幕和字幕同步、视频音效、HDMI 直通。</p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>
+        <h3 data-i18n="f.online.title">在线音乐</h3>
+        <p data-i18n="f.online.body">网易云音乐、YouTube Music、酷狗、QQ 音乐。YouTube 直连、酷狗和 QQ 音乐默认关闭，需要时再打开。在线歌单同样有 3D 封面流和拼图。</p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18c1.2 0 2-.9 2-2 0-.6-.2-1-.5-1.4-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.3A4.7 4.7 0 0022 9.7C22 6 17.5 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>
+        <h3 data-i18n="f.look.title">外观随你</h3>
+        <p data-i18n="f.look.body">主题色可以跟随封面或 Windows，深浅主题、自定义背景、同步歌词、界面缩放和画面质量档位。</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="screens" aria-labelledby="screens-title">
+    <h2 id="screens-title" data-i18n="screens.title">截图</h2>
+    <div class="gallery">
+      <figure><button type="button" class="shot" data-full="screenshots/02-media-center.jpg"><img src="screenshots/02-media-center.jpg" width="1600" height="860" loading="lazy" alt="媒体中心" data-i18n-alt="shot.2"></button><figcaption data-i18n="shot.2">媒体中心</figcaption></figure>
+      <figure><button type="button" class="shot" data-full="screenshots/03-video.jpg"><img src="screenshots/03-video.jpg" width="1336" height="790" loading="lazy" alt="视频播放" data-i18n-alt="shot.3"></button><figcaption data-i18n="shot.3">视频播放</figcaption></figure>
+      <figure><button type="button" class="shot" data-full="screenshots/04-vst-plugins.jpg"><img src="screenshots/04-vst-plugins.jpg" width="1600" height="860" loading="lazy" alt="VST3 插件" data-i18n-alt="shot.4"></button><figcaption data-i18n="shot.4">VST3 插件</figcaption></figure>
+      <figure><button type="button" class="shot" data-full="screenshots/05-theme-violet.jpg"><img src="screenshots/05-theme-violet.jpg" width="1308" height="772" loading="lazy" alt="主题色" data-i18n-alt="shot.5"></button><figcaption data-i18n="shot.5">主题色</figcaption></figure>
+      <figure><button type="button" class="shot" data-full="screenshots/06-ring-spectrum.jpg"><img src="screenshots/06-ring-spectrum.jpg" width="1600" height="907" loading="lazy" alt="环形频谱" data-i18n-alt="shot.6"></button><figcaption data-i18n="shot.6">环形频谱</figcaption></figure>
+      <figure><button type="button" class="shot" data-full="screenshots/01-now-playing.jpg"><img src="screenshots/01-now-playing.jpg" width="1335" height="759" loading="lazy" alt="银河旋涡" data-i18n-alt="shot.1"></button><figcaption data-i18n="shot.1">银河旋涡</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="section" id="changes" aria-labelledby="changes-title">
+    <h2 id="changes-title" data-i18n="changes.title">更新日志</h2>
+    <div id="release-list" class="releases" aria-live="polite">
+      <p class="muted" data-i18n="changes.loading">正在读取 GitHub 上的版本……</p>
+    </div>
+    <p><a class="text-link" href="https://github.com/Seaways2/ASTRELIS/releases" rel="noopener" data-i18n="changes.all">在 GitHub 上查看所有版本 →</a></p>
+  </section>
+
+  <section class="section" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title" data-i18n="faq.title">常见问题</h2>
+    <div class="faq">
+      <details>
+        <summary data-i18n="faq.q1">需要什么系统？</summary>
+        <p data-i18n="faq.a1">Windows 10 或 Windows 11，64 位。VST3 插件需要 64 位版本。</p>
+      </details>
+      <details>
+        <summary data-i18n="faq.q2">安装时 Windows 提示「Windows 已保护你的电脑」怎么办？</summary>
+        <p data-i18n="faq.a2">安装包没有购买代码签名证书，所以 SmartScreen 会提示。点「更多信息」，再点「仍要运行」即可。每个版本的发布说明里都写了安装包的 SHA-256，可以核对文件是否完整。</p>
+      </details>
+      <details>
+        <summary data-i18n="faq.q3">收费吗？</summary>
+        <p data-i18n="faq.a3">免费。ASTRELIS 以 GNU AGPL v3 开源，全部源码都在 GitHub 上。</p>
+      </details>
+      <details>
+        <summary data-i18n="faq.q4">在线音乐是怎么接入的？</summary>
+        <p data-i18n="faq.a4">YouTube Music 网页版就是官方网页；网易云音乐、YouTube 直连、酷狗、QQ 音乐通过非官方接口接入。网易云和 YouTube 网页版默认开启，其余默认关闭，打开前会提示风险。请使用你自己的账号，并遵守各平台的条款。</p>
+      </details>
+      <details>
+        <summary data-i18n="faq.q5">遇到问题去哪里反馈？</summary>
+        <p data-i18n-html="faq.a5">在 GitHub 上<a href="https://github.com/Seaways2/ASTRELIS/issues/new/choose" rel="noopener">提一个 Issue</a>，写上版本号和复现步骤，有截图更好。</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p data-i18n-html="footer.license">ASTRELIS 以 <a href="https://github.com/Seaways2/ASTRELIS/blob/main/LICENSE" rel="noopener">GNU AGPL v3</a> 开源 · <a href="https://github.com/Seaways2/ASTRELIS/blob/main/THIRD-PARTY-NOTICES.md" rel="noopener">第三方组件</a> · <a href="https://github.com/Seaways2/ASTRELIS" rel="noopener">GitHub</a></p>
+  <p class="muted" data-i18n="footer.privacy">本页不使用 cookie，也没有统计脚本；版本信息直接从 GitHub 读取。</p>
+</footer>
+
+<dialog class="lightbox" id="lightbox">
+  <img alt="">
+  <button type="button" class="lightbox-close" aria-label="关闭" data-i18n-label="close">×</button>
+</dialog>
+
+<script src="site.js" defer></script>
+</body>
+</html>

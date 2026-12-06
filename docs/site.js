@@ -214,25 +214,85 @@
       .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" rel="noopener">$1</a>');
   }
 
-  // Top-level bullets under this language's "what's new" heading, or [] for notes in another shape.
-  function changesFor(body, language) {
-    const notes = NOTES[language];
-    const lines = String(body || "").replace(/\r/g, "").split("\n");
+  const linesOf = body => String(body || "").replace(/\r/g, "").split("\n");
+  const CJK = /[⺀-鿿豈-﫿＀-￯\u{20000}-\u{3134f}]/u;
+  // Lines that start their own block on GitHub instead of continuing a list item:
+  // nested bullets, ordered lists from 1, headings, quotes, fences, HTML, tables, images and rules.
+  const OWN_BLOCK = /^(?:[-*+]\s|1[.)]\s|#{1,6}\s|>|```|~~~|<|\||!\[|(?:[-*_]\s*){3,}$)/;
+
+  // The visible character at the start or end of a line, skipping emphasis and code marks.
+  const edgeChar = (text, atEnd) => {
+    const chars = Array.from(text.replace(atEnd ? /[*_`~]+$/ : /^[*_`~]+/, ""));
+    return (atEnd ? chars[chars.length - 1] : chars[0]) || "";
+  };
+
+  // Adds one list line: a top-level bullet starts an item, and a wrapped line (indented, or
+  // right after the item) joins it; nested lists, other blocks and text after a blank line are left out.
+  function addListLine(items, line, state) {
+    if (/^[-*]\s*$/.test(line)) { state.open = false; state.blank = false; return; }
+    const bullet = /^[-*]\s+(\S.*)$/.exec(line);
+    if (bullet) { items.push(bullet[1].trim()); state.open = true; state.blank = false; return; }
+    if (!line.trim()) { state.blank = true; return; }
+    const next = line.trim();
+    if (state.open && items.length && !OWN_BLOCK.test(next) && (/^\s/.test(line) || !state.blank)) {
+      const last = items[items.length - 1].replace(/\\$/, "");
+      const glue = CJK.test(edgeChar(last, true)) && CJK.test(edgeChar(next, false)) ? "" : " ";
+      items[items.length - 1] = last + glue + next;
+    } else {
+      state.open = false;
+    }
+    state.blank = false;
+  }
+
+  const startsWithAny = (text, names) => names.some(name => text.toLowerCase().startsWith(name.toLowerCase()));
+
+  // Top-level bullets under "### <what's new>" inside "## <language>" (the trilingual notes up to 2.19.0).
+  function sectionChanges(body, notes) {
     let inSection = false;
     let inChanges = false;
     const items = [];
-    for (const line of lines) {
+    const state = {};
+    for (const line of linesOf(body)) {
       const h2 = /^##\s+(.+?)\s*$/.exec(line);
-      if (h2) { inSection = h2[1] === notes.section; inChanges = false; continue; }
+      if (h2) { inSection = h2[1] === notes.section; inChanges = false; state.open = false; continue; }
       if (!inSection) continue;
-      if (/^---\s*$/.test(line)) { inSection = false; continue; }
+      if (/^---\s*$/.test(line)) { inSection = false; state.open = false; continue; }
       const h3 = /^###\s+(.+?)\s*$/.exec(line);
-      if (h3) { inChanges = notes.changes.some(name => h3[1].startsWith(name)); continue; }
-      if (!inChanges) continue;
-      const bullet = /^[-*]\s+(.+)$/.exec(line);
-      if (bullet) items.push(bullet[1]);
+      if (h3) { inChanges = startsWithAny(h3[1], notes.changes); state.open = false; continue; }
+      if (/^#{4,6}\s/.test(line)) { state.open = false; continue; }
+      if (inChanges) addListLine(items, line, state);
     }
     return items;
+  }
+
+  // Top-level bullets under a "## What's new" (or ###) heading anywhere: the English-only notes used after 2.19.0.
+  function plainChanges(body) {
+    let level = 0;
+    const items = [];
+    const state = {};
+    for (const line of linesOf(body)) {
+      const heading = /^(#{1,6})\s+(.+?)\s*$/.exec(line);
+      if (heading) {
+        const depth = heading[1].length;
+        state.open = false;
+        if (startsWithAny(heading[2], NOTES.en.changes)) { level = depth; continue; }
+        if (level && depth <= level) level = 0;
+        continue;
+      }
+      if (!level) continue;
+      if (/^---\s*$/.test(line)) { level = 0; state.open = false; continue; }
+      addListLine(items, line, state);
+    }
+    return items;
+  }
+
+  // This language's changes; notes without that language fall back to English.
+  function changesFor(body, language) {
+    for (const items of [() => sectionChanges(body, NOTES[language]), () => sectionChanges(body, NOTES.en), () => plainChanges(body)]) {
+      const found = items();
+      if (found.length) return found;
+    }
+    return [];
   }
 
   const formatSize = bytes => `${(bytes / 1048576).toFixed(1)} MB`;

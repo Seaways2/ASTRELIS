@@ -9,12 +9,11 @@
 
 ![ASTRELIS](docs/screenshots/01-now-playing.jpg)
 
-| | |
+| ![媒体中心 · 3D 封面流 / メディアセンター / Media center · 3D cover flow](docs/screenshots/02-media-center.jpg) | ![媒体中心 · 拼图 / タイル表示 / Media center · mosaic](docs/screenshots/08-mosaic.jpg) |
 |---|---|
-| ![媒体中心 / メディアセンター / Media center](docs/screenshots/02-media-center.jpg) | ![视频播放 / 動画再生 / Video](docs/screenshots/03-video.jpg) |
-| ![VST 插件 / VST プラグイン / VST plugins](docs/screenshots/04-vst-plugins.jpg) | ![主题色 / テーマカラー / Theme colours](docs/screenshots/05-theme-violet.jpg) |
-
-![环形频谱 / リングスペクトラム / Ring spectrum](docs/screenshots/06-ring-spectrum.jpg)
+| ![视频播放和 VST 机架 / 動画再生と VST ラック / Video with the VST rack](docs/screenshots/03-video.jpg) | ![VST3 插件 / VST3 プラグイン / VST3 plugins](docs/screenshots/04-vst-plugins.jpg) |
+| ![环形频谱 / 円形スペクトラム / Radial spectrum](docs/screenshots/06-radial-spectrum.jpg) | ![镜像频谱 / ミラースペクトラム / Mirror spectrum](docs/screenshots/09-mirror-spectrum.jpg) |
+| ![黑洞脉冲 / ブラックホールパルス / Black Hole Pulse](docs/screenshots/07-black-hole.jpg) | ![外观设置 / 外観設定 / Appearance settings](docs/screenshots/05-appearance.jpg) |
 
 ## 中文
 

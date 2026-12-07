@@ -15,7 +15,6 @@ import type { GpuVisualQuality } from "../visualizers/gpuVisualRuntime";
 import { DEFAULT_BACKGROUND_OPACITY, storedBackgroundSettings, type BackgroundFraming, type BackgroundOrder } from "../utils/backgroundDisplay";
 
 export const defaultVisualizerSettings: VisualizerSettings = {
-  fftSize: 2048,
   smoothing: .76,
   sensitivity: 1,
   barCount: 90,

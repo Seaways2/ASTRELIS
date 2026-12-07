@@ -12,7 +12,6 @@ export type VisualizerMode =
 export type PageId = "nowPlaying" | "playlist" | "library" | "online" | "devices" | "plugins" | "appearance" | "settings";
 
 export interface VisualizerSettings {
-  fftSize: 512 | 1024 | 2048 | 4096 | 8192;
   smoothing: number;
   sensitivity: number;
   barCount: number;

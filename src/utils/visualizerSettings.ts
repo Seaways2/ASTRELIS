@@ -8,7 +8,6 @@ export function resolveVisualizerSettings(
 ): VisualizerRenderSettings {
   return lowPerformanceMode ? {
     ...settings,
-    fftSize: 512,
     barCount: Math.min(48, settings.barCount),
     animationSpeed: Math.min(.65, settings.animationSpeed),
     torusParticleCount: Math.min(20000, settings.torusParticleCount),

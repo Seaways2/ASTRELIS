@@ -6,7 +6,8 @@ const ts = require("typescript");
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const visualKey = "auralis.visual.settings";
-const removedKeys = ["showGrid", "showFrequencyScale", "showDbScale", "lowPerformance"];
+// fftSize: the FFT size choice was removed in 2.19.1 (the analyser is fixed at 2048, 512 in low performance mode).
+const removedKeys = ["showGrid", "showFrequencyScale", "showDbScale", "lowPerformance", "fftSize"];
 const source = fs.readFileSync(path.join(__dirname, "../../src/utils/visualizerSettings.ts"), "utf8");
 const javascript = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
@@ -84,7 +85,7 @@ test("ordinary legacy decay values retain the existing supported range", () => {
 
 test("system resource mode derives limits without overwriting full-quality user tuning", () => {
   const tuning = {
-    ...defaults(), fftSize: 8192, barCount: 144, animationSpeed: 1.4,
+    ...defaults(), barCount: 144, animationSpeed: 1.4,
     torusParticleCount: 120000, torusTrailStrength: .65
   };
   const { store, persisted } = loadPlayerStore({ initialStorage: [[visualKey, JSON.stringify(tuning)]] });
@@ -93,7 +94,7 @@ test("system resource mode derives limits without overwriting full-quality user 
   store.getState().setUiSetting("lowPerformanceMode", true);
   const limited = resolveVisualizerSettings(settings, store.getState().uiSettings.lowPerformanceMode);
   assert.deepEqual(limited, {
-    ...tuning, fftSize: 512, barCount: 48, animationSpeed: .65,
+    ...tuning, barCount: 48, animationSpeed: .65,
     torusParticleCount: 20000, torusTrailStrength: 0, lowPerformance: true
   });
   store.getState().setUiSetting("lowPerformanceMode", false);
@@ -113,6 +114,18 @@ test("resource limits preserve user values already below the caps", () => {
   assert.equal(limited.barCount, 24);
   assert.equal(limited.animationSpeed, .2);
   assert.equal(limited.torusParticleCount, 10000);
+});
+
+test("the analyser window is fixed instead of a visual setting", () => {
+  const app = fs.readFileSync(path.join(__dirname, "../../src/App.tsx"), "utf8");
+  const engine = fs.readFileSync(path.join(__dirname, "../../src/audio/AudioEngine.ts"), "utf8");
+  const panel = fs.readFileSync(path.join(__dirname, "../../src/app/VisualTuningPanel.tsx"), "utf8");
+  assert.match(engine, /export const ANALYSIS_FFT_SIZE = 2048;/);
+  assert.match(engine, /export const LOW_PERFORMANCE_FFT_SIZE = 512;/);
+  assert.match(app, /const fftSize = lowPerformanceMode \? LOW_PERFORMANCE_FFT_SIZE : ANALYSIS_FFT_SIZE;/);
+  assert.doesNotMatch(app, /visualSettings\.fftSize/);
+  assert.doesNotMatch(panel, /fftSize/);
+  assert.equal(Object.hasOwn(defaults(), "fftSize"), false);
 });
 
 test("only the global resource choice determines the runtime low-performance flag", () => {

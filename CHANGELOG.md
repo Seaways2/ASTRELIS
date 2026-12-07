@@ -3,6 +3,12 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.19.1 去掉可视化调校里的「FFT 大小」
+
+（只更新源码，未打安装包。）
+
+- 用户说切换「FFT 大小」没什么反应。查下来：开原生输出（VST）或 HDMI 直通时，频谱由原生宿主算，宿主写死 512 点，这个设置根本传不过去；低性能模式下被强制成 512；只有网页播放时生效，但任何大小都先被平均成 256 格，再经过平滑、慢底噪和整排限幅，2048 换 8192 默认柱状频谱只差约 4%。用户决定删掉。
+- 面板里的下拉框、三语文案和 `visualSettings.fftSize` 都删了；分析窗固定 `ANALYSIS_FFT_SIZE = 2048`（可视化就是按这个刻度调的），低性能模式 `LOW_PERFORMANCE_FFT_SIZE = 512`，都在 `src/audio/AudioEngine.ts`。旧设置里存的 `fftSize` 读取时自动丢掉，不会再写回去。平滑系数滑块保留，原生输出下也有效。
 ## 2.19.0 全面回归测试和修复，打安装包
 
 （已打安装包 `ASTRELIS-2.19.0-Setup-x64.exe`。2.18.4～2.18.60 的改动都在这一版里，详见下面各节。）

@@ -14,7 +14,7 @@ import {
   Shuffle, SkipBack, SkipForward, SlidersHorizontal,
   Film, Volume2, X, Zap
 } from "lucide-react";
-import { audioEngine } from "./audio/AudioEngine";
+import { ANALYSIS_FFT_SIZE, LOW_PERFORMANCE_FFT_SIZE, audioEngine } from "./audio/AudioEngine";
 import { BackgroundSlideshow } from "./components/BackgroundSlideshow";
 import { useCustomBackground } from "./app/useCustomBackground";
 import { nextBackgroundIndex } from "./utils/backgroundDisplay";
@@ -1153,13 +1153,14 @@ export default function App() {
   }, [lowPerformanceMode, state.fadeMs, streamOnlineSource, nativePlayback]);
   useEffect(() => {
     audioEngine.setAnalysisDemand(analysisNeeded);
-    audioEngine.setAnalysisConfig(lowPerformanceMode ? 512 : state.visualSettings.fftSize, lowPerformanceMode ? .58 : state.visualSettings.smoothing);
+    const fftSize = lowPerformanceMode ? LOW_PERFORMANCE_FFT_SIZE : ANALYSIS_FFT_SIZE;
+    audioEngine.setAnalysisConfig(fftSize, lowPerformanceMode ? .58 : state.visualSettings.smoothing);
     window.desktop?.browser.setAnalysisConfig({
       enabled: analysisNeeded,
-      fftSize: lowPerformanceMode ? 512 : state.visualSettings.fftSize,
+      fftSize,
       sampleRate: audioEngine.analysisSampleRate
     });
-  }, [analysisNeeded, lowPerformanceMode, state.visualSettings.fftSize, state.visualSettings.smoothing]);
+  }, [analysisNeeded, lowPerformanceMode, state.visualSettings.smoothing]);
 
   useEffect(() => {
     const removeFrame = window.desktop?.browser.onAnalysis(frame => audioEngine.setOnlineAnalysis(frame));

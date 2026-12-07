@@ -3,6 +3,13 @@ import { smoothFrequencyFrame } from "../utils/frequencySmoothing";
 
 type Listener = () => void;
 const ANALYSIS_OUTPUT_BINS = 256;
+/**
+ * Web Audio analyser window. Not a user setting since 2.19.1: every size is
+ * averaged down to 256 bins and the native host always uses 512 points, so the
+ * old FFT size choice only nudged levels. The visualizers are tuned at 2048.
+ */
+export const ANALYSIS_FFT_SIZE = 2048;
+export const LOW_PERFORMANCE_FFT_SIZE = 512;
 
 const nativePcmWorkletSource = `
 class AuralisRendererPcmTap extends AudioWorkletProcessor {

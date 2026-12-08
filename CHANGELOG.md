@@ -5,7 +5,7 @@
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
 ## 2.19.5 默认播放器按钮样式统一
 
-（已打安装包 `ASTRELIS-2.19.5-Setup-x64.exe`，含 2.19.4。VERIFY_PLACEHOLDER）
+（已打安装包 `ASTRELIS-2.19.5-Setup-x64.exe`，含 2.19.4。打包前 `pnpm verify` 全过：renderer 708（707 + 1 跳过）、electron 553、原生自检全过，原生模块重编了。）
 
 - 用户截图指出「默认播放器」卡片的按钮和别处不一样：没有任何样式规则命中，显示成浏览器默认的灰色实心按钮，图标又用了跳转链接用的斜箭头 `ArrowUpRight` 和 `Link2Off`。现在和同页「音频缓存」的按钮一样：透明底、1 像素主题色描边（35%）、5 像素圆角、高 32 像素、12 像素字、15 像素图标，禁用时 40% 透明度；图标换成动作类的 `CircleCheck`（设为默认）和 `Unlink`（取消关联）。内置浏览器看过深浅色两种主题，计算样式和缓存按钮一致，宽窗口三栏布局下按钮不换行。
 

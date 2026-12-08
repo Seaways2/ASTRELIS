@@ -81,7 +81,8 @@ declare global {
       };
       /** Playlist "Convert to …" (electron/ipc/audioConvertIpc.ts). */
       convert?: {
-        start(path: string, format: import("../../electron/library/media/AudioConverter").ConvertFormat, duration: number | undefined, title: string): Promise<{ ok: boolean; canceled?: boolean; error?: string }>;
+        /** One output folder for all the files; files main may not read are counted as failed. */
+        start(items: { path: string; duration?: number }[], format: import("../../electron/library/media/AudioConverter").ConvertFormat, title: string): Promise<{ ok: boolean; canceled?: boolean; error?: string; queued?: number; rejected?: number }>;
         cancel(): Promise<void>;
         state(): Promise<import("../../electron/library/media/AudioConverter").ConvertState | undefined>;
         reveal(): Promise<void>;

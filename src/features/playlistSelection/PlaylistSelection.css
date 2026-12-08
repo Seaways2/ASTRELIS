@@ -1,0 +1,91 @@
+/* Playlist multi-select (PlaylistTable, PlaylistSelectionBar). Row selectors
+   carry surfaces.css's .app-shell:not(.obs-mode):not(.immersive-mode) prefix,
+   which otherwise resets row backgrounds and shadows; the light theme's
+   workspace rules (global.css, "All light workspace menus …") use !important
+   behind .workspace-page, so the light rules here go one class further. */
+.playlist-table .table-row { cursor: default; user-select: none; }
+.app-shell:not(.obs-mode):not(.immersive-mode) .playlist-table .table-row.selected,
+.playlist-table .table-row.selected {
+  background: color-mix(in srgb, var(--accent, #6fb7c2) 15%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent, #6fb7c2);
+}
+.app-shell:not(.obs-mode):not(.immersive-mode) .playlist-table .table-row.selected:hover,
+.playlist-table .table-row.selected:hover { background: color-mix(in srgb, var(--accent, #6fb7c2) 20%, transparent); }
+.playlist-table .table-row.selected b { color: var(--ink-primary, #dbe5e8); }
+.app-shell.theme-light .playlist-table .table-row.selected b { color: #0e1c21; }
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page .playlist-section .playlist-table .table-row.selected {
+  background: color-mix(in srgb, var(--accent, #3f97a5) 16%, rgba(247, 252, 252, .62)) !important;
+}
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page .playlist-section .playlist-table .table-row.selected:hover {
+  background: color-mix(in srgb, var(--accent, #3f97a5) 22%, rgba(247, 252, 252, .62)) !important;
+}
+
+/* While rows are selected the table head (31 px) holds the selection bar
+   instead of the column titles, so nothing above or below it moves. */
+.playlist-table .table-head.selecting { display: flex; align-items: stretch; }
+.playlist-table .table-head.selecting > .playlist-selection-bar { flex: 1; padding: 0 4px 0 11px; }
+.playlist-selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-secondary, #8a9da1);
+  background: color-mix(in srgb, var(--accent, #6fb7c2) 8%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent, #6fb7c2);
+  font-size: 10px;
+}
+.playlist-selection-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-right: auto;
+  overflow: hidden;
+  color: var(--accent, #8fd0da);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.playlist-selection-count svg { flex: none; width: 14px; height: 14px; }
+.playlist-selection-bar button {
+  flex: none;
+  height: 23px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  color: var(--ink-secondary, #9db0b4);
+  background: transparent;
+  border: 1px solid transparent;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.playlist-selection-bar button svg { width: 13px; height: 13px; }
+.playlist-selection-bar button:hover:not(:disabled) { color: var(--ink-primary, #dbe5e8); background: rgba(255, 255, 255, .06); }
+.playlist-selection-bar button:disabled { opacity: .35; cursor: default; }
+.playlist-selection-bar .playlist-selection-convert { color: #061013; background: var(--accent, #6fb7c2); border-color: var(--accent, #6fb7c2); font-weight: 600; }
+.playlist-selection-bar .playlist-selection-convert:hover:not(:disabled) { color: #061013; background: color-mix(in srgb, var(--accent, #6fb7c2) 82%, white); }
+.playlist-selection-bar .playlist-selection-clear { width: 23px; justify-content: center; padding: 0; }
+
+.app-shell.theme-light .playlist-selection-bar { color: #35505a; }
+.app-shell.theme-light .playlist-selection-count { color: color-mix(in srgb, var(--accent, #3f97a5) 70%, #173139); }
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page .playlist-table .table-head.selecting {
+  background: color-mix(in srgb, var(--accent, #3f97a5) 10%, rgba(247, 252, 252, .7)) !important;
+}
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page .playlist-selection-bar button {
+  color: #35505a !important;
+  background: transparent !important;
+  border-color: transparent !important;
+}
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page .playlist-selection-bar button:hover:not(:disabled) {
+  color: #0e1c21 !important;
+  background: rgba(31, 70, 80, .08) !important;
+}
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page .playlist-selection-bar button.playlist-selection-convert {
+  color: #061013 !important;
+  background: var(--accent, #3f97a5) !important;
+  border-color: var(--accent, #3f97a5) !important;
+}
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page .playlist-selection-bar button.playlist-selection-convert:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent, #3f97a5) 85%, white) !important;
+}

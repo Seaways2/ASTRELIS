@@ -181,7 +181,31 @@ test("cancel stops the current file, drops the queue, deletes the partial output
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }
 });
 
-test("IPC: main window only, known formats only, an authorised audio file, and a folder from main's own dialog", async () => {
+test("a batch is queued with one report; files that may not be read count as failed and the next batch starts fresh", async () => {
+  const folder = temporaryFolder();
+  try {
+    const { instance, states, logs } = fakeConverter();
+    instance.enqueueMany([
+      { source: "D:\\music\\a.flac", folder, format: "mp3" },
+      { source: "D:\\music\\b.flac", folder, format: "mp3" }
+    ], [{ source: "C:\\Windows\\win.ini", error: "音源未授权" }]);
+    assert.equal(states.length >= 1 && states[0].total, 3, "the whole batch shows at once");
+    assert.equal(states[0].failed, 1);
+    await waitFor(() => !instance.busy && states.at(-1).done === 2);
+    assert.deepEqual({ total: states.at(-1).total, done: states.at(-1).done, failed: states.at(-1).failed, error: states.at(-1).error },
+      { total: 3, done: 2, failed: 1, error: "音源未授权" });
+    assert.ok(logs.some(line => line.startsWith("CONVERT_REJECTED") && line.includes("win.ini")));
+    assert.deepEqual(fs.readdirSync(folder).sort(), ["a.mp3", "b.mp3"]);
+    const count = states.length;
+    instance.enqueueMany([]);
+    assert.equal(states.length, count, "an empty batch reports nothing");
+    instance.enqueueMany([{ source: "D:\\music\\c.flac", folder, format: "mp3" }]);
+    await waitFor(() => !instance.busy && states.at(-1).done === 1);
+    assert.deepEqual({ total: states.at(-1).total, failed: states.at(-1).failed, error: states.at(-1).error }, { total: 1, failed: 0, error: undefined });
+  } finally { fs.rmSync(folder, { recursive: true, force: true }); }
+});
+
+test("IPC: main window only, known formats only, authorised audio files, and one folder from main's own dialog", async () => {
   const handlers = new Map();
   let dialogResult = { canceled: true, filePaths: [] };
   const dialogs = [];
@@ -203,29 +227,51 @@ test("IPC: main window only, known formats only, an authorised audio file, and a
     instance = require(file).registerAudioConvertIpc({
       getMainWindow: () => window,
       trusted: event => event.sender === window.webContents && event.senderFrame === mainFrame,
-      authorisedAudio: async input => { if (input !== "D:\\music\\a.flac") throw new Error("音源未授权 / Audio source is not authorised"); return input; },
+      authorisedAudio: async input => {
+        if (typeof input !== "string" || !/^d:\\music\\[ab]\.flac$/i.test(input)) throw new Error("音源未授权 / Audio source is not authorised");
+        return input;
+      },
       ffmpeg: () => "ffmpeg.exe",
       log: () => undefined
     });
   } finally { Module._load = originalLoad; }
   const trustedEvent = { sender: window.webContents, senderFrame: mainFrame };
   const start = handlers.get("convert:start");
-  assert.deepEqual(await start({ sender: {}, senderFrame: {} }, "D:\\music\\a.flac", "mp3"), { ok: false, error: "UNTRUSTED_SENDER" });
-  assert.deepEqual(await start(trustedEvent, "D:\\music\\a.flac", "exe"), { ok: false, error: "CONVERT_FORMAT" });
-  assert.match((await start(trustedEvent, "C:\\Windows\\win.ini", "mp3")).error, /未授权/);
+  const one = (file, duration) => [{ path: file, duration }];
+  assert.deepEqual(await start({ sender: {}, senderFrame: {} }, one("D:\\music\\a.flac"), "mp3"), { ok: false, error: "UNTRUSTED_SENDER" });
+  assert.deepEqual(await start(trustedEvent, one("D:\\music\\a.flac"), "exe"), { ok: false, error: "CONVERT_FORMAT" });
+  for (const items of ["D:\\music\\a.flac", [], Array.from({ length: 10001 }, () => ({ path: "D:\\music\\a.flac" })), null])
+    assert.deepEqual(await start(trustedEvent, items, "mp3"), { ok: false, error: "CONVERT_ITEMS" });
+  assert.match((await start(trustedEvent, one("C:\\Windows\\win.ini"), "mp3")).error, /未授权/);
+  assert.match((await start(trustedEvent, [{ path: "C:\\Windows\\win.ini" }, null, { path: 5 }], "mp3")).error, /未授权/);
   assert.equal(dialogs.length, 0, "no dialog before the checks pass");
-  assert.deepEqual(await start(trustedEvent, "D:\\music\\a.flac", "mp3", 12, "选择位置"), { ok: false, canceled: true });
+  assert.deepEqual(await start(trustedEvent, one("D:\\music\\a.flac", 12), "mp3", "选择位置"), { ok: false, canceled: true });
   assert.equal(dialogs[0].defaultPath, "D:\\music");
   assert.equal(dialogs[0].title, "选择位置");
   assert.deepEqual(dialogs[0].properties, ["openDirectory", "createDirectory"]);
   const queued = [];
-  instance.enqueue = job => queued.push(job);
+  instance.enqueueMany = (jobs, rejected) => queued.push({ jobs, rejected });
   dialogResult = { canceled: false, filePaths: ["E:\\converted"] };
-  assert.deepEqual(await start(trustedEvent, "D:\\music\\a.flac", "flac", 225.5), { ok: true });
-  assert.deepEqual(queued, [{ source: "D:\\music\\a.flac", folder: "E:\\converted", format: "flac", duration: 225.5 }]);
-  await start(trustedEvent, "D:\\music\\a.flac", "wav", Number.NaN);
+  assert.deepEqual(await start(trustedEvent, one("D:\\music\\a.flac", 225.5), "flac"), { ok: true, queued: 1, rejected: 0 });
+  assert.deepEqual(queued[0], { jobs: [{ source: "D:\\music\\a.flac", folder: "E:\\converted", format: "flac", duration: 225.5 }], rejected: [] });
+  // A batch: playlist order, one dialog, the same file once, unreadable files counted as failed.
+  const batch = [{ path: "D:\\music\\b.flac", duration: 1 }, { path: "C:\\Windows\\win.ini" }, { path: "D:\\music\\a.flac", duration: Number.NaN }, { path: "d:\\MUSIC\\b.flac" }];
+  assert.deepEqual(await start(trustedEvent, batch, "wav"), { ok: true, queued: 2, rejected: 1 });
+  assert.equal(dialogs.length, 3, "one folder for the whole batch");
   assert.equal(dialogs[2].defaultPath, "E:\\converted", "the last folder is offered next time");
-  assert.equal(queued[1].duration, undefined);
+  assert.deepEqual(queued[1].jobs.map(job => [job.source, job.duration]), [["D:\\music\\b.flac", 1], ["D:\\music\\a.flac", undefined]]);
+  assert.equal(queued[1].rejected.length, 1);
+  assert.equal(queued[1].rejected[0].source, "C:\\Windows\\win.ini");
+  // A second start while the first still waits for its folder is refused.
+  let pick;
+  dialogResult = new Promise(resolve => { pick = resolve; });
+  const first = start(trustedEvent, one("D:\\music\\a.flac"), "ogg");
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.deepEqual(await start(trustedEvent, one("D:\\music\\b.flac"), "ogg"), { ok: false, error: "CONVERT_BUSY" });
+  pick({ canceled: true, filePaths: [] });
+  assert.deepEqual(await first, { ok: false, canceled: true });
+  dialogResult = { canceled: true, filePaths: [] };
+  assert.deepEqual(await start(trustedEvent, one("D:\\music\\b.flac"), "ogg"), { ok: false, canceled: true }, "free again afterwards");
   assert.equal(await handlers.get("convert:state")({ sender: {}, senderFrame: {} }), undefined);
   await handlers.get("convert:reveal")(trustedEvent);
   assert.deepEqual(revealed, [], "nothing to reveal before a file is written");
@@ -285,12 +331,13 @@ test("wiring: preload bridge, main registration, playlist menu for local audio o
   const main = read("electron/main.ts");
   assert.match(main, /registerAudioConvertIpc\(\{ getMainWindow: \(\) => mainWindow, trusted: trustedCacheRequest, authorisedAudio, ffmpeg: findFfmpeg,/);
   const table = read("src/components/PlaylistTable.tsx");
-  assert.match(table, /if \(!canConvertTrack\(track\)\) return;/);
+  // Right-click converts the selection's local audio files; no menu when there are none.
+  assert.match(table, /const convertible = picked\.filter\(canConvertTrack\);\s*if \(!convertible\.length\) return;/);
   assert.match(read("src/App.tsx"), /<ToastStack>[\s\S]*<ConvertToast \/>[\s\S]*<\/ToastStack>/);
   const feature = read("src/features/audioConvert/audioConvert.ts");
   assert.match(feature, /track\?\.sourcePath && !track\.missing && !isVideoTrack\(track\) && !isOnlineStreamTrack\(track\)/);
   const messagesSource = read("src/i18n/audioConvert.ts");
-  const keys = language => [...messagesSource.split(`"${language}": {`)[1].split("\n  }")[0].matchAll(/"(convert\.[\w.]+)"/g)].map(match => match[1]).sort();
+  const keys = language => [...messagesSource.split(`"${language}": {`)[1].split("\n  }")[0].matchAll(/"((?:convert|playlistSelection)\.[\w.]+)"/g)].map(match => match[1]).sort();
   assert.ok(keys("zh-CN").length >= 18);
   assert.deepEqual(keys("en-US"), keys("zh-CN"));
   assert.deepEqual(keys("ja-JP"), keys("zh-CN"));

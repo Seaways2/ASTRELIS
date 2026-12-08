@@ -12,11 +12,16 @@ import "./AudioConvert.css";
 
 export function ConvertToast() {
   const { t } = useI18n();
-  const { state, startError, dismissed } = useConvertStore();
+  const { state, startError, dismissed, starting } = useConvertStore();
   useEffect(() => { followConvertState(); }, []);
   if (startError) return <div className="error-toast" role="status" aria-live="polite">
     <div><b>{t("convert.startFailed")}</b><ToastText text={startError} /></div>
     <button title={t("common.close")} onClick={() => useConvertStore.setState({ startError: undefined })}><X /></button>
+  </div>;
+  // Main is checking the files or waiting for the folder; nothing is queued yet.
+  if (starting && !state?.running) return <div className="convert-toast" role="status" aria-live="polite">
+    <LoaderCircle className="spinning" />
+    <div><b>{t("convert.preparing", { count: starting })}</b></div>
   </div>;
   if (!state || state.total === 0 && !state.cancelled || (!state.running && dismissed)) return null;
   const close = () => useConvertStore.setState({ dismissed: true });

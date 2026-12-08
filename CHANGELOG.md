@@ -3,6 +3,18 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.19.3 播放列表多选、批量转换格式
+
+（只更新源码，未打安装包。）
+
+- 用户要的多选批量转换。播放列表的行可以像资源管理器一样选：单击选一行，Ctrl+单击加选 / 取消，Shift+单击从上次单击的行连选，Ctrl+Shift+单击把这一段加进去，Ctrl+A 全选，Esc 取消。规则是纯函数 `src/features/playlistSelection/selection.ts`，选中状态在 `playlistSelectionStore.ts`（切换音乐 / 视频队列、离开播放列表页时清空，删掉的行自动移出）。双击照旧播放，行里的收藏 / 删除按钮不改变选择。
+- 列表本身不拿焦点，Ctrl+A / Esc 挂在窗口上；焦点在输入框、对话框、菜单、滑块（进度条拖动时按 Esc 是取消拖动）里时不管。
+- 有选中时，表头（# / 曲目 / 格式 / 大小）换成选择栏：已选 N 首、全选、转换格式（打开同一个菜单）、取消选择。高度和表头一样，选中时下面的行不会移动（审核时发现放在工具栏里，窄窗口会换行把行往下推）。样式在 `PlaylistSelection.css`，选中行是主题色底加左边 3 像素竖线；浅色主题的全局按钮 / 行悬停规则带 `!important`，这里的规则加了同样前缀来压过它们。
+- 右键选中的行 → 「转换 N 首到」，对选中的所有本地音频生效；右键没选中的行就只选它（和资源管理器一样），并先关掉之前开着的菜单。选中的里面有视频、在线歌曲、找不到的文件时会跳过，菜单底部写明跳过几首；已经是目标格式的跳过，格式右边显示「−N」，全部都是这个格式时那一项变灰。
+- 一批只弹一次选择文件夹。IPC `convert:start` 改成 `(items: {path, duration}[], format, title)`：主进程逐个过 `authorisedAudio`（同时 8 个，同一个文件只转一次，最多 10000 首，渲染端超过时直接提示分几次），全部不允许时不弹对话框；部分不允许时照常转其余的，不允许的算失败并记日志 `CONVERT_REJECTED`。`AudioConverter.enqueueMany` 一次入队、只报一次状态。检查文件和等选文件夹期间提示「正在准备转换 N 首…」，转换按钮变灰，主进程也拒绝同时第二次开始（`CONVERT_BUSY`），免得同一批被转两遍。
+- 工作流审核（4 个角度，每个角度再由第二人反驳复核）确认 9 条，都已修（上面提到的菜单残留、Esc 误清、工具栏换行、重复开始、超过上限，以及浅色主题三处颜色和菜单里「−N」没右对齐）。
+- 测试：新 `tests/renderer/playlist-selection.test.cjs`；`tests/electron/audio-convert.test.cjs` 加了批量入队、批量 IPC 和忙时拒绝。第 2 级全过（lint；renderer 706：705 + 1 跳过；electron 543）。内置浏览器用假播放列表试过单击 / Shift / Ctrl / Ctrl+A / Esc、右键菜单的数量和跳过、准备中提示（深色），浅色看过选中行、选择栏和菜单；**没在真实 Electron 窗口里试过**。
+
 ## 2.19.2 播放列表右键「转换格式到」
 
 （只更新源码，未打安装包。）

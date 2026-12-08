@@ -185,14 +185,26 @@ export class AudioConverter {
     };
   }
 
-  enqueue(job: ConvertJob) {
+  enqueue(job: ConvertJob) { this.enqueueMany([job]); }
+
+  /**
+   * Queues a batch (one state report for all of it). `rejected` are files the
+   * request named that may not be read: counted as failed straight away.
+   */
+  enqueueMany(jobs: readonly ConvertJob[], rejected: readonly { source: string; error: string }[] = []) {
+    if (!jobs.length && !rejected.length) return;
     if (!this.busy) {
       this.total = this.done = this.failed = 0;
       this.cancelled = false;
       this.error = undefined;
     }
-    this.jobs.push(job);
-    this.total++;
+    for (const { source, error } of rejected) {
+      this.deps.log(`CONVERT_REJECTED ${JSON.stringify({ source, error })}`);
+      this.error = error;
+    }
+    this.failed += rejected.length;
+    this.jobs.push(...jobs);
+    this.total += jobs.length + rejected.length;
     this.emit();
     void this.pump();
   }

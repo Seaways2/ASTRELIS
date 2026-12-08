@@ -1,4 +1,5 @@
-// Playlist "Convert to …" (src/features/audioConvert). Keep all three languages.
+// Playlist "Convert to …" (src/features/audioConvert) and the playlist's
+// multi-select bar (src/features/playlistSelection). Keep all three languages.
 export const audioConvertMessages: Record<"zh-CN" | "en-US" | "ja-JP", Record<string, string>> = {
   "zh-CN": {
     "convert.menuTitle": "转换格式到",
@@ -19,7 +20,19 @@ export const audioConvertMessages: Record<"zh-CN" | "en-US" | "ja-JP", Record<st
     "convert.cancel": "取消转换",
     "convert.reveal": "打开文件夹",
     "convert.lastOutput": "最后一个：{name}",
-    "convert.hint": "原文件不会改动；同名文件已存在时自动加序号。"
+    "convert.hint": "原文件不会改动；同名文件已存在时自动加序号。",
+    "convert.menuTitleMany": "转换 {count} 首到",
+    "convert.sameFormatSome": "其中 {count} 首已经是这个格式，会跳过",
+    "convert.skippedTracks": "另有 {count} 首不能转换（视频、在线歌曲或找不到的文件），会跳过。",
+    "convert.tooMany": "一次最多转换 {max} 首，现在选了 {count} 首。请分几次转换。",
+    "convert.preparing": "正在准备转换 {count} 首…",
+    "convert.startPending": "上一次转换还在准备中",
+    "playlistSelection.count": "已选 {count} 首",
+    "playlistSelection.all": "全选",
+    "playlistSelection.convert": "转换格式",
+    "playlistSelection.clear": "取消选择",
+    "playlistSelection.nothingToConvert": "选中的都是视频、在线歌曲或找不到的文件",
+    "playlistSelection.hint": "单击选择，Ctrl+单击加选，Shift+单击连选，Ctrl+A 全选，Esc 取消"
   },
   "en-US": {
     "convert.menuTitle": "Convert to",
@@ -40,7 +53,19 @@ export const audioConvertMessages: Record<"zh-CN" | "en-US" | "ja-JP", Record<st
     "convert.cancel": "Cancel conversion",
     "convert.reveal": "Open folder",
     "convert.lastOutput": "Last: {name}",
-    "convert.hint": "The original file is left as it is; a number is added if the name is taken."
+    "convert.hint": "The original file is left as it is; a number is added if the name is taken.",
+    "convert.menuTitleMany": "Convert {count} tracks to",
+    "convert.sameFormatSome": "{count} of them are already in this format and are skipped",
+    "convert.skippedTracks": "{count} more cannot be converted (video, online or missing files) and are skipped.",
+    "convert.tooMany": "Up to {max} tracks can be converted at once; {count} are selected. Please convert them in parts.",
+    "convert.preparing": "Preparing to convert {count} track(s)…",
+    "convert.startPending": "The previous conversion is still being prepared",
+    "playlistSelection.count": "{count} selected",
+    "playlistSelection.all": "Select all",
+    "playlistSelection.convert": "Convert",
+    "playlistSelection.clear": "Clear selection",
+    "playlistSelection.nothingToConvert": "The selection holds only video, online or missing files",
+    "playlistSelection.hint": "Click to select, Ctrl+click to add, Shift+click for a range, Ctrl+A for all, Esc to clear"
   },
   "ja-JP": {
     "convert.menuTitle": "形式を変換",
@@ -61,6 +86,18 @@ export const audioConvertMessages: Record<"zh-CN" | "en-US" | "ja-JP", Record<st
     "convert.cancel": "変換を中止",
     "convert.reveal": "フォルダーを開く",
     "convert.lastOutput": "最後のファイル：{name}",
-    "convert.hint": "元のファイルは変更しません。同じ名前がある場合は番号を付けます。"
+    "convert.hint": "元のファイルは変更しません。同じ名前がある場合は番号を付けます。",
+    "convert.menuTitleMany": "{count} 曲を変換",
+    "convert.sameFormatSome": "うち {count} 曲はすでにこの形式なのでスキップします",
+    "convert.skippedTracks": "ほかの {count} 曲は変換できないためスキップします（動画、オンライン、見つからないファイル）。",
+    "convert.tooMany": "一度に変換できるのは {max} 曲までです（選択中 {count} 曲）。何回かに分けてください。",
+    "convert.preparing": "{count} 曲の変換を準備中…",
+    "convert.startPending": "前の変換をまだ準備中です",
+    "playlistSelection.count": "{count} 曲を選択中",
+    "playlistSelection.all": "すべて選択",
+    "playlistSelection.convert": "形式を変換",
+    "playlistSelection.clear": "選択を解除",
+    "playlistSelection.nothingToConvert": "選択中は動画、オンライン、見つからないファイルだけです",
+    "playlistSelection.hint": "クリックで選択、Ctrl+クリックで追加、Shift+クリックで範囲、Ctrl+A ですべて、Esc で解除"
   }
 };

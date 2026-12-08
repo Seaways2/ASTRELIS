@@ -22,8 +22,13 @@
   opacity: .6;
 }
 
-/* The row the menu belongs to stays marked while it is open. */
-.playlist-table .table-row.context-open { box-shadow: inset 2px 0 0 var(--accent, #6fb7c2); background: color-mix(in srgb, var(--accent, #6fb7c2) 8%, transparent); }
+/* Several tracks: how many are already in that format and get skipped. */
+/* The menu's buttons are flex rows (FolderProtection.css), so auto margin right-aligns the count. */
+.convert-menu button .convert-menu-skip { margin-left: auto; padding-left: 10px; font-style: normal; font-size: 10px; opacity: .6; }
+.convert-menu .convert-menu-skipped { padding-bottom: 0; color: #e0b75a; opacity: .85; }
+/* menu-theme.css greys every small/span in light menus with !important. */
+.app-shell.theme-light .folder-protection-menu.convert-menu small.convert-menu-skipped { color: #8a6210 !important; }
+/* (The right-clicked row is selected, so PlaylistSelection.css marks it.) */
 
 /* The toast: in the toast column (ToastStack) with the other cards. */
 .convert-toast {

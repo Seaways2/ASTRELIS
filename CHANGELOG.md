@@ -5,7 +5,7 @@
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
 ## 2.19.4 默认播放器（设置页 + 安装页）
 
-（第 2 级测试全过：lint、renderer 708（707 + 1 跳过）、electron 551。）
+（已打安装包 `ASTRELIS-2.19.4-Setup-x64.exe`。打包前 `pnpm verify` 全过：renderer 708（707 + 1 跳过）、electron 553、原生自检全过，原生模块重编了。）
 
 - 用户要的「关联默认播放器」，音频、视频分开。Windows 8 起程序不能自己把自己设成默认（UserChoice 带哈希），所以做法是：把星律登记成候选（ProgID `ASTRELIS Audio` / `ASTRELIS Video`、`OpenWithProgids`、`HKCU\Software\ASTRELIS\Capabilities\<Audio|Video>`、`RegisteredApplications`），再打开 `ms-settings:defaultapps?registeredAppUser=ASTRELIS%20Audio`（或 Video），让用户在 Windows 设置里点一下确认。不用 SetUserFTA 那类改哈希的办法。
 - 共用脚本 `build/file-associations.ps1`（UTF-8 带 BOM，随 extraResources 装到 `resources\`）：`-Action Register|Unregister|Status`、`-Kinds Audio,Video`、`-Executable`、`-Language`（文化名或安装包的数字 LANGID）、`-KeepChoice`、`-DryRun`（只输出计划的注册表操作 JSON，测试只用这个）。只写 HKCU。某个格式自己的默认值（`HKCU\Software\Classes\.ext` 的默认项）只在没人认领时才写：当前用户、整机（HKLM）、实际打开它的程序（AssocQueryString，含 UserChoice）都为空或已经是星律；否则只登记候选，绝不盖掉别的播放器（审核发现只看 HKCU 会让 HKLM 里 PotPlayer 之类的关联被遮住）。取消关联只删星律自己的项。选择记在 `HKCU\Software\ASTRELIS\Associations` 的 Audio / Video（DWORD）。Status 输出每类的 registered / total / default（用 AssocQueryString 数实际用星律打开的格式）/ choice。

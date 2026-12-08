@@ -5,7 +5,7 @@
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
 ## 2.19.3 播放列表多选、批量转换格式
 
-（只更新源码，未打安装包。）
+（已打安装包 `ASTRELIS-2.19.3-Setup-x64.exe`，含 2.19.2。打包前 `pnpm verify` 全过：renderer 706（705 + 1 跳过）、electron 543、原生自检全过，原生模块重编了。）
 
 - 用户要的多选批量转换。播放列表的行可以像资源管理器一样选：单击选一行，Ctrl+单击加选 / 取消，Shift+单击从上次单击的行连选，Ctrl+Shift+单击把这一段加进去，Ctrl+A 全选，Esc 取消。规则是纯函数 `src/features/playlistSelection/selection.ts`，选中状态在 `playlistSelectionStore.ts`（切换音乐 / 视频队列、离开播放列表页时清空，删掉的行自动移出）。双击照旧播放，行里的收藏 / 删除按钮不改变选择。
 - 列表本身不拿焦点，Ctrl+A / Esc 挂在窗口上；焦点在输入框、对话框、菜单、滑块（进度条拖动时按 Esc 是取消拖动）里时不管。
@@ -17,7 +17,7 @@ Development notes in Chinese, newest first. For user-facing release notes in Eng
 
 ## 2.19.2 播放列表右键「转换格式到」
 
-（只更新源码，未打安装包。）
+（没单独打包，在 2.19.3 的安装包里。）
 
 - 用户要的格式转换：只转音频，不转视频、不套 VST，输出文件夹每次自己选。播放列表里右键一首本地音频 → 「转换格式到」→ MP3 320 kbps / FLAC 无损 / WAV 无损 / M4A (AAC) 256 kbps / OGG Vorbis q6 / Opus 192 kbps，和原文件相同的格式变灰。选完弹系统的选择文件夹窗口（默认是原文件所在文件夹，之后默认上次选的），转换在右下角提示里显示进度、第几首、可以取消；完成后显示结果和「打开文件夹」。在线歌曲、视频、找不到的文件右键没有这个菜单。
 - 用自带的 ffmpeg，没加新依赖。主进程 `electron/library/media/AudioConverter.ts`（参数和队列，一次转一首，ffmpeg 进程优先级设成低于正常，不抢播放）+ `electron/ipc/audioConvertIpc.ts`（`convert:start/cancel/state/reveal`，只认主窗口主框架；源文件必须过 `authorisedAudio`，输出文件夹只来自主进程自己弹的对话框）；渲染端 `src/features/audioConvert/`。

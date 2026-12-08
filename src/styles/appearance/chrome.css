@@ -20,7 +20,7 @@
   pointer-events: none;
 }
 .toast-stack-slot { display: contents; }
-.toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) {
+.toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast, .convert-toast) {
   position: relative;
   inset: auto;
   z-index: auto;
@@ -58,7 +58,7 @@
 .toast-stack .online-rack-demo-toast span { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
 /* Light theme: pale cards with the same tone colour on the left edge. */
-.app-shell.theme-light .toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) {
+.app-shell.theme-light .toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast, .convert-toast) {
   box-shadow: 0 10px 28px rgba(28, 58, 74, .2);
 }
 .app-shell.theme-light .toast-stack .error-toast { color: #6d1d24; background: rgba(253, 236, 238, .97); border-color: rgba(200, 64, 76, .38); border-left-color: #d04a57; }
@@ -96,14 +96,14 @@
 .app-shell.compact-mode .toast-stack:has(> .error-toast) > :not(.error-toast, .toast-stack-slot),
 .app-shell.compact-mode .toast-stack:has(> .error-toast) > .toast-stack-slot > *,
 .app-shell.compact-mode .toast-stack-slot > :not(:last-child) { display: none; }
-.app-shell.compact-mode .toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) {
+.app-shell.compact-mode .toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast, .convert-toast) {
   min-height: 0;
   padding: 4px 4px 4px 9px;
   gap: 6px;
   box-shadow: 0 6px 16px rgba(0, 0, 0, .35);
 }
-.app-shell.compact-mode .toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) b { display: none; }
-.app-shell.compact-mode .toast-stack :is(.vst-notice-toast, .library-queue-notice, .online-rack-demo-toast) > svg { width: 14px; }
+.app-shell.compact-mode .toast-stack :is(.error-toast, .vst-notice-toast, .library-queue-notice, .online-rack-demo-toast, .convert-toast) b { display: none; }
+.app-shell.compact-mode .toast-stack :is(.vst-notice-toast, .library-queue-notice, .online-rack-demo-toast, .convert-toast) > svg { width: 14px; }
 .app-shell.compact-mode .toast-stack :is(.toast-text:not(.expanded), .vst-notice-toast span:not(.toast-text), .library-queue-notice span, .online-rack-demo-toast span) {
   display: block;
   overflow: hidden;

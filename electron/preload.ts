@@ -68,6 +68,14 @@ contextBridge.exposeInMainWorld("desktop", {
     clear: () => ipcRenderer.invoke("cache:clear"),
     protect: (files: string[]) => ipcRenderer.invoke("cache:protect", files)
   },
+  convert: {
+    start: (filePath: string, format: string, duration: number | undefined, title: string) =>
+      ipcRenderer.invoke("convert:start", filePath, format, duration, title),
+    cancel: () => ipcRenderer.invoke("convert:cancel"),
+    state: () => ipcRenderer.invoke("convert:state"),
+    reveal: () => ipcRenderer.invoke("convert:reveal"),
+    onState: (listener: (state: unknown) => void) => subscribe("convert:state", listener)
+  },
   queue: {
     load: () => ipcRenderer.invoke("queue:load"),
     save: (queues: unknown) => ipcRenderer.send("queue:save", queues)

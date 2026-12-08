@@ -79,6 +79,14 @@ declare global {
         clear(): Promise<{ ok: boolean; error?: string; removedBytes?: number; skippedBytes?: number; failedFiles?: number }>;
         protect(files: string[]): Promise<void>;
       };
+      /** Playlist "Convert to …" (electron/ipc/audioConvertIpc.ts). */
+      convert?: {
+        start(path: string, format: import("../../electron/library/media/AudioConverter").ConvertFormat, duration: number | undefined, title: string): Promise<{ ok: boolean; canceled?: boolean; error?: string }>;
+        cancel(): Promise<void>;
+        state(): Promise<import("../../electron/library/media/AudioConverter").ConvertState | undefined>;
+        reveal(): Promise<void>;
+        onState(listener: (state: import("../../electron/library/media/AudioConverter").ConvertState) => void): () => void;
+      };
       /** Main-owned queue persistence with atomic writes and rotating backups. */
       queue?: {
         load(): Promise<SavedQueueSnapshot | null>;

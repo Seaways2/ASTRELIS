@@ -60,6 +60,7 @@ import { validateQqSession } from "./online/providers/qq";
 import { registerMediaMetadataIpc } from "./ipc/mediaMetadataIpc";
 import { registerVstPluginIpc } from "./ipc/vstPluginIpc";
 import { registerAudioCacheIpc } from "./ipc/audioCacheIpc";
+import { registerAudioConvertIpc } from "./ipc/audioConvertIpc";
 import { registerLibraryIpc } from "./ipc/libraryIpc";
 import { registerLyricsIpc } from "./ipc/lyricsIpc";
 import { registerAppearanceIpc, customBackgroundDirectory } from "./ipc/appearanceIpc";
@@ -1655,6 +1656,8 @@ app.whenReady().then(async () => {
   registerAudioCacheIpc({
     audioCache, decodedAudioCache, trustedCacheRequest, authorisedAudio, prepareLocalSource, prepareHdmiSource
   });
+  registerAudioConvertIpc({ getMainWindow: () => mainWindow, trusted: trustedCacheRequest, authorisedAudio, ffmpeg: findFfmpeg,
+    log: message => writeLog("CONVERT", message) });
   localWaveformService = new LocalWaveformService({
     executable: findFfmpeg,
     duration: async sourcePath => {

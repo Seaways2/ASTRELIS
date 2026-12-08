@@ -34,7 +34,7 @@ test("the old hard-coded offsets are gone and the stack covers compact and light
   assert.doesNotMatch(global, /\.compact-mode \.error-toast \{ bottom/);
   const css = read("src/styles/appearance/chrome.css");
   assert.match(css, /\.toast-stack \{[^}]*position: fixed;[^}]*bottom: var\(--toast-bottom\);[^}]*flex-direction: column;/);
-  assert.match(css, /\.toast-stack :is\(\.error-toast, \.vst-notice-toast, \.library-queue-notice, \.online-rack-demo-toast\) \{[^}]*position: relative;[^}]*inset: auto;/);
+  assert.match(css, /\.toast-stack :is\(\.error-toast, \.vst-notice-toast, \.library-queue-notice, \.online-rack-demo-toast, \.convert-toast\) \{[^}]*position: relative;[^}]*inset: auto;/);
   assert.match(css, /\.app-shell\.theme-light \.toast-stack \.error-toast \{/);
   assert.match(css, /\.app-shell\.theme-light \.toast-stack \.library-queue-notice \{/);
   assert.match(css, /\.app-shell\.compact-mode \.toast-stack \{[^}]*top: 46px;/);

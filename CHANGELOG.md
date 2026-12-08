@@ -3,9 +3,19 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
-## 2.19.1 去掉可视化调校里的「FFT 大小」
+## 2.19.2 播放列表右键「转换格式到」
 
 （只更新源码，未打安装包。）
+
+- 用户要的格式转换：只转音频，不转视频、不套 VST，输出文件夹每次自己选。播放列表里右键一首本地音频 → 「转换格式到」→ MP3 320 kbps / FLAC 无损 / WAV 无损 / M4A (AAC) 256 kbps / OGG Vorbis q6 / Opus 192 kbps，和原文件相同的格式变灰。选完弹系统的选择文件夹窗口（默认是原文件所在文件夹，之后默认上次选的），转换在右下角提示里显示进度、第几首、可以取消；完成后显示结果和「打开文件夹」。在线歌曲、视频、找不到的文件右键没有这个菜单。
+- 用自带的 ffmpeg，没加新依赖。主进程 `electron/library/media/AudioConverter.ts`（参数和队列，一次转一首，ffmpeg 进程优先级设成低于正常，不抢播放）+ `electron/ipc/audioConvertIpc.ts`（`convert:start/cancel/state/reveal`，只认主窗口主框架；源文件必须过 `authorisedAudio`，输出文件夹只来自主进程自己弹的对话框）；渲染端 `src/features/audioConvert/`。
+- 标签和封面：标签从源文件带过去（Ogg/Opus 源从音频流读）；MP3、M4A、FLAC 带 JPEG/PNG 封面，WAV、OGG、Opus 不带。封面分第二步合进去，因为带封面流时 ffmpeg 不报进度；封面合不进去就保留只有音频的结果并记日志。FLAC/WAV 位深：16 位和有损源出 16 位，其余（高解析、浮点、DSD）出 24 位；有损格式采样率最高 48 kHz（44.1k 系列降到 44.1k），无损最高 192 kHz（DSD 降到 176.4k）。
+- 不改原文件、不覆盖已有文件：先写进目标文件夹里的临时文件 `.astrelis-convert-*.tmp`，完成后改名，同名已存在时加「 (1)」「 (2)」。失败或取消会删掉临时文件；转换中直接退出程序时临时文件可能留下。
+- 测试 `tests/electron/audio-convert.test.cjs`（含一条用真 ffmpeg 把带封面和中文标签的 24 位 FLAC 转成六种格式的集成测试）。第 2 级测试全过（lint；renderer 699：698 + 1 跳过；electron 542）。内置浏览器用假播放列表看过右键菜单和进度 / 完成提示（深浅色）；**没在真实 Electron 窗口里试过**选择文件夹、实际转换和「打开文件夹」。
+
+## 2.19.1 去掉可视化调校里的「FFT 大小」
+
+（已打安装包 `ASTRELIS-2.19.1-Setup-x64.exe`。）
 
 - 用户说切换「FFT 大小」没什么反应。查下来：开原生输出（VST）或 HDMI 直通时，频谱由原生宿主算，宿主写死 512 点，这个设置根本传不过去；低性能模式下被强制成 512；只有网页播放时生效，但任何大小都先被平均成 256 格，再经过平滑、慢底噪和整排限幅，2048 换 8192 默认柱状频谱只差约 4%。用户决定删掉。
 - 面板里的下拉框、三语文案和 `visualSettings.fftSize` 都删了；分析窗固定 `ANALYSIS_FFT_SIZE = 2048`（可视化就是按这个刻度调的），低性能模式 `LOW_PERFORMANCE_FFT_SIZE = 512`，都在 `src/audio/AudioEngine.ts`。旧设置里存的 `fftSize` 读取时自动丢掉，不会再写回去。平滑系数滑块保留，原生输出下也有效。

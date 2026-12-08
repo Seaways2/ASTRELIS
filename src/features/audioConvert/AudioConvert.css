@@ -1,0 +1,113 @@
+/* Playlist "Convert to …" (ConvertMenu, ConvertToast). The menu borrows the
+   library's .folder-protection-menu look (menu-theme.css); only the title,
+   the hint and disabled items are added here. */
+.convert-menu .convert-menu-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  opacity: .75;
+}
+.convert-menu .convert-menu-title svg { width: 15px; height: 15px; }
+.convert-menu button { padding: 9px 10px 9px 33px; }
+.convert-menu button:disabled { opacity: .42; cursor: default; }
+.convert-menu .convert-menu-hint {
+  display: block;
+  padding: 7px 10px 4px;
+  font-size: 10px;
+  line-height: 1.5;
+  opacity: .6;
+}
+
+/* The row the menu belongs to stays marked while it is open. */
+.playlist-table .table-row.context-open { box-shadow: inset 2px 0 0 var(--accent, #6fb7c2); background: color-mix(in srgb, var(--accent, #6fb7c2) 8%, transparent); }
+
+/* The toast: in the toast column (ToastStack) with the other cards. */
+.convert-toast {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 9px 9px 13px;
+  color: #cfe4e8;
+  background: rgba(16, 34, 40, .96);
+  border: 1px solid rgba(126, 169, 176, .38);
+  border-left: 3px solid var(--accent, #6fb7c2);
+  box-shadow: 0 15px 40px rgba(0, 0, 0, .42);
+}
+.convert-toast > svg { width: 17px; color: var(--accent, #8fd0da); }
+.convert-toast.failed { border-left-color: #d7a947; }
+.convert-toast.failed > svg { color: #e0b75a; }
+.convert-toast > div { min-width: 0; }
+.convert-toast b { display: block; margin-bottom: 3px; font-size: var(--font-ui, 11px); }
+.convert-toast span:not(.toast-text) {
+  display: block;
+  overflow: hidden;
+  font-size: var(--font-secondary, 10px);
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.convert-toast .toast-text { font-size: var(--font-secondary, 10px); line-height: 1.45; }
+.convert-toast > button {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #9cc3c9;
+  background: transparent;
+  border-radius: var(--radius-control, 6px);
+}
+.convert-toast > button:hover { color: white; background: rgba(255, 255, 255, .08); }
+.convert-toast > button svg { width: 14px; }
+.convert-toast .convert-reveal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  padding: 4px 10px;
+  font-size: 10px;
+  color: var(--accent, #8fd0da);
+  background: color-mix(in srgb, var(--accent, #6fb7c2) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #6fb7c2) 45%, transparent);
+  border-radius: var(--radius-control, 6px);
+}
+.convert-toast .convert-reveal:hover { background: color-mix(in srgb, var(--accent, #6fb7c2) 22%, transparent); }
+.convert-toast .convert-reveal svg { width: 12px; height: 12px; }
+
+.convert-progress {
+  position: relative;
+  display: block;
+  height: 3px;
+  margin-top: 6px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .1);
+  border-radius: 2px;
+}
+.convert-progress em {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: var(--accent, #6fb7c2);
+  border-radius: inherit;
+  transition: width .25s linear;
+}
+/* No duration or no progress from ffmpeg: a sliding segment. */
+.convert-progress.indeterminate em { width: 30%; animation: convert-slide 1.3s ease-in-out infinite; }
+@keyframes convert-slide { from { left: -30%; } to { left: 100%; } }
+.app-shell.animations-off .convert-progress.indeterminate em { animation: none; left: 0; width: 100%; opacity: .45; }
+@media (prefers-reduced-motion: reduce) {
+  .convert-progress.indeterminate em { animation: none; left: 0; width: 100%; opacity: .45; }
+  .convert-progress em { transition: none; }
+}
+
+.app-shell.theme-light .convert-toast { color: #1f4650; background: rgba(233, 244, 247, .97); border-color: rgba(70, 140, 152, .38); border-left-color: var(--accent, #3f97a5); box-shadow: 0 10px 28px rgba(28, 58, 74, .2); }
+.app-shell.theme-light .convert-toast > button { color: #3d6f78 !important; }
+.app-shell.theme-light .convert-toast.failed { color: #5c4210; background: rgba(252, 245, 228, .97); border-color: rgba(190, 140, 40, .4); border-left-color: #c48f24; }
+.app-shell.theme-light .convert-toast.failed > svg { color: #b07d16; }
+.app-shell.theme-light .convert-toast .convert-reveal { color: #1f4650 !important; }
+.app-shell.theme-light .convert-progress { background: rgba(31, 70, 80, .14); }

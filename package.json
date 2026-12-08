@@ -1,7 +1,7 @@
 {
   "name": "astrelis",
   "productName": "ASTRELIS",
-  "version": "2.19.3",
+  "version": "2.19.4",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Professional futuristic audio workstation and music visualizer for Windows",
@@ -75,32 +75,6 @@
       "auralis-version.json",
       "package.json"
     ],
-    "fileAssociations": [
-      {
-        "ext": [
-          "mp3",
-          "wav",
-          "flac",
-          "aac",
-          "ogg",
-          "m4a",
-          "ape",
-          "dsf",
-          "aiff",
-          "aif",
-          "opus",
-          "wma",
-          "dts",
-          "ac3",
-          "eac3",
-          "wv",
-          "tta"
-        ],
-        "name": "ASTRELIS Audio",
-        "description": "Audio file",
-        "role": "Viewer"
-      }
-    ],
     "extraResources": [
       {
         "from": "video-engine",
@@ -150,6 +124,10 @@
       {
         "from": "build/localize-install.ps1",
         "to": "localize-install.ps1"
+      },
+      {
+        "from": "build/file-associations.ps1",
+        "to": "file-associations.ps1"
       },
       {
         "from": "node_modules/opencc-js",

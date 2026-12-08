@@ -1,4 +1,4 @@
-# ASTRELIS 2.19.3
+# ASTRELIS 2.19.4
 
 [![Latest release](https://img.shields.io/github/v/release/Seaways2/ASTRELIS?label=release&color=8fd8ff)](https://github.com/Seaways2/ASTRELIS/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Seaways2/ASTRELIS/total?color=b39dff)](https://github.com/Seaways2/ASTRELIS/releases)

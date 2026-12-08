@@ -65,6 +65,7 @@ import { registerLibraryIpc } from "./ipc/libraryIpc";
 import { registerLyricsIpc } from "./ipc/lyricsIpc";
 import { registerAppearanceIpc, customBackgroundDirectory } from "./ipc/appearanceIpc";
 import { registerSystemAccentIpc } from "./ipc/systemAccentIpc";
+import { registerFileAssociationIpc } from "./ipc/fileAssociationIpc";
 import { currentPluginWindowAppearance, pluginWindowEditorArgument, registerPluginWindowAppearanceIpc } from "./ipc/pluginWindowAppearanceIpc";
 import { registerQueueIpc } from "./ipc/queueIpc";
 import { QueueStore } from "./queue/QueueStore";
@@ -2113,6 +2114,28 @@ app.whenReady().then(async () => {
   queueStore = new QueueStore(app.getPath("userData"));
   registerQueueIpc({ getMainWindow: () => mainWindow, queueStore, writeLog });
   registerSystemAccentIpc({ getMainWindow: () => mainWindow });
+  // Settings -> Default player: build/file-associations.ps1 registers ASTRELIS.exe for the user;
+  // Windows' default-apps page (ms-settings) is where the user makes it the default.
+  registerFileAssociationIpc({
+    getMainWindow: () => mainWindow,
+    available: () => app.isPackaged && process.platform === "win32",
+    run: async args => {
+      try {
+        return (await promisify(execFile)(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+          ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(process.resourcesPath, "file-associations.ps1"), ...args],
+          { windowsHide: true, timeout: 30000 })).stdout;
+      } catch (error) {
+        // The full message starts with the whole command line (user paths); the log keeps it, the UI gets the script's own reason.
+        writeLog("WINDOW", "File association script failed: " + String(error));
+        const detail = error as { stderr?: unknown; killed?: boolean };
+        throw new Error(String(detail.stderr ?? "").trim() || (detail.killed ? "TIMEOUT" : "FAILED"));
+      }
+    },
+    openExternal: url => shell.openExternal(url),
+    executable: () => process.execPath,
+    language: () => displayLanguage,
+    log: message => writeLog("WINDOW", message)
+  });
   // The plugin windows follow the player's dark/light mode and theme accent (open ones live).
   registerPluginWindowAppearanceIpc({ getMainWindow: () => mainWindow, onChange: appearance => pushPluginWindowStyle({ ...appearance }) });
   ipcMain.on("window:display-language", (event, language: unknown) => {

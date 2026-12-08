@@ -3,6 +3,19 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.19.4 默认播放器（设置页 + 安装页）
+
+（第 2 级测试全过：lint、renderer 708（707 + 1 跳过）、electron 551。）
+
+- 用户要的「关联默认播放器」，音频、视频分开。Windows 8 起程序不能自己把自己设成默认（UserChoice 带哈希），所以做法是：把星律登记成候选（ProgID `ASTRELIS Audio` / `ASTRELIS Video`、`OpenWithProgids`、`HKCU\Software\ASTRELIS\Capabilities\<Audio|Video>`、`RegisteredApplications`），再打开 `ms-settings:defaultapps?registeredAppUser=ASTRELIS%20Audio`（或 Video），让用户在 Windows 设置里点一下确认。不用 SetUserFTA 那类改哈希的办法。
+- 共用脚本 `build/file-associations.ps1`（UTF-8 带 BOM，随 extraResources 装到 `resources\`）：`-Action Register|Unregister|Status`、`-Kinds Audio,Video`、`-Executable`、`-Language`（文化名或安装包的数字 LANGID）、`-KeepChoice`、`-DryRun`（只输出计划的注册表操作 JSON，测试只用这个）。只写 HKCU。某个格式自己的默认值（`HKCU\Software\Classes\.ext` 的默认项）只在没人认领时才写：当前用户、整机（HKLM）、实际打开它的程序（AssocQueryString，含 UserChoice）都为空或已经是星律；否则只登记候选，绝不盖掉别的播放器（审核发现只看 HKCU 会让 HKLM 里 PotPlayer 之类的关联被遮住）。取消关联只删星律自己的项。选择记在 `HKCU\Software\ASTRELIS\Associations` 的 Audio / Video（DWORD）。Status 输出每类的 registered / total / default（用 AssocQueryString 数实际用星律打开的格式）/ choice。
+- 扩展名和播放器支持的一致：音频 = `AUDIO_EXTENSIONS` 17 种；视频 = `videoExtensions` 去掉 `ts`（TypeScript）和 `mpv`（mpv 配置）共 31 种，测试锁住。
+- 设置页（系统设置最后一张卡「默认播放器」，`src/components/DefaultPlayerSettings.tsx`）：音频、视频两行，状态「已是默认播放器 / n/m 种格式用星律打开 / 已关联，还不是默认播放器 / 未关联」，按钮「设为默认」（登记后打开 Windows 设置）和「取消关联」。窗口重新拿到焦点时刷新（从 Windows 设置回来）；操作进行中收到的焦点会在操作结束后补一次刷新；读不到状态时显示「读不到当前状态」和「重新检查」。源码版（electron.exe）不可用，只显示提示。
+- 主进程 `electron/ipc/fileAssociationIpc.ts`：`file-association:state/register/unregister/open-settings`，只认主窗口主框架，同时只跑一个脚本，`app.isPackaged` 才可用。脚本失败时界面只显示脚本自己的原因（Node 的错误信息开头是整条命令行，含用户目录），完整信息写日志。
+- 安装包：`package.json` 去掉 `build.fileAssociations`（以前无条件把 17 种音频登记成 `ASTRELIS Audio`）。数据目录页后面新加一页「设为默认播放器」，两个勾选框（音频 / 视频，默认都勾，或者用上次记住的选择；点一下就保存，所以按「上一步」再回来不会丢）。安装时按勾选登记或取消；静默安装用记住的选择或默认值。真正卸载时取消两类关联（保留选择，重装时沿用）；升级（`--updated`）不动，由新版本按记住的选择重新登记。为所有用户安装时跳过这一页和登记（脚本只写 HKCU，那会写进管理员自己的账户），每个用户在设置里自己设；以前为所有用户装过 2.19.3 的，升级后音频关联要在设置里重新点一次。从单用户安装改成为所有用户安装时（旧版带 `--updated` 卸载、不取消关联），安装包会用 `-StaleOnly` 删掉当前账户里指向旧 exe 的登记。**已知限制**：为所有用户安装后，别的用户在设置里登记的关联，卸载时清不掉（卸载以管理员身份运行，只能清自己的 HKCU）。`$installMode` 是 multiUser.nsh 声明的，而 installer.nsh 在它前面被包含，所以读它的函数定义在 `customPageAfterChangeDir` 宏里。
+- 工作流审核（3 个角度，每条再由一人复核）确认 7 条（其中 2 条重复），都修了。修完又审了一轮（2 个角度），确认 4 条：AssocQueryString 的 pszExtra 传 `$null` 时 PowerShell 会变成空字符串，查询全部失败（默认数量永远是 0、上面的「实际打开它的程序」检查也没生效），改成 `[NullString]::Value`；换成为所有用户安装时留下指向旧 exe 的登记（`-StaleOnly`）；操作成功但随后读状态失败时给「重新检查」；为所有用户安装后卸载清不掉别的用户的登记（记成已知限制）。第二轮审核用 electron-builder 同样的两次 makensis（3.0.4.1、`-WX`）编译过 installer.nsh，安装和卸载两份都 0 警告。测试 `tests/electron/file-association.test.cjs`、`tests/renderer/default-player-settings.test.cjs`。
+- **没在真实环境验证**：安装包里的新页面（只编译过）、真实安装 / 升级 / 卸载时的注册表、Windows 设置的跳转页、设置页在真实窗口里的状态刷新。内置浏览器用假接口看过设置卡片和按钮。
+
 ## 2.19.3 播放列表多选、批量转换格式
 
 （已打安装包 `ASTRELIS-2.19.3-Setup-x64.exe`，含 2.19.2。打包前 `pnpm verify` 全过：renderer 706（705 + 1 跳过）、electron 543、原生自检全过，原生模块重编了。）

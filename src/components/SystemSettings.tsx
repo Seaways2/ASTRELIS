@@ -1,6 +1,7 @@
 import { SectionHeading } from "./SectionHeading";
 import { Hint } from "./Hint";
 import { CacheSettings } from "./CacheSettings";
+import { DefaultPlayerSettings } from "./DefaultPlayerSettings";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppWindow, ArrowUpRight, Gauge, Languages, Music2 } from "lucide-react";
 import { usePlayerStore, type StartupPage } from "../stores/playerStore";
@@ -126,6 +127,7 @@ export function SystemSettings() {
         <button type="button" className="system-settings-link" onClick={() => state.setActivePage("appearance")}>{t("settings.visualOptions")}<ArrowUpRight /></button>
       </section>
       <CacheSettings />
+      <DefaultPlayerSettings />
     </div>
     <details className="system-runtime-info"><summary>{t("settings.runtimeInfo")}</summary><p>{t("settings.onlineInfo")}</p></details>
   </div>;

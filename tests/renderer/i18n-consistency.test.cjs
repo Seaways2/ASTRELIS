@@ -74,7 +74,7 @@ test('invalid persisted language falls back to the system language without crash
  });
 
 test('new media controls use dictionary text rather than hard-coded JSX labels',()=>{
-  for(const file of ['LibraryApiSettings','LibraryBatchMatch','LibraryFilmMatch','LibraryMusicMatch','LibraryMatchDialog','MatchTaskDock','LibraryArtworkDialog','useFolderProtection','VideoView','VideoPanel','VideoChannelStrip','StreamSourceSurface','OnlineLoginDialog','OnlineBrowser']) {
+  for(const file of ['LibraryApiSettings','LibraryBatchMatch','LibraryFilmMatch','LibraryMusicMatch','LibraryMatchDialog','MatchTaskDock','LibraryArtworkDialog','useFolderProtection','VideoView','VideoPanel','VideoChannelStrip','StreamSourceSurface','OnlineLoginDialog','OnlineBrowser','DefaultPlayerSettings']) {
     const source=fs.readFileSync(path.join(base,'../components',file+'.tsx'),'utf8');
     const sf=ts.createSourceFile(file+'.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
     function visit(node) {

@@ -15,6 +15,11 @@ declare global {
     selection: Record<string, string>;
     bookmarks: Record<string, number>;
   }
+  type FileAssociationKind = "audio" | "video";
+  /** registered: ASTRELIS is offered for this kind; default: how many of its total file types open in ASTRELIS. */
+  interface FileAssociationKindState { registered: boolean; total: number; default: number; choice: boolean | null }
+  type FileAssociationState = { available: false } | { available: true; audio: FileAssociationKindState; video: FileAssociationKindState };
+  type FileAssociationResult = { ok: true; state: FileAssociationState } | { ok: false; error: string; state?: FileAssociationState };
   interface DesktopPreferencesResult {
     ok: boolean;
     preferences: DesktopPreferences;
@@ -54,6 +59,13 @@ declare global {
       systemAccent?: {
         get(): Promise<string | null>;
         onChanged(listener: (color: string | null) => void): () => void;
+      };
+      /** Settings -> Default player (installed build only; the source build reports available: false). */
+      fileAssociation?: {
+        state(): Promise<FileAssociationResult>;
+        register(kind: FileAssociationKind): Promise<FileAssociationResult>;
+        unregister(kind: FileAssociationKind): Promise<FileAssociationResult>;
+        openSettings(kind: FileAssociationKind): Promise<boolean>;
       };
       setCompact(enabled: boolean): void;
       setClickThrough(enabled: boolean): void;

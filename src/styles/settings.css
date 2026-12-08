@@ -30,6 +30,18 @@
 .app-shell.theme-light :is(.system-settings-intro, .system-setting-row small, .system-runtime-info, .system-settings-notice) { color: #506b77; }
 .app-shell.theme-light .system-setting-control select { color: #294651; background: rgba(245,250,252,.65); }
 .app-shell.theme-light .system-setting-control option { color: #294651; background: #eef6f9; }
+/* Settings -> Default player (DefaultPlayerSettings.tsx). */
+.default-player-label { min-width: 0; }
+.default-player-label .default-player-status[data-level="all"] { color: var(--accent); font-weight: 550; }
+.default-player-actions { gap: 8px; flex-wrap: wrap; }
+.default-player-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+.default-player-actions button svg { flex-shrink: 0; }
+.default-player-note, .default-player-error { margin: 10px 0 0; font-size: 12px; line-height: 1.65; color: #96a9b2; overflow-wrap: anywhere; }
+.default-player-error { color: #ef9ca4; }
+.default-player-error button { margin-left: 10px; padding: 2px 8px; min-height: 0; font-size: 12px; background: transparent; color: var(--accent); }
+.app-shell.theme-light .default-player-note { color: #506b77; }
+.app-shell.theme-light .default-player-error { color: #b42318; }
+.app-shell.theme-light .default-player-label .default-player-status[data-level="all"] { color: #1f5f4a; }
 @media (max-width: 1300px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); }
   .system-setting-row { grid-template-columns: minmax(0, 1fr) minmax(160px, .8fr); }

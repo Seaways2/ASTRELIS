@@ -40,6 +40,12 @@ contextBridge.exposeInMainWorld("desktop", {
     get: () => ipcRenderer.invoke("system-accent:get"),
     onChanged: (listener: (color: string | null) => void) => subscribe("system-accent:changed", listener)
   },
+  fileAssociation: {
+    state: () => ipcRenderer.invoke("file-association:state"),
+    register: (kind: "audio" | "video") => ipcRenderer.invoke("file-association:register", kind),
+    unregister: (kind: "audio" | "video") => ipcRenderer.invoke("file-association:unregister", kind),
+    openSettings: (kind: "audio" | "video") => ipcRenderer.invoke("file-association:open-settings", kind)
+  },
   setCompact: (enabled: boolean) => ipcRenderer.send("window:compact", enabled),
   setClickThrough: (enabled: boolean) => ipcRenderer.send("window:click-through", enabled),
   setClickThroughBypass: (bypassed: boolean) => ipcRenderer.send("window:click-through-bypass", bypassed),

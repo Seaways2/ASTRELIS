@@ -34,6 +34,15 @@ test("the card sits last in the settings grid and refreshes when the window gets
   // One action at a time; buttons are disabled while one runs or where it cannot work (source build).
   assert.match(source, /if \(!api \|\| workingRef\.current\) return;/);
   assert.match(source, /const busy = !available \|\| working !== null;/);
+  // 2.19.5: the buttons look like the audio-cache buttons (outlined, transparent, 15 px action icons),
+  // not the browser's default grey fill, and use action icons rather than the jump-link arrow.
+  assert.match(source, /import \{ CircleCheck, FileAudio, Unlink \} from "lucide-react";/);
+  assert.match(source, /<CircleCheck size=\{15\} \/>\{t\("settings\.association\.set"\)\}/);
+  assert.match(source, /<Unlink size=\{15\} \/>\{t\("settings\.association\.remove"\)\}/);
+  const css = read("src/styles/settings.css");
+  const rule = css.match(/\.default-player-actions button \{([^}]*)\}/)[1];
+  for (const part of ["min-height: 32px", "padding: 0 12px", "border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent)", "border-radius: 5px", "background: transparent", "font-size: 12px"]) assert.ok(rule.includes(part), part);
+  assert.match(css, /\.default-player-actions button:disabled \{ opacity: \.4; cursor: default; \}/);
   // Every status key exists in all three languages.
   const messages = read("src/i18n/systemSettings.ts");
   // A focus mid-action (back from Windows Settings) is not lost; a failed status read is not "Checking…" forever.

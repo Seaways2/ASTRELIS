@@ -34,8 +34,10 @@
 .default-player-label { min-width: 0; }
 .default-player-label .default-player-status[data-level="all"] { color: var(--accent); font-weight: 550; }
 .default-player-actions { gap: 8px; flex-wrap: wrap; }
-.default-player-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
-.default-player-actions button svg { flex-shrink: 0; }
+/* Same look as the audio-cache buttons (global.css .cache-actions, workspace-modules.css): outlined, transparent, 15 px icons. */
+.default-player-actions button { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 5px; color: inherit; background: transparent; font-size: 12px; white-space: nowrap; }
+.default-player-actions button svg { width: 15px; height: 15px; flex-shrink: 0; }
+.default-player-actions button:disabled { opacity: .4; cursor: default; }
 .default-player-note, .default-player-error { margin: 10px 0 0; font-size: 12px; line-height: 1.65; color: #96a9b2; overflow-wrap: anywhere; }
 .default-player-error { color: #ef9ca4; }
 .default-player-error button { margin-left: 10px; padding: 2px 8px; min-height: 0; font-size: 12px; background: transparent; color: var(--accent); }

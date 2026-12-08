@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUpRight, FileAudio, Link2Off } from "lucide-react";
+import { CircleCheck, FileAudio, Unlink } from "lucide-react";
 import { SectionHeading } from "./SectionHeading";
 import { Hint } from "./Hint";
 import { useI18n } from "../i18n";
@@ -95,10 +95,10 @@ export function DefaultPlayerSettings() {
         </div>
         <div className="system-setting-control default-player-actions">
           {level !== "all" && <button type="button" disabled={busy} aria-describedby={`default-player-${kind}-hint`} onClick={() => void act(kind, "register")}>
-            <ArrowUpRight size={14} />{t("settings.association.set")}
+            <CircleCheck size={15} />{t("settings.association.set")}
           </button>}
           {current?.registered && <button type="button" disabled={busy} onClick={() => void act(kind, "unregister")}>
-            <Link2Off size={14} />{t("settings.association.remove")}
+            <Unlink size={15} />{t("settings.association.remove")}
           </button>}
         </div>
       </div>;

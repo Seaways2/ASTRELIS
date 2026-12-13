@@ -3,6 +3,12 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.7 录音室双表刻度与指针
+
+（只更新源码，未打安装包。）
+
+- 刻度改成宽而浅的圆弧，刻线朝外。表针仍从轴帽转动，针尖随位置对准刻度，保留原有电平校准和响应速度。
+
 ## 2.20.6 粒子星环主环加厚
 
 （只更新源码，未打安装包。）

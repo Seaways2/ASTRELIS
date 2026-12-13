@@ -17,6 +17,9 @@ function fakeContext(log) {
   const gradient = { addColorStop() {} };
   const imageData = (width, height) => ({ width, height, data: new Uint8ClampedArray(Math.max(1, width * height * 4)) });
   const methods = {
+    arc: (...args) => log.arcs.push(args),
+    rotate: angle => log.rotations.push(angle),
+    translate: (x, y) => log.origins.push([x, y]),
     createLinearGradient: () => gradient,
     createRadialGradient: () => gradient,
     createPattern: () => ({ setTransform() {} }),
@@ -36,7 +39,7 @@ function fakeCanvas(log) {
   const context = fakeContext(log);
   return { width: 300, height: 150, getContext: kind => { log.contexts.push(kind); return context; } };
 }
-const newLog = () => ({ text: [], images: 0, contexts: [], art: [] });
+const newLog = () => ({ text: [], images: 0, contexts: [], art: [], arcs: [], rotations: [], origins: [] });
 /** Every layer the painter makes, with what was drawn on it. */
 const layers = [];
 globalThis.OffscreenCanvas = class { constructor(width, height) { const log = newLog(); layers.push(log); Object.assign(this, fakeCanvas(log), { width, height }); } };
@@ -274,4 +277,30 @@ test("on the panel art the needle turns about the painted cap", () => {
   assert.match(studioVu, /export const ART_PIVOT_Y = \.97;/);
   assert.match(studioVu, /pivotY: rect\.y \+ rect\.h \* ART_PIVOT_Y/);
   assert.match(studioVu, /const capX = meter\.pivotX, capY = meter\.y \+ meter\.h;/);
+});
+test("the shallow VU scale and the needle agree at the red boundary and +3", () => {
+  const log = newLog();
+  const scene = createVisualizerScene(fakeCanvas(log), options());
+  scene.resize(layoutOf(1070, 706));
+  const firstLayer = layers.length;
+  scene.setPanelArt({ panel: { art: "panel", width: 3072, height: 2048 }, cap: { art: "cap", width: 512, height: 256 } });
+  const audio = audioOf({ leftRms: 10 ** (-12 / 20), rightRms: 10 ** (-9 / 20) });
+  for (let i = 0; i < 120; i++) scene.draw(1000 + i * 20, audio);
+  const scales = layers.slice(firstLayer).flatMap(layer => layer.arcs).filter(a => a[2] > 350).slice(-4);
+  assert.equal(scales.length, 4);
+  for (const channel of [0, 1]) {
+    const [cx, cy, radius, start] = scales[2 * channel];
+    const end = scales[2 * channel + 1][4];
+    const riseOverWidth = (1 + Math.sin(start)) / (Math.cos(end) - Math.cos(start));
+    assert.ok(riseOverWidth > .08 && riseOverWidth < .11);
+    const mark = channel ? end : scales[0][4];
+    const [px, py] = log.origins.at(-4 + 2 * channel);
+    const expected = Math.atan2(cx + radius * Math.cos(mark) - px, py - cy - radius * Math.sin(mark));
+    assert.ok(Math.abs(log.rotations.at(-4 + 2 * channel) - expected) < .001);
+  }
+  const fullScale = log.rotations.at(-1);
+  const overload = audioOf({ leftRms: 1, rightRms: 1 });
+  for (let i = 0; i < 60; i++) scene.draw(3400 + i * 20, overload);
+  const extra = log.rotations.at(-1) - fullScale;
+  assert.ok(extra > 0 && extra < .03, "the overloaded needle stays close to the red endpoint");
 });

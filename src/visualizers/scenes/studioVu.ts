@@ -37,7 +37,7 @@ export interface StudioVuLook {
 
 type Context2D = CanvasRenderingContext2D;
 type Rect = { x: number; y: number; w: number; h: number };
-type MeterGeometry = Rect & { pivotX: number; pivotY: number; radius: number; sweep: number; label: string };
+type MeterGeometry = Rect & { pivotX: number; pivotY: number; scaleY: number; radius: number; label: string };
 type Picture = CanvasImageSource & { width: number; height: number };
 
 /**
@@ -63,9 +63,13 @@ const ART_LOGO_Y = 1016;
 /** The needle's pivot, as a share of the face's height: just above its lower edge, under the cap's dome. */
 export const ART_PIVOT_Y = .97;
 
-const HALF_SWEEP = 45 * Math.PI / 180;
-/** On the panel art the needle turns about the painted cap, so its arc is tighter and wider. */
-const ART_HALF_SWEEP = 66 * Math.PI / 180;
+// The printed arc has a much larger radius than the distance to the cap.
+// Both the artwork and the procedural panel use the same face proportions.
+const HALF_SWEEP = 21 * Math.PI / 180;
+const scaleGeometry = ({ y, w, h }: Rect) => {
+  const radius = w * .38 / Math.sin(HALF_SWEEP);
+  return { radius, scaleY: y + h * .36 + radius };
+};
 /** Numbered scale marks (VU); −2 keeps a long tick but no number, as on most VU faces. */
 const NUMBERED_MARKS = [-20, -10, -7, -5, -3, -1, 0, 1, 2, 3];
 const LONG_TICKS = [-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3];
@@ -146,7 +150,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     // The needle turns about the painted cap at the foot of the face, so it always rises out of the cap.
     meters = ART_FACES.map((face, index) => {
       const rect = place(face);
-      return { ...rect, label: index ? "R" : "L", pivotX: rect.x + rect.w / 2, pivotY: rect.y + rect.h * ART_PIVOT_Y, radius: rect.h * .74, sweep: ART_HALF_SWEEP };
+      return { ...rect, label: index ? "R" : "L", pivotX: rect.x + rect.w / 2, pivotY: rect.y + rect.h * ART_PIVOT_Y, ...scaleGeometry(rect) };
     });
     logoY = panel.y + ART_LOGO_Y / ART_SIZE.h * panel.h;
     spectrum = place(ART_SPECTRUM);
@@ -170,11 +174,10 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     const meterWidth = (panel.w - pad * 2 - gap) / 2;
     meters = ["L", "R"].map((label, index) => {
       const x = panel.x + pad + index * (meterWidth + gap);
-      // The pivot sits below the window; the needle rises through the cap at the bottom edge.
-      const radius = meterHeight * 1.25;
+      const rect = { x, y: meterTop, w: meterWidth, h: meterHeight };
       return {
-        x, y: meterTop, w: meterWidth, h: meterHeight, label,
-        pivotX: x + meterWidth / 2, pivotY: meterTop + meterHeight * 1.55, radius, sweep: HALF_SWEEP
+        ...rect, label, ...scaleGeometry(rect),
+        pivotX: x + meterWidth / 2, pivotY: meterTop + meterHeight * ART_PIVOT_Y
       };
     });
     logoY = panel.y + panel.h * .505;
@@ -182,9 +185,10 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     spectrum = { x: panel.x + side, y: panel.y + panel.h * .585, w: panel.w - side * 2, h: panel.h * .365 };
   };
 
-  const point = (meter: MeterGeometry, position: number, reach: number) => {
-    const angle = vuNeedleAngle(position, meter.sweep);
-    return [meter.pivotX + Math.sin(angle) * meter.radius * reach, meter.pivotY - Math.cos(angle) * meter.radius * reach] as const;
+  const point = (meter: MeterGeometry, position: number, outset = 0) => {
+    const angle = vuNeedleAngle(position, HALF_SWEEP);
+    const radius = meter.radius + outset * meter.h;
+    return [meter.pivotX + Math.sin(angle) * radius, meter.scaleY - Math.cos(angle) * radius] as const;
   };
 
   const roundRect = (context: Context2D, rect: Rect, radius: number) => {
@@ -489,12 +493,12 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
   };
 
   const paintScaleOn = (context: Context2D, meter: MeterGeometry) => {
-    // The scale: a thin black arc to 0 VU, red beyond, ticks hanging inward.
+    // The scale: a thin black arc to 0 VU, red beyond, ticks extending outward.
     const zero = vuPosition(0);
     const arc = (from: number, to: number, lineWidth: number, colour: string) => {
       context.beginPath();
-      context.arc(meter.pivotX, meter.pivotY, meter.radius,
-        vuNeedleAngle(from, meter.sweep) - Math.PI / 2, vuNeedleAngle(to, meter.sweep) - Math.PI / 2);
+      context.arc(meter.pivotX, meter.scaleY, meter.radius,
+        vuNeedleAngle(from, HALF_SWEEP) - Math.PI / 2, vuNeedleAngle(to, HALF_SWEEP) - Math.PI / 2);
       context.lineWidth = lineWidth;
       context.strokeStyle = colour;
       context.stroke();
@@ -503,8 +507,8 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     arc(0, zero, thin, INK);
     arc(zero, 1, thin * 2.2, RED);
     const tick = (position: number, length: number, lineWidth: number) => {
-      const [x0, y0] = point(meter, position, 1);
-      const [x1, y1] = point(meter, position, 1 - length);
+      const [x0, y0] = point(meter, position);
+      const [x1, y1] = point(meter, position, length);
       context.strokeStyle = position > zero + 1e-6 ? RED : INK;
       context.lineWidth = lineWidth;
       context.beginPath();
@@ -512,25 +516,36 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
       context.lineTo(x1, y1);
       context.stroke();
     };
-    if (!compact) for (let i = 0; i <= SHORT_TICKS; i++) tick(i / SHORT_TICKS, .045, Math.max(1, meter.h * .005));
+    if (!compact) {
+      // Subdivide each interval so a minor tick never crowds a major one.
+      let start = 0;
+      for (const vu of LONG_TICKS) {
+        const end = vuPosition(vu);
+        const steps = Math.max(1, Math.round((end - start) * SHORT_TICKS));
+        for (let i = start === 0 ? 0 : 1; i < steps; i++) {
+          tick(start + (end - start) * i / steps, .05, Math.max(1, meter.h * .005));
+        }
+        start = end;
+      }
+    }
     for (const vu of LONG_TICKS) tick(vuPosition(vu), .09, Math.max(1, meter.h * (vu === 0 ? .011 : .008)));
     context.textAlign = "center";
     context.textBaseline = "middle";
-    const numberSize = meter.h * (compact ? .12 : .095);
+    const numberSize = meter.h * (compact ? .108 : .083);
     for (const vu of compact ? COMPACT_MARKS : NUMBERED_MARKS) {
-      const [x, y] = point(meter, vuPosition(vu), 1.12);
+      const [x, y] = point(meter, vuPosition(vu), compact ? .17 : .155);
       context.fillStyle = vu > 0 ? RED : INK;
       context.font = `${vu === 0 ? 600 : 500} ${numberSize}px ${FONT}`;
       context.fillText(markLabel(vu), x, y);
     }
     context.fillStyle = INK;
-    context.font = `600 ${meter.h * .17}px ${FONT}`;
+    context.font = `600 ${meter.h * .14}px ${FONT}`;
     context.fillText("VU", meter.pivotX, meter.y + meter.h * .56);
     if (!tiny) {
       context.font = `500 ${meter.h * .062}px ${FONT}`;
       if ("letterSpacing" in context) (context as Context2D & { letterSpacing: string }).letterSpacing = `${meter.h * .03}px`;
       context.globalAlpha = .82;
-      context.fillText(meter.label === "L" ? "LEFT" : "RIGHT", meter.pivotX + meter.h * .015, meter.y + meter.h * .73);
+      context.fillText(meter.label === "L" ? "LEFT" : "RIGHT", meter.pivotX + meter.h * .015, meter.y + meter.h * .7);
       context.globalAlpha = 1;
       if ("letterSpacing" in context) (context as Context2D & { letterSpacing: string }).letterSpacing = "0px";
     }
@@ -787,8 +802,13 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
   };
 
   const paintNeedle = (context: Context2D, meter: MeterGeometry, position: number) => {
-    const angle = vuNeedleAngle(position, meter.sweep);
-    const reach = meter.radius * 1.05;
+    // Aim from the fixed cap through the actual graduation, even past +3.
+    // Compress the unmarked overload travel into the last 1% of the dial.
+    const visible = position > 1 ? 1 + .01 * (position - 1) / (VU_PIN - 1) : position;
+    const [x, y] = point(meter, visible);
+    const dx = x - meter.pivotX, dy = meter.pivotY - y;
+    const angle = Math.atan2(dx, dy);
+    const reach = Math.hypot(dx, dy) + meter.h * .068;
     const thickness = Math.max(1, meter.h * .008);
     context.save();
     roundRect(context, meter, meterRadius(meter));

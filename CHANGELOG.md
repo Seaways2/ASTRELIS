@@ -5,7 +5,7 @@
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
 ## 2.19.9 拖到边缘时播放器不再沉到全屏程序后面
 
-（只更新源码，未打安装包。）
+（已打安装包 `ASTRELIS-2.19.9-Setup-x64.exe`，含 2.19.7、2.19.8。打包前 `pnpm verify` 全过：renderer 709（708 + 1 跳过）、electron 566、原生自检全过，原生模块重编了。）
 
 用户发现：后面开着全屏的程序时，把播放器拖到顶边、轮廓出现的那一刻播放器跑到最后面，松手才回来。原因是 2.19.7 起为了让轮廓在播放器后面，调用了 `mainWindow.moveAbove(轮廓)`：Electron 在 Windows 上把它实现成「插到轮廓上面那个窗口的后面」，而刚建好、隐藏过的轮廓窗口可能在 Z 序最底层，播放器就被插到了最底下，压在全屏程序后面。`moveTop()` 也不能用：它在 Windows 上会按 DIP 数值当像素重设一次窗口位置和大小，高缩放下会把窗口挪错、改小。
 

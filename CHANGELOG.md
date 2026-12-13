@@ -3,6 +3,19 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.4 可视化新模式「粒子星环」Particle Bloom（WebGL2）
+
+（只更新源码，未打安装包。）
+
+可视化升级计划第二阶段（`可视化升级计划-20261213.md`）。用户说「继续下一个可视化效果的升级，直接做出来，中途不用确认」，中途又给了粒子星环和流光极光两张参考图（存在仓库外 `ASTRELIS重构版\可视化参考图\`）。这版照粒子星环的参考图做：倾斜的点阵网格环、环上竖起的频谱点柱、外圈两道点状波纹、星尘和前景虚焦光斑，青 / 紫 / 品红。
+
+- **画面**：一个 WebGL2 场景，所有点一次 `drawArrays(POINTS)` 画进半浮点目标，再降采样、两次可分离模糊做光晕，最后色调映射合成（透明底，OBS 和背景图能透出来；浅色主题和其他模式一样反相成墨色）。点的排布：约一半是两组反向缠绕的螺旋点线（网格环），约 15% 是 240 根点柱，5% 是两圈波纹，其余是星尘，最多 36 个虚焦光斑（只在边上和下方）。高 / 中 / 低画质 6 万 / 4 万 / 2 万点，每档重新排布（不是截取前 N 个）；低画质光晕 1/4 分辨率，其余 1/2。
+- **跟音乐**：96 个对数频带（和录音室双表同一套 `studioSpectrumLevels`）。环上低音在左右两端、高音在前后（频谱镜像四遍），响的频带让环管变粗、点柱冒出来（高音有补偿，一圈都能冒）；低频让环呼吸，中频让环起伏，高频让点闪烁；鼓点从环上推出一道向外扩的亮波（一拍一道，0.32 秒衰减）；左右声道差让环轻微侧倾；转速随响度。包络都按真实时间算，和帧率无关（测试 30 / 60 / 144 帧）。暂停后缓停，静止 1 秒或最多 8 秒后休息、不再画帧。驱动在 `scenes/particleBloomDrive.ts`（纯函数），坏数据（NaN）当静音，不会卡死。
+- **调校面板**：闪光强度 → 波的亮度，闪烁量 → 高频闪烁，线宽 → 点大小，动画速度 → 转速；「减少动态」时波减到 0.4、速度减半。主题色在 OKLCH 里提亮做主色，配对色是品红（主题色本来就偏粉紫时用青色）。
+- **接入**：模式栏多一项「粒子星环」（日文 パーティクルブルーム、英文 Particle Bloom）。需要 GPU：外观设置的「GPU 全局光效」关着、或画质是「全局低性能」、或没有 WebGL2 时，这个标签变灰（提示原因），滚轮切换会跳过它，已经选着它时显示柱状频谱。WebGL2 建不起来（着色器编不过、帧缓冲不完整等）时场景报告原因，worker / 页面各报一次 `failed`，`VisualizerCanvas` 换一块新画布画柱状频谱，并在可视化区下方提示 6 秒。上下文丢失时暂停，恢复后重建资源。换模式 / 关闭时 `dispose()` 释放 GL 对象（`VisualizerScene` 新增可选的 `failure()`、`dispose()`）。
+- 新文件：`src/visualizers/gl/program.ts`（编译链接、全屏三角形、渲染目标）、`scenes/particleBloom.ts`、`scenes/particleBloomDrive.ts`；测试 `tests/renderer/particle-bloom.test.cjs`（假 GL 上下文：一帧一次点绘制、画质点数、失败、丢失恢复、休息、释放；驱动和排布；接线）。三条旧的源码断言跟着改了写法。
+- 预览页 `source\review\particle-bloom-preview.html`（被忽略）：用 `tuning\captures` 的真实歌曲画静帧，参数 `sizes`、`song`、`at`、`accent`、`scale`、`silent`、`frames`、`glow`。RTX 3060 上 3840×2160 每帧约 1.4 ms、2400×1350 约 3 ms（含读回）。
+- 第 2 级全过（lint、tsc；renderer 744：743 + 1 跳过；electron 566），`vite build` 正常。**没在真实 Electron 窗口看过**：真实音乐下的动态和手感、GTX 1060 + 4K 的帧率、OBS 输出、上下文丢失恢复、关 GPU 后的降级。
 ## 2.20.3 录音室双表：表针从轴盖出来、频谱清晰、LED 跟准主题色
 
 （只更新源码，未打安装包。）

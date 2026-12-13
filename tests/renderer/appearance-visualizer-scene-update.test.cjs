@@ -181,9 +181,10 @@ test("the page and the worker update the running scene and rebuild it only after
   const worker = read("src/workers/visualizer.worker.ts");
   assert.match(worker, /else if \(surface\.scene\.update\(data\.options\)\) \{/);
   assert.match(worker, /surface\.rebuild = setTimeout\(\(\) => \{ if \(surfaces\.get\(id\) === surface\) buildScene\(surface, id\); \}, REBUILD_DELAY_MS\);/);
-  assert.match(worker, /createVisualizerScene\(surface\.canvas, surface\.options,\s*fps => scope\.postMessage\(\{ type: "fps", id, fps \}\), surface\.scene\?\.carry\(\)\)/);
+  // The old scene hands over its state, then frees what it holds (GL objects for Particle Bloom).
+  assert.match(worker, /const carried = previous\?\.carry\(\);\s*previous\?\.dispose\?\.\(\);\s*surface\.scene = createVisualizerScene\(surface\.canvas, surface\.options,\s*fps => scope\.postMessage\(\{ type: "fps", id, fps \}\), carried\)/);
   const host = read("src/visualizers/visualizerHost.ts");
-  assert.match(host, /else if \(!this\.scene\?\.update\(options\)\) \{\s*this\.scene = createVisualizerScene\(this\.canvas, options, fps => this\.onFps\?\.\(fps\), this\.scene\?\.carry\(\)\);/);
+  assert.match(host, /else if \(!this\.scene\?\.update\(options\)\) \{\s*const carried = this\.scene\?\.carry\(\);\s*this\.scene\?\.dispose\?\.\(\);\s*this\.scene = createVisualizerScene\(this\.canvas, options, fps => this\.onFps\?\.\(fps\), carried\);/);
   // Stopping (hidden, or between two configures) keeps the scene to continue from.
   const stop = host.slice(host.indexOf("  stop() {"), host.indexOf("  /** The pointer over the canvas"));
   assert.doesNotMatch(stop, /this\.scene = undefined/);

@@ -2,6 +2,9 @@
 export const appearanceVisualizerMessages: Record<"zh-CN" | "en-US" | "ja-JP", Record<string, string>> = {
   "zh-CN": {
     "mode.studioVu": "录音室双表",
+    "mode.particleBloom": "粒子星环",
+    "visual.glUnavailable": "需要 GPU（WebGL2）：在外观设置里打开「GPU 全局光效」，并且画面质量不是「全局低性能」时可用。",
+    "visual.glFailed": "粒子星环没能在这台电脑上启动 WebGL2，暂时显示柱状频谱。",
     "visual.vuReference": "VU 参考电平",
     "visual.vuReferenceHint": "录音室双表把多少 dBFS 的 RMS 当作 0 VU。−18 是常见的数字录音约定；数值越低，表针越容易打进红区。这是模拟表，没有按仪表标准校准过。",
     "visual.linearSpectrum": "频谱用线性刻度",
@@ -10,6 +13,9 @@ export const appearanceVisualizerMessages: Record<"zh-CN" | "en-US" | "ja-JP", R
   },
   "en-US": {
     "mode.studioVu": "Studio VU",
+    "mode.particleBloom": "Particle Bloom",
+    "visual.glUnavailable": "Needs the GPU (WebGL2): turn on GPU Global Lighting under Appearance, with a visual quality other than global low performance.",
+    "visual.glFailed": "Particle Bloom could not start WebGL2 on this computer; showing the bar spectrum for now.",
     "visual.vuReference": "VU reference level",
     "visual.vuReferenceHint": "Which RMS level (dBFS) Studio VU reads as 0 VU. −18 is a common digital recording convention; a lower value sends the needles into the red sooner. This is a simulated meter, not calibrated to a meter standard.",
     "visual.linearSpectrum": "Linear frequency scale",
@@ -18,6 +24,9 @@ export const appearanceVisualizerMessages: Record<"zh-CN" | "en-US" | "ja-JP", R
   },
   "ja-JP": {
     "mode.studioVu": "スタジオ VU",
+    "mode.particleBloom": "パーティクルブルーム",
+    "visual.glUnavailable": "GPU（WebGL2）が必要です。外観設定で「GPU グローバルライティング」をオンにし、画質を「全体低性能」以外にすると使えます。",
+    "visual.glFailed": "パーティクルブルームはこのパソコンで WebGL2 を開始できませんでした。代わりにバースペクトラムを表示しています。",
     "visual.vuReference": "VU 基準レベル",
     "visual.vuReferenceHint": "スタジオ VU が何 dBFS の RMS を 0 VU とするか。−18 はデジタル録音でよく使われる値です。低くするほど針が赤い範囲に入りやすくなります。メーター規格に合わせて校正したものではありません。",
     "visual.linearSpectrum": "線形の周波数目盛り",

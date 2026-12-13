@@ -46,6 +46,7 @@ const sameLayout = (a: VisualizerLayout | undefined, b: VisualizerLayout) => Boo
 let sharedWorker: Worker | null | undefined;
 const fpsListeners = new Map<number, (fps: number) => void>();
 const restListeners = new Map<number, (resting: boolean) => void>();
+const failureListeners = new Map<number, (reason: string) => void>();
 let nextSurfaceId = 1;
 let lastAudioPost = -1;
 
@@ -87,6 +88,7 @@ function visualizerWorker() {
     worker.onmessage = ({ data }: MessageEvent<VisualizerWorkerEvent>) => {
       if (data.type === "fps") fpsListeners.get(data.id)?.(data.fps);
       else if (data.type === "rest") restListeners.get(data.id)?.(data.resting);
+      else if (data.type === "failed") failureListeners.get(data.id)?.(data.reason);
     };
     worker.onerror = event => console.error("[visualizer] worker failed:", event.message);
     sharedWorker = worker;
@@ -106,6 +108,9 @@ function visualizerWorker() {
  */
 export class VisualizerHost {
   onFps?: (fps: number) => void;
+  /** The scene cannot draw on this canvas (see VisualizerScene.failure); reported once. */
+  onFailed?: (reason: string) => void;
+  private failed = false;
   private readonly worker?: Worker;
   private readonly id = nextSurfaceId++;
   /** Page-side scene, used only when the canvas could not move to the worker. */
@@ -137,6 +142,7 @@ export class VisualizerHost {
     if (worker) {
       const offscreen = canvas.transferControlToOffscreen();
       fpsListeners.set(this.id, fps => this.onFps?.(fps));
+      failureListeners.set(this.id, reason => this.fail(reason));
       // A scene at rest (paused and still) needs no analyser frames; it wakes on new options or the pointer.
       restListeners.set(this.id, resting => {
         if (resting) this.pauseTick();
@@ -156,12 +162,16 @@ export class VisualizerHost {
     this.stopped = false;
     if (this.worker) this.post({ type: "configure", id: this.id, options });
     else if (!this.scene?.update(options)) {
-      this.scene = createVisualizerScene(this.canvas, options, fps => this.onFps?.(fps), this.scene?.carry());
+      const carried = this.scene?.carry();
+      this.scene?.dispose?.();
+      this.scene = createVisualizerScene(this.canvas, options, fps => this.onFps?.(fps), carried);
       this.scene.setLensImage(this.lens);
       this.scene.setLensFocus(this.lensFocus.x, this.lensFocus.y);
       this.scene.setLogo?.(this.logo);
       this.scene.setPanelArt?.(this.panelArt);
       if (this.layout) this.scene.resize(this.layout);
+      const reason = this.scene.failure?.();
+      if (reason) queueMicrotask(() => this.fail(reason));
     }
     if (showsLogo(options)) this.requestLogo();
     this.syncLayout();
@@ -219,6 +229,7 @@ export class VisualizerHost {
 
   dispose() {
     this.stop();
+    this.scene?.dispose?.();
     this.scene = undefined;
     this.disposed = true;
     this.observer.disconnect();
@@ -228,6 +239,7 @@ export class VisualizerHost {
       this.post({ type: "detach", id: this.id });
       fpsListeners.delete(this.id);
       restListeners.delete(this.id);
+      failureListeners.delete(this.id);
     }
     this.lens?.close();
     this.lens = undefined;
@@ -236,6 +248,13 @@ export class VisualizerHost {
     this.panelArt?.panel.close();
     this.panelArt?.cap?.close();
     this.panelArt = undefined;
+  }
+
+  private fail(reason: string) {
+    if (this.failed || this.disposed) return;
+    this.failed = true;
+    console.warn("[visualizer] scene cannot draw here:", reason);
+    this.onFailed?.(reason);
   }
 
   private requestPanelArt() {

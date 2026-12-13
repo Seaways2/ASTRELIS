@@ -26,6 +26,8 @@ interface Surface {
   running: boolean;
   /** The scene has come to rest after a pause (VisualizerScene.resting); the page was told. */
   resting: boolean;
+  /** The scene's failure was reported to the page (once per canvas). */
+  failed?: boolean;
   /** A rebuild for a structural change, held back while a slider is still moving. */
   rebuild?: ReturnType<typeof setTimeout>;
 }
@@ -53,7 +55,16 @@ const tick = (now: number) => {
   for (const [id, surface] of surfaces) {
     if (!surface.running || surface.resting) continue;
     active = true;
-    if (surface.scene && surface.layout && latest.frequency) surface.scene.draw(now, audio);
+    if (surface.scene && surface.layout && latest.frequency) {
+      try {
+        surface.scene.draw(now, audio);
+      } catch (error) {
+        // One canvas failing must not stop the shared worker's other canvases.
+        console.error("[visualizer] scene failed:", error);
+        surface.running = false;
+      }
+      reportFailure(surface, id);
+    }
     if (surface.scene?.resting()) setResting(surface, id, true);
   }
   if (active) frame = scope.requestAnimationFrame(tick);
@@ -74,6 +85,14 @@ const wakeSurface = (surface: Surface, id: number) => {
   if (surface.running) wake();
 };
 
+/** A scene that cannot draw on this canvas is reported once; the page moves to another mode on a new canvas. */
+const reportFailure = (surface: Surface, id: number) => {
+  const reason = surface.scene?.failure?.();
+  if (!reason || surface.failed) return;
+  surface.failed = true;
+  scope.postMessage({ type: "failed", id, reason });
+};
+
 const closeArt = (art?: { panel: ImageBitmap; cap?: ImageBitmap }) => {
   art?.panel.close();
   art?.cap?.close();
@@ -84,8 +103,12 @@ const buildScene = (surface: Surface, id: number) => {
   clearTimeout(surface.rebuild);
   surface.rebuild = undefined;
   if (!surface.options) return;
+  const previous = surface.scene;
+  const carried = previous?.carry();
+  previous?.dispose?.();
   surface.scene = createVisualizerScene(surface.canvas, surface.options,
-    fps => scope.postMessage({ type: "fps", id, fps }), surface.scene?.carry());
+    fps => scope.postMessage({ type: "fps", id, fps }), carried);
+  reportFailure(surface, id);
   if (surface.layout) surface.scene.resize(surface.layout);
   surface.scene.setLensImage(surface.lens);
   surface.scene.setLogo?.(surface.logo);
@@ -130,6 +153,7 @@ scope.onmessage = ({ data }) => {
     case "layout":
       surface.layout = data.layout;
       surface.scene?.resize(data.layout);
+      reportFailure(surface, data.id);
       wakeSurface(surface, data.id);
       break;
     case "lens":
@@ -164,6 +188,7 @@ scope.onmessage = ({ data }) => {
       break;
     case "detach":
       clearTimeout(surface.rebuild);
+      surface.scene?.dispose?.();
       surface.lens?.close();
       surface.logo?.close();
       closeArt(surface.panelArt);

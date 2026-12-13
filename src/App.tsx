@@ -52,6 +52,7 @@ import { ScrollingTitle } from "./components/ScrollingTitle";
 import { CompactCoverTint } from "./components/CompactCoverTint";
 import { OnlineRackDemoOffer } from "./features/onlineRackDemo/OnlineRackDemoOffer"; // ONLINE-RACK-DEMO
 import { VisualizerCanvas } from "./visualizers/VisualizerCanvas";
+import { GL_VISUALIZER_MODES } from "./visualizers/visualizerScene";
 import { visualizerCalm } from "./visualizers/visualizerCalm";
 import { resolveVisualizerSettings } from "./utils/visualizerSettings";
 import { visualizerBudgetOf, visualQualityOf } from "./utils/visualQuality";
@@ -301,6 +302,18 @@ export default function App() {
     && !lowPerformanceMode
     && !state.obsMode;
   const gpuEffectsActive = gpuEffectsRequested && gpuCapabilities.webgl2;
+  // The WebGL2 modes (Particle Bloom) need GPU acceleration and are off in the global low-performance mode;
+  // unlike the page effects they also run in OBS output. Unavailable, they show the bar spectrum.
+  const glVisualsAvailable = state.uiSettings.gpuAccelerationEnabled && !lowPerformanceMode && gpuCapabilities.webgl2;
+  const displayedVisualizer: VisualizerMode = GL_VISUALIZER_MODES.includes(state.visualizer) && !glVisualsAvailable ? "spectrum" : state.visualizer;
+  const [glFallbackNote, setGlFallbackNote] = useState(false);
+  const glFallbackTimer = useRef(0);
+  const showGlFallbackNote = useCallback(() => {
+    setGlFallbackNote(true);
+    window.clearTimeout(glFallbackTimer.current);
+    glFallbackTimer.current = window.setTimeout(() => setGlFallbackNote(false), 6000);
+  }, []);
+  useEffect(() => () => window.clearTimeout(glFallbackTimer.current), []);
   const gpuEffectsQuality: GpuVisualQuality = state.uiSettings.gpuQuality;
   const switchVisualizer = useCallback((mode: VisualizerMode) => {
     const generation = ++visualSwitchGeneration.current;
@@ -344,14 +357,16 @@ export default function App() {
     visualWheelResetTimer.current = window.setTimeout(() => { visualWheelDelta.current = 0; }, 160);
     if (Math.abs(visualWheelDelta.current) < 60) return;
 
-    const currentIndex = Math.max(0, modes.findIndex(mode => mode.id === state.visualizer));
+    // Modes that cannot draw here (GL without GPU acceleration) are skipped.
+    const choices = modes.filter(mode => glVisualsAvailable || !GL_VISUALIZER_MODES.includes(mode.id));
+    const currentIndex = Math.max(0, choices.findIndex(mode => mode.id === state.visualizer));
     const direction = visualWheelDelta.current > 0 ? 1 : -1;
-    const nextIndex = (currentIndex + direction + modes.length) % modes.length;
+    const nextIndex = (currentIndex + direction + choices.length) % choices.length;
     visualWheelDelta.current = 0;
     const timing = visualTransitionTimings[state.uiSettings.visualTransition];
     visualWheelLockedUntil.current = now + timing.out + timing.in + 180;
-    switchVisualizer(modes[nextIndex].id);
-  }, [state.uiSettings.visualTransition, state.visualizer, switchVisualizer]);
+    switchVisualizer(choices[nextIndex].id);
+  }, [state.uiSettings.visualTransition, state.visualizer, switchVisualizer, glVisualsAvailable]);
   useEffect(() => {
     if (!motionEnabled) {
       visualSwitchGeneration.current++;
@@ -1764,16 +1779,17 @@ export default function App() {
         <div className="visual-head">
           <div><span className="eyebrow">{videoActive ? "VIDEO PLAYBACK" : "REALTIME ANALYSIS"}</span><b>{t(videoActive ? "video.title" : "visual.title")}</b></div>
           <div className="visual-head-actions" >
-            <div className="mode-tabs" style={videoActive ? {display:"none"} : undefined}>{modes.map((mode) => <button className={state.visualizer === mode.id ? "active" : ""} onClick={() => switchVisualizer(mode.id)} key={mode.id}>{t(mode.key)}</button>)}</div>
+            <div className="mode-tabs" style={videoActive ? {display:"none"} : undefined}>{modes.map((mode) => { const glOff = !glVisualsAvailable && GL_VISUALIZER_MODES.includes(mode.id); return <button className={`${state.visualizer === mode.id ? "active" : ""} ${glOff ? "mode-unavailable" : ""}`} disabled={glOff && state.visualizer !== mode.id} aria-disabled={glOff || undefined} title={glOff ? t("visual.glUnavailable") : undefined} onClick={() => { if (!glOff) switchVisualizer(mode.id); }} key={mode.id}>{t(mode.key)}</button>; })}</div>
             <LyricsToggle hidden={videoActive} />
             <button style={videoActive ? {display:"none"} : undefined} className={`visual-tune-toggle visual-settings-trigger ${visualSettingsOpen ? "active" : ""}`} title={t("visual.tune")} onClick={() => { if (!visualSettingsOpen) setQueueOpen(false); setVisualSettingsOpen(!visualSettingsOpen); }}><SlidersHorizontal /></button>
             <button className="visual-tune-toggle" title={`${t(videoActive ? "video.fullscreen" : "visual.immersive")}（F11）`} onClick={() => { setVisualSettingsOpen(false); if (videoActive) void detachVideo(); else setImmersiveMode(true); }}><Expand /></button>
           </div>
         </div>
-        <div className={`visual-area visual-mode-${state.visualizer} visual-transition-${state.uiSettings.visualTransition} ${visualStopped ? "visual-stopped" : ""} ${visualSwitchPhase === "idle" ? "" : `visual-switch-${visualSwitchPhase}`}`}>
-          {videoLanding ? <div className="video-empty-mode"><Film /><h2>{t("video.title")}</h2><p>{t("video.empty")}</p><div><button className="import-button" onClick={() => fileRef.current?.click()}><Import />{t("common.importFiles")}</button><button onClick={() => { setVideoLanding(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("nowPlaying"); }}>{t("video.return")}</button></div></div> : videoActive ? <VideoView preparing={videoPreparing} onFullscreen={()=>void detachVideo()} windowBusy={videoWindowBusy} onBack={() => { if (current) setLastVideoId(current.id); state.setPlaying(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("library"); }} state={videoState} direct={videoDirect} setDirect={setVideoDirect} rackEnabled={videoRackEnabled} setRackEnabled={setVideoRack} visible={pageVisible && !windowBackgrounded && !channelStripOpen && !dragging && !compactMode} /> : <div className="visualizer-transition-layer" key={`${state.visualizer}-${immersiveMode}`}>
-            <VisualizerCanvas mode={state.visualizer} accent={visualizerAccent} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive && customBackground.url ? customBackground.url : undefined} backgroundFocusX={customBackground.position.x} backgroundFocusY={customBackground.position.y} backgroundBrightness={1} backgroundOpacity={state.uiSettings.backgroundOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
+        <div className={`visual-area visual-mode-${displayedVisualizer} visual-transition-${state.uiSettings.visualTransition} ${visualStopped ? "visual-stopped" : ""} ${visualSwitchPhase === "idle" ? "" : `visual-switch-${visualSwitchPhase}`}`}>
+          {videoLanding ? <div className="video-empty-mode"><Film /><h2>{t("video.title")}</h2><p>{t("video.empty")}</p><div><button className="import-button" onClick={() => fileRef.current?.click()}><Import />{t("common.importFiles")}</button><button onClick={() => { setVideoLanding(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("nowPlaying"); }}>{t("video.return")}</button></div></div> : videoActive ? <VideoView preparing={videoPreparing} onFullscreen={()=>void detachVideo()} windowBusy={videoWindowBusy} onBack={() => { if (current) setLastVideoId(current.id); state.setPlaying(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("library"); }} state={videoState} direct={videoDirect} setDirect={setVideoDirect} rackEnabled={videoRackEnabled} setRackEnabled={setVideoRack} visible={pageVisible && !windowBackgrounded && !channelStripOpen && !dragging && !compactMode} /> : <div className="visualizer-transition-layer" key={`${displayedVisualizer}-${immersiveMode}`}>
+            <VisualizerCanvas mode={displayedVisualizer} onFallback={showGlFallbackNote} accent={visualizerAccent} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive && customBackground.url ? customBackground.url : undefined} backgroundFocusX={customBackground.position.x} backgroundFocusY={customBackground.position.y} backgroundBrightness={1} backgroundOpacity={state.uiSettings.backgroundOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
           </div>}
+          {!videoActive && glFallbackNote && <div className="visual-gl-note" role="status">{t("visual.glFailed")}</div>}
           {!videoActive && visualSettingsOpen && <VisualTuningPanel onClose={() => setVisualSettingsOpen(false)} />}
           {/* Synced lyrics of the current queue entry (not for videos, the YouTube web player or OBS output). */}
           {!videoActive && !videoLanding && !state.obsMode && <NowPlayingLyrics track={onlineSession ? undefined : current} />}

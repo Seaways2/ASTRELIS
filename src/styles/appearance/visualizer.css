@@ -14,3 +14,14 @@
 
 /* Studio VU reference level: the title and its hint together, the list below. */
 .visual-settings-panel label.visual-settings-select > span { justify-content: flex-start; }
+
+/* GL modes (Particle Bloom) without GPU acceleration: listed but greyed, the reason in the tooltip. */
+.mode-tabs button.mode-unavailable { opacity: .42; cursor: not-allowed; }
+.mode-tabs button.mode-unavailable:hover { color: inherit; background: transparent; }
+/* A GL mode could not start: a short note while the bar spectrum stands in. */
+.visual-gl-note {
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 4;
+  max-width: min(520px, 80%); padding: 7px 12px; border-radius: 5px;
+  background: rgba(8, 14, 17, .78); color: var(--ink-secondary, #8a9da1); font-size: 12px; text-align: center;
+  pointer-events: none;
+}

@@ -41,7 +41,7 @@ test("the app derives the accent without writing it back", () => {
   // upgrade), so it follows the cover and Windows colours too.
   assert.match(app, /const visualizerAccent = accentTarget;/);
   assert.match(read("src/visualizers/visualizerScene.ts"), /ACCENT_FADE_STEPS/);
-  assert.match(app, /<VisualizerCanvas mode=\{state\.visualizer\} accent=\{visualizerAccent\}/);
+  assert.match(app, /<VisualizerCanvas mode=\{displayedVisualizer\} onFallback=\{showGlFallbackNote\} accent=\{visualizerAccent\}/);
 });
 
 test("the shell's accent variables step from a timer, not through React state", () => {

@@ -28,6 +28,14 @@ modules["./scenes/studioVuScene"] = load("src/visualizers/scenes/studioVuScene.t
   "../framePacing": modules["./framePacing"], "../vuBallistics": vuBallistics, "./studioVu": studioVu,
   "./studioVuSpectrum": load("src/visualizers/scenes/studioVuSpectrum.ts")
 })[name]);
+// Particle Bloom (WebGL2; also picked before any 2D context).
+const studioVuSpectrum = load("src/visualizers/scenes/studioVuSpectrum.ts");
+const bloomDrive = load("src/visualizers/scenes/particleBloomDrive.ts", name => ({ "./studioVuSpectrum": studioVuSpectrum })[name]);
+const glProgram = load("src/visualizers/gl/program.ts");
+modules["./scenes/particleBloom"] = load("src/visualizers/scenes/particleBloom.ts", name => ({
+  "../../utils/color": color, "../framePacing": modules["./framePacing"], "../gl/program": glProgram,
+  "../musicDynamics": modules["./musicDynamics"], "./particleBloomDrive": bloomDrive
+})[name]);
 const { createVisualizerScene, visualizerTargetFps } = load("src/visualizers/visualizerScene.ts", name => modules[name]);
 const { smoothFrequencyFrame } = load("src/utils/frequencySmoothing.ts");
 const { MusicDynamics } = modules["./musicDynamics"];
@@ -132,6 +140,7 @@ function runScene(mode, frames, { seconds = 34, settings = defaultSettings, widt
 }
 
 module.exports = {
+  bloomDrive, glProgram, particleBloom: modules["./scenes/particleBloom"], color,
   load, palette, createVisualizerScene, visualizerTargetFps, smoothFrequencyFrame, MusicDynamics,
   defaultSettings, layoutOf, lightCanvas, installCanvasGlobals, song, songSections, runScene, clamp
 };

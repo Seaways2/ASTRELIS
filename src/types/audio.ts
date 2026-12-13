@@ -8,7 +8,8 @@ export type VisualizerMode =
   | "spectrum"
   | "mirror"
   | "radial"
-  | "studioVu";
+  | "studioVu"
+  | "particleBloom";
 
 export type PageId = "nowPlaying" | "playlist" | "library" | "online" | "devices" | "plugins" | "appearance" | "settings";
 

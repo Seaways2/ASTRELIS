@@ -2,6 +2,7 @@ import type { MeterSnapshot, VisualizerMode, VisualizerRenderSettings } from "..
 import { frameIsDue, nextFrameDue } from "./framePacing";
 import { galaxyPalette, rgba, type Rgb } from "./galaxyPalette";
 import { MusicDynamics } from "./musicDynamics";
+import { createParticleBloomScene } from "./scenes/particleBloom";
 import { createStudioVuScene } from "./scenes/studioVuScene";
 
 // Bar count above which particle effects stop growing (the default bar count).
@@ -156,7 +157,18 @@ export interface VisualizerScene {
    */
   resting(): boolean;
   wake(): void;
+  /**
+   * Why this scene cannot draw (a GL scene whose context or shaders could not
+   * be made); undefined while it can. The page then shows the spectrum on a
+   * new canvas, since this one may already hold a webgl2 context.
+   */
+  failure?(): string | undefined;
+  /** Releases GPU resources; safe to call more than once. */
+  dispose?(): void;
 }
+
+/** Modes drawn with WebGL2: they need GPU acceleration and are off in the global low-performance mode. */
+export const GL_VISUALIZER_MODES: readonly VisualizerMode[] = ["particleBloom"];
 
 /** State a rebuilt scene continues from, so a rebuild does not restart the motion or the beat learning. */
 export interface VisualizerSceneCarry {
@@ -354,6 +366,9 @@ export function createVisualizerScene(
   // Scenes with their own drawing are picked before any context is taken from the canvas.
   if (initialOptions.mode === "studioVu") {
     return createStudioVuScene(canvas, initialOptions, { visualizerTargetFps, visualizerSceneStructure, parseAccent }, onFps);
+  }
+  if (initialOptions.mode === "particleBloom") {
+    return createParticleBloomScene(canvas, initialOptions, { visualizerTargetFps, visualizerSceneStructure, parseAccent }, onFps);
   }
   let options = initialOptions;
   const { mode } = options;

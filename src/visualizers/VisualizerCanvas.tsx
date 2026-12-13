@@ -29,7 +29,12 @@ interface VisualizerCanvasProps {
   interactive?: boolean;
   /** The page shows this canvas inverted, as ink (the light theme); see VisualizerSceneOptions.ink. */
   ink?: boolean;
+  /** The chosen mode could not draw here (a GL mode without WebGL2); the bar spectrum is shown instead. */
+  onFallback?: (mode: VisualizerMode, reason: string) => void;
 }
+
+/** What a GL mode that cannot draw shows instead. */
+const FALLBACK_MODE: VisualizerMode = "spectrum";
 
 /** The scene itself lives in visualizerScene.ts and normally draws in a worker (see VisualizerHost). */
 export function VisualizerCanvas({
@@ -49,7 +54,8 @@ export function VisualizerCanvas({
   backgroundFocusX = 50,
   backgroundFocusY = 50,
   interactive = false,
-  ink = false
+  ink = false,
+  onFallback
 }: VisualizerCanvasProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const host = useRef<VisualizerHost>();
@@ -59,6 +65,14 @@ export function VisualizerCanvas({
   const pointerState = useRef<VisualizerPointer>({ x: .5, y: .5, inside: false, pressed: false });
   // Bumped when a canvas element cannot be used, so React mounts a new one.
   const [canvasGeneration, setCanvasGeneration] = useState(0);
+  // The mode whose scene failed on this canvas: it shows the spectrum on a new canvas instead.
+  // The user's choice is kept; picking the mode again (a new component) tries once more.
+  const [failedMode, setFailedMode] = useState<VisualizerMode>();
+  const shownMode = failedMode === mode ? FALLBACK_MODE : mode;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const fallbackListener = useRef(onFallback);
+  fallbackListener.current = onFallback;
 
   useEffect(() => {
     const canvas = ref.current;
@@ -69,6 +83,14 @@ export function VisualizerCanvas({
       return;
     }
     current.onFps = fps => fpsListener.current?.(fps);
+    current.onFailed = reason => {
+      const failed = modeRef.current;
+      if (failed === FALLBACK_MODE) return;
+      setFailedMode(failed);
+      fallbackListener.current?.(failed, reason);
+      // The failed canvas may hold a webgl2 context: the spectrum needs a fresh element.
+      setCanvasGeneration(generation => generation + 1);
+    };
     host.current = current;
     return () => {
       host.current = undefined;
@@ -86,7 +108,7 @@ export function VisualizerCanvas({
     const current = host.current;
     if (!current || !visible) return;
     current.configure({
-      mode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
+      mode: shownMode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
         flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference },
       calm, playing,
@@ -95,7 +117,7 @@ export function VisualizerCanvas({
     if (interactive) current.pointer({ ...pointerState.current, pressed: false });
     return () => current.stop();
   }, [
-    mode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
+    shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
     flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference, calm, playing,
     maxBackingRatio, maxBackingPixels, particleScale, glintScale, canvasGeneration

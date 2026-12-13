@@ -94,9 +94,9 @@ export function bloomPoints(count = BLOOM_MEDIUM_POINTS, seed = 20261213): Float
   }
   // Strands: about half the points.
   const perStrand = Math.max(60, Math.floor(count * .5 / (STRANDS_PER_FAMILY * STRAND_FAMILIES.length)));
-  STRAND_FAMILIES.forEach((kind, family) => {
+  STRAND_FAMILIES.forEach(kind => {
     for (let k = 0; k < STRANDS_PER_FAMILY; k++) {
-      const phase = (k + family * .5) / STRANDS_PER_FAMILY * tau;
+      const phase = (k + .5) / STRANDS_PER_FAMILY * tau;
       for (let i = 0; i < perStrand; i++) put((i + (k % 2) * .5) / perStrand * tau, phase, kind, BLOOM_LAYER.strand);
     }
   });
@@ -192,21 +192,24 @@ void main() {
     float t = theta;
     float flow = 3.0*t - uRipple + .7*sin(5.0*t + uRipple);
     float fold = sin(flow + lane*3.8) + .48*sin(7.0*t + lane*5.0 + uRipple);
-    float spread = core ? .038 : .43;
+    // Keep the middle lanes tight and fan out only the edges of the ridge.
+    float side = 2.0*lane - 1.0;
+    float shoulder = core ? side*side : 0.0;
+    float spread = core ? .038 + .064*shoulder : .43;
     float offset = (lane - .5)*spread + (core ? .0 : .042*sin(flow + 12.0*lane));
-    float scatter = (seed - .5)*(core ? .015 : .011);
+    float scatter = (seed - .5)*(core ? .015 + .021*shoulder : .014);
     float r = breath + offset + scatter + .032*sin(flow) + offset*fold*.48;
     float delta = (r - front)/.085;
     float wave = uWave*exp(-delta*delta);
     r += wave*.045;
     float y = ridge + scatter + offset*(.59 + .51*level)*fold
-      + (core ? .009 : .068)*sin(11.0*t + lane*4.0 - uRipple);
+      + (core ? .009 + .021*shoulder : .068)*sin(11.0*t + lane*4.0 - uRipple);
     p = vec3(cos(t)*r, y, sin(t)*r);
     float glint = pow(seed, 6.0)*twinkle*uTwinkle;
     float light = .4 + .75*uLoud + .8*level + wave + glint*(1.0 + uHigh);
     bright = light*(core ? 1.05 : .74 + .55*fold*fold);
-    size *= (core ? 1.02 : 1.0) + .52*glint;
-    hue = tint + (core ? .05*lane : .32*lane + .17);
+    size *= (core ? 1.08 : 1.09) + .52*glint;
+    hue = tint + (core ? .05*lane + .09*side*shoulder : .32*lane + .17);
     white = core ? .045 + .15*glint : .05*glint;
   } else if (layer < 1.5) {
     // Fan the stacks out from the ridge. Far stacks rise above it,

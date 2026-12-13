@@ -3,6 +3,12 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.6 粒子星环主环加厚
+
+（只更新源码，未打安装包。）
+
+- 保留中心亮线，让两侧粒子向外舒展，略微增大光带上的粒子。频谱响应、辉光强度和三档粒子数量不变。
+
 ## 2.20.5 粒子星环的光带与频谱
 
 （只更新源码，未打安装包。）

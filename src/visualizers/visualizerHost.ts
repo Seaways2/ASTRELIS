@@ -20,6 +20,18 @@ const CANVAS_SIZE_RECHECK_MS = 1000;
  * exceed the budget's pixel count. Never below one (or the display's ratio
  * when that is lower), so a large window is softer but never coarse.
  */
+/**
+ * Studio VU is cached layers copied each frame, so it can afford the
+ * display's full ratio (up to 3, at most a 4K backing store): its printed
+ * scales and LED segments go soft when a 4K screen at 225% is drawn at 1.6
+ * and stretched. The low and eco budgets keep their caps.
+ */
+export function sceneBudget(options: Pick<VisualizerSceneOptions, "mode" | "budget"> | undefined): VisualizerBudget {
+  const budget = options?.budget ?? DEFAULT_VISUALIZER_BUDGET;
+  if (options?.mode !== "studioVu" || budget.maxBackingRatio < 1.6) return budget;
+  return { ...budget, maxBackingRatio: 3, maxBackingPixels: Math.min(budget.maxBackingPixels, 3840 * 2160) };
+}
+
 export function visualizerBackingRatio(deviceRatio: number, cssWidth: number, cssHeight: number, budget: VisualizerBudget = DEFAULT_VISUALIZER_BUDGET) {
   const device = Number.isFinite(deviceRatio) && deviceRatio > 0 ? deviceRatio : 1;
   const byPixels = Math.sqrt(Math.max(1, budget.maxBackingPixels) / Math.max(1, cssWidth * cssHeight));
@@ -151,11 +163,9 @@ export class VisualizerHost {
       this.scene.setPanelArt?.(this.panelArt);
       if (this.layout) this.scene.resize(this.layout);
     }
-    if (showsLogo(options)) {
-      this.requestLogo();
-      this.requestPanelArt();
-    }
+    if (showsLogo(options)) this.requestLogo();
     this.syncLayout();
+    if (showsLogo(options)) this.requestPanelArt();
     // CSS grid and media-query layout can settle a frame or two after mount.
     this.scheduleLayout();
     this.nextDue = 0;
@@ -231,7 +241,9 @@ export class VisualizerHost {
   private requestPanelArt() {
     if (this.panelArtRequested) return;
     this.panelArtRequested = true;
-    const canvasPixels = (this.canvas.clientWidth || 0) * (window.devicePixelRatio || 1);
+    // The canvas may not be laid out yet; then the screen's width decides.
+    const dpr = window.devicePixelRatio || 1;
+    const canvasPixels = this.layout?.width || (this.canvas.clientWidth || window.screen?.width || 0) * dpr;
     void Promise.all([loadPicture(panelArtUrlFor(canvasPixels)), loadPicture(capArtUrl)])
       .then(([panel, cap]) => Promise.all([
         panel ? createImageBitmap(panel) : undefined,
@@ -342,7 +354,7 @@ export class VisualizerHost {
     // the previous backing store until the surrounding visual surface has
     // a valid size, otherwise a full-screen animation collapses to a sprite.
     if (cssWidth < 32 || cssHeight < 32) return;
-    const ratio = visualizerBackingRatio(devicePixelRatio, cssWidth, cssHeight, this.options?.budget);
+    const ratio = visualizerBackingRatio(devicePixelRatio, cssWidth, cssHeight, sceneBudget(this.options));
     const layout: VisualizerLayout = {
       width: Math.max(1, Math.round(cssWidth * ratio)),
       height: Math.max(1, Math.round(cssHeight * ratio)),

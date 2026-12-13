@@ -98,7 +98,7 @@ test("the needles follow each channel's RMS at the chosen reference and fall whe
   const targets = [];
   const spied = { ...ballistics, stepVuNeedle: (needle, target, dt) => { targets.push(target); return ballistics.stepVuNeedle(needle, target, dt); } };
   const framePacing = load("src/visualizers/framePacing.ts");
-  const painter = load("src/visualizers/scenes/studioVu.ts", name => ({ "../vuBallistics": ballistics })[name]);
+  const painter = load("src/visualizers/scenes/studioVu.ts", name => ({ "../vuBallistics": ballistics, "../../utils/color": load("src/utils/color.ts") })[name]);
   const { createStudioVuScene } = load("src/visualizers/scenes/studioVuScene.ts", name => ({
     "../framePacing": framePacing, "../vuBallistics": spied, "./studioVu": painter, "./studioVuSpectrum": load("src/visualizers/scenes/studioVuSpectrum.ts")
   })[name]);
@@ -221,4 +221,57 @@ test("the panel art is decoded on the page, sized to the canvas and owned by the
     const size = fs.statSync(path.join(root, "src/assets", file)).size;
     assert.ok(size > 10000 && size < 700000, `${file}: ${size} bytes`);
   }
+});
+test("the LEDs keep the accent's perceived hue: Neon Purple stays purple instead of turning blue", () => {
+  const color = load("src/utils/color.ts");
+  const { ledColour } = load("src/visualizers/scenes/studioVu.ts", name => ({ "../vuBallistics": load("src/visualizers/vuBallistics.ts"), "../../utils/color": color })[name]);
+  const rgbOf = text => text.match(/\d+/g).slice(0, 3).map(Number);
+  for (const accent of ["#8f75ff", "#39d9e9", "#45e397", "#4f8fe8"]) {
+    const [, , hue] = color.toOklch(accent);
+    for (const lightness of [.45, .6, .72, .86]) {
+      const [, chroma, ledHue] = color.oklchOfRgb(rgbOf(ledColour(color.parseColor(accent), lightness)));
+      const distance = Math.abs(((ledHue - hue + 540) % 360) - 180);
+      assert.ok(distance < 4, `${accent} at L ${lightness}: hue ${ledHue.toFixed(1)} vs ${hue.toFixed(1)}`);
+      assert.ok(chroma > (lightness > .8 ? .04 : .06), `${accent} at L ${lightness} still a colour`);
+    }
+  }
+  // The deep rows of purple were HSL hue 251° at 82% saturation, i.e. indigo blue; now red stays well above green.
+  const [r, g, b] = rgbOf(ledColour([143, 117, 255], .45));
+  assert.ok(r > g * 1.6 && b > r, `purple row: ${r},${g},${b}`);
+  // A grey accent falls back to the analyser blue rather than white LEDs.
+  assert.ok(color.oklchOfRgb(rgbOf(ledColour([128, 128, 128], .6)))[1] > .1);
+});
+
+test("the LED grid lies on whole device pixels and lights whole segments", () => {
+  const rects = [], copies = [];
+  const record = (log, into) => new Proxy({}, {
+    get: (target, key) => key in target ? target[key] : ({
+      createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }),
+      createPattern: () => ({ setTransform() {} }), measureText: () => ({ width: 10 }),
+      getImageData: (x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(Math.max(4, w * h * 4)) }),
+      createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(Math.max(4, w * h * 4)) }),
+      rect: (...args) => into?.rects.push(args),
+      drawImage: (...args) => { if (args.length === 9) into?.copies.push(args); }
+    })[key] || (() => undefined),
+    set: (target, key, value) => { target[key] = value; return true; }
+  });
+  const { createStudioVuPainter } = load("src/visualizers/scenes/studioVu.ts", name => ({ "../vuBallistics": load("src/visualizers/vuBallistics.ts"), "../../utils/color": load("src/utils/color.ts") })[name]);
+  const painter = createStudioVuPainter((width, height) => ({ width, height, getContext: () => record() }));
+  // An awkward size at 2.25×, so none of the proportions land on whole pixels by themselves.
+  painter.resize(1733, 1157, 2.25);
+  painter.setArt({ panel: { width: 3072, height: 2048 } });
+  const bars = Array.from({ length: 64 }, (_, i) => (i * .137) % 1);
+  painter.setLook({ bandHz: [] });
+  painter.paint(record(undefined, { rects, copies }), { left: .5, right: .5, available: true, bars, peaks: bars.map(v => Math.min(1, v + .1)) });
+  assert.ok(rects.length > 64, "tips and peak marks were drawn");
+  for (const args of rects) assert.ok(args.every(Number.isInteger), `rect ${args.join(",")}`);
+  assert.ok(copies.length > 32, "one lit slice per band");
+  for (const args of copies.filter(args => args[0] && args[0].width !== undefined)) assert.ok(args.slice(1).every(Number.isInteger), `copy ${args.slice(1).join(",")}`);
+});
+
+test("on the panel art the needle turns about the painted cap", () => {
+  const studioVu = read("src/visualizers/scenes/studioVu.ts");
+  assert.match(studioVu, /export const ART_PIVOT_Y = \.97;/);
+  assert.match(studioVu, /pivotY: rect\.y \+ rect\.h \* ART_PIVOT_Y/);
+  assert.match(studioVu, /const capX = meter\.pivotX, capY = meter\.y \+ meter\.h;/);
 });

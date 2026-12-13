@@ -1,3 +1,4 @@
+import { oklchOfRgb, rgbOfOklch } from "../../utils/color";
 import type { VisualizerSurface } from "../visualizerScene";
 import { VU_PIN, vuNeedleAngle, vuPosition } from "../vuBallistics";
 
@@ -59,8 +60,12 @@ const ART_SIZE = { w: 3072, h: 2048 };
 const ART_FACES = [[193, 242, 1456, 857], [1613, 242, 2881, 857]] as const;
 const ART_SPECTRUM = [112, 1160, 2956, 1866] as const;
 const ART_LOGO_Y = 1016;
+/** The needle's pivot, as a share of the face's height: just above its lower edge, under the cap's dome. */
+export const ART_PIVOT_Y = .97;
 
 const HALF_SWEEP = 45 * Math.PI / 180;
+/** On the panel art the needle turns about the painted cap, so its arc is tighter and wider. */
+const ART_HALF_SWEEP = 66 * Math.PI / 180;
 /** Numbered scale marks (VU); −2 keeps a long tick but no number, as on most VU faces. */
 const NUMBERED_MARKS = [-20, -10, -7, -5, -3, -1, 0, 1, 2, 3];
 const LONG_TICKS = [-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3];
@@ -81,15 +86,19 @@ const seeded = (seed: number) => () => {
 
 const frequencyLabel = (hz: number) => hz < 1000 ? (hz === 20 ? "20 Hz" : String(hz)) : `${(hz / 1000).toFixed(hz < 10000 ? 1 : 0)}K`;
 const markLabel = (vu: number) => vu > 0 ? `+${vu}` : vu < 0 ? `−${-vu}` : "0";
-/** Hue (degrees) and saturation (0–1) of an RGB colour. */
-const hslOf = ([r, g, b]: [number, number, number]): [number, number] => {
-  const red = r / 255, green = g / 255, blue = b / 255;
-  const max = Math.max(red, green, blue), min = Math.min(red, green, blue), delta = max - min;
-  if (delta < 1e-6) return [210, 0];
-  const lightness = (max + min) / 2;
-  const saturation = delta / (1 - Math.abs(2 * lightness - 1));
-  const hue = max === red ? ((green - blue) / delta) % 6 : max === green ? (blue - red) / delta + 2 : (red - green) / delta + 4;
-  return [(hue * 60 + 360) % 360, Math.min(1, saturation)];
+/**
+ * The LED colour at OKLCH lightness `lightness`: the accent's perceived hue,
+ * with at least LED_CHROMA of colour (a pale theme colour would read as
+ * white). OKLCH, not HSL: darkening Neon Purple (#8f75ff, HSL hue 251°)
+ * at a fixed HSL hue turns it indigo-blue, while its OKLCH hue (≈ 290°)
+ * stays purple at every lightness.
+ */
+const LED_CHROMA = .17;
+export const ledColour = (accent: [number, number, number], lightness: number, alpha = 1) => {
+  const [, chroma, hue] = oklchOfRgb(accent);
+  // A grey accent has no hue of its own: the LEDs fall back to the analyser blue.
+  const [r, g, b] = chroma < .02 ? rgbOfOklch(lightness, LED_CHROMA, 255) : rgbOfOklch(lightness, Math.max(LED_CHROMA, chroma), hue);
+  return `rgba(${r},${g},${b},${alpha})`;
 };
 
 export interface StudioVuPainter {
@@ -134,10 +143,10 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
       x: panel.x + x0 / ART_SIZE.w * panel.w, y: panel.y + y0 / ART_SIZE.h * panel.h,
       w: (x1 - x0) / ART_SIZE.w * panel.w, h: (y1 - y0) / ART_SIZE.h * panel.h
     });
-    // These faces are a little taller than the drawn ones: a slightly tighter arc, its pivot a little higher.
+    // The needle turns about the painted cap at the foot of the face, so it always rises out of the cap.
     meters = ART_FACES.map((face, index) => {
       const rect = place(face);
-      return { ...rect, label: index ? "R" : "L", pivotX: rect.x + rect.w / 2, pivotY: rect.y + rect.h * 1.45, radius: rect.h * 1.15, sweep: HALF_SWEEP };
+      return { ...rect, label: index ? "R" : "L", pivotX: rect.x + rect.w / 2, pivotY: rect.y + rect.h * ART_PIVOT_Y, radius: rect.h * .74, sweep: ART_HALF_SWEEP };
     });
     logoY = panel.y + ART_LOGO_Y / ART_SIZE.h * panel.h;
     spectrum = place(ART_SPECTRUM);
@@ -624,32 +633,38 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     }
   };
 
-  // The spectrum window's inner layout, shared by the cache and the frame.
-  let grid = { x0: 0, top: 0, bottom: 0, pitch: 0, barW: 0, rows: 0, rowPitch: 0, rowH: 0 };
+  /**
+   * The spectrum window's inner layout, shared by the cache and the frame.
+   * Every LED edge is on a whole device pixel (`edges` are the band slots,
+   * `cols` each column's left edge, `rowY` each segment's top), so the
+   * segments stay crisp instead of being smeared across pixel boundaries.
+   */
+  let grid = { x0: 0, top: 0, bottom: 0, pitch: 0, barW: 0, rows: 0, rowPitch: 0, rowH: 0, edges: [] as number[], cols: [] as number[], rowY: [] as number[] };
   const spectrumLayout = (bands: number) => {
     const inset = spectrum.h * .08;
     const labelSpace = tiny ? 0 : spectrum.h * .11;
     const axisSpace = tiny ? 0 : spectrum.w * .03;
-    const top = spectrum.y + inset, bottom = spectrum.y + spectrum.h - inset - labelSpace;
-    const x0 = spectrum.x + inset + axisSpace;
-    const pitch = (spectrum.x + spectrum.w - inset - x0) / Math.max(1, bands);
-    const rows = Math.max(10, Math.min(36, Math.round((bottom - top) / (5.5 * ratio))));
+    const top = Math.round(spectrum.y + inset), bottom = Math.round(spectrum.y + spectrum.h - inset - labelSpace);
+    const x0 = Math.round(spectrum.x + inset + axisSpace);
+    const count = Math.max(1, bands);
+    const pitch = (Math.round(spectrum.x + spectrum.w - inset) - x0) / count;
+    const rows = Math.max(10, Math.min(40, Math.round((bottom - top) / (5 * ratio))));
     const rowPitch = (bottom - top) / rows;
-    grid = { x0, top, bottom, pitch, barW: Math.max(1, pitch * .68), rows, rowPitch, rowH: Math.max(1, rowPitch * .66) };
+    const barW = Math.max(1, Math.round(pitch * .7));
+    const rowH = Math.max(1, Math.round(rowPitch * .68));
+    const edges = Array.from({ length: count + 1 }, (_, i) => x0 + Math.round(i * pitch));
+    const cols = Array.from({ length: count }, (_, i) => edges[i] + Math.floor((edges[i + 1] - edges[i] - barW) / 2));
+    const rowY = Array.from({ length: rows }, (_, row) => Math.round(bottom - (row + 1) * rowPitch) + Math.round(rowPitch) - rowH);
+    grid = { x0, top, bottom, pitch, barW, rows, rowPitch, rowH, edges, cols, rowY };
   };
 
-  /**
-   * LED colour of a row: the accent's hue, saturated like a real LED (a pale
-   * theme colour would read as white), deep at the bottom and brighter
-   * towards the top.
-   */
+  /** LED colour of a row: the accent's hue (see ledColour), deep at the bottom and brighter towards the top. */
   const segmentColour = (row: number, alpha = 1) => {
-    const [hue, saturation] = hslOf(look.accent);
     const lift = Math.max(0, Math.min(1, row / Math.max(1, grid.rows - 1)));
-    const s = Math.max(.82, saturation) * 100;
-    const l = (.24 + lift * .36) * 100;
-    return `hsla(${hue.toFixed(1)},${s.toFixed(1)}%,${l.toFixed(1)}%,${alpha})`;
+    return ledColour(look.accent, .45 + lift * .27, alpha);
   };
+  /** How many whole segments a level lights: a real LED column has no half-lit segment. */
+  const litRows = (level: number) => Math.max(0, Math.min(grid.rows, Math.round(Math.max(0, Math.min(1, level)) * grid.rows)));
 
   const paintSpectrumWindow = (context: Context2D) => {
     const radius = spectrum.h * .05;
@@ -666,12 +681,10 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     }
     if (bandCount) {
       // Unlit LEDs.
-      const offset = (grid.pitch - grid.barW) / 2;
       for (let row = 0; row < grid.rows; row++) {
-        context.fillStyle = segmentColour(row, .07);
+        context.fillStyle = segmentColour(row, .08);
         context.beginPath();
-        const y = grid.bottom - (row + 1) * grid.rowPitch + (grid.rowPitch - grid.rowH);
-        for (let i = 0; i < bandCount; i++) context.rect(grid.x0 + i * grid.pitch + offset, y, grid.barW, grid.rowH);
+        for (let i = 0; i < bandCount; i++) context.rect(grid.cols[i], grid.rowY[row], grid.barW, grid.rowH);
         context.fill();
       }
       if (!tiny) {
@@ -680,7 +693,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
         context.fillStyle = "rgba(150,175,205,.45)";
         for (let step = 0; step <= 6; step++) {
           const y = grid.top + (grid.bottom - grid.top) * step / 6;
-          context.fillRect(grid.x0 - spectrum.w * .018, y - ratio / 2, spectrum.w * .01, Math.max(1, ratio));
+          context.fillRect(Math.round(grid.x0 - spectrum.w * .018), Math.round(y - ratio / 2), Math.round(spectrum.w * .01), Math.max(1, Math.round(ratio)));
         }
         // Frequency labels under the bands nearest the octave marks the bands can resolve.
         if (look.bandHz.length === bandCount) {
@@ -696,7 +709,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
             }
             // The native analyser's ~94 Hz bins merge the lowest octaves, and the bands stop short of 20 kHz.
             if (best < 0 || bestDistance > .3) continue;
-            const x = grid.x0 + best * grid.pitch + grid.pitch / 2;
+            const x = (grid.edges[best] + grid.edges[best + 1]) / 2;
             if (x - lastX < spectrum.h * .22) continue;
             lastX = x;
             context.fillStyle = "rgba(185,200,220,.72)";
@@ -717,30 +730,33 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
 
   /** Every LED lit, with its glow, in a layer the size of the LED area; a frame copies one slice per band. */
   let litOrigin = { x: 0, y: 0 };
+  let litGlow = 0;
+  /** The brighter top segment of a column, set with the lit layer. */
+  let tipColour = "";
   const paintLit = () => {
-    const glow = grid.rowPitch * 2;
-    const litWidth = Math.ceil(grid.pitch * bandCount);
-    const litHeight = Math.ceil(grid.bottom - grid.top + glow * 2);
+    // A soft, short glow: the segments themselves carry the shape.
+    litGlow = Math.max(1, Math.round(grid.rowPitch * 1.5));
+    const litWidth = grid.edges[bandCount] - grid.x0;
+    const litHeight = grid.bottom - grid.top + litGlow * 2;
     if (litWidth < 1 || litHeight < 1) { lit = undefined; return; }
     lit = lit && lit.width === litWidth && lit.height === litHeight ? lit : createLayer(litWidth, litHeight);
     const litContext = lit.getContext("2d") as unknown as Context2D | null;
     if (!litContext) { lit = undefined; return; }
-    litOrigin = { x: grid.x0, y: grid.top - glow };
+    litOrigin = { x: grid.x0, y: grid.top - litGlow };
     litContext.clearRect(0, 0, litWidth, litHeight);
-    const offset = (grid.pitch - grid.barW) / 2;
-    const [hue] = hslOf(look.accent);
-    litContext.shadowColor = `hsla(${hue.toFixed(1)},90%,50%,.55)`;
-    litContext.shadowBlur = grid.rowPitch * 1.6;
+    litContext.shadowColor = ledColour(look.accent, .62, .45);
+    litContext.shadowBlur = grid.rowPitch * 1.1;
     for (let row = 0; row < grid.rows; row++) {
-      const y = grid.bottom - (row + 1) * grid.rowPitch + (grid.rowPitch - grid.rowH) - litOrigin.y;
+      const y = grid.rowY[row] - litOrigin.y;
       const segment = litContext.createLinearGradient(0, y, 0, y + grid.rowH);
       segment.addColorStop(0, segmentColour(row + 2));
       segment.addColorStop(1, segmentColour(row));
       litContext.fillStyle = segment;
       litContext.beginPath();
-      for (let i = 0; i < bandCount; i++) litContext.rect(i * grid.pitch + offset, y, grid.barW, grid.rowH);
+      for (let i = 0; i < bandCount; i++) litContext.rect(grid.cols[i] - litOrigin.x, y, grid.barW, grid.rowH);
       litContext.fill();
     }
+    tipColour = ledColour(look.accent, .86, .5);
   };
 
   const rebuild = () => {
@@ -800,48 +816,40 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
   };
 
   const paintSpectrum = (context: Context2D, bars: ArrayLike<number>, peaks: ArrayLike<number>) => {
-    const { x0, top, bottom, pitch, rowPitch, rowH, barW } = grid;
-    const span = bottom - top;
+    const { bottom, rows, rowH, barW, edges, cols, rowY } = grid;
     if (lit) {
-      const glow = rowPitch * 2;
+      const litBottom = bottom + litGlow;
       for (let i = 0; i < bandCount; i++) {
-        const level = Math.max(0, Math.min(1, bars[i] ?? 0));
-        if (level < .01) continue;
-        // The lit layer from the bottom up to this level, with a little of the glow above it.
-        const h = level * span + glow * .5;
-        const sy = bottom - level * span - glow * .5 - litOrigin.y;
-        const sx = i * pitch;
-        context.drawImage(lit as CanvasImageSource, sx, sy, pitch, h + glow, x0 + sx, litOrigin.y + sy, pitch, h + glow);
+        const count = litRows(bars[i] ?? 0);
+        if (!count) continue;
+        // The lit layer from the bottom up to the top lit segment, with half the glow above it; whole pixels only.
+        const from = rowY[count - 1] - Math.round(litGlow / 2);
+        const sx = edges[i] - litOrigin.x, w = edges[i + 1] - edges[i];
+        context.drawImage(lit as CanvasImageSource, sx, from - litOrigin.y, w, litBottom - from, edges[i], from, w, litBottom - from);
       }
     }
-    const offset = (pitch - barW) / 2;
-    // Each column's top segment burns brighter, so a bar reads cyan at its
-    // tip and deep blue below it, as on a hardware analyser.
+    // Each column's top segment burns brighter, as on a hardware analyser.
     if (lit) {
-      const [hue] = hslOf(look.accent);
       context.save();
       context.globalCompositeOperation = "lighter";
-      context.fillStyle = `hsla(${hue.toFixed(1)},95%,68%,.42)`;
+      context.fillStyle = tipColour;
       context.beginPath();
       for (let i = 0; i < bandCount; i++) {
-        const level = Math.max(0, Math.min(1, bars[i] ?? 0));
-        const row = Math.floor(level * grid.rows) - 1;
-        if (row < 0) continue;
-        const y = bottom - (row + 1) * rowPitch + (rowPitch - rowH);
-        context.rect(x0 + i * pitch + offset, y, barW, rowH);
+        const count = litRows(bars[i] ?? 0);
+        if (count) context.rect(cols[i], rowY[count - 1], barW, rowH);
       }
       context.fill();
       context.restore();
     }
-    // Peak marks: short white dashes with a faint halo.
-    const dash = Math.max(ratio, rowH * .7);
+    // Peak marks: a white dash in the segment the peak holds, with a faint halo.
+    const dash = Math.max(1, Math.round(ratio), Math.round(rowH * .6));
+    const peakY = (peak: number) => rowY[Math.min(rows - 1, litRows(peak))] + rowH - dash;
     context.fillStyle = "#e4ecf8";
     context.beginPath();
     for (let i = 0; i < bandCount; i++) {
       const peak = Math.max(0, Math.min(1, peaks[i] ?? 0));
       if (peak < .03) continue;
-      const y = bottom - peak * span - rowPitch * .6;
-      context.rect(x0 + i * pitch + offset, y - dash, barW, dash);
+      context.rect(cols[i], peakY(peak), barW, dash);
     }
     context.fill();
     context.save();
@@ -851,8 +859,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     for (let i = 0; i < bandCount; i++) {
       const peak = Math.max(0, Math.min(1, peaks[i] ?? 0));
       if (peak < .03) continue;
-      const y = bottom - peak * span - rowPitch * .6;
-      context.rect(x0 + i * pitch, y - dash * 2.5, pitch, dash * 4);
+      context.rect(edges[i], peakY(peak) - dash, edges[i + 1] - edges[i], dash * 3);
     }
     context.fill();
     context.restore();

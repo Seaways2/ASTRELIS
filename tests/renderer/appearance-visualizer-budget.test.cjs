@@ -30,6 +30,20 @@ const host = {};
   })[name]);
 }
 
+test("Studio VU draws at the display's own ratio on medium and high, within one 4K frame; low and eco keep their caps", () => {
+  const { visualizerBackingRatio: ratioOf, sceneBudget } = host;
+  const { high, medium, low, eco } = quality.VISUALIZER_BUDGETS;
+  const studio = budget => sceneBudget({ mode: "studioVu", budget });
+  // The 4K test machine at 225 %: the whole window is one 4K frame, drawn 1:1.
+  assert.equal(ratioOf(2.25, 1706, 960, studio(medium)), 2.25);
+  assert.equal(ratioOf(2.25, 1200, 700, studio(high)), 2.25);
+  assert.ok(ratioOf(3, 2560, 1440, studio(medium)) * 2560 <= 3840 * 1.001, "never past one 4K frame");
+  assert.equal(studio(low), low);
+  assert.equal(studio(eco), eco);
+  assert.equal(sceneBudget({ mode: "bars", budget: medium }), medium, "the other scenes keep the level's cap");
+  assert.equal(ratioOf(2.25, 1707, 960, sceneBudget({ mode: "bars", budget: medium })), 1.6);
+});
+
 test("the budgets step down with the level, and medium is the canvas as before", () => {
   const { high, medium, low, eco } = quality.VISUALIZER_BUDGETS;
   assert.deepEqual(medium, sceneModule.DEFAULT_VISUALIZER_BUDGET);
@@ -142,7 +156,7 @@ test("the app hands the level's budget to the canvas, and the page sizes the bac
   assert.match(canvas, /budget: \{ maxBackingRatio, maxBackingPixels, particleScale, glintScale \}/);
   assert.match(canvas, /maxBackingRatio, maxBackingPixels, particleScale, glintScale, canvasGeneration/);
   const hostSource = read("src/visualizers/visualizerHost.ts");
-  assert.match(hostSource, /const ratio = visualizerBackingRatio\(devicePixelRatio, cssWidth, cssHeight, this\.options\?\.budget\);/);
+  assert.match(hostSource, /const ratio = visualizerBackingRatio\(devicePixelRatio, cssWidth, cssHeight, sceneBudget\(this\.options\)\);/);
   assert.doesNotMatch(hostSource, /MAX_BACKING_RATIO/);
   assert.match(read("src/visualizers/visualizerScene.ts"), /\* glintScaleOf\(options\) \* tuning\(settings\.glintAmount, 1, 0, 2\)\);/);
 });

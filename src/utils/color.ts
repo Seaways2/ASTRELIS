@@ -109,6 +109,17 @@ function fromOklch(lightness: number, chroma: number, hue: number): Rgb {
   return linear.map(value => Math.round(fromLinear(Math.max(0, Math.min(1, value))))) as Rgb;
 }
 
+/** OKLCH of an sRGB triple (0-255): lightness 0-1, chroma and hue in degrees. */
+export function oklchOfRgb(rgb: Rgb): [number, number, number] {
+  const [L, a, b] = rgbToOklab(rgb);
+  return [L, Math.hypot(a, b), (Math.atan2(b, a) * 180 / Math.PI + 360) % 360];
+}
+
+/** The sRGB colour (0-255) at an OKLCH lightness, chroma and hue (degrees); the chroma shrinks to fit sRGB, the hue never moves. */
+export function rgbOfOklch(lightness: number, chroma: number, hueDegrees: number): Rgb {
+  return fromOklch(lightness, chroma, hueDegrees * Math.PI / 180);
+}
+
 /** OKLCH of a colour: lightness 0-1, chroma (0 to about .37) and hue in degrees; undefined if unparseable. */
 export function toOklch(color: string): [number, number, number] | undefined {
   const rgb = parseColor(color);

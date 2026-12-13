@@ -282,7 +282,7 @@ test("dragging a maximized window down restores it under the cursor; small jitte
   assert.deepEqual(d.w.bounds, { x: 560, y: 240, width: 1300, height: 850 }, "a later restore returns to where it was dropped");
 });
 
-test("a drop on the top edge maximizes, shows the outline meanwhile, and a restore returns to where the drag began", t => {
+test("a drop on the top edge maximizes, shows the outline meanwhile, and a restore returns to the drop spot on that screen", t => {
   const d = dragHarness(t, { stored: { x: 100, y: 90, width: 1300, height: 850, maximized: false } });
   d.begin({ x: 700, y: 110 });
   assert.ok(d.preview, "the outline window is made ready when the drag begins");
@@ -298,9 +298,34 @@ test("a drop on the top edge maximizes, shows the outline meanwhile, and a resto
   assert.equal(d.preview.visible, false);
   assert.equal(d.w.isMaximized(), true);
   d.flush();
-  assert.deepEqual(d.saved(), { x: 100, y: 90, width: 1300, height: 850, maximized: true }, "not the half-off-screen drop spot");
+  // Let go at x 300 (window top 19 DIP above the screen): restore there, pulled down onto the screen.
+  assert.deepEqual(d.saved(), { x: 300, y: 0, width: 1300, height: 850, maximized: true }, "not where the drag began");
   d.context.toggleMaximize(d.w, "button");
-  assert.deepEqual(d.w.bounds, { x: 100, y: 90, width: 1300, height: 850 });
+  assert.deepEqual(d.w.bounds, { x: 300, y: 0, width: 1300, height: 850 });
+});
+
+test("a drop on a side edge fills that half; dragging it away brings back the size from before", t => {
+  const d = dragHarness(t, { stored: { x: 100, y: 90, width: 1300, height: 850, maximized: false } });
+  d.begin({ x: 700, y: 110 });
+  d.step({ x: 300, y: 500 }, { x: -300, y: 480 });
+  d.step({ x: 0, y: 500 }, { x: -600, y: 480 });
+  assert.equal(d.preview.visible, true);
+  assert.deepEqual(d.preview.bounds, { x: 8, y: 8, width: 1084, height: 1384 }, "the left half, inset");
+  d.end();
+  assert.deepEqual(d.w.bounds, { x: 0, y: 0, width: 1100, height: 1400 });
+  assert.equal(d.w.isMaximized(), false);
+  // Grab the snapped window's titlebar in the middle and pull it away.
+  d.begin({ x: 550, y: 20 });
+  assert.equal(d.step({ x: 553, y: 22 }), true, "it holds still under the threshold");
+  assert.deepEqual(d.w.bounds, { x: 0, y: 0, width: 1100, height: 1400 });
+  assert.equal(d.step({ x: 900, y: 300 }), true);
+  assert.deepEqual(d.w.bounds, { x: 250, y: 280, width: 1300, height: 850 }, "the size from before the snap, under the cursor");
+  d.end();
+  // And over to the right edge.
+  d.begin({ x: 900, y: 300 });
+  d.step({ x: 2199, y: 600 }, { x: 1549, y: 580 });
+  d.end();
+  assert.deepEqual(d.w.bounds, { x: 1100, y: 0, width: 1100, height: 1400 });
 });
 
 test("no maximize for a click without a drag, a cancelled drag, Windows' snapping switched off, or compact mode", async t => {

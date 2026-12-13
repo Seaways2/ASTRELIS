@@ -1,6 +1,6 @@
 import { centredDefaultBounds, fillsDisplay, fitWindowBounds, isCollapsedCornerBounds, restorableNormalBounds, scaledUiZoom } from "./windowFit";
 import { WindowStateMachine, maximizeToggleRestores, type WindowSnapshot } from "./windowStateMachine";
-import { CaptionDrag, readWindowsSnapEnabled, snapPreviewBounds } from "./windowDragSnap";
+import { CaptionDrag, readWindowsSnapEnabled, sameBounds, snapPreviewBounds, snapTargetAt } from "./windowDragSnap";
 import { FolderVisibility } from "./FolderVisibility";
 import { restoreVisibleLibrary } from "./library/migration/RestoreVisibleLibrary";
 import { VstStateProfiles } from "./vstStateProfiles";
@@ -386,9 +386,12 @@ function toggleMaximize(window: BrowserWindow, source: "button" | "caption", res
   writeLog("WINDOW", `toggle maximize (${source}): ${before} -> ${describeWindow(window)}`);
 }
 
-// Drag to the top edge to maximize, drag a maximized window down to restore it
-// (electron/windowDragSnap.ts says why Windows does neither for this window).
+// Drag to the top edge to maximize or to a side to fill that half, drag a
+// maximized or snapped window away to restore it (electron/windowDragSnap.ts
+// says why Windows does none of it for this window).
 let captionDrag: CaptionDrag | undefined;
+/** The half the window was last snapped to and the floating bounds from before; a drag away from it restores those. */
+let sideSnap: { bounds: Electron.Rectangle; restore: Electron.Rectangle } | undefined;
 let windowsSnapEnabled = true;
 const refreshWindowsSnapSetting = () => { void readWindowsSnapEnabled().then(enabled => { windowsSnapEnabled = enabled; }); };
 let snapPreview: BrowserWindow | null = null;
@@ -440,9 +443,10 @@ function beginCaptionDrag(window: BrowserWindow) {
   if (compactActive || clickThrough || windowInFullscreen || window.isFullScreen() || window.isMinimized()) return;
   const snapshot = windowSnapshot(window);
   const filled = maximizeToggleRestores(snapshot);
+  const snapped = !filled && sideSnap && sameBounds(snapshot.bounds, sideSnap.bounds) ? sideSnap : undefined;
   captionDrag = new CaptionDrag({
-    cursor: screen.getCursorScreenPoint(), bounds: snapshot.bounds, filled,
-    restore: filled ? windowState.restoreBounds(snapshot) : snapshot.bounds
+    cursor: screen.getCursorScreenPoint(), bounds: snapshot.bounds, detaches: filled || Boolean(snapped),
+    restore: filled ? windowState.restoreBounds(snapshot) : snapped ? snapped.restore : snapshot.bounds
   });
   // Ready before the cursor reaches the edge; never created inside a move step.
   if (windowsSnapEnabled) setImmediate(() => { if (captionDrag) snapPreviewWindow(); });
@@ -456,12 +460,12 @@ function captionDragStep(window: BrowserWindow, event: Electron.Event) {
   const decision = drag.move(cursor);
   if (decision.bounds) window.setBounds(decision.bounds, false);
   if (decision.prevent) event.preventDefault();
-  const display = screen.getDisplayNearestPoint(cursor);
-  if (drag.previews(cursor, display.bounds, windowsSnapEnabled)) showSnapPreview(snapPreviewBounds(display.workArea));
+  const target = snapTargetAt(cursor, screen.getDisplayNearestPoint(cursor), screen.getAllDisplays());
+  if (drag.snaps(target, windowsSnapEnabled)) showSnapPreview(snapPreviewBounds(target.bounds));
   else hideSnapPreview();
 }
 
-/** Windows' move loop ended (WM_EXITSIZEMOVE): maximize on a drop at the top edge. */
+/** Windows' move loop ended (WM_EXITSIZEMOVE): snap on a drop at a screen edge. */
 function endCaptionDrag(window: BrowserWindow) {
   const drag = captionDrag;
   captionDrag = undefined;
@@ -469,20 +473,26 @@ function endCaptionDrag(window: BrowserWindow) {
   if (!drag) return;
   const cursor = screen.getCursorScreenPoint(), finalBounds = window.getBounds();
   const display = screen.getDisplayNearestPoint(cursor);
-  const drop = drag.drop(cursor, display.bounds, finalBounds, windowsSnapEnabled);
-  if (drag.wasRestored) writeLog("WINDOW", `drag restored a screen-filling window to ${JSON.stringify(drop.restore)}`);
+  const drop = drag.drop(snapTargetAt(cursor, display, screen.getAllDisplays()), finalBounds, windowsSnapEnabled);
+  if (drag.wasRestored) writeLog("WINDOW", `drag restored a maximized or snapped window to ${JSON.stringify(drop.restore)}`);
   refreshWindowsSnapSetting();
-  if (!drop.maximize) return;
+  const target = drop.target;
+  if (!target) return;
   setImmediate(() => {
     if (mainWindow !== window || window.isDestroyed() || compactActive) return;
     const before = describeWindow(window);
-    // Electron maximizes onto the display nearest the window; make that the one under the cursor.
-    if (screen.getDisplayMatching(window.getBounds()).id !== display.id) {
-      const area = display.workArea, width = Math.min(drop.restore.width, area.width), height = Math.min(drop.restore.height, area.height);
-      window.setBounds({ x: area.x + Math.round((area.width - width) / 2), y: area.y + Math.round((area.height - height) / 2), width, height }, false);
+    if (target.kind !== "maximize") {
+      window.setBounds(target.bounds, false);
+      // What Windows applied (its minimum size, DPI rounding) is what a later drag recognizes.
+      sideSnap = { bounds: window.getBounds(), restore: drop.restore };
+      writeLog("WINDOW", `drop on the ${target.kind} edge snapped: ${before} -> ${describeWindow(window)}`);
+      return;
     }
+    // Electron maximizes onto the display nearest the window; make that the one under the cursor.
+    // drop.restore already lies inside that display's work area.
+    if (screen.getDisplayMatching(window.getBounds()).id !== display.id) window.setBounds(drop.restore, false);
     window.maximize();
-    // Restoring later returns to where the drag began, not to the half-off-screen drop spot.
+    // Restoring later returns to the drop spot pulled onto this screen, not Electron's half-off-screen rectangle.
     windowState.rememberFloating(drop.restore);
     writeLog("WINDOW", `drop on the top edge maximized: ${before} -> ${describeWindow(window)}`);
   });
@@ -885,6 +895,7 @@ function createWindow() {
   mainWindow.hookWindowMessage(0x0232, () => endCaptionDrag(hookedWindow));
   mainWindow.on("closed", () => {
     captionDrag = undefined;
+    sideSnap = undefined;
     snapPreviewShown = false;
     if (snapPreview && !snapPreview.isDestroyed()) snapPreview.destroy();
     snapPreview = null;

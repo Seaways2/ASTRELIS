@@ -400,7 +400,8 @@ let snapPreviewShown = false;
 const SNAP_PREVIEW_PAGE = `data:text/html;charset=utf-8,${encodeURIComponent(
   "<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">"
   + "<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}"
-  + "div{box-sizing:border-box;height:100%;border:1px solid rgba(255,255,255,.55);border-radius:8px;background:rgba(150,196,208,.18)}</style><div></div>")}`;
+  // Drawn over the dragged window too: a clear border and only a light tint.
+  + "div{box-sizing:border-box;height:100%;border:2px solid rgba(255,255,255,.6);border-radius:8px;background:rgba(150,196,208,.12)}</style><div></div>")}`;
 
 function snapPreviewWindow() {
   if (snapPreview && !snapPreview.isDestroyed()) return snapPreview;
@@ -411,6 +412,8 @@ function snapPreviewWindow() {
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false }
   });
   preview.setIgnoreMouseEvents(true);
+  // Over every window, a topmost main window and fullscreen programs included (see showSnapPreview).
+  preview.setAlwaysOnTop(true, "pop-up-menu");
   preview.webContents.on("will-navigate", event => event.preventDefault());
   preview.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   void preview.loadURL(SNAP_PREVIEW_PAGE).catch(error => writeLog("WINDOW", `snap preview failed to load: ${error instanceof Error ? error.message : String(error)}`));
@@ -422,13 +425,16 @@ function showSnapPreview(bounds: Electron.Rectangle) {
   const preview = snapPreviewWindow();
   preview.setBounds(bounds, false);
   if (snapPreviewShown) return;
+  // The outline is a topmost click-through overlay drawn over everything,
+  // the dragged window included, and the main window's z-order is never
+  // touched. 2.19.8 put the outline behind the main window with
+  // mainWindow.moveAbove(outline): that inserts after whatever lies above the
+  // outline, a hidden outline can sit at the bottom of the z-order, and the
+  // main window sank behind a fullscreen program while dragging (user
+  // report). moveTop() is no way out either: on Windows it re-sets the
+  // window's position and size from DIP values as if they were pixels.
   preview.showInactive();
   snapPreviewShown = true;
-  // Behind the dragged window, as Windows draws its own. A topmost main window
-  // is above it already; moveAbove would drop it out of the topmost band.
-  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isAlwaysOnTop()) {
-    try { mainWindow.moveAbove(preview.getMediaSourceId()); } catch { /* the outline then shows on top */ }
-  }
 }
 
 function hideSnapPreview() {

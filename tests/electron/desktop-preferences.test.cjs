@@ -233,7 +233,7 @@ function windowHarness(t, preferences = {}) {
     isDestroyed() { return false; } isFullScreen() { return false; } isAlwaysOnTop() { return false; }
     // WM_SYSCOMMAND is the hook these tests drive; the drag's WM_EXITSIZEMOVE hook is kept apart.
     hookWindowMessage(message, callback) { if (message === 0x0112) this.windowMessageHook = { message, callback }; }
-    showInactive() {} hide() {} destroy() {} moveAbove() {} getMediaSourceId() { return "window:1:0"; }
+    showInactive() {} hide() {} destroy() {} setAlwaysOnTop() {}
     maximize() { this.maximized = true; } unmaximize() { this.maximized = false; }
     setBounds(bounds) { this.bounds = { ...this.bounds, ...bounds }; }
     setHasShadow(value) { this.shadow = value; } setShape(value) { this.shape = value; }

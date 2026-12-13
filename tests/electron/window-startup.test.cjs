@@ -58,7 +58,9 @@ function harness(t, { work = { x: 0, y: 0, width: 1280, height: 672 }, stored, p
     setMinimumSize() {} setResizable() {}
     hookWindowMessage(message, callback) { (this.hooks ||= {})[message] = callback; } setHasShadow() {}
     showInactive() { this.visible = true; } hide() { this.visible = false; } destroy() {}
-    moveAbove() {} getMediaSourceId() { return "window:1:0"; }
+    // Any z-order call is recorded: a drag must never restack the main window.
+    moveAbove(id) { (this.restacked ||= []).push(["moveAbove", id]); } moveTop() { (this.restacked ||= []).push(["moveTop"]); }
+    getMediaSourceId() { return "window:1:0"; }
     setIgnoreMouseEvents() {} setFocusable() {} setSkipTaskbar() {} setOpacity() {} blur() {}
     show() { this.shown = (this.shown || 0) + 1; } focus() {} restore() { this.minimized = false; this.emit("restore"); }
   }
@@ -291,6 +293,9 @@ test("a drop on the top edge maximizes, shows the outline meanwhile, and a resto
   d.step({ x: 900, y: 0 }, { x: 300, y: -20 });
   assert.equal(d.preview.visible, true, "outline shown with the cursor on the top edge");
   assert.deepEqual(d.preview.bounds, { x: 8, y: 8, width: 2184, height: 1384 }, "the work area, inset");
+  // A topmost overlay; the main window is never restacked (2.19.8 sank it behind a fullscreen program).
+  assert.deepEqual(d.preview.top, [true, "pop-up-menu"]);
+  assert.equal(d.w.restacked, undefined);
   d.step({ x: 900, y: 40 }, { x: 300, y: 20 });
   assert.equal(d.preview.visible, false, "and hidden again off the edge");
   d.step({ x: 900, y: 1 }, { x: 300, y: -19 });

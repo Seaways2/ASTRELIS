@@ -120,18 +120,20 @@ test("the points: each level lays out its own lattice, columns and dust", () => 
   }
 });
 
-test("the colours keep the accent's hue and pair it with magenta, or cyan for a pink accent", () => {
+test("all three stops follow the accent, including cover gold and neutral greys", () => {
   const hueOf = linear => color.oklchOfRgb(linear.map(v => Math.round(255 * v ** (1 / 2.2))))[2];
   const gap = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
-  const cyan = bloomColours([0x38, 0xd3, 0xe1]);
-  const accentHue = color.oklchOfRgb([0x38, 0xd3, 0xe1])[2];
-  assert.ok(gap(hueOf(cyan[0]), accentHue) < 6, "the accent's own hue");
-  assert.ok(gap(hueOf(cyan[1]), 335) < 12, "a magenta partner");
-  const pink = bloomColours([0xff, 0x5c, 0xc8]);
-  assert.ok(gap(hueOf(pink[1]), 205) < 12, "a pink accent gets a cyan partner");
-  const purple = bloomColours([0x8f, 0x75, 0xff]);
-  assert.ok(gap(hueOf(purple[0]), color.oklchOfRgb([0x8f, 0x75, 0xff])[2]) < 6, "purple stays purple");
-  for (const set of [cyan, pink, purple]) for (const c of set) assert.ok(c.every(v => v >= 0 && v <= 1));
+  for (const rgb of [[56, 211, 225], [255, 92, 200], [143, 117, 255], [165, 149, 53], [34, 207, 130], [255, 54, 73], [56, 138, 255]]) {
+    const hue = color.oklchOfRgb(rgb)[2];
+    const stops = bloomColours(rgb);
+    assert.ok(gap(hueOf(stops[0]), hue) < 6);
+    for (const c of stops) {
+      assert.ok(c.every(v => v >= 0 && v <= 1));
+      assert.ok(gap(hueOf(c), hue) < 36, "the whole palette stays near the accent");
+    }
+  }
+  for (const [r, g, b] of bloomColours([165, 149, 53])) assert.ok(r > b && g > b);
+  for (const [r, g, b] of bloomColours([128, 128, 128])) assert.ok(r === g && g === b);
 });
 
 /** A WebGL2 context that draws nothing and remembers the calls that matter. */
@@ -170,6 +172,21 @@ const audio = { getFrequencyData: loudFrame, meters: () => ({ sampleRate: 48000,
 const optionsOf = (extra = {}) => ({ mode: "particleBloom", accent: "#38d3e1", settings: { ...defaultSettings }, glowStrength: 1, playbackActive: true, playing: true,
   backgroundBrightness: 1, backgroundOpacity: 1, ...extra });
 const frames = (scene, from, count, step = 1000 / 60) => { let now = from; for (let i = 0; i < count; i++) { now += step; scene.draw(now, audio); } return now; };
+
+test("changing the accent replaces the GL palette without rebuilding particles", () => {
+  const log = newLog();
+  const sent = [];
+  const gl = fakeGl(log, { uniform3fv: (_, value) => sent.push([...value]) });
+  const scene = createVisualizerScene(glCanvas(log, gl), optionsOf());
+  scene.resize(layoutOf(800, 450));
+  frames(scene, 1000, 2);
+  assert.deepEqual(sent.slice(-3), bloomColours([56, 211, 225]));
+  assert.equal(scene.update(optionsOf({ accent: "#a59535" })), true);
+  frames(scene, 1100, 2);
+  assert.deepEqual(sent.slice(-3), bloomColours([165, 149, 53]));
+  assert.deepEqual(log.uploads, [40000]);
+  scene.dispose();
+});
 
 test("on a GL context: one point draw a frame, with the quality level's points", () => {
   const log = newLog();

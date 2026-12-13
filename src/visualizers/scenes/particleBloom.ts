@@ -8,7 +8,7 @@ import { BLOOM_BANDS, bloomSettled, bloomWave, createBloomDrive, stepBloomDrive 
 
 /**
  * Particle Bloom (粒子星环): a ring of fine points tilted towards the viewer,
- * cyan to violet-pink, with a dark hole in the middle, two sparse ripples and
+ * in the current accent, with a dark hole in the middle, two sparse ripples and
  * a few loose motes around it. Drawn with WebGL2: one static vertex buffer
  * (angle, cross-section offsets, seed, layer), the ring computed and
  * projected in the vertex shader, soft points in the fragment shader, all in
@@ -122,20 +122,19 @@ export const bloomPointCount = (particleScale = 1) =>
   Math.round(BLOOM_MEDIUM_POINTS * (particleScale >= 1.2 ? 1.5 : particleScale < .8 ? .5 : 1));
 
 type Linear = [number, number, number];
-/**
- * The ring's three colours, cycling round it: the accent lifted to a luminous
- * colour in OKLCH, a partner hue (magenta-pink, or cyan when the accent is
- * already pink-violet) and the violet between them. Linear 0–1 RGB.
+/** Theme, saturated neighbour and pale highlight, in linear RGB.
+ * Continuous offsets avoid sudden palette flips as a cover changes hue.
+ * A neutral accent fades all three stops to silver instead of inventing a hue.
  */
 export function bloomColours(accent: Rgb): [Linear, Linear, Linear] {
-  const [, chroma, hue] = oklchOfRgb(accent as unknown as [number, number, number]);
-  const baseHue = chroma < .03 ? 215 : hue;
-  const distance = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
-  const partner = distance(baseHue, 330) < 60 ? 205 : 335;
-  // The hue halfway between them, going the short way round.
-  const between = (baseHue + (((partner - baseHue + 540) % 360) - 180) / 2 + 360) % 360;
-  const toLinear = (rgb: [number, number, number]) => rgb.map(channel => (channel / 255) ** 2.2) as Linear;
-  return [toLinear(rgbOfOklch(.8, .16, baseHue)), toLinear(rgbOfOklch(.68, .24, partner)), toLinear(rgbOfOklch(.6, .22, between))];
+  const [, chroma, hue] = oklchOfRgb([...accent]);
+  const strength = Math.min(1, chroma / .105);
+  const radians = hue * Math.PI / 180;
+  const shade = hue - 32 * Math.sin(radians);
+  const highlight = hue + 24 * Math.cos(radians - Math.PI / 6);
+  const stop = (lightness: number, saturation: number, angle: number) =>
+    rgbOfOklch(lightness, saturation * strength, angle).map(channel => (channel / 255) ** 2.2) as Linear;
+  return [stop(.79, .19, hue), stop(.65, .23, shade), stop(.9, .105, highlight)];
 }
 
 const POINT_VERTEX = `#version 300 es
@@ -157,7 +156,7 @@ float hash(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
 // outline, rising to treble at the front and back (the spectrum four times, mirrored).
 float frequencyAt(float theta) { return abs(sin(theta)); }
 float bandAt(float f) { return texture(uBands, vec2((f * (uBandCount - 1.0) + .5) / uBandCount, .5)).r; }
-// Accent, through violet to the partner, and straight back: mostly the two pure colours.
+// Accent through the highlight to the deeper shade, then back to the accent.
 vec3 palette(float t) {
   float x = fract(t) * 5.0;
   if (x < 1.2) return uColorA;
@@ -262,8 +261,7 @@ void main() {
     near = clamp((p.z + 1.2) / 2.4, 0.0, 1.0);
   }
   gl_Position = vec4(p.x * perspective * uView.y / uView.x, p.y * perspective * uView.y + .025, 0.0, 1.0);
-  vec3 pigment = pow(palette(hue), vec3(1.55));
-  pigment.b = max(pigment.b, .87);
+  vec3 pigment = palette(hue);
   vec3 colour = mix(pigment, vec3(1.0), clamp(white, 0.0, .6));
   vColor = colour * bright * uGain * (mote ? 1.0 : .92 + .18 * near);
   vMote = mote ? 1.0 : 0.0;

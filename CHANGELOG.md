@@ -3,6 +3,12 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.10 粒子星环跟随主题色
+
+（只更新源码，未打安装包。）
+
+- 主环、频谱、波纹和星尘都从当前主题色生成配色，移除固定的蓝色下限与粉紫配色。金色主题使用金黄和琥珀色，灰色主题保持中性。
+
 ## 2.20.9 录音室双表下移转轴
 
 （只更新源码，未打安装包。）

@@ -24,7 +24,8 @@ const modules = {
 const vuBallistics = load("src/visualizers/vuBallistics.ts");
 const studioVu = load("src/visualizers/scenes/studioVu.ts", name => ({ "../vuBallistics": vuBallistics })[name]);
 modules["./scenes/studioVuScene"] = load("src/visualizers/scenes/studioVuScene.ts", name => ({
-  "../framePacing": modules["./framePacing"], "../vuBallistics": vuBallistics, "./studioVu": studioVu
+  "../framePacing": modules["./framePacing"], "../vuBallistics": vuBallistics, "./studioVu": studioVu,
+  "./studioVuSpectrum": load("src/visualizers/scenes/studioVuSpectrum.ts")
 })[name]);
 const { createVisualizerScene, visualizerTargetFps } = load("src/visualizers/visualizerScene.ts", name => modules[name]);
 const { smoothFrequencyFrame } = load("src/utils/frequencySmoothing.ts");

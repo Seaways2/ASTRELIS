@@ -98,7 +98,7 @@ test("the needle falls back slower than it rises", () => {
 test("each needle only follows its own channel", () => {
   const left = { position: 0, velocity: 0 }, right = { position: 0, velocity: 0 };
   for (let i = 0; i < 60; i++) {
-    vu.stepVuNeedle(left, vu.vuTargetOfRms(.125), 1 / 60);
+    vu.stepVuNeedle(left, vu.vuTargetOfRms(.125, -18), 1 / 60);
     vu.stepVuNeedle(right, vu.vuTargetOfRms(0), 1 / 60);
   }
   assert.ok(left.position > .6);

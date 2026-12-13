@@ -17,9 +17,14 @@
 export const VU_FULL_SCALE = 3;
 /** The needle's stop, a little past +3 VU. */
 export const VU_PIN = 1.06;
-/** Which dBFS RMS reads 0 VU; the tuning panel offers these. */
-export const VU_REFERENCE_OPTIONS = [-20, -18, -14] as const;
-export const DEFAULT_VU_REFERENCE_DBFS = -18;
+/**
+ * Which dBFS RMS reads 0 VU; the tuning panel offers these. -18 is the usual
+ * recording alignment, but mastered music averages about -13 to -17 dBFS RMS
+ * (measured on the library, choruses a few dB louder), which pins the needles
+ * there; at -12 songs swing round 0 VU, as on a playback deck.
+ */
+export const VU_REFERENCE_OPTIONS = [-20, -18, -14, -12, -10] as const;
+export const DEFAULT_VU_REFERENCE_DBFS = -12;
 
 /** Printed scale marks (VU), left to right. */
 export const VU_MARKS: readonly number[] = [-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3];

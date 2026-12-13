@@ -1,10 +1,9 @@
 import type { Rgb } from "../galaxyPalette";
 import { frameIsDue, nextFrameDue } from "../framePacing";
-import type {
-  BarSpectrumState, VisualizerAudioSource, VisualizerLayout, VisualizerScene, VisualizerSceneOptions, VisualizerSurface
-} from "../visualizerScene";
+import type { VisualizerAudioSource, VisualizerLayout, VisualizerScene, VisualizerSceneOptions, VisualizerSurface } from "../visualizerScene";
 import { stepVuNeedle, vuReferenceOf, vuTargetOfRms, type VuNeedle } from "../vuBallistics";
 import { createStudioVuPainter } from "./studioVu";
+import { studioSpectrumBands, studioSpectrumHz, studioSpectrumLevels, type StudioSpectrumState } from "./studioVuSpectrum";
 
 /**
  * What the Studio VU scene borrows from visualizerScene.ts. Passed in rather
@@ -12,21 +11,18 @@ import { createStudioVuPainter } from "./studioVu";
  * picks this scene before it takes a 2D context).
  */
 export interface StudioVuSceneHelpers {
-  barSpectrumLevels(data: ArrayLike<number>, bars: number, sampleRate: number, state: BarSpectrumState, dt: number, sensitivity?: number): Float32Array;
   visualizerTargetFps(options: Pick<VisualizerSceneOptions, "playbackActive" | "settings">): number;
   visualizerSceneStructure(options: VisualizerSceneOptions): string;
   parseAccent(value: string): Rgb;
 }
 
-/** The spectrum below the meters: at least this many bands, at most this many (the bar count setting in between). */
-const MIN_BANDS = 48, MAX_BANDS = 160;
 /** Paused, the scene rests once the needles and LEDs have settled, and at the latest after this long. */
 const REST_LATEST_MS = 8000;
 
 /**
  * Studio VU (录音室双表) as a VisualizerScene: two needles on the per-channel
- * RMS (MeterSnapshot.leftRms / rightRms) through the VU ballistics, and the
- * bar spectrum's levels as LED columns with peak holds. The painting is
+ * RMS (MeterSnapshot.leftRms / rightRms) through the VU ballistics, and a
+ * log-frequency spectrum (studioVuSpectrum.ts) as LED columns with peak holds. The painting is
  * studioVu.ts; the frame pacing, pause and rest follow the other scenes.
  */
 export function createStudioVuScene(
@@ -52,8 +48,10 @@ export function createStudioVuScene(
 
   const left: VuNeedle = { position: 0, velocity: 0 };
   const right: VuNeedle = { position: 0, velocity: 0 };
-  const spectrumState: BarSpectrumState = {};
-  let spectrumLayout: Int16Array | undefined;
+  const spectrumState: StudioSpectrumState = {};
+  let labelledHz: Float32Array | undefined;
+  /** Bands for the panel's width, set on resize (studioSpectrumBands). */
+  let bands = 48;
   let shown = new Float32Array(0), peaks = new Float32Array(0), peakTimes = new Float64Array(0);
   let available = true;
   let size = { width: 0, height: 0 };
@@ -61,7 +59,6 @@ export function createStudioVuScene(
   let fpsFrames = 0, fpsStarted = 0;
   let resting = false, pausedAt = -1;
 
-  const bandsOf = () => Math.max(MIN_BANDS, Math.min(MAX_BANDS, Math.round(options.settings.barCount) || 90));
   const playingOf = () => options.playing ?? options.playbackActive;
 
   const wake = () => {
@@ -71,11 +68,10 @@ export function createStudioVuScene(
 
   /** The bands' centre frequencies for the axis labels, whenever the spectrum's layout is rebuilt. */
   const syncBandLabels = () => {
-    const from = spectrumState.from, to = spectrumState.to;
-    if (!from || !to || from === spectrumLayout) return;
-    spectrumLayout = from;
-    const hzPerBin = (spectrumState.rate ?? 48000) / 2 / Math.max(1, spectrumState.bins ?? 1);
-    painter.setLook({ bandHz: Array.from(from, (bin, index) => (bin + to[index]) / 2 * hzPerBin) });
+    const hz = studioSpectrumHz(spectrumState);
+    if (!hz.length || hz === labelledHz) return;
+    labelledHz = hz;
+    painter.setLook({ bandHz: Array.from(hz) });
   };
 
   const draw = (now: number, audio: VisualizerAudioSource) => {
@@ -103,14 +99,13 @@ export function createStudioVuScene(
     stepVuNeedle(left, playing && available ? vuTargetOfRms(meters.leftRms!, reference) : 0, dt);
     stepVuNeedle(right, playing && available ? vuTargetOfRms(meters.rightRms!, reference) : 0, dt);
 
-    const bands = bandsOf();
     if (shown.length !== bands) {
       shown = new Float32Array(bands);
       peaks = new Float32Array(bands);
       peakTimes = new Float64Array(bands);
     }
     const data = audio.getFrequencyData();
-    const levels = helpers.barSpectrumLevels(data, bands, meters.sampleRate, spectrumState, dt, options.settings.sensitivity);
+    const levels = studioSpectrumLevels(data, bands, meters.sampleRate, spectrumState, dt, options.settings.sensitivity);
     syncBandLabels();
     // Paused (and ECO, which draws as paused) falls more slowly, like the other bar spectra.
     const decay = Math.max(.05, options.settings.decaySpeed) * (options.playbackActive ? 1 : .28);
@@ -146,6 +141,7 @@ export function createStudioVuScene(
     if (canvas.width !== layout.width) canvas.width = layout.width;
     if (canvas.height !== layout.height) canvas.height = layout.height;
     painter.resize(layout.width, layout.height, layout.ratio);
+    bands = studioSpectrumBands(layout.cssWidth, layout.cssHeight);
   };
 
   return {

@@ -59,6 +59,16 @@ const seeded = (seed: number) => () => {
 
 const frequencyLabel = (hz: number) => hz < 1000 ? (hz === 20 ? "20 Hz" : String(hz)) : `${(hz / 1000).toFixed(hz < 10000 ? 1 : 0)}K`;
 const markLabel = (vu: number) => vu > 0 ? `+${vu}` : vu < 0 ? `−${-vu}` : "0";
+/** Hue (degrees) and saturation (0–1) of an RGB colour. */
+const hslOf = ([r, g, b]: [number, number, number]): [number, number] => {
+  const red = r / 255, green = g / 255, blue = b / 255;
+  const max = Math.max(red, green, blue), min = Math.min(red, green, blue), delta = max - min;
+  if (delta < 1e-6) return [210, 0];
+  const lightness = (max + min) / 2;
+  const saturation = delta / (1 - Math.abs(2 * lightness - 1));
+  const hue = max === red ? ((green - blue) / delta) % 6 : max === green ? (blue - red) / delta + 2 : (red - green) / delta + 4;
+  return [(hue * 60 + 360) % 360, Math.min(1, saturation)];
+};
 
 export interface StudioVuPainter {
   /** Canvas size in device pixels and the device pixel ratio; rebuilds the cached layers when they change. */
@@ -250,19 +260,19 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     context.clip();
     // Steel, lit from above the middle.
     const body = context.createLinearGradient(0, panel.y, 0, panel.y + panel.h);
-    body.addColorStop(0, "#5d6269");
-    body.addColorStop(.45, "#3f4349");
-    body.addColorStop(1, "#262a2f");
+    body.addColorStop(0, "#474d56");
+    body.addColorStop(.45, "#30353d");
+    body.addColorStop(1, "#1b1f25");
     context.fillStyle = body;
     context.fillRect(panel.x, panel.y, panel.w, panel.h);
     brush(context, panel, .7);
     // The lamp above: a wide streak across the top, a fainter one lower down.
-    streak(context, panel.x + panel.w * .5, panel.y + panel.h * .02, panel.w * .62, .32, .75);
-    streak(context, panel.x + panel.w * .5, panel.y + panel.h * .52, panel.w * .55, .12, .35);
+    streak(context, panel.x + panel.w * .5, panel.y + panel.h * .02, panel.w * .6, .3, .55);
+    streak(context, panel.x + panel.w * .5, panel.y + panel.h * .52, panel.w * .5, .1, .22);
     // Darker towards the corners.
     const vignette = context.createRadialGradient(panel.x + panel.w / 2, panel.y + panel.h * .3, panel.h * .2, panel.x + panel.w / 2, panel.y + panel.h * .45, panel.w * .62);
     vignette.addColorStop(0, "rgba(0,0,0,0)");
-    vignette.addColorStop(1, "rgba(0,0,0,.42)");
+    vignette.addColorStop(1, "rgba(0,0,0,.5)");
     context.fillStyle = vignette;
     context.fillRect(panel.x, panel.y, panel.w, panel.h);
     context.restore();
@@ -272,8 +282,8 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     context.lineWidth = frame;
     roundRect(context, grow(panel, -frame / 2), radius - frame / 2);
     const rim = context.createLinearGradient(0, panel.y, 0, panel.y + panel.h);
-    rim.addColorStop(0, "#e9edf1");
-    rim.addColorStop(.06, "#9ca2a9");
+    rim.addColorStop(0, "#b8bfc7");
+    rim.addColorStop(.06, "#7d848c");
     rim.addColorStop(.5, "#4c5157");
     rim.addColorStop(.94, "#2a2d31");
     rim.addColorStop(1, "#7d8288");
@@ -312,16 +322,16 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     const ring = context.createLinearGradient(0, outer.y, 0, outer.y + outer.h);
     // Chrome mirrors its surroundings: alternating bright and dark bands
     // (the lamp, the dark room, the panel below) rather than one smooth fade.
-    ring.addColorStop(0, "#fbfcfd");
-    ring.addColorStop(.035, "#cdd2d7");
-    ring.addColorStop(.09, "#5b6066");
-    ring.addColorStop(.15, "#a4aab0");
-    ring.addColorStop(.24, "#3b3f44");
-    ring.addColorStop(.55, "#202326");
-    ring.addColorStop(.8, "#3a3e43");
-    ring.addColorStop(.9, "#9ba1a7");
-    ring.addColorStop(.965, "#e6eaee");
-    ring.addColorStop(1, "#7f848a");
+    ring.addColorStop(0, "#b9c0c7");
+    ring.addColorStop(.04, "#868d94");
+    ring.addColorStop(.1, "#3d4248");
+    ring.addColorStop(.16, "#5d636a");
+    ring.addColorStop(.26, "#2a2e33");
+    ring.addColorStop(.55, "#17191c");
+    ring.addColorStop(.82, "#2a2d32");
+    ring.addColorStop(.92, "#5f656c");
+    ring.addColorStop(.97, "#9aa1a8");
+    ring.addColorStop(1, "#4c5157");
     context.fillStyle = ring;
     context.fill();
     context.restore();
@@ -331,17 +341,17 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     brush(context, outer, .25);
     // The lamp's reflection: a hot, narrow streak along the top edge, and a
     // softer one at the bottom where the lower face turns towards it.
-    streak(context, outer.x + outer.w * .5, outer.y + thickness * .3, outer.w * .42, thickness * .6 / (outer.w * .42), .9);
-    streak(context, outer.x + outer.w * .5, outer.y + outer.h - thickness * .25, outer.w * .3, thickness * .4 / (outer.w * .3), .45);
+    streak(context, outer.x + outer.w * .5, outer.y + thickness * .3, outer.w * .4, thickness * .55 / (outer.w * .4), .42);
+    streak(context, outer.x + outer.w * .5, outer.y + outer.h - thickness * .25, outer.w * .28, thickness * .35 / (outer.w * .28), .18);
     context.restore();
     // A bright line where the ring's top face meets its outer edge.
     context.lineWidth = Math.max(1, thickness * .08);
     roundRect(context, grow(outer, -thickness * .04), radius + thickness * .96);
     const edgeLight = context.createLinearGradient(0, outer.y, 0, outer.y + outer.h);
-    edgeLight.addColorStop(0, "rgba(255,255,255,.85)");
-    edgeLight.addColorStop(.2, "rgba(255,255,255,.12)");
-    edgeLight.addColorStop(.85, "rgba(255,255,255,.05)");
-    edgeLight.addColorStop(1, "rgba(255,255,255,.5)");
+    edgeLight.addColorStop(0, "rgba(255,255,255,.42)");
+    edgeLight.addColorStop(.2, "rgba(255,255,255,.07)");
+    edgeLight.addColorStop(.85, "rgba(255,255,255,.03)");
+    edgeLight.addColorStop(1, "rgba(255,255,255,.22)");
     context.strokeStyle = edgeLight;
     context.stroke();
     const inner = grow(window, thickness * .45);
@@ -349,7 +359,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     const chamfer = context.createLinearGradient(0, inner.y, 0, inner.y + inner.h);
     chamfer.addColorStop(0, "#151618");
     chamfer.addColorStop(.5, "#2b2e32");
-    chamfer.addColorStop(1, "#9aa0a6");
+    chamfer.addColorStop(1, "#5c6167");
     context.fillStyle = chamfer;
     context.fill();
     roundRect(context, grow(window, thickness * .12), radius + thickness * .12);
@@ -359,27 +369,38 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
 
   const paintMeterFace = (context: Context2D, meter: MeterGeometry) => {
     const radius = meter.h * .07;
-    paintBezel(context, meter, radius, meter.h * .075);
+    paintBezel(context, meter, radius, meter.h * .065);
     context.save();
     roundRect(context, meter, radius);
     context.clip();
     // The face: cream, lit by lamps hidden behind the top of the bezel, so it
     // is brightest just under the top edge and falls off to amber below.
     const face = context.createLinearGradient(0, meter.y, 0, meter.y + meter.h);
-    face.addColorStop(0, "#fbeac6");
-    face.addColorStop(.45, "#f3dcaa");
-    face.addColorStop(1, "#d9b274");
+    face.addColorStop(0, "#f4e2b8");
+    face.addColorStop(.45, "#e9d29e");
+    face.addColorStop(1, "#c9a265");
     context.fillStyle = face;
     context.fillRect(meter.x, meter.y, meter.w, meter.h);
     context.globalCompositeOperation = "lighter";
     for (const side of [-1, 1]) {
       const lampX = meter.pivotX + side * meter.w * .24, lampY = meter.y - meter.h * .04;
-      const lamp = context.createRadialGradient(lampX, lampY, 0, lampX, lampY, meter.h * .75);
-      lamp.addColorStop(0, "rgba(255,226,160,.55)");
-      lamp.addColorStop(.25, "rgba(255,206,130,.22)");
-      lamp.addColorStop(1, "rgba(255,190,110,0)");
+      // A hot spot right under the bezel where the bulb shows through, then a broad, warm spill.
+      const lamp = context.createRadialGradient(lampX, lampY, 0, lampX, lampY, meter.h * .8);
+      lamp.addColorStop(0, "rgba(255,214,140,.34)");
+      lamp.addColorStop(.3, "rgba(255,196,118,.14)");
+      lamp.addColorStop(1, "rgba(255,180,100,0)");
       context.fillStyle = lamp;
       context.fillRect(meter.x, meter.y, meter.w, meter.h);
+      context.save();
+      context.translate(lampX, meter.y + meter.h * .015);
+      context.scale(1, .32);
+      const bulb = context.createRadialGradient(0, 0, 0, 0, 0, meter.h * .3);
+      bulb.addColorStop(0, "rgba(255,236,180,.62)");
+      bulb.addColorStop(.45, "rgba(255,214,140,.2)");
+      bulb.addColorStop(1, "rgba(255,200,120,0)");
+      context.fillStyle = bulb;
+      context.fillRect(-meter.h * .3, -meter.h * .3, meter.h * .6, meter.h * .6);
+      context.restore();
     }
     context.globalCompositeOperation = "source-over";
     // Paper grain.
@@ -391,9 +412,9 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     }
     context.globalAlpha = 1;
     // Darker in the lower corners, away from the lamps.
-    const corners = context.createRadialGradient(meter.pivotX, meter.y + meter.h * .2, meter.h * .3, meter.pivotX, meter.y + meter.h * .35, meter.w * .62);
-    corners.addColorStop(0, "rgba(90,50,10,0)");
-    corners.addColorStop(1, "rgba(90,50,10,.42)");
+    const corners = context.createRadialGradient(meter.pivotX, meter.y + meter.h * .2, meter.h * .25, meter.pivotX, meter.y + meter.h * .35, meter.w * .6);
+    corners.addColorStop(0, "rgba(80,44,8,0)");
+    corners.addColorStop(1, "rgba(80,44,8,.55)");
     context.fillStyle = corners;
     context.fillRect(meter.x, meter.y, meter.w, meter.h);
 
@@ -454,13 +475,14 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     context.clip();
     const capX = meter.pivotX, capY = meter.y + meter.h;
     const cap = meter.h * .1;
-    const dome = context.createRadialGradient(capX - cap * .6, capY - cap * .75, cap * .05, capX, capY, cap * 3.4);
-    dome.addColorStop(0, "#6a6d72");
-    dome.addColorStop(.4, "#25272a");
+    // A small domed cap over the pivot, as on the reference: dark metal with one highlight.
+    const dome = context.createRadialGradient(capX - cap * .45, capY - cap * .7, cap * .05, capX, capY, cap * 1.9);
+    dome.addColorStop(0, "#7a7e84");
+    dome.addColorStop(.35, "#2a2c30");
     dome.addColorStop(1, "#0b0b0c");
     context.fillStyle = dome;
     context.beginPath();
-    context.ellipse(capX, capY, cap * 3.4, cap * 1.05, 0, Math.PI, 0);
+    context.ellipse(capX, capY, cap * 1.9, cap * 1.15, 0, Math.PI, 0);
     context.fill();
     // The bezel's shadow along the top and sides of the face.
     const top = context.createLinearGradient(0, meter.y, 0, meter.y + meter.h * .1);
@@ -477,12 +499,12 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     context.fillRect(meter.x, meter.y, meter.w, meter.h);
     // Glass: a faint sweep from the upper left and a bright line under the top edge.
     const sweep = context.createLinearGradient(meter.x, meter.y, meter.x + meter.w * .45, meter.y + meter.h);
-    sweep.addColorStop(0, "rgba(255,255,255,.16)");
-    sweep.addColorStop(.4, "rgba(255,255,255,.04)");
+    sweep.addColorStop(0, "rgba(255,255,255,.1)");
+    sweep.addColorStop(.4, "rgba(255,255,255,.03)");
     sweep.addColorStop(.41, "rgba(255,255,255,0)");
     context.fillStyle = sweep;
     context.fillRect(meter.x, meter.y, meter.w, meter.h);
-    context.strokeStyle = "rgba(255,255,255,.4)";
+    context.strokeStyle = "rgba(255,255,255,.22)";
     context.lineWidth = Math.max(1, ratio);
     context.beginPath();
     context.moveTo(meter.x + meterRadius(meter), meter.y + meter.h * .025);
@@ -549,12 +571,17 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     grid = { x0, top, bottom, pitch, barW: Math.max(1, pitch * .68), rows, rowPitch, rowH: Math.max(1, rowPitch * .66) };
   };
 
+  /**
+   * LED colour of a row: the accent's hue, saturated like a real LED (a pale
+   * theme colour would read as white), deep at the bottom and brighter
+   * towards the top.
+   */
   const segmentColour = (row: number, alpha = 1) => {
-    // Deep blue at the bottom, a paler, brighter blue towards the top.
-    const [r, g, b] = look.accent;
-    const lift = row / Math.max(1, grid.rows - 1);
-    const mix = (value: number) => Math.min(255, Math.round(value * (.38 + lift * .62) + 255 * lift ** 1.4 * .38));
-    return `rgba(${mix(r)},${mix(g)},${Math.min(255, mix(b) + 20)},${alpha})`;
+    const [hue, saturation] = hslOf(look.accent);
+    const lift = Math.max(0, Math.min(1, row / Math.max(1, grid.rows - 1)));
+    const s = Math.max(.82, saturation) * 100;
+    const l = (.24 + lift * .36) * 100;
+    return `hsla(${hue.toFixed(1)},${s.toFixed(1)}%,${l.toFixed(1)}%,${alpha})`;
   };
 
   const paintSpectrumWindow = (context: Context2D) => {
@@ -631,9 +658,9 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     litOrigin = { x: grid.x0, y: grid.top - glow };
     litContext.clearRect(0, 0, litWidth, litHeight);
     const offset = (grid.pitch - grid.barW) / 2;
-    const [r, g, b] = look.accent;
-    litContext.shadowColor = `rgba(${r},${g},${b},.95)`;
-    litContext.shadowBlur = grid.rowPitch * 2.2;
+    const [hue] = hslOf(look.accent);
+    litContext.shadowColor = `hsla(${hue.toFixed(1)},90%,50%,.55)`;
+    litContext.shadowBlur = grid.rowPitch * 1.6;
     for (let row = 0; row < grid.rows; row++) {
       const y = grid.bottom - (row + 1) * grid.rowPitch + (grid.rowPitch - grid.rowH) - litOrigin.y;
       const segment = litContext.createLinearGradient(0, y, 0, y + grid.rowH);
@@ -710,10 +737,28 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
         context.drawImage(lit as CanvasImageSource, sx, sy, pitch, h + glow, x0 + sx, litOrigin.y + sy, pitch, h + glow);
       }
     }
-    // Peak marks: short white dashes with a faint halo.
     const offset = (pitch - barW) / 2;
+    // Each column's top segment burns brighter, so a bar reads cyan at its
+    // tip and deep blue below it, as on a hardware analyser.
+    if (lit) {
+      const [hue] = hslOf(look.accent);
+      context.save();
+      context.globalCompositeOperation = "lighter";
+      context.fillStyle = `hsla(${hue.toFixed(1)},95%,68%,.42)`;
+      context.beginPath();
+      for (let i = 0; i < bandCount; i++) {
+        const level = Math.max(0, Math.min(1, bars[i] ?? 0));
+        const row = Math.floor(level * grid.rows) - 1;
+        if (row < 0) continue;
+        const y = bottom - (row + 1) * rowPitch + (rowPitch - rowH);
+        context.rect(x0 + i * pitch + offset, y, barW, rowH);
+      }
+      context.fill();
+      context.restore();
+    }
+    // Peak marks: short white dashes with a faint halo.
     const dash = Math.max(ratio, rowH * .7);
-    context.fillStyle = "#f2f6ff";
+    context.fillStyle = "#e4ecf8";
     context.beginPath();
     for (let i = 0; i < bandCount; i++) {
       const peak = Math.max(0, Math.min(1, peaks[i] ?? 0));
@@ -724,7 +769,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     context.fill();
     context.save();
     context.globalCompositeOperation = "lighter";
-    context.fillStyle = "rgba(200,225,255,.12)";
+    context.fillStyle = "rgba(200,225,255,.08)";
     context.beginPath();
     for (let i = 0; i < bandCount; i++) {
       const peak = Math.max(0, Math.min(1, peaks[i] ?? 0));

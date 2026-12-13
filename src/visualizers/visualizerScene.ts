@@ -345,7 +345,7 @@ export function createVisualizerScene(
 ): VisualizerScene {
   // Scenes with their own drawing are picked before any context is taken from the canvas.
   if (initialOptions.mode === "studioVu") {
-    return createStudioVuScene(canvas, initialOptions, { barSpectrumLevels, visualizerTargetFps, visualizerSceneStructure, parseAccent }, onFps);
+    return createStudioVuScene(canvas, initialOptions, { visualizerTargetFps, visualizerSceneStructure, parseAccent }, onFps);
   }
   let options = initialOptions;
   const { mode } = options;

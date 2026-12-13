@@ -85,6 +85,12 @@ const storedVisualizerSettings = (() => {
     if (typeof stored.pointerInteraction !== "boolean") stored.pointerInteraction = defaultVisualizerSettings.pointerInteraction;
     if (typeof stored.linearSpectrum !== "boolean") stored.linearSpectrum = defaultVisualizerSettings.linearSpectrum;
     stored.vuReference = vuReferenceOf(stored.vuReference);
+    // 2.20.1 moved Studio VU's default from -18 to -12 dBFS (-18 pinned the
+    // needles on mastered music); a saved -18 is the old default, moved once.
+    if (localStorage.getItem("auralis.visual.vuReference-v2") !== "1") {
+      if (stored.vuReference === -18) stored.vuReference = DEFAULT_VU_REFERENCE_DBFS;
+      localStorage.setItem("auralis.visual.vuReference-v2", "1");
+    }
     for (const [key, [minimum, maximum]] of Object.entries(VISUAL_TUNING_RANGES) as Array<[keyof typeof VISUAL_TUNING_RANGES, readonly [number, number]]>) {
       const value = Number(stored[key]);
       stored[key] = Number.isFinite(value) ? Math.min(maximum, Math.max(minimum, value)) : defaultVisualizerSettings[key];

@@ -124,6 +124,12 @@ export interface VisualizerAudioSource {
 
 export type VisualizerSurface = HTMLCanvasElement | OffscreenCanvas;
 
+/** Studio VU's painted panel (src/assets/studio-vu-panel*.webp) and pivot cap. */
+export interface VisualizerPanelArt {
+  panel: ImageBitmap;
+  cap?: ImageBitmap;
+}
+
 export interface VisualizerScene {
   resize(layout: VisualizerLayout): void;
   setLensImage(image: ImageBitmap | undefined): void;
@@ -131,6 +137,8 @@ export interface VisualizerScene {
   setLensFocus(x: number, y: number): void;
   /** The ASTRELIS lockup mask, for scenes that show it (Studio VU); the others ignore it. */
   setLogo?(image: ImageBitmap | undefined): void;
+  /** The painted Studio VU panel and pivot cap; the other scenes ignore it. */
+  setPanelArt?(art: VisualizerPanelArt | undefined): void;
   draw(now: number, audio: VisualizerAudioSource): void;
   pointer(state: VisualizerPointer): void;
   /**

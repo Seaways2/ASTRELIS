@@ -3,6 +3,17 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.2 录音室双表换成贴图
+
+（只更新源码，未打安装包。）
+
+用户说「要不换成贴图吧」，按 `ASTRELIS重构版\录音室双表-贴图要求.md` 让 GPT 生成了图（`StudioVU.zip`：`panel.png` 1536×1024、`panel@2x.png` 3072×2048、`pivot-cap.png` 512×256，透明背景，表盘空白、没有文字）。
+
+- 图转成带透明的 WebP 放进 `src/assets/`：`studio-vu-panel.webp`（130 KB）、`studio-vu-panel@2x.webp`（461 KB）、`studio-vu-cap.webp`（16 KB）。
+- 贴图负责钢板、螺丝、表框、空白背光表盘、空的频谱玻璃；程序照旧画刻度、数字、VU / LEFT / RIGHT、表针、LED、峰值线、频率标签和 ASTRELIS 标志。位置是在 3072×2048 原图上量的（`studioVu.ts` 的 `ART_FACES`、`ART_SPECTRUM`、`ART_LOGO_Y`）：两块表面 x 193–1456 / 1613–2881、y 242–857，频谱玻璃 x 112–2956、y 1160–1866，雕刻横线 y≈1016。面板比例跟着图变成 3:2。表面比原来的略高，所以弧线半径 1.15 倍表高、轴心在表面下方 1.45 倍处。轴盖用贴图，宽 0.36 倍表高。
+- 页面解码图片后以 ImageBitmap 发给 worker（新消息 `panelArt`，worker 负责关闭）；画布宽于 1600 设备像素时用 @2x。图没加载到时仍用原来的程序绘制。
+
+测试：`studio-vu-scene.test.cjs` 加了两条（有贴图时底层画贴图、刻度和标签照样画在上面；页面 / worker 的贴图路径和文件大小）。第 2 级全过（lint、tsc；renderer 728：727 + 1 跳过；electron 566），`vite build` 正常打包三张图。内置浏览器用真实场景 + 真实歌曲数据看过 960×640 和 520×340；**真实 Electron 窗口没看**。
 ## 2.20.1 录音室双表：压暗、表针不再顶满、频谱改成对数轴
 
 （只更新源码，未打安装包。）

@@ -24,7 +24,7 @@ function fakeContext(log) {
     getImageData: (x, y, width, height) => imageData(width, height),
     measureText: text => ({ width: String(text).length * 6 }),
     fillText: text => log.text.push(String(text)),
-    drawImage: () => { log.images++; }
+    drawImage: image => { log.images++; if (image && image.art) log.art.push(image.art); }
   };
   const state = {};
   return new Proxy(state, {
@@ -36,8 +36,10 @@ function fakeCanvas(log) {
   const context = fakeContext(log);
   return { width: 300, height: 150, getContext: kind => { log.contexts.push(kind); return context; } };
 }
-const newLog = () => ({ text: [], images: 0, contexts: [] });
-globalThis.OffscreenCanvas = class { constructor(width, height) { Object.assign(this, fakeCanvas(newLog()), { width, height }); } };
+const newLog = () => ({ text: [], images: 0, contexts: [], art: [] });
+/** Every layer the painter makes, with what was drawn on it. */
+const layers = [];
+globalThis.OffscreenCanvas = class { constructor(width, height) { const log = newLog(); layers.push(log); Object.assign(this, fakeCanvas(log), { width, height }); } };
 
 const settings = { ...defaultSettings, flashStrength: 1, glintAmount: 1, accentShare: .65, pointerStrength: 1, linearSpectrum: false, vuReference: -12 };
 const options = (extra = {}) => ({ mode: "studioVu", accent: "#38d3e1", settings, glowStrength: 1, playbackActive: true, playing: true, backgroundBrightness: 1, backgroundOpacity: 1, ...extra });
@@ -139,7 +141,7 @@ test("the lockup mask is decoded on the page and owned by the worker", () => {
   const worker = read("src/workers/visualizer.worker.ts");
   assert.match(worker, /case "logo":\s*surface\.logo\?\.close\(\);/);
   assert.match(worker, /surface\.scene\.setLogo\?\.\(surface\.logo\);/);
-  assert.match(worker, /surface\.lens\?\.close\(\);\s*surface\.logo\?\.close\(\);\s*surfaces\.delete/);
+  assert.match(worker, /surface\.lens\?\.close\(\);\s*surface\.logo\?\.close\(\);\s*closeArt\(surface\.panelArt\);\s*surfaces\.delete/);
   assert.match(worker, /if \(data\.type === "lens" \|\| data\.type === "logo"\) data\.image\?\.close\(\);/);
 });
 
@@ -181,4 +183,42 @@ test("the spectrum: octaves evenly spaced from 20 Hz to 20 kHz, dB heights, the 
   assert.ok(Math.max(...quiet) < .7, "quiet passages fall instead of being normalised");
   assert.equal(spectrum.studioSpectrumBands(1000, 580), 64);
   assert.equal(spectrum.studioSpectrumBands(400, 240), 27);
+});
+test("with the painted panel the scene draws the art, then prints the scale and the needles on it", () => {
+  const log = newLog();
+  const scene = createVisualizerScene(fakeCanvas(log), options());
+  scene.resize(layoutOf(1200, 800));
+  const draw = from => { for (let frame = 0; frame < 4; frame++) scene.draw(from + frame * 1000 / 60, audioOf({ leftRms: .2, rightRms: .1 })); };
+  draw(1000);
+  assert.ok(!log.art.length, "no art yet: the panel is drawn in code");
+  // The cached layers are canvases of their own; look at what is drawn on them after the art arrives.
+  for (const layer of layers) { layer.art.length = 0; layer.text.length = 0; }
+  scene.setPanelArt({ panel: { art: "panel", width: 3072, height: 2048 }, cap: { art: "cap", width: 512, height: 256 } });
+  draw(2000);
+  const art = layers.flatMap(layer => layer.art);
+  const text = layers.flatMap(layer => layer.text);
+  assert.ok(art.includes("panel"), "the base layer is the painted panel");
+  assert.ok(art.includes("cap"), "the painted cap lies over the needles");
+  for (const label of ["VU", "LEFT", "RIGHT", "0", "+3", "−20", "20 Hz", "20K"]) assert.ok(text.includes(label), label);
+  // The positions measured on the art place the faces and the glass inside the picture.
+  const studioVu = read("src/visualizers/scenes/studioVu.ts");
+  assert.match(studioVu, /const ART_SIZE = \{ w: 3072, h: 2048 \};/);
+  assert.match(studioVu, /const ART_FACES = \[\[193, 242, 1456, 857\], \[1613, 242, 2881, 857\]\] as const;/);
+});
+
+test("the panel art is decoded on the page, sized to the canvas and owned by the worker", () => {
+  const host = read("src/visualizers/visualizerHost.ts");
+  assert.match(host, /import panelArtUrl from "\.\.\/assets\/studio-vu-panel\.webp";/);
+  assert.match(host, /import panelArtLargeUrl from "\.\.\/assets\/studio-vu-panel@2x\.webp";/);
+  assert.match(host, /import capArtUrl from "\.\.\/assets\/studio-vu-cap\.webp";/);
+  assert.match(host, /canvasPixels > 1600 \? panelArtLargeUrl : panelArtUrl/);
+  assert.match(host, /this\.post\(\{ type: "panelArt", id: this\.id, panel, cap \}, cap \? \[panel, cap\] : \[panel\]\)/);
+  const worker = read("src/workers/visualizer.worker.ts");
+  assert.match(worker, /case "panelArt":\s*closeArt\(surface\.panelArt\);/);
+  assert.match(worker, /surface\.scene\.setPanelArt\?\.\(surface\.panelArt\);/);
+  assert.match(worker, /surface\.logo\?\.close\(\);\s*closeArt\(surface\.panelArt\);\s*surfaces\.delete/);
+  for (const file of ["studio-vu-panel.webp", "studio-vu-panel@2x.webp", "studio-vu-cap.webp"]) {
+    const size = fs.statSync(path.join(root, "src/assets", file)).size;
+    assert.ok(size > 10000 && size < 700000, `${file}: ${size} bytes`);
+  }
 });

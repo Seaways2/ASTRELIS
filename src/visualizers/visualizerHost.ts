@@ -1,10 +1,13 @@
 import { audioEngine } from "../audio/AudioEngine";
 import lockupMaskUrl from "../assets/astrelis-lockup-mask.png";
+import panelArtUrl from "../assets/studio-vu-panel.webp";
+import panelArtLargeUrl from "../assets/studio-vu-panel@2x.webp";
+import capArtUrl from "../assets/studio-vu-cap.webp";
 import { frameIsDue, nextFrameDue } from "./framePacing";
 import type { VisualizerWorkerEvent, VisualizerWorkerRequest } from "./visualizerProtocol";
 import {
   createVisualizerScene, DEFAULT_VISUALIZER_BUDGET, visualizerTargetFps,
-  type VisualizerBudget, type VisualizerLayout, type VisualizerPointer, type VisualizerScene, type VisualizerSceneOptions
+  type VisualizerBudget, type VisualizerLayout, type VisualizerPanelArt, type VisualizerPointer, type VisualizerScene, type VisualizerSceneOptions
 } from "./visualizerScene";
 
 // The canvas size comes from ResizeObserver; this periodic re-read is only a
@@ -40,14 +43,28 @@ let lastAudioPost = -1;
  * gets its own ImageBitmap, since a transferred bitmap belongs to the worker.
  * Resolves to undefined if the image fails, and the scene prints the name instead.
  */
-let lockupMask: Promise<HTMLImageElement | undefined> | undefined;
-const loadLockupMask = () => lockupMask ??= new Promise(resolve => {
-  const image = new Image();
-  image.decoding = "async";
-  image.onload = () => resolve(image);
-  image.onerror = () => resolve(undefined);
-  image.src = lockupMaskUrl;
-});
+const pictures = new Map<string, Promise<HTMLImageElement | undefined>>();
+const loadPicture = (url: string) => {
+  let picture = pictures.get(url);
+  if (!picture) {
+    picture = new Promise(resolve => {
+      const image = new Image();
+      image.decoding = "async";
+      image.onload = () => resolve(image);
+      image.onerror = () => resolve(undefined);
+      image.src = url;
+    });
+    pictures.set(url, picture);
+  }
+  return picture;
+};
+const loadLockupMask = () => loadPicture(lockupMaskUrl);
+/**
+ * Studio VU's painted panel: the 1536×1024 picture, or the 3072×2048 one for
+ * a canvas wider than 1600 device pixels. Without it the scene draws the
+ * panel in code.
+ */
+const panelArtUrlFor = (canvasPixels: number) => canvasPixels > 1600 ? panelArtLargeUrl : panelArtUrl;
 /** Scenes that show the lockup. */
 const showsLogo = (options: VisualizerSceneOptions) => options.mode === "studioVu";
 
@@ -90,6 +107,9 @@ export class VisualizerHost {
   /** Page-side lockup bitmap (Studio VU); requested once per host. */
   private logo?: ImageBitmap;
   private logoRequested = false;
+  /** Page-side Studio VU panel art; requested once per host. */
+  private panelArt?: VisualizerPanelArt;
+  private panelArtRequested = false;
   private frame = 0;
   private resizeFrame = 0;
   private nextDue = 0;
@@ -128,9 +148,13 @@ export class VisualizerHost {
       this.scene.setLensImage(this.lens);
       this.scene.setLensFocus(this.lensFocus.x, this.lensFocus.y);
       this.scene.setLogo?.(this.logo);
+      this.scene.setPanelArt?.(this.panelArt);
       if (this.layout) this.scene.resize(this.layout);
     }
-    if (showsLogo(options)) this.requestLogo();
+    if (showsLogo(options)) {
+      this.requestLogo();
+      this.requestPanelArt();
+    }
     this.syncLayout();
     // CSS grid and media-query layout can settle a frame or two after mount.
     this.scheduleLayout();
@@ -199,6 +223,31 @@ export class VisualizerHost {
     this.lens = undefined;
     this.logo?.close();
     this.logo = undefined;
+    this.panelArt?.panel.close();
+    this.panelArt?.cap?.close();
+    this.panelArt = undefined;
+  }
+
+  private requestPanelArt() {
+    if (this.panelArtRequested) return;
+    this.panelArtRequested = true;
+    const canvasPixels = (this.canvas.clientWidth || 0) * (window.devicePixelRatio || 1);
+    void Promise.all([loadPicture(panelArtUrlFor(canvasPixels)), loadPicture(capArtUrl)])
+      .then(([panel, cap]) => Promise.all([
+        panel ? createImageBitmap(panel) : undefined,
+        cap ? createImageBitmap(cap) : undefined
+      ]))
+      .then(([panel, cap]) => {
+        if (!panel) { cap?.close(); return; }
+        if (this.disposed) { panel.close(); cap?.close(); return; }
+        if (this.worker) this.post({ type: "panelArt", id: this.id, panel, cap }, cap ? [panel, cap] : [panel]);
+        else {
+          this.panelArt = { panel, cap };
+          this.scene?.setPanelArt?.(this.panelArt);
+          this.resumeTick();
+        }
+      })
+      .catch(() => undefined);
   }
 
   private requestLogo() {

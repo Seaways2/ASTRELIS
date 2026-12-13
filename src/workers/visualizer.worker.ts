@@ -1,7 +1,7 @@
 import type { MeterSnapshot } from "../types/audio";
 import type { VisualizerWorkerEvent, VisualizerWorkerRequest } from "../visualizers/visualizerProtocol";
 import {
-  createVisualizerScene, type VisualizerAudioSource, type VisualizerLayout, type VisualizerScene, type VisualizerSceneOptions
+  createVisualizerScene, type VisualizerAudioSource, type VisualizerLayout, type VisualizerPanelArt, type VisualizerScene, type VisualizerSceneOptions
 } from "../visualizers/visualizerScene";
 
 // The app's shared TS configuration includes DOM rather than WebWorker types.
@@ -20,6 +20,8 @@ interface Surface {
   lens?: ImageBitmap;
   /** The lockup mask (Studio VU), kept across scene rebuilds. */
   logo?: ImageBitmap;
+  /** Studio VU's painted panel and cap, kept across scene rebuilds. */
+  panelArt?: VisualizerPanelArt;
   lensFocus?: { x: number; y: number };
   running: boolean;
   /** The scene has come to rest after a pause (VisualizerScene.resting); the page was told. */
@@ -72,6 +74,11 @@ const wakeSurface = (surface: Surface, id: number) => {
   if (surface.running) wake();
 };
 
+const closeArt = (art?: { panel: ImageBitmap; cap?: ImageBitmap }) => {
+  art?.panel.close();
+  art?.cap?.close();
+};
+
 /** A new scene for the surface's options, continuing from the one it replaces. */
 const buildScene = (surface: Surface, id: number) => {
   clearTimeout(surface.rebuild);
@@ -82,6 +89,7 @@ const buildScene = (surface: Surface, id: number) => {
   if (surface.layout) surface.scene.resize(surface.layout);
   surface.scene.setLensImage(surface.lens);
   surface.scene.setLogo?.(surface.logo);
+  surface.scene.setPanelArt?.(surface.panelArt);
   if (surface.lensFocus) surface.scene.setLensFocus(surface.lensFocus.x, surface.lensFocus.y);
   wakeSurface(surface, id);
 };
@@ -99,6 +107,7 @@ scope.onmessage = ({ data }) => {
   const surface = surfaces.get(data.id);
   if (!surface) {
     if (data.type === "lens" || data.type === "logo") data.image?.close();
+    if (data.type === "panelArt") closeArt(data);
     return;
   }
   switch (data.type) {
@@ -135,6 +144,12 @@ scope.onmessage = ({ data }) => {
       surface.scene?.setLogo?.(data.image);
       wakeSurface(surface, data.id);
       break;
+    case "panelArt":
+      closeArt(surface.panelArt);
+      surface.panelArt = { panel: data.panel, cap: data.cap };
+      surface.scene?.setPanelArt?.(surface.panelArt);
+      wakeSurface(surface, data.id);
+      break;
     case "lensFocus":
       surface.lensFocus = { x: data.x, y: data.y };
       surface.scene?.setLensFocus(data.x, data.y);
@@ -151,6 +166,7 @@ scope.onmessage = ({ data }) => {
       clearTimeout(surface.rebuild);
       surface.lens?.close();
       surface.logo?.close();
+      closeArt(surface.panelArt);
       surfaces.delete(data.id);
       break;
   }

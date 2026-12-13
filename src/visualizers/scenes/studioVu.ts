@@ -37,6 +37,28 @@ export interface StudioVuLook {
 type Context2D = CanvasRenderingContext2D;
 type Rect = { x: number; y: number; w: number; h: number };
 type MeterGeometry = Rect & { pivotX: number; pivotY: number; radius: number; sweep: number; label: string };
+type Picture = CanvasImageSource & { width: number; height: number };
+
+/**
+ * Painted panel art (src/assets/studio-vu-panel*.webp, studio-vu-cap.webp):
+ * the steel, screws, bezels, blank backlit faces and the empty spectrum glass.
+ * The scales, needles, LEDs and logo are still drawn here, on top of it.
+ */
+export interface StudioVuArt {
+  panel: Picture;
+  /** The domed pivot cap, laid over the needle. */
+  cap?: Picture;
+}
+/**
+ * Where things sit in the panel art, measured on the 3072×2048 original
+ * (the 1536×1024 copy is the same picture at half size): each face's cream
+ * area, the spectrum glass inside its bezel, and the engraved rules' line,
+ * where the logo goes.
+ */
+const ART_SIZE = { w: 3072, h: 2048 };
+const ART_FACES = [[193, 242, 1456, 857], [1613, 242, 2881, 857]] as const;
+const ART_SPECTRUM = [112, 1160, 2956, 1866] as const;
+const ART_LOGO_Y = 1016;
 
 const HALF_SWEEP = 45 * Math.PI / 180;
 /** Numbered scale marks (VU); −2 keeps a long tick but no number, as on most VU faces. */
@@ -76,6 +98,8 @@ export interface StudioVuPainter {
   setLook(look: Partial<StudioVuLook>): void;
   /** The ASTRELIS lockup as an alpha mask (src/assets/astrelis-lockup-mask.png); undefined falls back to text. */
   setLogo(logo: CanvasImageSource & { width: number; height: number } | undefined): void;
+  /** The painted panel; undefined draws the whole panel in code. */
+  setArt(art: StudioVuArt | undefined): void;
   paint(context: Context2D, frame: StudioVuFrame): void;
 }
 
@@ -83,6 +107,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
   let width = 0, height = 0, ratio = 1;
   let look: StudioVuLook = { accent: [58, 160, 255], unavailableLabel: "", bandHz: [] };
   let logo: (CanvasImageSource & { width: number; height: number }) | undefined;
+  let art: StudioVuArt | undefined;
   let base: VisualizerSurface | undefined;
   let glass: VisualizerSurface | undefined;
   let lit: VisualizerSurface | undefined;
@@ -95,7 +120,31 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
   let bandCount = 0;
   let compact = false, tiny = false;
 
+  /** The layout of the panel art: its picture fitted into the canvas, the rest placed where the picture has it. */
+  const artLayout = () => {
+    const margin = Math.round(Math.min(width, height) * .02);
+    const aspect = ART_SIZE.w / ART_SIZE.h;
+    const w = Math.min(width - margin * 2, (height - margin * 2) * aspect);
+    const h = w / aspect;
+    panel = { x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), w: Math.round(w), h: Math.round(h) };
+    const cssWidth = panel.w / ratio;
+    compact = cssWidth < 620;
+    tiny = cssWidth < 400;
+    const place = ([x0, y0, x1, y1]: readonly [number, number, number, number]): Rect => ({
+      x: panel.x + x0 / ART_SIZE.w * panel.w, y: panel.y + y0 / ART_SIZE.h * panel.h,
+      w: (x1 - x0) / ART_SIZE.w * panel.w, h: (y1 - y0) / ART_SIZE.h * panel.h
+    });
+    // These faces are a little taller than the drawn ones: a slightly tighter arc, its pivot a little higher.
+    meters = ART_FACES.map((face, index) => {
+      const rect = place(face);
+      return { ...rect, label: index ? "R" : "L", pivotX: rect.x + rect.w / 2, pivotY: rect.y + rect.h * 1.45, radius: rect.h * 1.15, sweep: HALF_SWEEP };
+    });
+    logoY = panel.y + ART_LOGO_Y / ART_SIZE.h * panel.h;
+    spectrum = place(ART_SPECTRUM);
+  };
+
   const layout = () => {
+    if (art) { artLayout(); return; }
     const margin = Math.round(Math.min(width, height) * .035);
     // A hardware unit, about 7:4, centred in the canvas.
     const w = Math.min(width - margin * 2, (height - margin * 2) * 1.75);
@@ -368,7 +417,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
   };
 
   const paintMeterFace = (context: Context2D, meter: MeterGeometry) => {
-    const radius = meter.h * .07;
+    const radius = meterRadius(meter);
     paintBezel(context, meter, radius, meter.h * .065);
     context.save();
     roundRect(context, meter, radius);
@@ -417,7 +466,20 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     corners.addColorStop(1, "rgba(80,44,8,.55)");
     context.fillStyle = corners;
     context.fillRect(meter.x, meter.y, meter.w, meter.h);
+    paintScaleOn(context, meter);
+    context.restore();
+  };
 
+  /** The printed scale on a face whose paper is already there (drawn above, or the panel art). */
+  const paintScale = (context: Context2D, meter: MeterGeometry) => {
+    context.save();
+    roundRect(context, meter, meterRadius(meter));
+    context.clip();
+    paintScaleOn(context, meter);
+    context.restore();
+  };
+
+  const paintScaleOn = (context: Context2D, meter: MeterGeometry) => {
     // The scale: a thin black arc to 0 VU, red beyond, ticks hanging inward.
     const zero = vuPosition(0);
     const arc = (from: number, to: number, lineWidth: number, colour: string) => {
@@ -463,10 +525,9 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
       context.globalAlpha = 1;
       if ("letterSpacing" in context) (context as Context2D & { letterSpacing: string }).letterSpacing = "0px";
     }
-    context.restore();
   };
 
-  const meterRadius = (meter: MeterGeometry) => meter.h * .07;
+  const meterRadius = (meter: MeterGeometry) => meter.h * (art ? .06 : .07);
 
   /** What lies over the needle: the pivot cap, the glass and the bezel's shadow on the face. */
   const paintMeterGlass = (context: Context2D, meter: MeterGeometry) => {
@@ -475,6 +536,11 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     context.clip();
     const capX = meter.pivotX, capY = meter.y + meter.h;
     const cap = meter.h * .1;
+    if (art?.cap) {
+      // The painted cap: its flat lower edge (about 92% down the picture) on the face's lower edge.
+      const capW = meter.h * .36, capH = capW * art.cap.height / art.cap.width;
+      context.drawImage(art.cap as CanvasImageSource, capX - capW / 2, capY - capH * .92, capW, capH);
+    } else {
     // A small domed cap over the pivot, as on the reference: dark metal with one highlight.
     const dome = context.createRadialGradient(capX - cap * .45, capY - cap * .7, cap * .05, capX, capY, cap * 1.9);
     dome.addColorStop(0, "#7a7e84");
@@ -484,9 +550,10 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     context.beginPath();
     context.ellipse(capX, capY, cap * 1.9, cap * 1.15, 0, Math.PI, 0);
     context.fill();
+    }
     // The bezel's shadow along the top and sides of the face.
     const top = context.createLinearGradient(0, meter.y, 0, meter.y + meter.h * .1);
-    top.addColorStop(0, "rgba(40,22,5,.45)");
+    top.addColorStop(0, `rgba(40,22,5,${art ? .3 : .45})`);
     top.addColorStop(1, "rgba(40,22,5,0)");
     context.fillStyle = top;
     context.fillRect(meter.x, meter.y, meter.w, meter.h * .1);
@@ -546,8 +613,8 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
       context.fillText("ASTRELIS", centreX, logoY);
       if ("letterSpacing" in context) (context as Context2D & { letterSpacing: string }).letterSpacing = "0px";
     }
-    // Engraved rules from the screws to the logo.
-    if (tiny) return;
+    // Engraved rules from the screws to the logo (the panel art has its own).
+    if (tiny || art) return;
     const reachIn = panel.h * .09, gap = stripH * .8;
     for (const [from, to] of [[panel.x + reachIn, centreX - logoWidth / 2 - gap], [centreX + logoWidth / 2 + gap, panel.x + panel.w - reachIn]]) {
       context.fillStyle = "rgba(0,0,0,.55)";
@@ -586,15 +653,17 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
 
   const paintSpectrumWindow = (context: Context2D) => {
     const radius = spectrum.h * .05;
-    paintBezel(context, spectrum, radius, spectrum.h * .035);
+    if (!art) paintBezel(context, spectrum, radius, spectrum.h * .035);
     context.save();
     roundRect(context, spectrum, radius);
     context.clip();
-    const glassFill = context.createLinearGradient(0, spectrum.y, 0, spectrum.y + spectrum.h);
-    glassFill.addColorStop(0, "#0d1a2c");
-    glassFill.addColorStop(1, "#05090f");
-    context.fillStyle = glassFill;
-    context.fillRect(spectrum.x, spectrum.y, spectrum.w, spectrum.h);
+    if (!art) {
+      const glassFill = context.createLinearGradient(0, spectrum.y, 0, spectrum.y + spectrum.h);
+      glassFill.addColorStop(0, "#0d1a2c");
+      glassFill.addColorStop(1, "#05090f");
+      context.fillStyle = glassFill;
+      context.fillRect(spectrum.x, spectrum.y, spectrum.w, spectrum.h);
+    }
     if (bandCount) {
       // Unlit LEDs.
       const offset = (grid.pitch - grid.barW) / 2;
@@ -636,7 +705,8 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
         }
       }
     }
-    // Glass reflection along the top.
+    // Glass reflection along the top (the panel art has its own).
+    if (art) { context.restore(); return; }
     const reflection = context.createLinearGradient(0, spectrum.y, 0, spectrum.y + spectrum.h * .35);
     reflection.addColorStop(0, "rgba(255,255,255,.07)");
     reflection.addColorStop(1, "rgba(255,255,255,0)");
@@ -685,8 +755,15 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     if (!baseContext || !glassContext) return;
     baseContext.clearRect(0, 0, width, height);
     glassContext.clearRect(0, 0, width, height);
-    paintPanel(baseContext);
-    meters.forEach(meter => paintMeterFace(baseContext, meter));
+    if (art) {
+      baseContext.imageSmoothingEnabled = true;
+      baseContext.imageSmoothingQuality = "high";
+      baseContext.drawImage(art.panel as CanvasImageSource, panel.x, panel.y, panel.w, panel.h);
+      meters.forEach(meter => paintScale(baseContext, meter));
+    } else {
+      paintPanel(baseContext);
+      meters.forEach(meter => paintMeterFace(baseContext, meter));
+    }
     paintLogoStrip(baseContext);
     paintSpectrumWindow(baseContext);
     meters.forEach(meter => paintMeterGlass(glassContext, meter));
@@ -795,6 +872,10 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     },
     setLogo(next) {
       logo = next;
+      stale = true;
+    },
+    setArt(next) {
+      art = next && next.panel.width > 0 ? next : undefined;
       stale = true;
     },
     paint(context, frame) {

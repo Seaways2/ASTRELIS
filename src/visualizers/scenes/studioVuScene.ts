@@ -152,6 +152,10 @@ export function createStudioVuScene(
       painter.setLogo(image);
       wake();
     },
+    setPanelArt(art) {
+      painter.setArt(art);
+      wake();
+    },
     draw,
     pointer() {},
     update(next) {

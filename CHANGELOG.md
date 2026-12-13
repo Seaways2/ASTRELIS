@@ -3,6 +3,12 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.8 录音室双表固定针长
+
+（只更新源码，未打安装包。）
+
+- 修复指针摆动时伸缩的问题。表针和阴影只随表盘尺寸缩放，调整刻度弧度与数字位置，让定长表针能扫到两端。
+
 ## 2.20.7 录音室双表刻度与指针
 
 （只更新源码，未打安装包。）

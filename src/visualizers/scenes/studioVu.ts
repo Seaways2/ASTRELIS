@@ -63,12 +63,13 @@ const ART_LOGO_Y = 1016;
 /** The needle's pivot, as a share of the face's height: just above its lower edge, under the cap's dome. */
 export const ART_PIVOT_Y = .97;
 
-// The printed arc has a much larger radius than the distance to the cap.
-// Both the artwork and the procedural panel use the same face proportions.
-const HALF_SWEEP = 21 * Math.PI / 180;
-const scaleGeometry = ({ y, w, h }: Rect) => {
-  const radius = w * .38 / Math.sin(HALF_SWEEP);
-  return { radius, scaleY: y + h * .36 + radius };
+// The rigid tip crosses the inner edge of the scale at both ends and
+// reaches the outer ticks at the centre, clear of the numbers.
+const HALF_SWEEP = 43 * Math.PI / 180;
+const NEEDLE_LENGTH = .795;
+const scaleGeometry = ({ y, h }: Rect) => {
+  const radius = h * .98;
+  return { radius, scaleY: y + h * .285 + radius };
 };
 /** Numbered scale marks (VU); −2 keeps a long tick but no number, as on most VU faces. */
 const NUMBERED_MARKS = [-20, -10, -7, -5, -3, -1, 0, 1, 2, 3];
@@ -533,7 +534,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     context.textBaseline = "middle";
     const numberSize = meter.h * (compact ? .108 : .083);
     for (const vu of compact ? COMPACT_MARKS : NUMBERED_MARKS) {
-      const [x, y] = point(meter, vuPosition(vu), compact ? .17 : .155);
+      const [x, y] = point(meter, vuPosition(vu), compact ? .163 : .152);
       context.fillStyle = vu > 0 ? RED : INK;
       context.font = `${vu === 0 ? 600 : 500} ${numberSize}px ${FONT}`;
       context.fillText(markLabel(vu), x, y);
@@ -808,7 +809,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     const [x, y] = point(meter, visible);
     const dx = x - meter.pivotX, dy = meter.pivotY - y;
     const angle = Math.atan2(dx, dy);
-    const reach = Math.hypot(dx, dy) + meter.h * .068;
+    const reach = meter.h * NEEDLE_LENGTH;
     const thickness = Math.max(1, meter.h * .008);
     context.save();
     roundRect(context, meter, meterRadius(meter));

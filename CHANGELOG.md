@@ -5,7 +5,7 @@
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
 ## 2.19.6 原生播放：状态轮询异常不再停摆、宿主恢复期间的跳转 / 播放补发
 
-（只更新源码，未打安装包。）
+（已打安装包 `ASTRELIS-2.19.6-Setup-x64.exe`。打包前 `pnpm verify` 全过：renderer 709（708 + 1 跳过）、electron 555、原生自检全过，原生模块重编了。）
 
 按一份外部审查报告（针对 2.19.4，三条）核对代码后修了其中两条：
 

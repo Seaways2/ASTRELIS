@@ -3,6 +3,13 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.5 粒子星环的光带与频谱
+
+（只更新源码，未打安装包。）
+
+- 主环改为明亮的细线和随音乐起伏的宽粒子带，外围波纹随节拍向外扩散。调整星尘分布，让环中心保持暗色。
+- 频谱从光带向外展开，远侧向上、近侧向前。增强蓝紫高光，减弱覆盖全环的雾状辉光。三档粒子数量不变。
+
 ## 2.20.4 可视化新模式「粒子星环」Particle Bloom（WebGL2）
 
 （只更新源码，未打安装包。）

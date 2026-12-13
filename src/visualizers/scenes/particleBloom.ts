@@ -18,8 +18,8 @@ import { BLOOM_BANDS, bloomSettled, bloomWave, createBloomDrive, stepBloomDrive 
  *
  * The music (particleBloomDrive.ts): bass breathes the radius, mids make the
  * band-shaped waves, treble twinkles short rows of points, each band pushes
- * spikes out along the ring where its frequency sits (bass at the front,
- * treble at the back, mirrored left and right), a beat sends one wave outwards,
+ * spikes out along the ring where its frequency sits (bass at the sides,
+ * treble at the front and back), a beat sends one wave outwards,
  * and the left/right balance rolls the ring slightly. Silence leaves it dim.
  */
 
@@ -36,16 +36,16 @@ export const BLOOM_MAX_POINTS = 60000;
 export const BLOOM_MEDIUM_POINTS = 40000;
 const FLOATS_PER_POINT = 5;
 /** The ring's plane is tilted this far from edge-on (the camera's elevation): an ellipse about half as tall as wide. */
-const TILT = 30 * Math.PI / 180;
+const TILT = 25 * Math.PI / 180;
 const REST_AFTER_STILL_MS = 1000;
 const REST_LATEST_MS = 8000;
 
 /** Layers of points (the fifth float of each point). */
 export const BLOOM_LAYER = { strand: 0, column: 1, ripple: 2, dust: 3, mote: 4 } as const;
 
-/** The ring's lattice: two families of helical strands wound round the tube in opposite directions. */
+/** Positive for the bright ridge, negative for the folded outer sheet. */
 const STRANDS_PER_FAMILY = 12;
-const STRAND_TWISTS = [5, -4];
+const STRAND_FAMILIES = [1, -1];
 /** Spectrum columns standing on the ring, evenly round it. */
 export const BLOOM_COLUMNS = 240;
 
@@ -59,9 +59,9 @@ const seeded = (seed: number) => () => {
 /**
  * The points for one quality level, from a fixed seed. Five floats each:
  * an angle round the ring, two layer parameters, a seed and the layer.
- * - strand (about half): evenly spaced dots along helical strands, so the
- *   tube reads as a lattice of dotted lines rather than a cloud;
- *   parameters: the strand's phase round the tube and its twist.
+ * - strand (about half): streams following the ridge and outer sheet;
+ *   the same lane coordinate follows a full turn around the ring.
+ *   parameters: lane phase and family sign.
  * - column (about 15%): stacks of dots standing up from the ring, one stack
  *   per BLOOM_COLUMNS slot; parameters: height share in the stack, the slot's
  *   own reach.
@@ -93,11 +93,11 @@ export function bloomPoints(count = BLOOM_MEDIUM_POINTS, seed = 20261213): Float
     put(random() * tau, low ? (random() - .5) * 3 : side * (1.05 + random() * .7), low ? -.62 - random() * .35 : (random() - .5) * 1.4, BLOOM_LAYER.mote);
   }
   // Strands: about half the points.
-  const perStrand = Math.max(60, Math.floor(count * .5 / (STRANDS_PER_FAMILY * STRAND_TWISTS.length)));
-  STRAND_TWISTS.forEach((twist, family) => {
+  const perStrand = Math.max(60, Math.floor(count * .5 / (STRANDS_PER_FAMILY * STRAND_FAMILIES.length)));
+  STRAND_FAMILIES.forEach((kind, family) => {
     for (let k = 0; k < STRANDS_PER_FAMILY; k++) {
       const phase = (k + family * .5) / STRANDS_PER_FAMILY * tau;
-      for (let i = 0; i < perStrand; i++) put((i + (k % 2) * .5) / perStrand * tau, phase, twist, BLOOM_LAYER.strand);
+      for (let i = 0; i < perStrand; i++) put((i + (k % 2) * .5) / perStrand * tau, phase, kind, BLOOM_LAYER.strand);
     }
   });
   // Columns: about 15%.
@@ -111,7 +111,7 @@ export function bloomPoints(count = BLOOM_MEDIUM_POINTS, seed = 20261213): Float
   for (const radius of [1.3, 1.5]) for (let i = 0; i < perRipple; i++) put(i / perRipple * tau, radius, 0, BLOOM_LAYER.ripple);
   // Dust: the rest, thinning outwards, a little above and below the ring's plane.
   while (n < count) {
-    const radius = .35 + 2.6 * random() ** 1.4;
+    const radius = .78 + 1.44 * random() ** 1.65;
     put(random() * tau, radius, (random() - .5) * (.25 + radius * .35), BLOOM_LAYER.dust);
   }
   return data;
@@ -178,67 +178,91 @@ void main() {
   vec3 p;
   float bright, size = uSize, hue, white = 0.0;
   bool mote = false;
+  float ridge = 0.0, tint = 0.0;
+  if (layer < 2.5) {
+    ridge = sin(theta*5.0 + uRipple)*(.029 + uMid*.054)
+    + sin(theta*3.0 - uRipple*.6)*.038 + .016*sin(13.0*theta + uRipple);
+    tint = aPoint.x/TAU*4.0 + .12*sin(theta*7.0 + uRipple*.5);
+  }
   if (layer < .5) {
-    // A dotted strand wound round the tube; the tube swells where its band is loud.
-    float twist = aPoint.z;
-    float phi = aPoint.y + twist * aPoint.x + uRipple * .22 * sign(twist);
-    float tube = .065 * (1.0 + .3 * sin(aPoint.x * 3.0 + aPoint.y * 2.0)) * (1.0 + level * .8);
-    float r = (1.0 + cos(phi) * tube) * breath;
-    float wave = uWave * exp(-pow((r - front) / .07, 2.0));
-    r += wave * .05;
-    float y = sin(phi) * tube * .9 + sin(theta * 5.0 + uRipple) * (.012 + uMid * .045) + sin(theta * 3.0 - uRipple * .6) * .022;
-    p = vec3(cos(theta) * r, y, sin(theta) * r);
-    float lit = .6 + .4 * sin(phi);
-    bright = (.38 + .55 * uLoud) * lit + level * .9 + wave * .9 + smoothstep(.5, .9, f) * uHigh * level * twinkle * uTwinkle;
-    hue = aPoint.x / TAU * 2.0 + aPoint.y / TAU * .35 + (twist > 0.0 ? 0.0 : .5);
-    white = level * .15 + wave * .2;
+    // A narrow luminous ridge and a much wider folded sheet. Integer
+    // harmonics keep both ends of every stream joined as the ring turns.
+    float lane = aPoint.y / TAU;
+    bool core = aPoint.z > 0.0;
+    float t = theta;
+    float flow = 3.0*t - uRipple + .7*sin(5.0*t + uRipple);
+    float fold = sin(flow + lane*3.8) + .48*sin(7.0*t + lane*5.0 + uRipple);
+    float spread = core ? .038 : .43;
+    float offset = (lane - .5)*spread + (core ? .0 : .042*sin(flow + 12.0*lane));
+    float scatter = (seed - .5)*(core ? .015 : .011);
+    float r = breath + offset + scatter + .032*sin(flow) + offset*fold*.48;
+    float delta = (r - front)/.085;
+    float wave = uWave*exp(-delta*delta);
+    r += wave*.045;
+    float y = ridge + scatter + offset*(.59 + .51*level)*fold
+      + (core ? .009 : .068)*sin(11.0*t + lane*4.0 - uRipple);
+    p = vec3(cos(t)*r, y, sin(t)*r);
+    float glint = pow(seed, 6.0)*twinkle*uTwinkle;
+    float light = .4 + .75*uLoud + .8*level + wave + glint*(1.0 + uHigh);
+    bright = light*(core ? 1.05 : .74 + .55*fold*fold);
+    size *= (core ? 1.02 : 1.0) + .52*glint;
+    hue = tint + (core ? .05*lane : .32*lane + .17);
+    white = core ? .045 + .15*glint : .05*glint;
   } else if (layer < 1.5) {
-    // A spectrum column: dots stacked up from the ring as far as its band reaches.
+    // Fan the stacks out from the ridge. Far stacks rise above it,
+    // near stacks reach towards the viewer and leave the centre dark.
     float h = aPoint.y;
-    // Only the loud bands raise columns, in clusters; most slots stay down or short.
-    // Treble runs weaker than bass in almost all music: lifted, so columns rise all round the ring.
-    float burst = smoothstep(.12, .8, level * (1.0 + 1.2 * f));
-    float reach = clamp(burst * burst * aPoint.z * aPoint.z * 1.15, 0.0, 1.0);
-    float shown = step(h, reach) * step(.06, reach);
-    float tip = smoothstep(reach - .2, reach, h);
-    p = vec3(cos(theta) * breath, .05 + h * .55, sin(theta) * breath);
-    bright = shown * (1.0 + .6 * uLoud + 2.0 * tip) * (.6 + .4 * twinkle * uTwinkle + .4 * (1.0 - uTwinkle));
-    size *= shown * (1.0 + .5 * tip);
-    hue = aPoint.x / TAU * 2.0 + .55 + h * .25;
-    white = tip * .25;
+    float burst = smoothstep(.1, .79, level*(1.0 + 1.2*f));
+    float cluster = .8 + .2*sin(9.0*theta + uRipple*.5);
+    float reach = clamp(cluster*burst*burst*aPoint.z*aPoint.z*1.15, 0.0, 1.0);
+    float shown = step(h, reach)*step(.06, reach);
+    float tip = smoothstep(reach - .17, reach, h);
+    float r = breath + h*(.31 - .05*sin(theta));
+    float lift = mix(.34, -.045, smoothstep(-.1,.5,sin(theta)));
+    p = vec3(cos(theta)*r, ridge + h*lift, sin(theta)*r);
+    bright = shown*(2.55 + .9*uLoud + 1.5*tip)*(.9 + .25*twinkle*uTwinkle);
+    size *= shown*(1.3 + .22*tip);
+    hue = tint + h*.13;
+    white = .065 + tip*.12;
   } else if (layer < 2.5) {
-    float r = aPoint.y * breath;
-    float wave = uWave * exp(-pow((r - front) / .09, 2.0));
-    p = vec3(cos(theta) * r, sin(theta * 4.0 + uRipple * .5) * .02, sin(theta) * r);
-    bright = .16 + .22 * uLoud + level * .2 + wave * 1.5;
-    size *= .85;
-    hue = aPoint.x / TAU + .25;
+    float edge = aPoint.y - 1.3;
+    float r = (aPoint.y + .085*sin(5.0*theta + uRipple + edge*11.0))*breath;
+    float delta = (r - front)/.09;
+    float wave = uWave*exp(-delta*delta);
+    float y = ridge + .13*sin(theta*3.0 + uRipple + edge*13.0) + .035*sin(theta*19.0-uRipple);
+    p = vec3(cos(theta)*r, y + (seed-.5)*.026, sin(theta)*r);
+    bright = (.16 + .33*uLoud + level*.35 + wave*1.5)*(.18 + seed*seed*2.4);
+    size *= .65 + seed*.55;
+    hue = tint + edge + .27;
   } else if (layer < 3.5) {
-    float angle = aPoint.x + uSpin * .35;
-    p = vec3(cos(angle) * aPoint.y, aPoint.z + sin(uTime * .2 + seed * 30.0) * .03, sin(angle) * aPoint.y);
-    bright = (.07 + .12 * uLoud) * (.35 + .65 * twinkle);
-    size *= .6 + seed * .9;
-    hue = seed;
+    float angle = aPoint.x + uSpin;
+    p = vec3(cos(angle)*aPoint.y, aPoint.z*.54 + sin(uTime*.2 + seed*30.0)*.03, sin(angle)*aPoint.y);
+    float spark = pow(seed, 14.0);
+    bright = (.17 + .28*uLoud)*(.3 + twinkle)*(.45 + 7.0*spark);
+    size *= .65 + seed*.45 + spark*1.25;
+    hue = seed + .12*sin(aPoint.x*3.0);
   } else {
     // Out-of-focus lights in front of the ring, placed in view space.
     mote = true;
     p = vec3(aPoint.y + sin(uTime * .05 + seed * 10.0) * .06, aPoint.z, 0.0);
-    bright = .04 + .035 * uLoud + .04 * hash(seed * 3.3);
-    size = uSize * (3.5 + 9.0 * hash(seed * 7.1)) * clamp(uView.y, .7, 1.0);
+    bright = .15 + .13 * uLoud + .11 * hash(seed * 3.3);
+    size = uSize * (2.5 + 7.5 * hash(seed * 7.1)) * clamp(uView.y, .7, 1.0);
     hue = seed;
   }
   float perspective = 1.0, near = 1.0;
   if (!mote) {
     float ct = cos(uTilt), st = sin(uTilt);
     p = vec3(p.x, p.y * ct - p.z * st, p.y * st + p.z * ct);
-    float cr = cos(uRoll), sr = sin(uRoll);
+    float cr = cos(uRoll + .105), sr = sin(uRoll + .105);
     p.xy = vec2(p.x * cr - p.y * sr, p.x * sr + p.y * cr);
     perspective = 4.6 / max(.4, 4.6 - p.z);
     near = clamp((p.z + 1.2) / 2.4, 0.0, 1.0);
   }
-  gl_Position = vec4(p.x * perspective * uView.y / uView.x, p.y * perspective * uView.y - .1, 0.0, 1.0);
-  vec3 colour = mix(palette(hue), vec3(1.0), clamp(white, 0.0, .6));
-  vColor = colour * bright * uGain * (mote ? 1.0 : .5 + .5 * near);
+  gl_Position = vec4(p.x * perspective * uView.y / uView.x, p.y * perspective * uView.y + .025, 0.0, 1.0);
+  vec3 pigment = pow(palette(hue), vec3(1.55));
+  pigment.b = max(pigment.b, .87);
+  vec3 colour = mix(pigment, vec3(1.0), clamp(white, 0.0, .6));
+  vColor = colour * bright * uGain * (mote ? 1.0 : .92 + .18 * near);
   vMote = mote ? 1.0 : 0.0;
   gl_PointSize = clamp(size * (mote ? 1.0 : pow(perspective, 1.4)) * uRatio, 1.0, uMaxPoint);
 }`;
@@ -253,7 +277,7 @@ void main() {
   float d = dot(c, c);
   if (d > 1.0) discard;
   // Points: a bright core with a soft edge. Motes: an out-of-focus disc with a slightly brighter rim.
-  float a = vMote > .5 ? smoothstep(1.0, .8, d) * (.7 + .3 * smoothstep(.5, 1.0, d)) : exp(-d * 5.0) + .35 * exp(-d * 1.6) * (1.0 - d);
+  float a = vMote > .5 ? (1.0 - smoothstep(.55, 1.0, d)) * (.7 + .3 * smoothstep(.5, 1.0, d)) : exp(-d * 5.0) + .35 * exp(-d * 1.6) * (1.0 - d);
   outColor = vec4(vColor * a, 0.0);
 }`;
 
@@ -292,7 +316,7 @@ out vec4 outColor;
 void main() {
   vec3 light = texture(uScene, vUv).rgb + texture(uGlow, vUv).rgb * uGlowGain;
   vec3 c = vec3(1.0) - exp(-light * uExposure);
-  c = pow(c, vec3(1.0 / 2.2));
+  c = pow(c, vec3(.56));
   // A little noise against banding in the dark falloff.
   c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255.0;
   c = clamp(c, 0.0, 1.0);
@@ -467,7 +491,7 @@ export function createParticleBloomScene(
     const u = r.points.uniforms;
     // The ring fills about 72% of the width (perspective included), or less when the canvas is short.
     const aspect = size.width / Math.max(1, size.height);
-    const scale = Math.min(.64 * aspect, 1.0);
+    const scale = Math.min(.65 * aspect, 1.0);
     const count = pointCount();
     // A new quality level lays the points out again (a level change, not a slider drag).
     if (r.uploaded !== count) {
@@ -544,8 +568,8 @@ export function createParticleBloomScene(
     context.bindTexture(context.TEXTURE_2D, r.glowA.texture);
     context.uniform1i(c.uGlow, 1);
     context.activeTexture(context.TEXTURE0);
-    context.uniform1f(c.uGlowGain, 1.4 * Math.max(0, Math.min(2, options.glowStrength ?? 1)));
-    context.uniform1f(c.uExposure, 1.6);
+    context.uniform1f(c.uGlowGain, .3 * Math.max(0, Math.min(2, options.glowStrength ?? 1)));
+    context.uniform1f(c.uExposure, 2.65);
     context.drawArrays(context.TRIANGLES, 0, 3);
     context.bindVertexArray(null);
   };

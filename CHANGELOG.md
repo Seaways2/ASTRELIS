@@ -3,6 +3,12 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.9 录音室双表下移转轴
+
+（只更新源码，未打安装包。）
+
+- 将转轴移到表窗下方，保留定长指针，恢复宽浅的刻度弧线。缩小底部轴帽并调整刻度数字间距。
+
 ## 2.20.8 录音室双表固定针长
 
 （只更新源码，未打安装包。）

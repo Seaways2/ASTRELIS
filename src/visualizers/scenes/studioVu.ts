@@ -60,16 +60,16 @@ const ART_SIZE = { w: 3072, h: 2048 };
 const ART_FACES = [[193, 242, 1456, 857], [1613, 242, 2881, 857]] as const;
 const ART_SPECTRUM = [112, 1160, 2956, 1866] as const;
 const ART_LOGO_Y = 1016;
-/** The needle's pivot, as a share of the face's height: just above its lower edge, under the cap's dome. */
-export const ART_PIVOT_Y = .97;
+/** The movement sits below the window. The visible cap stays on the bezel. */
+export const ART_PIVOT_Y = 1.32;
 
 // The rigid tip crosses the inner edge of the scale at both ends and
 // reaches the outer ticks at the centre, clear of the numbers.
-const HALF_SWEEP = 43 * Math.PI / 180;
-const NEEDLE_LENGTH = .795;
+const HALF_SWEEP = 24 * Math.PI / 180;
+const NEEDLE_LENGTH = 1.084;
 const scaleGeometry = ({ y, h }: Rect) => {
-  const radius = h * .98;
-  return { radius, scaleY: y + h * .285 + radius };
+  const radius = h * 1.76;
+  return { radius, scaleY: y + h * .36 + radius };
 };
 /** Numbered scale marks (VU); −2 keeps a long tick but no number, as on most VU faces. */
 const NUMBERED_MARKS = [-20, -10, -7, -5, -3, -1, 0, 1, 2, 3];
@@ -148,7 +148,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
       x: panel.x + x0 / ART_SIZE.w * panel.w, y: panel.y + y0 / ART_SIZE.h * panel.h,
       w: (x1 - x0) / ART_SIZE.w * panel.w, h: (y1 - y0) / ART_SIZE.h * panel.h
     });
-    // The needle turns about the painted cap at the foot of the face, so it always rises out of the cap.
+    // Clip the lower part of the rigid needle at the painted window.
     meters = ART_FACES.map((face, index) => {
       const rect = place(face);
       return { ...rect, label: index ? "R" : "L", pivotX: rect.x + rect.w / 2, pivotY: rect.y + rect.h * ART_PIVOT_Y, ...scaleGeometry(rect) };
@@ -534,19 +534,19 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     context.textBaseline = "middle";
     const numberSize = meter.h * (compact ? .108 : .083);
     for (const vu of compact ? COMPACT_MARKS : NUMBERED_MARKS) {
-      const [x, y] = point(meter, vuPosition(vu), compact ? .163 : .152);
+      const [x, y] = point(meter, vuPosition(vu), compact ? .19 : .173);
       context.fillStyle = vu > 0 ? RED : INK;
       context.font = `${vu === 0 ? 600 : 500} ${numberSize}px ${FONT}`;
       context.fillText(markLabel(vu), x, y);
     }
     context.fillStyle = INK;
     context.font = `600 ${meter.h * .14}px ${FONT}`;
-    context.fillText("VU", meter.pivotX, meter.y + meter.h * .56);
+    context.fillText("VU", meter.pivotX, meter.y + meter.h * .535);
     if (!tiny) {
       context.font = `500 ${meter.h * .062}px ${FONT}`;
       if ("letterSpacing" in context) (context as Context2D & { letterSpacing: string }).letterSpacing = `${meter.h * .03}px`;
       context.globalAlpha = .82;
-      context.fillText(meter.label === "L" ? "LEFT" : "RIGHT", meter.pivotX + meter.h * .015, meter.y + meter.h * .7);
+      context.fillText(meter.label === "L" ? "LEFT" : "RIGHT", meter.pivotX + meter.h * .015, meter.y + meter.h * .67);
       context.globalAlpha = 1;
       if ("letterSpacing" in context) (context as Context2D & { letterSpacing: string }).letterSpacing = "0px";
     }
@@ -560,10 +560,10 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     roundRect(context, meter, meterRadius(meter));
     context.clip();
     const capX = meter.pivotX, capY = meter.y + meter.h;
-    const cap = meter.h * .1;
+    const cap = meter.h * .07;
     if (art?.cap) {
       // The painted cap: its flat lower edge (about 92% down the picture) on the face's lower edge.
-      const capW = meter.h * .36, capH = capW * art.cap.height / art.cap.width;
+      const capW = meter.h * .25, capH = capW * art.cap.height / art.cap.width;
       context.drawImage(art.cap as CanvasImageSource, capX - capW / 2, capY - capH * .92, capW, capH);
     } else {
     // A small domed cap over the pivot, as on the reference: dark metal with one highlight.
@@ -803,7 +803,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
   };
 
   const paintNeedle = (context: Context2D, meter: MeterGeometry, position: number) => {
-    // Aim from the fixed cap through the actual graduation, even past +3.
+    // Aim from the hidden pivot through the actual graduation, even past +3.
     // Compress the unmarked overload travel into the last 1% of the dial.
     const visible = position > 1 ? 1 + .01 * (position - 1) / (VU_PIN - 1) : position;
     const [x, y] = point(meter, visible);

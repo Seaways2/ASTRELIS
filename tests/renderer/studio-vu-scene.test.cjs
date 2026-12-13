@@ -273,9 +273,9 @@ test("the LED grid lies on whole device pixels and lights whole segments", () =>
   for (const args of copies.filter(args => args[0] && args[0].width !== undefined)) assert.ok(args.slice(1).every(Number.isInteger), `copy ${args.slice(1).join(",")}`);
 });
 
-test("on the panel art the needle turns about the painted cap", () => {
+test("the pivot sits below the face while the painted cap stays on the lower bezel", () => {
   const studioVu = read("src/visualizers/scenes/studioVu.ts");
-  assert.match(studioVu, /export const ART_PIVOT_Y = \.97;/);
+  assert.match(studioVu, /export const ART_PIVOT_Y = 1\.32;/);
   assert.match(studioVu, /pivotY: rect\.y \+ rect\.h \* ART_PIVOT_Y/);
   assert.match(studioVu, /const capX = meter\.pivotX, capY = meter\.y \+ meter\.h;/);
 });
@@ -294,14 +294,17 @@ test("the rigid VU needle reaches the scale throughout its sweep, including 0 an
     const [cx, cy, radius, start] = scales[2 * channel];
     const end = scales[2 * channel + 1][4];
     const riseOverWidth = (1 + Math.sin(start)) / (Math.cos(end) - Math.cos(start));
-    assert.ok(riseOverWidth > .17 && riseOverWidth < .21, "flatter than the original 66 degree dial");
+    assert.ok(riseOverWidth > .09 && riseOverWidth < .115, "wide, shallow printed scale");
     const mark = channel ? end : scales[0][4];
     const [px, py] = log.origins.at(-4 + 2 * channel);
     const reach = -log.tips.at(-1)[1];
+    const faceHeight = radius / 1.76;
+    const bottom = cy - radius + .64 * faceHeight;
+    assert.ok(py > bottom + .3 * faceHeight && py < bottom + .34 * faceHeight);
     for (let i = 0; i <= 100; i++) {
       const a = start + (end - start) * i / 100;
       const distance = Math.hypot(cx + radius * Math.cos(a) - px, py - cy - radius * Math.sin(a));
-      assert.ok(reach >= distance && reach - distance < reach * .145, "tip reaches the scale without covering numbers");
+      assert.ok(reach >= distance && reach - distance < faceHeight * .13, "tip reaches the scale without covering numbers");
     }
     const expected = Math.atan2(cx + radius * Math.cos(mark) - px, py - cy - radius * Math.sin(mark));
     assert.ok(Math.abs(log.rotations.at(-4 + 2 * channel) - expected) < .001);

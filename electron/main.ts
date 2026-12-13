@@ -1,5 +1,6 @@
 import { centredDefaultBounds, fillsDisplay, fitWindowBounds, isCollapsedCornerBounds, restorableNormalBounds, scaledUiZoom } from "./windowFit";
 import { WindowStateMachine, maximizeToggleRestores, type WindowSnapshot } from "./windowStateMachine";
+import { CaptionDrag, readWindowsSnapEnabled, snapPreviewBounds } from "./windowDragSnap";
 import { FolderVisibility } from "./FolderVisibility";
 import { restoreVisibleLibrary } from "./library/migration/RestoreVisibleLibrary";
 import { VstStateProfiles } from "./vstStateProfiles";
@@ -385,6 +386,108 @@ function toggleMaximize(window: BrowserWindow, source: "button" | "caption", res
   writeLog("WINDOW", `toggle maximize (${source}): ${before} -> ${describeWindow(window)}`);
 }
 
+// Drag to the top edge to maximize, drag a maximized window down to restore it
+// (electron/windowDragSnap.ts says why Windows does neither for this window).
+let captionDrag: CaptionDrag | undefined;
+let windowsSnapEnabled = true;
+const refreshWindowsSnapSetting = () => { void readWindowsSnapEnabled().then(enabled => { windowsSnapEnabled = enabled; }); };
+let snapPreview: BrowserWindow | null = null;
+let snapPreviewShown = false;
+// A static outline: no script, nothing loaded from anywhere.
+const SNAP_PREVIEW_PAGE = `data:text/html;charset=utf-8,${encodeURIComponent(
+  "<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">"
+  + "<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}"
+  + "div{box-sizing:border-box;height:100%;border:1px solid rgba(255,255,255,.55);border-radius:8px;background:rgba(150,196,208,.18)}</style><div></div>")}`;
+
+function snapPreviewWindow() {
+  if (snapPreview && !snapPreview.isDestroyed()) return snapPreview;
+  const preview = new BrowserWindow({
+    show: false, frame: false, transparent: true, thickFrame: false, hasShadow: false, roundedCorners: false,
+    resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
+    focusable: false, skipTaskbar: true, backgroundColor: "#00000000",
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false }
+  });
+  preview.setIgnoreMouseEvents(true);
+  preview.webContents.on("will-navigate", event => event.preventDefault());
+  preview.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  void preview.loadURL(SNAP_PREVIEW_PAGE).catch(error => writeLog("WINDOW", `snap preview failed to load: ${error instanceof Error ? error.message : String(error)}`));
+  snapPreview = preview;
+  return preview;
+}
+
+function showSnapPreview(bounds: Electron.Rectangle) {
+  const preview = snapPreviewWindow();
+  preview.setBounds(bounds, false);
+  if (snapPreviewShown) return;
+  preview.showInactive();
+  snapPreviewShown = true;
+  // Behind the dragged window, as Windows draws its own. A topmost main window
+  // is above it already; moveAbove would drop it out of the topmost band.
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isAlwaysOnTop()) {
+    try { mainWindow.moveAbove(preview.getMediaSourceId()); } catch { /* the outline then shows on top */ }
+  }
+}
+
+function hideSnapPreview() {
+  if (snapPreviewShown && snapPreview && !snapPreview.isDestroyed()) snapPreview.hide();
+  snapPreviewShown = false;
+}
+
+/** A caption drag began (SC_MOVE | HTCAPTION, before Windows' move loop runs). */
+function beginCaptionDrag(window: BrowserWindow) {
+  hideSnapPreview();
+  captionDrag = undefined;
+  if (compactActive || clickThrough || windowInFullscreen || window.isFullScreen() || window.isMinimized()) return;
+  const snapshot = windowSnapshot(window);
+  const filled = maximizeToggleRestores(snapshot);
+  captionDrag = new CaptionDrag({
+    cursor: screen.getCursorScreenPoint(), bounds: snapshot.bounds, filled,
+    restore: filled ? windowState.restoreBounds(snapshot) : snapshot.bounds
+  });
+  // Ready before the cursor reaches the edge; never created inside a move step.
+  if (windowsSnapEnabled) setImmediate(() => { if (captionDrag) snapPreviewWindow(); });
+}
+
+/** A WM_MOVING step of the caption drag (Electron's will-move). */
+function captionDragStep(window: BrowserWindow, event: Electron.Event) {
+  const drag = captionDrag;
+  if (!drag) return;
+  const cursor = screen.getCursorScreenPoint();
+  const decision = drag.move(cursor);
+  if (decision.bounds) window.setBounds(decision.bounds, false);
+  if (decision.prevent) event.preventDefault();
+  const display = screen.getDisplayNearestPoint(cursor);
+  if (drag.previews(cursor, display.bounds, windowsSnapEnabled)) showSnapPreview(snapPreviewBounds(display.workArea));
+  else hideSnapPreview();
+}
+
+/** Windows' move loop ended (WM_EXITSIZEMOVE): maximize on a drop at the top edge. */
+function endCaptionDrag(window: BrowserWindow) {
+  const drag = captionDrag;
+  captionDrag = undefined;
+  hideSnapPreview();
+  if (!drag) return;
+  const cursor = screen.getCursorScreenPoint(), finalBounds = window.getBounds();
+  const display = screen.getDisplayNearestPoint(cursor);
+  const drop = drag.drop(cursor, display.bounds, finalBounds, windowsSnapEnabled);
+  if (drag.wasRestored) writeLog("WINDOW", `drag restored a screen-filling window to ${JSON.stringify(drop.restore)}`);
+  refreshWindowsSnapSetting();
+  if (!drop.maximize) return;
+  setImmediate(() => {
+    if (mainWindow !== window || window.isDestroyed() || compactActive) return;
+    const before = describeWindow(window);
+    // Electron maximizes onto the display nearest the window; make that the one under the cursor.
+    if (screen.getDisplayMatching(window.getBounds()).id !== display.id) {
+      const area = display.workArea, width = Math.min(drop.restore.width, area.width), height = Math.min(drop.restore.height, area.height);
+      window.setBounds({ x: area.x + Math.round((area.width - width) / 2), y: area.y + Math.round((area.height - height) / 2), width, height }, false);
+    }
+    window.maximize();
+    // Restoring later returns to where the drag began, not to the half-off-screen drop spot.
+    windowState.rememberFloating(drop.restore);
+    writeLog("WINDOW", `drop on the top edge maximized: ${before} -> ${describeWindow(window)}`);
+  });
+}
+
 function emitBrowserState() {
   if (!mainWindow || !onlineView || onlineView.webContents.isDestroyed()) return;
   const contents = onlineView.webContents;
@@ -754,6 +857,11 @@ function createWindow() {
   mainWindow.hookWindowMessage(0x0112, wParam => {
     if (wParam.length < 4) return;
     const command = wParam.readUInt32LE(0);
+    // SC_MOVE | HTCAPTION: a titlebar drag is starting (a keyboard move is SC_MOVE alone).
+    if (command === 0xF012) {
+      beginCaptionDrag(hookedWindow);
+      return;
+    }
     if (command !== 0xF032 && command !== 0xF122) {
       // Any other caption-originated command except a drag (SC_MOVE) is logged:
       // it shows what a double-click turned into when it did not toggle.
@@ -772,6 +880,16 @@ function createWindow() {
       toggleMaximize(hookedWindow, "caption", restores);
     });
   });
+  // The caption drag's move steps and its end (WM_EXITSIZEMOVE).
+  mainWindow.on("will-move", event => captionDragStep(hookedWindow, event));
+  mainWindow.hookWindowMessage(0x0232, () => endCaptionDrag(hookedWindow));
+  mainWindow.on("closed", () => {
+    captionDrag = undefined;
+    snapPreviewShown = false;
+    if (snapPreview && !snapPreview.isDestroyed()) snapPreview.destroy();
+    snapPreview = null;
+  });
+  refreshWindowsSnapSetting();
 
   // A cancelled pointer gesture must never survive focus, mode or renderer changes.
   mainWindow.on("blur", () => windowResize.end());

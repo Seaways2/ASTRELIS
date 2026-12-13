@@ -22,7 +22,7 @@ function sourceBlock(startText, endText) {
 }
 const same = (a, b) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 
-function harness(t, { work = { x: 0, y: 0, width: 1280, height: 672 }, stored, preferences = {}, startupComplete = true } = {}) {
+function harness(t, { work = { x: 0, y: 0, width: 1280, height: 672 }, stored, preferences = {}, startupComplete = true, snapEnabled = true } = {}) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "astrelis-window-startup-"));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const stateFile = path.join(directory, "window-state.json");
@@ -40,7 +40,7 @@ function harness(t, { work = { x: 0, y: 0, width: 1280, height: 672 }, stored, p
       this.webContents.send = () => {};
       this.webContents.isDestroyed = () => false;
     }
-    loadFile() {} loadURL() {}
+    loadFile() {} loadURL() { return Promise.resolve(); }
     isDestroyed() { return false; } isFullScreen() { return false; } isMinimized() { return this.minimized; }
     isMaximized() { return !this.minimized && same(this.bounds, work); }
     getBounds() { return { ...this.bounds }; }
@@ -56,7 +56,9 @@ function harness(t, { work = { x: 0, y: 0, width: 1280, height: 672 }, stored, p
     setSize(width, height) { this.bounds = { ...this.bounds, width, height }; this.emit("resize"); }
     setAlwaysOnTop(on, level) { this.top = [on, level]; } isAlwaysOnTop() { return Boolean(this.top?.[0]); }
     setMinimumSize() {} setResizable() {}
-    hookWindowMessage() {} setHasShadow() {}
+    hookWindowMessage(message, callback) { (this.hooks ||= {})[message] = callback; } setHasShadow() {}
+    showInactive() { this.visible = true; } hide() { this.visible = false; } destroy() {}
+    moveAbove() {} getMediaSourceId() { return "window:1:0"; }
     setIgnoreMouseEvents() {} setFocusable() {} setSkipTaskbar() {} setOpacity() {} blur() {}
     show() { this.shown = (this.shown || 0) + 1; } focus() {} restore() { this.minimized = false; this.emit("restore"); }
   }
@@ -70,7 +72,10 @@ function harness(t, { work = { x: 0, y: 0, width: 1280, height: 672 }, stored, p
     process: { env: {}, platform: "win32" }, desktopPreferences: { get: () => ({ ok: true, preferences: preferencesState }) },
     applyNativeWindowOutline() {}, writeLog() {}, sendToMainWindow() {},
     windowStatePath: () => stateFile,
-    screen: { on() {}, removeListener() {}, getDisplayMatching: () => display, getAllDisplays: () => [display] },
+    screen: { on() {}, removeListener() {}, getDisplayMatching: () => display, getAllDisplays: () => [display],
+      getCursorScreenPoint: () => ({ ...context.cursor }), getDisplayNearestPoint: () => display },
+    cursor: { x: 0, y: 0 }, clickThrough: false,
+    ...require("../../dist-electron/windowDragSnap"), readWindowsSnapEnabled: async () => snapEnabled,
     BrowserWindow: FakeWindow, mainWindow: null, mainWindowStartupComplete: startupComplete, rendererAcceptsExternalFiles: false,
     compactActive: false, immersiveActive: false, compactPreviousTop: false, trayConcealed: false, isQuitting: false,
     resolveAppIconPath: () => null, app: { quit() {} },
@@ -89,6 +94,7 @@ function harness(t, { work = { x: 0, y: 0, width: 1280, height: 672 }, stored, p
     context, constructed, handlers, stateFile,
     get window() { return context.mainWindow; },
     flush: () => { for (const callback of [...timers]) { timers.delete(callback); callback(); } },
+    immediate: () => { for (const callback of immediates.splice(0)) callback(); },
     saved: () => JSON.parse(fs.readFileSync(stateFile, "utf8"))
   };
 }
@@ -230,4 +236,97 @@ test("minimizing a maximized window keeps maximized:true in window-state.json (L
   minimize();
   w.emit("close", { preventDefault() {} });
   assert.equal(h.saved().maximized, true, "closing to the tray while minimized");
+});
+
+// Caption drags: Windows' move loop is SC_MOVE|HTCAPTION, then WM_MOVING steps
+// (Electron's will-move, which can be prevented), then WM_EXITSIZEMOVE.
+function dragHarness(t, options) {
+  const h = harness(t, { work: { x: 0, y: 0, width: 2200, height: 1400 }, ...options });
+  h.context.createWindow();
+  const w = h.window;
+  const sysCommand = value => { const buffer = Buffer.alloc(8); buffer.writeUInt32LE(value); w.hooks[0x0112](buffer); };
+  return {
+    ...h, w,
+    begin(cursor) { h.context.cursor = cursor; sysCommand(0xF012); h.immediate(); },
+    /** One WM_MOVING step; a step not prevented moves the window by Windows' own rule (offset kept). */
+    step(cursor, windowsMovesTo) {
+      h.context.cursor = cursor;
+      const event = { prevented: false, preventDefault() { this.prevented = true; } };
+      w.emit("will-move", event, windowsMovesTo);
+      if (!event.prevented && windowsMovesTo) { w.bounds = { ...w.bounds, ...windowsMovesTo }; w.emit("move"); }
+      return event.prevented;
+    },
+    end() { w.hooks[0x0232](); h.immediate(); },
+    get preview() { return h.constructed[1]; }
+  };
+}
+
+test("dragging a maximized window down restores it under the cursor; small jitters leave it maximized", t => {
+  const d = dragHarness(t, { stored: { x: 100, y: 90, width: 1300, height: 850, maximized: true } });
+  assert.equal(d.w.isMaximized(), true);
+  d.begin({ x: 1100, y: 20 }); // the middle of the titlebar
+  assert.equal(d.step({ x: 1103, y: 22 }), true, "under the drag threshold the window stays put");
+  assert.equal(d.w.isMaximized(), true);
+  assert.equal(d.step({ x: 1110, y: 200 }), true, "Windows' full-size rectangle is replaced");
+  // Half of 1300 left of the cursor, the same 20 DIP below the top.
+  assert.deepEqual(d.w.bounds, { x: 460, y: 180, width: 1300, height: 850 });
+  assert.equal(d.w.isMaximized(), false);
+  d.step({ x: 1210, y: 260 });
+  assert.deepEqual(d.w.bounds, { x: 560, y: 240, width: 1300, height: 850 }, "it keeps following the cursor");
+  d.end();
+  assert.equal(d.w.isMaximized(), false, "dropped in the middle of the screen it stays restored");
+  d.flush();
+  assert.deepEqual(d.saved(), { x: 560, y: 240, width: 1300, height: 850, maximized: false });
+  d.context.toggleMaximize(d.w, "button");
+  d.context.toggleMaximize(d.w, "button");
+  assert.deepEqual(d.w.bounds, { x: 560, y: 240, width: 1300, height: 850 }, "a later restore returns to where it was dropped");
+});
+
+test("a drop on the top edge maximizes, shows the outline meanwhile, and a restore returns to where the drag began", t => {
+  const d = dragHarness(t, { stored: { x: 100, y: 90, width: 1300, height: 850, maximized: false } });
+  d.begin({ x: 700, y: 110 });
+  assert.ok(d.preview, "the outline window is made ready when the drag begins");
+  assert.equal(d.step({ x: 900, y: 300 }, { x: 300, y: 280 }), false, "a floating window moves as Windows says");
+  assert.notEqual(d.preview.visible, true);
+  d.step({ x: 900, y: 0 }, { x: 300, y: -20 });
+  assert.equal(d.preview.visible, true, "outline shown with the cursor on the top edge");
+  assert.deepEqual(d.preview.bounds, { x: 8, y: 8, width: 2184, height: 1384 }, "the work area, inset");
+  d.step({ x: 900, y: 40 }, { x: 300, y: 20 });
+  assert.equal(d.preview.visible, false, "and hidden again off the edge");
+  d.step({ x: 900, y: 1 }, { x: 300, y: -19 });
+  d.end();
+  assert.equal(d.preview.visible, false);
+  assert.equal(d.w.isMaximized(), true);
+  d.flush();
+  assert.deepEqual(d.saved(), { x: 100, y: 90, width: 1300, height: 850, maximized: true }, "not the half-off-screen drop spot");
+  d.context.toggleMaximize(d.w, "button");
+  assert.deepEqual(d.w.bounds, { x: 100, y: 90, width: 1300, height: 850 });
+});
+
+test("no maximize for a click without a drag, a cancelled drag, Windows' snapping switched off, or compact mode", async t => {
+  // A floating window already at the top of the screen, clicked on its top row.
+  const click = dragHarness(t, { stored: { x: 100, y: 0, width: 1300, height: 850, maximized: false } });
+  click.begin({ x: 700, y: 1 });
+  click.end();
+  assert.equal(click.w.isMaximized(), false);
+  // Esc: Windows puts the window back where the drag began.
+  const cancel = dragHarness(t, { stored: { x: 100, y: 90, width: 1300, height: 850, maximized: false } });
+  cancel.begin({ x: 700, y: 110 });
+  cancel.step({ x: 700, y: 0 }, { x: 100, y: -20 });
+  cancel.w.bounds = { x: 100, y: 90, width: 1300, height: 850 };
+  cancel.end();
+  assert.equal(cancel.w.isMaximized(), false);
+  // Settings → System → Multitasking → Snap windows off.
+  const off = dragHarness(t, { stored: { x: 100, y: 90, width: 1300, height: 850, maximized: false }, snapEnabled: false });
+  await new Promise(resolve => setImmediate(resolve));
+  off.begin({ x: 700, y: 110 });
+  off.step({ x: 700, y: 0 }, { x: 100, y: -20 });
+  assert.equal(off.preview, undefined, "no outline either");
+  off.end();
+  assert.equal(off.w.isMaximized(), false);
+  // Compact mode never takes part.
+  const compact = dragHarness(t, { stored: { x: 100, y: 90, width: 1300, height: 850, maximized: true } });
+  compact.context.compactActive = true;
+  compact.begin({ x: 1100, y: 20 });
+  assert.equal(compact.step({ x: 1110, y: 200 }), false);
 });

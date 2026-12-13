@@ -74,6 +74,8 @@ export interface ModeRestore {
  */
 export class WindowStateMachine {
   private floating?: FitBounds;
+  /** Set by rememberFloating: `floating` beats Electron's restore rectangle. */
+  private floatingPinned = false;
   private filling = false;
   /**
    * The maximized state last seen while the window was shown normally.
@@ -86,6 +88,7 @@ export class WindowStateMachine {
   /** A new window: forget the previous one's geometry. */
   reset(window: WindowSnapshot) {
     this.floating = undefined;
+    this.floatingPinned = false;
     this.filling = windowFillsScreen(window);
     this.lastMaximized = window.maximized;
     delete this.modeRestore.compact;
@@ -99,7 +102,10 @@ export class WindowStateMachine {
    */
   observe(window: WindowSnapshot): { filling: boolean; changed: boolean } {
     const presentation = windowPresentation(window);
-    if (presentation === "floating") this.floating = { ...window.bounds };
+    if (presentation === "floating") {
+      this.floating = { ...window.bounds };
+      this.floatingPinned = false;
+    }
     // Immersive mode keeps the window's size; it can be maximized or restored there.
     // Fullscreen covers the display, where `maximized` reads false: keep the state from before it.
     if (!window.htmlFullscreen && (presentation === "floating" || presentation === "maximized" || presentation === "covering" || presentation === "immersive"))
@@ -114,8 +120,20 @@ export class WindowStateMachine {
     return this.filling;
   }
 
+  /**
+   * A drop on the top edge maximizes from where the drag began, not from the
+   * rectangles the drag passed through (the last one sits half off the top).
+   */
+  rememberFloating(bounds: FitBounds) {
+    this.floating = { ...bounds };
+    this.floatingPinned = true;
+  }
+
   /** Floating bounds to return to, valid even when Electron's restore rectangle was overwritten. */
   restoreBounds(window: WindowSnapshot): FitBounds {
+    // Electron's restore rectangle is the drop spot then; ours wins until the window floats again.
+    if (this.floatingPinned && this.floating && windowPresentation(window) !== "floating")
+      return restorableNormalBounds(this.floating, window.display);
     const reported = window.maximized || window.fullScreen ? window.normalBounds : window.bounds;
     return restorableNormalBounds(reported, window.display, this.floating);
   }

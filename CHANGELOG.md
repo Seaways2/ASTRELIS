@@ -3,6 +3,19 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.19.7 拖到屏幕顶边最大化、从最大化拖下来还原
+
+（只更新源码，未打安装包。）
+
+用户要 Windows 那种「窗口拖到边缘自动最大化」。主窗口是透明、`thickFrame: false` 的，Windows 只给带系统边框的窗口做贴靠，而且这里的最大化是 Electron 模拟的（尺寸等于工作区），Windows 不认为它是最大化，所以两件事都要自己做。打开 thickFrame 让系统接管风险太大（当初关它就是为了去掉标题栏上方的系统边框，还牵涉透明度、点击穿透、描边和整套模拟最大化状态机），没这么做。
+
+- 拖标题栏仍是 Windows 自己的移动循环：`WM_SYSCOMMAND` 的 `SC_MOVE | HTCAPTION`（0xF012）开始、每一步 `WM_MOVING`（Electron 的 `will-move`，可以 preventDefault）、`WM_EXITSIZEMOVE`（0x0232）结束。判断都在新文件 `electron/windowDragSnap.ts`（`CaptionDrag`），`main.ts` 只接线。
+- **拖到顶边最大化**：拖动中光标碰到所在显示器顶边（2 DIP 内）时，显示一个半透明的轮廓（工作区四周缩 8 DIP，单独一个透明、不可获得焦点、鼠标穿透、不跑脚本的小窗口，第一次拖动时才建，之后复用；主窗口没置顶时用 `moveAbove` 把它放到主窗口后面），在那里松手就最大化到光标所在的显示器。之后点还原回到**拖动开始前**的位置，不是半截露出屏幕顶端的松手位置：`WindowStateMachine.rememberFloating` 记住它，并在窗口重新浮动之前优先于 Electron 的还原矩形。
+- **从最大化拖下来还原**：最大化（或铺满屏幕）的窗口，光标移动不到 5 DIP 时不动；超过后换成之前的浮动尺寸，光标保持在标题栏同样比例的横向位置、同样的离顶距离，之后每一步都由我们按光标放置（Windows 的移动循环还按原来的全屏矩形算位置，所以每一步都 preventDefault 再 setBounds）。拖下来再拖回顶边也会重新最大化。
+- 不触发的情况：没真正拖动（只是点了一下贴着顶边的窗口）、按 Esc 取消（窗口回到起点）、紧凑模式、点击穿透、全屏；Windows「设置 → 系统 → 多任务处理 → 贴靠窗口」关掉时也不做（读 `HKCU\Control Panel\Desktop\WindowArrangementActive`，启动时和每次拖完读一次，读不到算开）。
+- 没做：左右半屏、角落四分之一、最大化按钮上的布局弹窗、Win+方向键。
+- 测试：`tests/electron/window-drag-snap.test.cjs`（纯函数）、`window-startup.test.cjs` 新增三条（用假窗口模拟拖动循环）；`desktop-preferences.test.cjs` 的假窗口改成只记 WM_SYSCOMMAND 的钩子。**没在真实窗口里试过**：手感、轮廓的层级和样式、多显示器 / 不同缩放之间拖动、置顶时的表现。
+
 ## 2.19.6 原生播放：状态轮询异常不再停摆、宿主恢复期间的跳转 / 播放补发
 
 （已打安装包 `ASTRELIS-2.19.6-Setup-x64.exe`。打包前 `pnpm verify` 全过：renderer 709（708 + 1 跳过）、electron 555、原生自检全过，原生模块重编了。）

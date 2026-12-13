@@ -227,11 +227,13 @@ function windowHarness(t, preferences = {}) {
       this.webContents.setWindowOpenHandler = () => {};
       this.webContents.send = () => {};
     }
-    loadFile() {} loadURL() {} isMaximized() { return Boolean(this.maximized); } isMinimized() { return false; }
+    loadFile() {} loadURL() { return Promise.resolve(); } isMaximized() { return Boolean(this.maximized); } isMinimized() { return false; }
     getBounds() { return this.bounds; } getNormalBounds() { return this.bounds; }
     getSize() { return [this.bounds.width, this.bounds.height]; }
-    isDestroyed() { return false; } isFullScreen() { return false; }
-    hookWindowMessage(message, callback) { this.windowMessageHook = { message, callback }; }
+    isDestroyed() { return false; } isFullScreen() { return false; } isAlwaysOnTop() { return false; }
+    // WM_SYSCOMMAND is the hook these tests drive; the drag's WM_EXITSIZEMOVE hook is kept apart.
+    hookWindowMessage(message, callback) { if (message === 0x0112) this.windowMessageHook = { message, callback }; }
+    showInactive() {} hide() {} destroy() {} moveAbove() {} getMediaSourceId() { return "window:1:0"; }
     maximize() { this.maximized = true; } unmaximize() { this.maximized = false; }
     setBounds(bounds) { this.bounds = { ...this.bounds, ...bounds }; }
     setHasShadow(value) { this.shadow = value; } setShape(value) { this.shape = value; }
@@ -254,7 +256,9 @@ function windowHarness(t, preferences = {}) {
     sendToMainWindow: (channel, ...args) => context.mainWindow?.webContents.send(channel, ...args),
     roundedWindowShape: require("../../dist-electron/windowOutline.js").roundedWindowShape,
     windowStatePath: () => stateFile,
-    screen: { on() {}, removeListener() {}, getDisplayMatching: () => ({workArea:{x:0,y:0,width:2200,height:1400}}), getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 2200, height: 1400 } }] },
+    screen: { on() {}, removeListener() {}, getDisplayMatching: () => ({workArea:{x:0,y:0,width:2200,height:1400}}), getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 2200, height: 1400 } }],
+      getCursorScreenPoint: () => ({ x: 600, y: 110 }), getDisplayNearestPoint: () => ({ bounds: { x: 0, y: 0, width: 2200, height: 1440 }, workArea: { x: 0, y: 0, width: 2200, height: 1400 } }) },
+    ...require("../../dist-electron/windowDragSnap"), readWindowsSnapEnabled: async () => true, clickThrough: false,
     BrowserWindow: FakeWindow, mainWindow: null, rendererAcceptsExternalFiles: false,
     WindowStateMachine: require("../../dist-electron/windowStateMachine").WindowStateMachine,
     maximizeToggleRestores: require("../../dist-electron/windowStateMachine").maximizeToggleRestores,

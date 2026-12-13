@@ -76,7 +76,7 @@ test("a lost host, a missing device and a substitute device are told apart (A01/
 
 test("App stops on a lost host once, reloads on Play and never treats a missing device as a lost backend (A01/A02)", () => {
   const app = readAppSource();
-  const poll = app.slice(app.indexOf("const status = await window.desktop?.nativeAudio.command({ type: \"status\""), app.indexOf("if (analysisNeeded) audioEngine.setNativeAnalysis(status);"));
+  const poll = app.slice(app.indexOf("status = await window.desktop?.nativeAudio.command({ type: \"status\""), app.indexOf("if (analysisNeeded) audioEngine.setNativeAnalysis(status);"));
   assert.ok(poll.indexOf("isNativeEngineLost(status)") >= 0 && poll.indexOf("isNativeEngineLost(status)") < poll.indexOf("markNativeUnavailable"),
     "a lost host is reported before the generic failure path");
   assert.match(poll, /if \(isNativeEngineLost\(status\)\) \{\s*if \(hdmiDirect\) setDirectOutputLabel\(""\);\s*reportNativeEngineLost\(statusTrackToken, status\);\s*return;\s*\}/);

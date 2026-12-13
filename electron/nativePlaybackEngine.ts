@@ -577,11 +577,24 @@ async function restoreLostSession() {
     }
     const loaded = await requestFromEngine(engine, plan.load) as NativeResponse;
     if (!loaded.ok) throw new Error(`load: ${String(loaded.error || "failed")}`);
-    if (plan.position > 0.05)
-      await requestFromEngine(engine, { type: "seek", position: plan.position });
-    if (plan.playing) {
-      const played = await requestFromEngine(engine, { type: "play" }) as NativeResponse;
-      if (!played.ok) throw new Error(`play: ${String(played.error || "failed")}`);
+    const seek = async (position: number) => {
+      const sought = await requestFromEngine(engine, { type: "seek", position }) as NativeResponse;
+      if (!sought.ok) throw new Error(`seek: ${String(sought.error || "failed")}`);
+    };
+    const transport = async (playing: boolean) => {
+      const sent = await requestFromEngine(engine, { type: playing ? "play" : "pause" }) as NativeResponse;
+      if (!sent.ok) throw new Error(`${playing ? "play" : "pause"}: ${String(sent.error || "failed")}`);
+    };
+    // What the new host has been told. A play, pause or seek that arrives while
+    // this runs only changes the plan (and its caller is answered as restored),
+    // so the plan is re-read after every step until the host matches it.
+    let sentPosition = plan.position;
+    if (sentPosition > 0.05) await seek(sentPosition);
+    let sentPlaying = plan.playing;
+    if (sentPlaying) await transport(true);
+    for (let round = 0; round < 8 && (plan.position !== sentPosition || plan.playing !== sentPlaying); round++) {
+      if (plan.position !== sentPosition) await seek(sentPosition = plan.position);
+      if (plan.playing !== sentPlaying) await transport(sentPlaying = plan.playing);
     }
     if (engineLoss !== loss || !nativePlaybackEngineGate().isCurrent(engine)) return false;
     engineLoss = null;

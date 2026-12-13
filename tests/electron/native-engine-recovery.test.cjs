@@ -201,6 +201,60 @@ test("a crashed host is restored with the same source, position and play state i
   await shutdown(engine);
 });
 
+test("a seek that arrives after the restore has sent its own seek still reaches the new host", async () => {
+  const { engine, world } = freshEngine();
+  await startPlayingTrack(engine);
+  world.hosts[0].position = 42.5;
+  await engine.sendPlaybackCommand({ type: "status" });
+  world.hosts[0].crash();
+  await flush();
+
+  // The new host has run rack, load, seek(42.5) and play, but play is unanswered.
+  holdReplies(world, "play");
+  const status = engine.sendPlaybackCommand({ type: "status" });
+  await flush();
+  const replacement = world.hosts[1];
+  assert.equal(replacement.commands.filter(command => command.type === "play").length, 1);
+  const seek = engine.sendPlaybackCommand({ type: "seek", position: 90 });
+  await flush();
+  assert.equal(releaseReplies(world, "play"), 1);
+  const sought = await seek;
+  await status;
+  assert.equal(sought.ok, true);
+  assert.equal(replacement.position, 90);
+  assert.deepEqual(replacement.commands.filter(command => command.type === "seek").map(command => command.position), [42.5, 90]);
+  assert.equal(replacement.commands.filter(command => command.type === "play").length, 1, "play must not be replayed");
+  const after = await engine.sendPlaybackCommand({ type: "status" });
+  assert.equal(after.position, 90);
+  assert.equal(after.playing, true);
+  await shutdown(engine);
+});
+
+test("a play that arrives after the restore has passed its play step still starts the new host", async () => {
+  const { engine, world } = freshEngine();
+  await startPlayingTrack(engine);
+  world.hosts[0].position = 20;
+  await engine.sendPlaybackCommand({ type: "pause" });
+  await engine.sendPlaybackCommand({ type: "status" });
+  world.hosts[0].crash();
+  await flush();
+
+  // Restoring a paused source: rack, load, seek(20) and no play. The seek is unanswered.
+  holdReplies(world, "seek");
+  const status = engine.sendPlaybackCommand({ type: "status" });
+  await flush();
+  const play = engine.sendPlaybackCommand({ type: "play" });
+  await flush();
+  assert.equal(releaseReplies(world, "seek"), 1);
+  assert.equal((await play).ok, true);
+  await status;
+  const replacement = world.hosts[1];
+  assert.equal(replacement.playing, true);
+  assert.equal(replacement.position, 20);
+  assert.equal(replacement.commands.filter(command => command.type === "play").length, 1);
+  await shutdown(engine);
+});
+
 test("a host that dies again right after a restore is reported, not restarted in a loop", async () => {
   const { engine, world } = freshEngine();
   await startPlayingTrack(engine);

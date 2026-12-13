@@ -3,6 +3,16 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.19.6 原生播放：状态轮询异常不再停摆、宿主恢复期间的跳转 / 播放补发
+
+（只更新源码，未打安装包。）
+
+按一份外部审查报告（针对 2.19.4，三条）核对代码后修了其中两条：
+
+- 原生播放的状态轮询（`App.tsx`）在等待之前把 `statusPending` 设成 true、正常返回后才清掉；如果 `nativeAudio.command` 的 Promise 被拒绝（不是返回 `{ok:false}`），之后每一轮都提前退出：进度不动、播完不自动切歌，直到换歌重建轮询。现在放进 try/finally，拒绝时打一条警告、下一轮重试，不当成原生后端失败。实际上主进程已把错误转成 `{ok:false}`，很难触发，属于加固。测试 `tests/renderer/native-status-poll.test.cjs`。
+- 宿主崩溃后的恢复（`nativePlaybackEngine.ts` 的 `restoreLostSession`）按「加载 → 跳转 → 播放」重放；恢复期间进来的 seek / play 只改恢复计划、等同一个恢复任务后就回复成功。如果恢复已经发过自己的 seek（或已经过了 play 那一步），新目标不会送到新宿主。现在每一步之后重新读计划，位置或播放状态不一致就补发（最多 8 轮），seek / pause 的回复也检查。主窗口的命令本来就经过 `main.ts` 的串行队列（触发恢复的 status 会占住队列直到恢复结束），所以界面上碰不到，这是底层隐患。`native-engine-recovery.test.cjs` 加了两个回归测试（恢复中跳转到 90 秒、暂停状态恢复中点播放），旧代码上两个都失败。
+- 没改的一条：插件 `getStateInformation` 在 `processLock` 里执行、换链时持锁隐藏编辑器窗口。保存状态只发生在视频接管、退出、切换音乐 / 视频插件配置（先暂停）和改机架时，只有「播放中改机架」会在出声时发生，就是 2.18.33 记下的那声咔哒（用户说先不管）；没有定时保存，所以和后台变慢、随机爆音无关。要改得动 C++ 并在真实声卡上测。
+
 ## 2.19.5 默认播放器按钮样式统一
 
 （已打安装包 `ASTRELIS-2.19.5-Setup-x64.exe`，含 2.19.4。打包前 `pnpm verify` 全过：renderer 708（707 + 1 跳过）、electron 553、原生自检全过，原生模块重编了。）

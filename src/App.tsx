@@ -1192,8 +1192,18 @@ export default function App() {
       const timer = window.setInterval(async () => {
         if (statusPending || !statusStillCurrent()) return;
         statusPending = true;
-        const status = await window.desktop?.nativeAudio.command({ type: "status", analysis: analysisNeeded });
-        statusPending = false;
+        let status: Awaited<ReturnType<NonNullable<typeof window.desktop>["nativeAudio"]["command"]>> | undefined;
+        try {
+          status = await window.desktop?.nativeAudio.command({ type: "status", analysis: analysisNeeded });
+        } catch (error) {
+          // A rejected call (not an ok:false reply) says nothing about the
+          // engine: try again on the next tick instead of stopping the poll
+          // that drives the clock and the end of the track.
+          console.warn("Native status request failed", error);
+          return;
+        } finally {
+          statusPending = false;
+        }
         // Clearing an interval cannot cancel a status request that is already
         // in flight.  Once the route changes, never let its late reply switch
         // analysisSource back to a stale Native spectrum.

@@ -18,6 +18,8 @@ interface Surface {
   options?: VisualizerSceneOptions;
   layout?: VisualizerLayout;
   lens?: ImageBitmap;
+  /** The lockup mask (Studio VU), kept across scene rebuilds. */
+  logo?: ImageBitmap;
   lensFocus?: { x: number; y: number };
   running: boolean;
   /** The scene has come to rest after a pause (VisualizerScene.resting); the page was told. */
@@ -79,6 +81,7 @@ const buildScene = (surface: Surface, id: number) => {
     fps => scope.postMessage({ type: "fps", id, fps }), surface.scene?.carry());
   if (surface.layout) surface.scene.resize(surface.layout);
   surface.scene.setLensImage(surface.lens);
+  surface.scene.setLogo?.(surface.logo);
   if (surface.lensFocus) surface.scene.setLensFocus(surface.lensFocus.x, surface.lensFocus.y);
   wakeSurface(surface, id);
 };
@@ -95,7 +98,7 @@ scope.onmessage = ({ data }) => {
   }
   const surface = surfaces.get(data.id);
   if (!surface) {
-    if (data.type === "lens") data.image?.close();
+    if (data.type === "lens" || data.type === "logo") data.image?.close();
     return;
   }
   switch (data.type) {
@@ -126,6 +129,12 @@ scope.onmessage = ({ data }) => {
       surface.scene?.setLensImage(data.image);
       wakeSurface(surface, data.id);
       break;
+    case "logo":
+      surface.logo?.close();
+      surface.logo = data.image;
+      surface.scene?.setLogo?.(data.image);
+      wakeSurface(surface, data.id);
+      break;
     case "lensFocus":
       surface.lensFocus = { x: data.x, y: data.y };
       surface.scene?.setLensFocus(data.x, data.y);
@@ -141,6 +150,7 @@ scope.onmessage = ({ data }) => {
     case "detach":
       clearTimeout(surface.rebuild);
       surface.lens?.close();
+      surface.logo?.close();
       surfaces.delete(data.id);
       break;
   }

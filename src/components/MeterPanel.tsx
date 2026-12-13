@@ -45,7 +45,7 @@ export function MeterPanel({ format, device, coverUrl, name, artist, playbackSta
         left: follow("left"), right: follow("right"), peak: follow("peak"), rms: follow("rms"),
         low: follow("low"), mid: follow("mid"), high: follow("high"), sampleRate: target.sampleRate
       };
-      if (Object.keys(next).some(key => next[key as keyof MeterSnapshot] !== previous[key as keyof MeterSnapshot])) {
+      if ((Object.keys(next) as Array<keyof typeof next>).some(key => next[key] !== previous[key])) {
         displayed.current = next;
         setMeter(next);
       }

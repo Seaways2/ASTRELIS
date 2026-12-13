@@ -1,0 +1,779 @@
+import type { VisualizerSurface } from "../visualizerScene";
+import { VU_PIN, vuNeedleAngle, vuPosition } from "../vuBallistics";
+
+/**
+ * Studio VU (录音室双表): a brushed-steel panel lit from above, two wide,
+ * warm, backlit VU meters in polished bezels, the ASTRELIS lockup engraved
+ * between screws, and the spectrum below as fine blue LED columns with white
+ * peak marks.
+ *
+ * This module only paints. Everything that does not move (panel, bezels,
+ * faces, scales, unlit LEDs) is drawn once per size into cached layers, and
+ * so are the lit LEDs with their glow; a frame copies the base, draws the
+ * needles, copies the glass over them and copies one slice of the lit LEDs
+ * per band. The still-frame preview and the running scene call the same paint().
+ */
+
+export interface StudioVuFrame {
+  /** Needle positions, as arc shares (see vuBallistics). */
+  left: number;
+  right: number;
+  /** False when there is no reliable per-channel level: the needles rest and the faces say so. */
+  available: boolean;
+  /** Spectrum heights and peak marks, 0–1, one per band. */
+  bars: ArrayLike<number>;
+  peaks: ArrayLike<number>;
+}
+
+export interface StudioVuLook {
+  /** The spectrum's LED colour. */
+  accent: [number, number, number];
+  /** Shown on the faces when `available` is false. */
+  unavailableLabel: string;
+  /** Centre frequency of each band (Hz), for the axis labels; empty hides them. */
+  bandHz: ArrayLike<number>;
+}
+
+type Context2D = CanvasRenderingContext2D;
+type Rect = { x: number; y: number; w: number; h: number };
+type MeterGeometry = Rect & { pivotX: number; pivotY: number; radius: number; sweep: number; label: string };
+
+const HALF_SWEEP = 45 * Math.PI / 180;
+/** Numbered scale marks (VU); −2 keeps a long tick but no number, as on most VU faces. */
+const NUMBERED_MARKS = [-20, -10, -7, -5, -3, -1, 0, 1, 2, 3];
+const LONG_TICKS = [-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3];
+const COMPACT_MARKS = [-20, -10, -5, 0, 3];
+/** Short ticks, evenly spaced along the arc. */
+const SHORT_TICKS = 40;
+const FREQUENCY_LABELS = [20, 40, 80, 160, 320, 640, 1250, 2500, 5000, 10000, 20000];
+const INK = "#1d1813";
+const RED = "#c42a1f";
+const FONT = `Inter, "Segoe UI", sans-serif`;
+
+const seeded = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) >>> 0;
+  let value = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+  return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+};
+
+const frequencyLabel = (hz: number) => hz < 1000 ? (hz === 20 ? "20 Hz" : String(hz)) : `${(hz / 1000).toFixed(hz < 10000 ? 1 : 0)}K`;
+const markLabel = (vu: number) => vu > 0 ? `+${vu}` : vu < 0 ? `−${-vu}` : "0";
+
+export interface StudioVuPainter {
+  /** Canvas size in device pixels and the device pixel ratio; rebuilds the cached layers when they change. */
+  resize(width: number, height: number, ratio: number): void;
+  setLook(look: Partial<StudioVuLook>): void;
+  /** The ASTRELIS lockup as an alpha mask (src/assets/astrelis-lockup-mask.png); undefined falls back to text. */
+  setLogo(logo: CanvasImageSource & { width: number; height: number } | undefined): void;
+  paint(context: Context2D, frame: StudioVuFrame): void;
+}
+
+export function createStudioVuPainter(createLayer: (width: number, height: number) => VisualizerSurface): StudioVuPainter {
+  let width = 0, height = 0, ratio = 1;
+  let look: StudioVuLook = { accent: [58, 160, 255], unavailableLabel: "", bandHz: [] };
+  let logo: (CanvasImageSource & { width: number; height: number }) | undefined;
+  let base: VisualizerSurface | undefined;
+  let glass: VisualizerSurface | undefined;
+  let lit: VisualizerSurface | undefined;
+  let grain: VisualizerSurface | undefined;
+  let stale = true;
+  let panel: Rect = { x: 0, y: 0, w: 0, h: 0 };
+  let meters: MeterGeometry[] = [];
+  let spectrum: Rect = { x: 0, y: 0, w: 0, h: 0 };
+  let logoY = 0;
+  let bandCount = 0;
+  let compact = false, tiny = false;
+
+  const layout = () => {
+    const margin = Math.round(Math.min(width, height) * .035);
+    // A hardware unit, about 7:4, centred in the canvas.
+    const w = Math.min(width - margin * 2, (height - margin * 2) * 1.75);
+    const h = Math.min(height - margin * 2, w / 1.75);
+    panel = { x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), w: Math.round(w), h: Math.round(h) };
+    const cssWidth = panel.w / ratio;
+    compact = cssWidth < 620;
+    tiny = cssWidth < 400;
+    const pad = panel.w * .055;
+    const gap = panel.w * .035;
+    // Upper part: the two meters; a strip for the logo; the lower part: the spectrum.
+    const meterTop = panel.y + panel.h * .1;
+    const meterHeight = panel.h * .31;
+    const meterWidth = (panel.w - pad * 2 - gap) / 2;
+    meters = ["L", "R"].map((label, index) => {
+      const x = panel.x + pad + index * (meterWidth + gap);
+      // The pivot sits below the window; the needle rises through the cap at the bottom edge.
+      const radius = meterHeight * 1.25;
+      return {
+        x, y: meterTop, w: meterWidth, h: meterHeight, label,
+        pivotX: x + meterWidth / 2, pivotY: meterTop + meterHeight * 1.55, radius, sweep: HALF_SWEEP
+      };
+    });
+    logoY = panel.y + panel.h * .505;
+    const side = panel.w * .035;
+    spectrum = { x: panel.x + side, y: panel.y + panel.h * .585, w: panel.w - side * 2, h: panel.h * .365 };
+  };
+
+  const point = (meter: MeterGeometry, position: number, reach: number) => {
+    const angle = vuNeedleAngle(position, meter.sweep);
+    return [meter.pivotX + Math.sin(angle) * meter.radius * reach, meter.pivotY - Math.cos(angle) * meter.radius * reach] as const;
+  };
+
+  const roundRect = (context: Context2D, rect: Rect, radius: number) => {
+    context.beginPath();
+    context.roundRect(rect.x, rect.y, rect.w, rect.h, Math.max(0, radius));
+  };
+  const grow = (rect: Rect, by: number): Rect => ({ x: rect.x - by, y: rect.y - by, w: rect.w + by * 2, h: rect.h + by * 2 });
+
+  /**
+   * A tile of brushed grain, grey around 128, laid over the steel with the
+   * "overlay" blend: each row is its own noise smeared far along x (long,
+   * uneven streaks) plus a faint speckle. The smear wraps round, so the tile
+   * repeats without seams.
+   */
+  const brushedTile = () => {
+    const tileWidth = 1024, tileHeight = 256;
+    const tile = createLayer(tileWidth, tileHeight);
+    const tileContext = tile.getContext("2d") as unknown as Context2D | null;
+    if (!tileContext) return undefined;
+    const image = tileContext.createImageData(tileWidth, tileHeight);
+    const random = seeded(31);
+    const row = new Float32Array(tileWidth), smear = new Float32Array(tileWidth);
+    let rowTone = 0;
+    for (let y = 0; y < tileHeight; y++) {
+      rowTone = rowTone * .55 + (random() - .5) * .45;
+      for (let x = 0; x < tileWidth; x++) row[x] = random() - .5;
+      for (const reach of [56, 10]) {
+        let sum = 0;
+        for (let k = -reach; k <= reach; k++) sum += row[(k + tileWidth) % tileWidth];
+        for (let x = 0; x < tileWidth; x++) {
+          smear[x] = sum / (reach * 2 + 1);
+          sum += row[(x + reach + 1) % tileWidth] - row[(x - reach + tileWidth) % tileWidth];
+        }
+        row.set(smear);
+      }
+      for (let x = 0; x < tileWidth; x++) {
+        const grey = Math.max(0, Math.min(255, Math.round(128 + rowTone * 46 + row[x] * 300 + (random() - .5) * 12)));
+        const index = (y * tileWidth + x) * 4;
+        image.data[index] = image.data[index + 1] = image.data[index + 2] = grey;
+        image.data[index + 3] = 255;
+      }
+    }
+    tileContext.putImageData(image, 0, 0);
+    return tile;
+  };
+
+  /** Brushed grain over a rectangle already clipped by the caller. */
+  const brush = (context: Context2D, rect: Rect, strength: number) => {
+    grain ??= brushedTile();
+    const pattern = grain && context.createPattern(grain as CanvasImageSource, "repeat");
+    if (!pattern) return;
+    const scale = Math.max(.75, ratio * .7);
+    context.save();
+    context.globalCompositeOperation = "overlay";
+    context.globalAlpha = strength;
+    context.translate(rect.x, rect.y);
+    context.scale(scale, scale);
+    context.fillStyle = pattern;
+    context.fillRect(0, 0, rect.w / scale, rect.h / scale);
+    context.restore();
+  };
+
+  /**
+   * A light stretched along the grain: brushed metal turns a lamp into a
+   * wide, flat streak. An ellipse squashed vertically, soft-light for the
+   * sheen in the grain and a little plain white for the glow.
+   */
+  const streak = (context: Context2D, x: number, y: number, reach: number, squash: number, strength: number) => {
+    context.save();
+    context.translate(x, y);
+    context.scale(1, squash);
+    const light = context.createRadialGradient(0, 0, 0, 0, 0, reach);
+    light.addColorStop(0, `rgba(255,255,255,${strength})`);
+    light.addColorStop(.4, `rgba(255,255,255,${strength * .35})`);
+    light.addColorStop(1, "rgba(255,255,255,0)");
+    context.fillStyle = light;
+    context.globalCompositeOperation = "soft-light";
+    context.fillRect(-reach, -reach, reach * 2, reach * 2);
+    context.globalCompositeOperation = "source-over";
+    context.globalAlpha = .28;
+    context.fillRect(-reach, -reach, reach * 2, reach * 2);
+    context.restore();
+  };
+
+  const paintScrew = (context: Context2D, x: number, y: number, size: number, turn: number) => {
+    const rim = context.createLinearGradient(x - size, y - size, x + size, y + size);
+    rim.addColorStop(0, "#1a1b1d");
+    rim.addColorStop(1, "#6d7278");
+    context.fillStyle = rim;
+    context.beginPath();
+    context.arc(x, y, size * 1.25, 0, Math.PI * 2);
+    context.fill();
+    const head = context.createRadialGradient(x - size * .35, y - size * .4, size * .1, x, y, size);
+    head.addColorStop(0, "#e2e6ea");
+    head.addColorStop(.45, "#8d9399");
+    head.addColorStop(1, "#3c4045");
+    context.fillStyle = head;
+    context.beginPath();
+    context.arc(x, y, size, 0, Math.PI * 2);
+    context.fill();
+    context.lineCap = "round";
+    context.lineWidth = Math.max(1, size * .28);
+    context.strokeStyle = "rgba(20,20,22,.8)";
+    context.beginPath();
+    context.moveTo(x - Math.cos(turn) * size * .7, y - Math.sin(turn) * size * .7);
+    context.lineTo(x + Math.cos(turn) * size * .7, y + Math.sin(turn) * size * .7);
+    context.stroke();
+    context.lineWidth = Math.max(1, size * .1);
+    context.strokeStyle = "rgba(255,255,255,.35)";
+    context.beginPath();
+    context.moveTo(x - Math.cos(turn) * size * .7 + size * .12, y - Math.sin(turn) * size * .7 + size * .14);
+    context.lineTo(x + Math.cos(turn) * size * .7 + size * .12, y + Math.sin(turn) * size * .7 + size * .14);
+    context.stroke();
+    context.lineCap = "butt";
+  };
+
+  const paintPanel = (context: Context2D) => {
+    const radius = panel.h * .035;
+    // Its shadow on whatever is behind it.
+    context.save();
+    context.shadowColor = "rgba(0,0,0,.75)";
+    context.shadowBlur = panel.h * .06;
+    context.shadowOffsetY = panel.h * .025;
+    roundRect(context, panel, radius);
+    context.fillStyle = "#30343a";
+    context.fill();
+    context.restore();
+
+    context.save();
+    roundRect(context, panel, radius);
+    context.clip();
+    // Steel, lit from above the middle.
+    const body = context.createLinearGradient(0, panel.y, 0, panel.y + panel.h);
+    body.addColorStop(0, "#5d6269");
+    body.addColorStop(.45, "#3f4349");
+    body.addColorStop(1, "#262a2f");
+    context.fillStyle = body;
+    context.fillRect(panel.x, panel.y, panel.w, panel.h);
+    brush(context, panel, .7);
+    // The lamp above: a wide streak across the top, a fainter one lower down.
+    streak(context, panel.x + panel.w * .5, panel.y + panel.h * .02, panel.w * .62, .32, .75);
+    streak(context, panel.x + panel.w * .5, panel.y + panel.h * .52, panel.w * .55, .12, .35);
+    // Darker towards the corners.
+    const vignette = context.createRadialGradient(panel.x + panel.w / 2, panel.y + panel.h * .3, panel.h * .2, panel.x + panel.w / 2, panel.y + panel.h * .45, panel.w * .62);
+    vignette.addColorStop(0, "rgba(0,0,0,0)");
+    vignette.addColorStop(1, "rgba(0,0,0,.42)");
+    context.fillStyle = vignette;
+    context.fillRect(panel.x, panel.y, panel.w, panel.h);
+    context.restore();
+
+    // A polished frame round the edge: bright along the top, dark at the bottom.
+    const frame = Math.max(2, panel.h * .016);
+    context.lineWidth = frame;
+    roundRect(context, grow(panel, -frame / 2), radius - frame / 2);
+    const rim = context.createLinearGradient(0, panel.y, 0, panel.y + panel.h);
+    rim.addColorStop(0, "#e9edf1");
+    rim.addColorStop(.06, "#9ca2a9");
+    rim.addColorStop(.5, "#4c5157");
+    rim.addColorStop(.94, "#2a2d31");
+    rim.addColorStop(1, "#7d8288");
+    context.strokeStyle = rim;
+    context.stroke();
+    context.lineWidth = Math.max(1, ratio);
+    roundRect(context, grow(panel, -frame), radius - frame);
+    context.strokeStyle = "rgba(0,0,0,.55)";
+    context.stroke();
+    roundRect(context, grow(panel, -ratio / 2), radius);
+    context.strokeStyle = "rgba(0,0,0,.7)";
+    context.stroke();
+
+    if (!tiny) {
+      const screw = panel.h * .018;
+      const inset = panel.h * .05;
+      const turns = [.6, 1.9, 2.6, .2];
+      [[panel.x + inset, panel.y + inset], [panel.x + panel.w - inset, panel.y + inset],
+        [panel.x + inset, logoY], [panel.x + panel.w - inset, logoY]]
+        .forEach(([x, y], index) => paintScrew(context, x, y, screw, turns[index]));
+    }
+  };
+
+  /**
+   * A polished bezel round a window: bright where its top face catches the
+   * lamp, a dark band where it turns away, a lighter lower edge, then the
+   * inner chamfer down into the recess and a thin black gap.
+   */
+  const paintBezel = (context: Context2D, window: Rect, radius: number, thickness: number) => {
+    const outer = grow(window, thickness);
+    context.save();
+    context.shadowColor = "rgba(0,0,0,.6)";
+    context.shadowBlur = thickness * 1.4;
+    context.shadowOffsetY = thickness * .5;
+    roundRect(context, outer, radius + thickness);
+    const ring = context.createLinearGradient(0, outer.y, 0, outer.y + outer.h);
+    // Chrome mirrors its surroundings: alternating bright and dark bands
+    // (the lamp, the dark room, the panel below) rather than one smooth fade.
+    ring.addColorStop(0, "#fbfcfd");
+    ring.addColorStop(.035, "#cdd2d7");
+    ring.addColorStop(.09, "#5b6066");
+    ring.addColorStop(.15, "#a4aab0");
+    ring.addColorStop(.24, "#3b3f44");
+    ring.addColorStop(.55, "#202326");
+    ring.addColorStop(.8, "#3a3e43");
+    ring.addColorStop(.9, "#9ba1a7");
+    ring.addColorStop(.965, "#e6eaee");
+    ring.addColorStop(1, "#7f848a");
+    context.fillStyle = ring;
+    context.fill();
+    context.restore();
+    context.save();
+    roundRect(context, outer, radius + thickness);
+    context.clip();
+    brush(context, outer, .25);
+    // The lamp's reflection: a hot, narrow streak along the top edge, and a
+    // softer one at the bottom where the lower face turns towards it.
+    streak(context, outer.x + outer.w * .5, outer.y + thickness * .3, outer.w * .42, thickness * .6 / (outer.w * .42), .9);
+    streak(context, outer.x + outer.w * .5, outer.y + outer.h - thickness * .25, outer.w * .3, thickness * .4 / (outer.w * .3), .45);
+    context.restore();
+    // A bright line where the ring's top face meets its outer edge.
+    context.lineWidth = Math.max(1, thickness * .08);
+    roundRect(context, grow(outer, -thickness * .04), radius + thickness * .96);
+    const edgeLight = context.createLinearGradient(0, outer.y, 0, outer.y + outer.h);
+    edgeLight.addColorStop(0, "rgba(255,255,255,.85)");
+    edgeLight.addColorStop(.2, "rgba(255,255,255,.12)");
+    edgeLight.addColorStop(.85, "rgba(255,255,255,.05)");
+    edgeLight.addColorStop(1, "rgba(255,255,255,.5)");
+    context.strokeStyle = edgeLight;
+    context.stroke();
+    const inner = grow(window, thickness * .45);
+    roundRect(context, inner, radius + thickness * .45);
+    const chamfer = context.createLinearGradient(0, inner.y, 0, inner.y + inner.h);
+    chamfer.addColorStop(0, "#151618");
+    chamfer.addColorStop(.5, "#2b2e32");
+    chamfer.addColorStop(1, "#9aa0a6");
+    context.fillStyle = chamfer;
+    context.fill();
+    roundRect(context, grow(window, thickness * .12), radius + thickness * .12);
+    context.fillStyle = "#050506";
+    context.fill();
+  };
+
+  const paintMeterFace = (context: Context2D, meter: MeterGeometry) => {
+    const radius = meter.h * .07;
+    paintBezel(context, meter, radius, meter.h * .075);
+    context.save();
+    roundRect(context, meter, radius);
+    context.clip();
+    // The face: cream, lit by lamps hidden behind the top of the bezel, so it
+    // is brightest just under the top edge and falls off to amber below.
+    const face = context.createLinearGradient(0, meter.y, 0, meter.y + meter.h);
+    face.addColorStop(0, "#fbeac6");
+    face.addColorStop(.45, "#f3dcaa");
+    face.addColorStop(1, "#d9b274");
+    context.fillStyle = face;
+    context.fillRect(meter.x, meter.y, meter.w, meter.h);
+    context.globalCompositeOperation = "lighter";
+    for (const side of [-1, 1]) {
+      const lampX = meter.pivotX + side * meter.w * .24, lampY = meter.y - meter.h * .04;
+      const lamp = context.createRadialGradient(lampX, lampY, 0, lampX, lampY, meter.h * .75);
+      lamp.addColorStop(0, "rgba(255,226,160,.55)");
+      lamp.addColorStop(.25, "rgba(255,206,130,.22)");
+      lamp.addColorStop(1, "rgba(255,190,110,0)");
+      context.fillStyle = lamp;
+      context.fillRect(meter.x, meter.y, meter.w, meter.h);
+    }
+    context.globalCompositeOperation = "source-over";
+    // Paper grain.
+    const random = seeded(meter.label === "L" ? 11 : 23);
+    context.fillStyle = "#6e4e22";
+    for (let i = 0; i < 1400; i++) {
+      context.globalAlpha = random() * .06;
+      context.fillRect(meter.x + random() * meter.w, meter.y + random() * meter.h, ratio, ratio);
+    }
+    context.globalAlpha = 1;
+    // Darker in the lower corners, away from the lamps.
+    const corners = context.createRadialGradient(meter.pivotX, meter.y + meter.h * .2, meter.h * .3, meter.pivotX, meter.y + meter.h * .35, meter.w * .62);
+    corners.addColorStop(0, "rgba(90,50,10,0)");
+    corners.addColorStop(1, "rgba(90,50,10,.42)");
+    context.fillStyle = corners;
+    context.fillRect(meter.x, meter.y, meter.w, meter.h);
+
+    // The scale: a thin black arc to 0 VU, red beyond, ticks hanging inward.
+    const zero = vuPosition(0);
+    const arc = (from: number, to: number, lineWidth: number, colour: string) => {
+      context.beginPath();
+      context.arc(meter.pivotX, meter.pivotY, meter.radius,
+        vuNeedleAngle(from, meter.sweep) - Math.PI / 2, vuNeedleAngle(to, meter.sweep) - Math.PI / 2);
+      context.lineWidth = lineWidth;
+      context.strokeStyle = colour;
+      context.stroke();
+    };
+    const thin = Math.max(1, meter.h * .008);
+    arc(0, zero, thin, INK);
+    arc(zero, 1, thin * 2.2, RED);
+    const tick = (position: number, length: number, lineWidth: number) => {
+      const [x0, y0] = point(meter, position, 1);
+      const [x1, y1] = point(meter, position, 1 - length);
+      context.strokeStyle = position > zero + 1e-6 ? RED : INK;
+      context.lineWidth = lineWidth;
+      context.beginPath();
+      context.moveTo(x0, y0);
+      context.lineTo(x1, y1);
+      context.stroke();
+    };
+    if (!compact) for (let i = 0; i <= SHORT_TICKS; i++) tick(i / SHORT_TICKS, .045, Math.max(1, meter.h * .005));
+    for (const vu of LONG_TICKS) tick(vuPosition(vu), .09, Math.max(1, meter.h * (vu === 0 ? .011 : .008)));
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    const numberSize = meter.h * (compact ? .12 : .095);
+    for (const vu of compact ? COMPACT_MARKS : NUMBERED_MARKS) {
+      const [x, y] = point(meter, vuPosition(vu), 1.12);
+      context.fillStyle = vu > 0 ? RED : INK;
+      context.font = `${vu === 0 ? 600 : 500} ${numberSize}px ${FONT}`;
+      context.fillText(markLabel(vu), x, y);
+    }
+    context.fillStyle = INK;
+    context.font = `600 ${meter.h * .17}px ${FONT}`;
+    context.fillText("VU", meter.pivotX, meter.y + meter.h * .56);
+    if (!tiny) {
+      context.font = `500 ${meter.h * .062}px ${FONT}`;
+      if ("letterSpacing" in context) (context as Context2D & { letterSpacing: string }).letterSpacing = `${meter.h * .03}px`;
+      context.globalAlpha = .82;
+      context.fillText(meter.label === "L" ? "LEFT" : "RIGHT", meter.pivotX + meter.h * .015, meter.y + meter.h * .73);
+      context.globalAlpha = 1;
+      if ("letterSpacing" in context) (context as Context2D & { letterSpacing: string }).letterSpacing = "0px";
+    }
+    context.restore();
+  };
+
+  const meterRadius = (meter: MeterGeometry) => meter.h * .07;
+
+  /** What lies over the needle: the pivot cap, the glass and the bezel's shadow on the face. */
+  const paintMeterGlass = (context: Context2D, meter: MeterGeometry) => {
+    context.save();
+    roundRect(context, meter, meterRadius(meter));
+    context.clip();
+    const capX = meter.pivotX, capY = meter.y + meter.h;
+    const cap = meter.h * .1;
+    const dome = context.createRadialGradient(capX - cap * .6, capY - cap * .75, cap * .05, capX, capY, cap * 3.4);
+    dome.addColorStop(0, "#6a6d72");
+    dome.addColorStop(.4, "#25272a");
+    dome.addColorStop(1, "#0b0b0c");
+    context.fillStyle = dome;
+    context.beginPath();
+    context.ellipse(capX, capY, cap * 3.4, cap * 1.05, 0, Math.PI, 0);
+    context.fill();
+    // The bezel's shadow along the top and sides of the face.
+    const top = context.createLinearGradient(0, meter.y, 0, meter.y + meter.h * .1);
+    top.addColorStop(0, "rgba(40,22,5,.45)");
+    top.addColorStop(1, "rgba(40,22,5,0)");
+    context.fillStyle = top;
+    context.fillRect(meter.x, meter.y, meter.w, meter.h * .1);
+    const sides = context.createLinearGradient(meter.x, 0, meter.x + meter.w, 0);
+    sides.addColorStop(0, "rgba(40,22,5,.3)");
+    sides.addColorStop(.04, "rgba(40,22,5,0)");
+    sides.addColorStop(.96, "rgba(40,22,5,0)");
+    sides.addColorStop(1, "rgba(40,22,5,.3)");
+    context.fillStyle = sides;
+    context.fillRect(meter.x, meter.y, meter.w, meter.h);
+    // Glass: a faint sweep from the upper left and a bright line under the top edge.
+    const sweep = context.createLinearGradient(meter.x, meter.y, meter.x + meter.w * .45, meter.y + meter.h);
+    sweep.addColorStop(0, "rgba(255,255,255,.16)");
+    sweep.addColorStop(.4, "rgba(255,255,255,.04)");
+    sweep.addColorStop(.41, "rgba(255,255,255,0)");
+    context.fillStyle = sweep;
+    context.fillRect(meter.x, meter.y, meter.w, meter.h);
+    context.strokeStyle = "rgba(255,255,255,.4)";
+    context.lineWidth = Math.max(1, ratio);
+    context.beginPath();
+    context.moveTo(meter.x + meterRadius(meter), meter.y + meter.h * .025);
+    context.lineTo(meter.x + meter.w - meterRadius(meter), meter.y + meter.h * .025);
+    context.stroke();
+    context.restore();
+  };
+
+  const paintLogoStrip = (context: Context2D) => {
+    const stripH = panel.h * .045;
+    const centreX = panel.x + panel.w / 2;
+    let logoWidth = stripH * 6;
+    // Engraved: a dark cut with a light lower lip.
+    if (logo && logo.width > 0) {
+      const h = stripH, w = h * logo.width / logo.height;
+      logoWidth = w;
+      const tinted = createLayer(Math.ceil(w), Math.ceil(h));
+      const tint = tinted.getContext("2d") as unknown as Context2D | null;
+      if (tint) {
+        const engrave = (colour: string, dy: number) => {
+          tint.globalCompositeOperation = "source-over";
+          tint.clearRect(0, 0, tinted.width, tinted.height);
+          tint.drawImage(logo as CanvasImageSource, 0, 0, w, h);
+          tint.globalCompositeOperation = "source-in";
+          tint.fillStyle = colour;
+          tint.fillRect(0, 0, tinted.width, tinted.height);
+          context.drawImage(tinted as CanvasImageSource, centreX - w / 2, logoY - h / 2 + dy);
+        };
+        engrave("rgba(0,0,0,.6)", -Math.max(1, ratio));
+        engrave("rgba(255,255,255,.35)", Math.max(1, ratio));
+        engrave("#c9ced3", 0);
+      }
+    } else {
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.font = `500 ${stripH * .7}px ${FONT}`;
+      if ("letterSpacing" in context) (context as Context2D & { letterSpacing: string }).letterSpacing = `${stripH * .45}px`;
+      context.fillStyle = "#c9ced3";
+      context.fillText("ASTRELIS", centreX, logoY);
+      if ("letterSpacing" in context) (context as Context2D & { letterSpacing: string }).letterSpacing = "0px";
+    }
+    // Engraved rules from the screws to the logo.
+    if (tiny) return;
+    const reachIn = panel.h * .09, gap = stripH * .8;
+    for (const [from, to] of [[panel.x + reachIn, centreX - logoWidth / 2 - gap], [centreX + logoWidth / 2 + gap, panel.x + panel.w - reachIn]]) {
+      context.fillStyle = "rgba(0,0,0,.55)";
+      context.fillRect(from, logoY - ratio, to - from, Math.max(1, ratio));
+      context.fillStyle = "rgba(255,255,255,.18)";
+      context.fillRect(from, logoY, to - from, Math.max(1, ratio));
+    }
+  };
+
+  // The spectrum window's inner layout, shared by the cache and the frame.
+  let grid = { x0: 0, top: 0, bottom: 0, pitch: 0, barW: 0, rows: 0, rowPitch: 0, rowH: 0 };
+  const spectrumLayout = (bands: number) => {
+    const inset = spectrum.h * .08;
+    const labelSpace = tiny ? 0 : spectrum.h * .11;
+    const axisSpace = tiny ? 0 : spectrum.w * .03;
+    const top = spectrum.y + inset, bottom = spectrum.y + spectrum.h - inset - labelSpace;
+    const x0 = spectrum.x + inset + axisSpace;
+    const pitch = (spectrum.x + spectrum.w - inset - x0) / Math.max(1, bands);
+    const rows = Math.max(10, Math.min(36, Math.round((bottom - top) / (5.5 * ratio))));
+    const rowPitch = (bottom - top) / rows;
+    grid = { x0, top, bottom, pitch, barW: Math.max(1, pitch * .68), rows, rowPitch, rowH: Math.max(1, rowPitch * .66) };
+  };
+
+  const segmentColour = (row: number, alpha = 1) => {
+    // Deep blue at the bottom, a paler, brighter blue towards the top.
+    const [r, g, b] = look.accent;
+    const lift = row / Math.max(1, grid.rows - 1);
+    const mix = (value: number) => Math.min(255, Math.round(value * (.38 + lift * .62) + 255 * lift ** 1.4 * .38));
+    return `rgba(${mix(r)},${mix(g)},${Math.min(255, mix(b) + 20)},${alpha})`;
+  };
+
+  const paintSpectrumWindow = (context: Context2D) => {
+    const radius = spectrum.h * .05;
+    paintBezel(context, spectrum, radius, spectrum.h * .035);
+    context.save();
+    roundRect(context, spectrum, radius);
+    context.clip();
+    const glassFill = context.createLinearGradient(0, spectrum.y, 0, spectrum.y + spectrum.h);
+    glassFill.addColorStop(0, "#0d1a2c");
+    glassFill.addColorStop(1, "#05090f");
+    context.fillStyle = glassFill;
+    context.fillRect(spectrum.x, spectrum.y, spectrum.w, spectrum.h);
+    if (bandCount) {
+      // Unlit LEDs.
+      const offset = (grid.pitch - grid.barW) / 2;
+      for (let row = 0; row < grid.rows; row++) {
+        context.fillStyle = segmentColour(row, .07);
+        context.beginPath();
+        const y = grid.bottom - (row + 1) * grid.rowPitch + (grid.rowPitch - grid.rowH);
+        for (let i = 0; i < bandCount; i++) context.rect(grid.x0 + i * grid.pitch + offset, y, grid.barW, grid.rowH);
+        context.fill();
+      }
+      if (!tiny) {
+        // A level axis on the left: ticks only. The bar heights are a relative
+        // scale (see barSpectrumLevels), not dBFS, so they carry no dB numbers.
+        context.fillStyle = "rgba(150,175,205,.45)";
+        for (let step = 0; step <= 6; step++) {
+          const y = grid.top + (grid.bottom - grid.top) * step / 6;
+          context.fillRect(grid.x0 - spectrum.w * .018, y - ratio / 2, spectrum.w * .01, Math.max(1, ratio));
+        }
+        // Frequency labels under the bands nearest the octave marks the bands can resolve.
+        if (look.bandHz.length === bandCount) {
+          context.font = `500 ${spectrum.h * .055}px ${FONT}`;
+          context.textAlign = "center";
+          context.textBaseline = "middle";
+          let lastX = -Infinity;
+          for (const hz of FREQUENCY_LABELS) {
+            let best = -1, bestDistance = Infinity;
+            for (let i = 0; i < bandCount; i++) {
+              const distance = Math.abs(Math.log2(look.bandHz[i] / hz));
+              if (distance < bestDistance) { bestDistance = distance; best = i; }
+            }
+            // The native analyser's ~94 Hz bins merge the lowest octaves, and the bands stop short of 20 kHz.
+            if (best < 0 || bestDistance > .3) continue;
+            const x = grid.x0 + best * grid.pitch + grid.pitch / 2;
+            if (x - lastX < spectrum.h * .22) continue;
+            lastX = x;
+            context.fillStyle = "rgba(185,200,220,.72)";
+            context.fillText(frequencyLabel(hz), x, grid.bottom + (spectrum.y + spectrum.h - grid.bottom) * .48);
+          }
+        }
+      }
+    }
+    // Glass reflection along the top.
+    const reflection = context.createLinearGradient(0, spectrum.y, 0, spectrum.y + spectrum.h * .35);
+    reflection.addColorStop(0, "rgba(255,255,255,.07)");
+    reflection.addColorStop(1, "rgba(255,255,255,0)");
+    context.fillStyle = reflection;
+    context.fillRect(spectrum.x, spectrum.y, spectrum.w, spectrum.h * .35);
+    context.restore();
+  };
+
+  /** Every LED lit, with its glow, in a layer the size of the LED area; a frame copies one slice per band. */
+  let litOrigin = { x: 0, y: 0 };
+  const paintLit = () => {
+    const glow = grid.rowPitch * 2;
+    const litWidth = Math.ceil(grid.pitch * bandCount);
+    const litHeight = Math.ceil(grid.bottom - grid.top + glow * 2);
+    if (litWidth < 1 || litHeight < 1) { lit = undefined; return; }
+    lit = lit && lit.width === litWidth && lit.height === litHeight ? lit : createLayer(litWidth, litHeight);
+    const litContext = lit.getContext("2d") as unknown as Context2D | null;
+    if (!litContext) { lit = undefined; return; }
+    litOrigin = { x: grid.x0, y: grid.top - glow };
+    litContext.clearRect(0, 0, litWidth, litHeight);
+    const offset = (grid.pitch - grid.barW) / 2;
+    const [r, g, b] = look.accent;
+    litContext.shadowColor = `rgba(${r},${g},${b},.95)`;
+    litContext.shadowBlur = grid.rowPitch * 2.2;
+    for (let row = 0; row < grid.rows; row++) {
+      const y = grid.bottom - (row + 1) * grid.rowPitch + (grid.rowPitch - grid.rowH) - litOrigin.y;
+      const segment = litContext.createLinearGradient(0, y, 0, y + grid.rowH);
+      segment.addColorStop(0, segmentColour(row + 2));
+      segment.addColorStop(1, segmentColour(row));
+      litContext.fillStyle = segment;
+      litContext.beginPath();
+      for (let i = 0; i < bandCount; i++) litContext.rect(i * grid.pitch + offset, y, grid.barW, grid.rowH);
+      litContext.fill();
+    }
+  };
+
+  const rebuild = () => {
+    stale = false;
+    if (width < 2 || height < 2) return;
+    layout();
+    spectrumLayout(bandCount);
+    base = base && base.width === width && base.height === height ? base : createLayer(width, height);
+    glass = glass && glass.width === width && glass.height === height ? glass : createLayer(width, height);
+    const baseContext = base.getContext("2d") as unknown as Context2D | null;
+    const glassContext = glass.getContext("2d") as unknown as Context2D | null;
+    if (!baseContext || !glassContext) return;
+    baseContext.clearRect(0, 0, width, height);
+    glassContext.clearRect(0, 0, width, height);
+    paintPanel(baseContext);
+    meters.forEach(meter => paintMeterFace(baseContext, meter));
+    paintLogoStrip(baseContext);
+    paintSpectrumWindow(baseContext);
+    meters.forEach(meter => paintMeterGlass(glassContext, meter));
+    paintLit();
+  };
+
+  const paintNeedle = (context: Context2D, meter: MeterGeometry, position: number) => {
+    const angle = vuNeedleAngle(position, meter.sweep);
+    const reach = meter.radius * 1.05;
+    const thickness = Math.max(1, meter.h * .008);
+    context.save();
+    roundRect(context, meter, meterRadius(meter));
+    context.clip();
+    context.translate(meter.pivotX, meter.pivotY);
+    // Its shadow on the face, offset by the lamps above and turning with it.
+    context.save();
+    context.translate(meter.h * .012, meter.h * .03);
+    context.rotate(angle);
+    context.fillStyle = "rgba(80,45,10,.16)";
+    context.fillRect(-thickness * 2.2, -reach, thickness * 4.4, reach);
+    context.fillStyle = "rgba(70,38,8,.22)";
+    context.fillRect(-thickness * .9, -reach, thickness * 1.8, reach);
+    context.restore();
+    context.rotate(angle);
+    context.fillStyle = "#141210";
+    context.beginPath();
+    context.moveTo(-thickness * 1.3, 0);
+    context.lineTo(-thickness * .4, -reach);
+    context.lineTo(thickness * .4, -reach);
+    context.lineTo(thickness * 1.3, 0);
+    context.closePath();
+    context.fill();
+    context.restore();
+  };
+
+  const paintSpectrum = (context: Context2D, bars: ArrayLike<number>, peaks: ArrayLike<number>) => {
+    const { x0, top, bottom, pitch, rowPitch, rowH, barW } = grid;
+    const span = bottom - top;
+    if (lit) {
+      const glow = rowPitch * 2;
+      for (let i = 0; i < bandCount; i++) {
+        const level = Math.max(0, Math.min(1, bars[i] ?? 0));
+        if (level < .01) continue;
+        // The lit layer from the bottom up to this level, with a little of the glow above it.
+        const h = level * span + glow * .5;
+        const sy = bottom - level * span - glow * .5 - litOrigin.y;
+        const sx = i * pitch;
+        context.drawImage(lit as CanvasImageSource, sx, sy, pitch, h + glow, x0 + sx, litOrigin.y + sy, pitch, h + glow);
+      }
+    }
+    // Peak marks: short white dashes with a faint halo.
+    const offset = (pitch - barW) / 2;
+    const dash = Math.max(ratio, rowH * .7);
+    context.fillStyle = "#f2f6ff";
+    context.beginPath();
+    for (let i = 0; i < bandCount; i++) {
+      const peak = Math.max(0, Math.min(1, peaks[i] ?? 0));
+      if (peak < .03) continue;
+      const y = bottom - peak * span - rowPitch * .6;
+      context.rect(x0 + i * pitch + offset, y - dash, barW, dash);
+    }
+    context.fill();
+    context.save();
+    context.globalCompositeOperation = "lighter";
+    context.fillStyle = "rgba(200,225,255,.12)";
+    context.beginPath();
+    for (let i = 0; i < bandCount; i++) {
+      const peak = Math.max(0, Math.min(1, peaks[i] ?? 0));
+      if (peak < .03) continue;
+      const y = bottom - peak * span - rowPitch * .6;
+      context.rect(x0 + i * pitch, y - dash * 2.5, pitch, dash * 4);
+    }
+    context.fill();
+    context.restore();
+  };
+
+  return {
+    resize(nextWidth, nextHeight, nextRatio) {
+      if (nextWidth === width && nextHeight === height && nextRatio === ratio) return;
+      width = Math.max(0, Math.floor(nextWidth));
+      height = Math.max(0, Math.floor(nextHeight));
+      ratio = nextRatio > 0 ? nextRatio : 1;
+      stale = true;
+    },
+    setLook(next) {
+      look = { ...look, ...next };
+      stale = true;
+    },
+    setLogo(next) {
+      logo = next;
+      stale = true;
+    },
+    paint(context, frame) {
+      if (frame.bars.length !== bandCount) { bandCount = frame.bars.length; stale = true; }
+      if (stale) rebuild();
+      if (!base || !glass || width < 2 || height < 2) return;
+      context.drawImage(base as CanvasImageSource, 0, 0);
+      for (const [index, meter] of meters.entries()) {
+        const position = frame.available ? (index === 0 ? frame.left : frame.right) : 0;
+        paintNeedle(context, meter, Math.min(VU_PIN, position));
+        // The glass over this meter only (a sub-rectangle, not a full-canvas copy).
+        const pad = meter.h * .02;
+        const sx = Math.max(0, Math.floor(meter.x - pad)), sy = Math.max(0, Math.floor(meter.y - pad));
+        const sw = Math.min(width - sx, Math.ceil(meter.w + pad * 2)), sh = Math.min(height - sy, Math.ceil(meter.h + pad * 2));
+        context.drawImage(glass as CanvasImageSource, sx, sy, sw, sh, sx, sy, sw, sh);
+        if (!frame.available && look.unavailableLabel) {
+          context.fillStyle = "rgba(29,24,19,.75)";
+          context.font = `600 ${meter.h * .07}px ${FONT}`;
+          context.textAlign = "center";
+          context.textBaseline = "middle";
+          context.fillText(look.unavailableLabel, meter.pivotX, meter.y + meter.h * .86);
+        }
+      }
+      paintSpectrum(context, frame.bars, frame.peaks);
+    }
+  };
+}

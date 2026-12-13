@@ -464,7 +464,7 @@ class AudioEngine {
   }
 
   private readMeters(sampleRate: number): MeterSnapshot {
-    if (this.analysisStopped) return { left: 0, right: 0, peak: 0, rms: 0, low: 0, mid: 0, high: 0, sampleRate };
+    if (this.analysisStopped) return { left: 0, right: 0, peak: 0, rms: 0, low: 0, mid: 0, high: 0, sampleRate, leftRms: 0, rightRms: 0 };
     // Channel meters follow short peaks as well as average energy. A pure RMS
     // display barely moves on mastered material and hides drum transients.
     const channelMeterLevel = ({ rms, peak }: { rms: number; peak: number }) =>
@@ -492,7 +492,9 @@ class AudioEngine {
         peak: this.analysisSource === "native" ? this.nativePeak || Math.max(left.peak, right.peak) : Math.max(left.peak, right.peak),
         rms: this.analysisSource === "native" ? this.nativeRms || (left.rms + right.rms) / 2 : (left.rms + right.rms) / 2,
         low: band(frequency, sampleRate, 20, 250), mid: band(frequency, sampleRate, 250, 4000),
-        high: band(frequency, sampleRate, 4000, 16000), sampleRate
+        high: band(frequency, sampleRate, 4000, 16000), sampleRate,
+        // Plain per-channel RMS for the Studio VU needles (left/right above mix in the peaks).
+        leftRms: left.rms, rightRms: right.rms
       };
     }
     const leftAnalyser = this.leftAnalyser!;
@@ -512,7 +514,7 @@ class AudioEngine {
       left: channelMeterLevel(l), right: channelMeterLevel(r),
       peak: Math.max(l.peak, r.peak), rms: (l.rms + r.rms) / 2,
       low: band(freq, sampleRate, 20, 250), mid: band(freq, sampleRate, 250, 4000), high: band(freq, sampleRate, 4000, 16000),
-      sampleRate
+      sampleRate, leftRms: l.rms, rightRms: r.rms
     };
   }
 

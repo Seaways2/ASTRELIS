@@ -58,7 +58,7 @@ test("the interface uses the readable accent against the theme's surface; visual
 
 test("in the light theme the visualizers are drawn as ink, with no stage or edge", () => {
   const modules = read("src/styles/workspace-modules.css");
-  assert.match(modules, /\.app-shell\.theme-light:not\(\.has-custom-background\):not\(\.obs-mode\) \.visual-area \.visualizer-canvas \{\s*filter: invert\(1\) hue-rotate\(180deg\) saturate\(1\.45\) contrast\(\.86\);\s*\}/);
+  assert.match(modules, /\.app-shell\.theme-light:not\(\.has-custom-background\):not\(\.obs-mode\) \.visual-area:not\(\.visual-mode-studioVu\) \.visualizer-canvas \{\s*filter: invert\(1\) hue-rotate\(180deg\) saturate\(1\.45\) contrast\(\.86\);\s*\}/);
   // The dark stage that read as an old TV set is gone.
   assert.doesNotMatch(modules, /#08141a|deep-space screen/);
   // The page tells the scene, which paints the black hole's silhouette to show dark after inversion.

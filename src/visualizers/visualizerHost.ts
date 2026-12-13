@@ -1,4 +1,5 @@
 import { audioEngine } from "../audio/AudioEngine";
+import lockupMaskUrl from "../assets/astrelis-lockup-mask.png";
 import { frameIsDue, nextFrameDue } from "./framePacing";
 import type { VisualizerWorkerEvent, VisualizerWorkerRequest } from "./visualizerProtocol";
 import {
@@ -32,6 +33,23 @@ const fpsListeners = new Map<number, (fps: number) => void>();
 const restListeners = new Map<number, (resting: boolean) => void>();
 let nextSurfaceId = 1;
 let lastAudioPost = -1;
+
+/**
+ * The ASTRELIS lockup mask for Studio VU, decoded once on the page (a worker
+ * cannot load an image from the packaged app's file:// pages); each canvas
+ * gets its own ImageBitmap, since a transferred bitmap belongs to the worker.
+ * Resolves to undefined if the image fails, and the scene prints the name instead.
+ */
+let lockupMask: Promise<HTMLImageElement | undefined> | undefined;
+const loadLockupMask = () => lockupMask ??= new Promise(resolve => {
+  const image = new Image();
+  image.decoding = "async";
+  image.onload = () => resolve(image);
+  image.onerror = () => resolve(undefined);
+  image.src = lockupMaskUrl;
+});
+/** Scenes that show the lockup. */
+const showsLogo = (options: VisualizerSceneOptions) => options.mode === "studioVu";
 
 function visualizerWorker() {
   if (sharedWorker !== undefined) return sharedWorker;
@@ -69,6 +87,9 @@ export class VisualizerHost {
   private lens?: ImageBitmap;
   private lensFocus = { x: 50, y: 50 };
   private lensRequest = 0;
+  /** Page-side lockup bitmap (Studio VU); requested once per host. */
+  private logo?: ImageBitmap;
+  private logoRequested = false;
   private frame = 0;
   private resizeFrame = 0;
   private nextDue = 0;
@@ -106,8 +127,10 @@ export class VisualizerHost {
       this.scene = createVisualizerScene(this.canvas, options, fps => this.onFps?.(fps), this.scene?.carry());
       this.scene.setLensImage(this.lens);
       this.scene.setLensFocus(this.lensFocus.x, this.lensFocus.y);
+      this.scene.setLogo?.(this.logo);
       if (this.layout) this.scene.resize(this.layout);
     }
+    if (showsLogo(options)) this.requestLogo();
     this.syncLayout();
     // CSS grid and media-query layout can settle a frame or two after mount.
     this.scheduleLayout();
@@ -174,6 +197,26 @@ export class VisualizerHost {
     }
     this.lens?.close();
     this.lens = undefined;
+    this.logo?.close();
+    this.logo = undefined;
+  }
+
+  private requestLogo() {
+    if (this.logoRequested) return;
+    this.logoRequested = true;
+    void loadLockupMask()
+      .then(image => image ? createImageBitmap(image) : undefined)
+      .then(bitmap => {
+        if (!bitmap) return;
+        if (this.disposed) { bitmap.close(); return; }
+        if (this.worker) this.post({ type: "logo", id: this.id, image: bitmap }, [bitmap]);
+        else {
+          this.logo = bitmap;
+          this.scene?.setLogo?.(bitmap);
+          this.resumeTick();
+        }
+      })
+      .catch(() => undefined);
   }
 
   private post(message: VisualizerWorkerRequest, transfer: Transferable[] = []) {

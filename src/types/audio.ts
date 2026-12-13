@@ -7,7 +7,8 @@ export type VisualizerMode =
   | "pulse"
   | "spectrum"
   | "mirror"
-  | "radial";
+  | "radial"
+  | "studioVu";
 
 export type PageId = "nowPlaying" | "playlist" | "library" | "online" | "devices" | "plugins" | "appearance" | "settings";
 
@@ -53,6 +54,8 @@ export interface VisualizerSettings {
   pointerStrength: number;
   /** Spectrum, mirror and radial on the old linear frequency scale instead of the logarithmic one. */
   linearSpectrum: boolean;
+  /** Studio VU: the RMS level (dBFS) that reads 0 VU; -20, -18 or -14. */
+  vuReference: number;
 }
 
 // Derived for rendering only; resource policy is owned by the system settings.
@@ -119,6 +122,13 @@ export interface MeterSnapshot {
   mid: number;
   high: number;
   sampleRate: number;
+  /**
+   * Plain RMS of each channel (linear, 1 = full scale), for the Studio VU
+   * needles. `left`/`right` above mix in the peaks and are not a VU reading.
+   * Missing means no reliable per-channel level.
+   */
+  leftRms?: number;
+  rightRms?: number;
 }
 
 export interface OutputDevice {

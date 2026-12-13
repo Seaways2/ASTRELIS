@@ -3,6 +3,20 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.0 新可视化：录音室双表（Studio VU）
+
+（只更新源码，未打安装包。）
+
+可视化升级计划（`可视化升级计划-20261213.md`）第一阶段。模式栏最后一项「录音室双表」（英文 Studio VU，日文 スタジオ VU）：拉丝钢面板、顶光、镀铬表框，两块暖色背光 VU 表（−20…+3，LEFT / RIGHT），中间雕刻的 ASTRELIS 标志，下面是蓝色分段 LED 频谱带白色峰值。照用户给的参考图做，全部用 Canvas 2D 程序绘制，没有贴图（用户说「用现有的先做一版试试」）。
+
+- **表针**：`src/visualizers/vuBallistics.ts`。刻度按幅度线性（0 VU 在弧长约 71%，+3 在尽头，打到 1.06 处靠针挡）；默认 −18 dBFS RMS = 0 VU，可在「可视化调校」里选 −20 / −18 / −14（新设置 `vuReference`，读取时校验，非法值回到 −18）。二阶阻尼弹簧，固定 1 ms 子步：阶跃 99% 约 300 ms、过冲约 1.25%，30 / 60 / 144 FPS 一致，回落比上升慢。这是模拟表，没按仪表标准校准。
+- **分声道电平**：`MeterSnapshot` 新增 `leftRms` / `rightRms`，`AudioEngine.readMeters` 的停止、原生 / 在线、网页三条路径都给。没有时表面显示 `NO L/R LEVEL`、表针停在原位。
+- **频谱**：沿用 `barSpectrumLevels`（相对刻度、到 12 kHz），所以纵轴只有刻度不写 dB；频率标签只标在有频带对得上的位置。柱数跟「特效数量」，限制在 48～160；衰减和峰值保持跟现有滑块。
+- **场景**：画法在 `scenes/studioVu.ts`（面板、表面、玻璃三层缓存，每帧只拷表区和 LED 切片），场景 `scenes/studioVuScene.ts`。`createVisualizerScene` 在取 2D 上下文之前就交给它。暂停后表针落回、LED 熄灭，静止后（最迟 8 秒）进入休息，不再画帧。
+- **标志**：worker 不能从打包版的 file:// 页面加载图片，所以由页面解码 `astrelis-lockup-mask.png`，每块画布转一份 `ImageBitmap` 给 worker（新消息 `logo`，worker 负责关闭）；加载失败时画文字。
+- 浅色主题下其他可视化会反相成「墨色」，录音室双表是自带颜色的硬件面板，不反相（`workspace-modules.css`）。
+
+测试：新增 `tests/renderer/studio-vu-ballistics.test.cjs`（9 个）、`studio-vu-scene.test.cjs`（6 个）；`player-store-harness.cjs` 和 `scripts/lib/sceneHarness.cjs` 加载新模块；4 个钉死字段列表的源码断言跟着改。第 2 级全过（lint、tsc；renderer 724：723 + 1 跳过；electron 566）。内置浏览器里用真实的 `createVisualizerScene` 和假音频画过宽 / 窄两种尺寸、暂停到休息、模式栏里的新按钮。**没在真实 Electron 窗口看过**：真实音乐下的表针手感、原生输出和在线播放时的分声道电平、worker 里的标志、浅色主题、性能（GTX 1060 + 4K）。
 ## 2.19.9 拖到边缘时播放器不再沉到全屏程序后面
 
 （已打安装包 `ASTRELIS-2.19.9-Setup-x64.exe`，含 2.19.7、2.19.8。打包前 `pnpm verify` 全过：renderer 709（708 + 1 跳过）、electron 566、原生自检全过，原生模块重编了。）

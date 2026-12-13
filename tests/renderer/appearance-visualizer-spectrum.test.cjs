@@ -153,7 +153,7 @@ test("the linear scale is an option in the tuning panel, off by default and stor
   const panel = read("src/app/VisualTuningPanel.tsx");
   assert.match(panel, /checked=\{state\.visualSettings\.linearSpectrum\} onChange=\{\(e\) => state\.setVisualSetting\("linearSpectrum", e\.target\.checked\)\}/);
   const canvas = read("src/visualizers/VisualizerCanvas.tsx");
-  assert.match(canvas, /flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum \}/);
+  assert.match(canvas, /flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference \}/);
   const messages = read("src/i18n/appearance/visualizer.ts");
   for (const key of ["visual.linearSpectrum", "visual.linearSpectrumHint"]) assert.equal(messages.split(`"${key}"`).length - 1, 3, key);
 });

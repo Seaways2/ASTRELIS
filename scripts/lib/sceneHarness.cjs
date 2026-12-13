@@ -20,6 +20,12 @@ const modules = {
   "./galaxyPalette": palette,
   "./musicDynamics": load("src/visualizers/musicDynamics.ts")
 };
+// Studio VU (picked by createVisualizerScene before it takes a 2D context).
+const vuBallistics = load("src/visualizers/vuBallistics.ts");
+const studioVu = load("src/visualizers/scenes/studioVu.ts", name => ({ "../vuBallistics": vuBallistics })[name]);
+modules["./scenes/studioVuScene"] = load("src/visualizers/scenes/studioVuScene.ts", name => ({
+  "../framePacing": modules["./framePacing"], "../vuBallistics": vuBallistics, "./studioVu": studioVu
+})[name]);
 const { createVisualizerScene, visualizerTargetFps } = load("src/visualizers/visualizerScene.ts", name => modules[name]);
 const { smoothFrequencyFrame } = load("src/utils/frequencySmoothing.ts");
 const { MusicDynamics } = modules["./musicDynamics"];

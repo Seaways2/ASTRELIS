@@ -12,6 +12,7 @@ import type { PageId, RepeatMode, Track, VisualizerMode, VisualizerSettings } fr
 import { DEFAULT_VISUALIZER_MODE, normalizeVisualizerMode } from "../utils/visualizerMode";
 import type { LibraryDerivedIndexSnapshot } from "../library/LibraryQueryService";
 import type { GpuVisualQuality } from "../visualizers/gpuVisualRuntime";
+import { DEFAULT_VU_REFERENCE_DBFS, vuReferenceOf } from "../visualizers/vuBallistics";
 import { DEFAULT_BACKGROUND_OPACITY, storedBackgroundSettings, type BackgroundFraming, type BackgroundOrder } from "../utils/backgroundDisplay";
 
 export const defaultVisualizerSettings: VisualizerSettings = {
@@ -49,7 +50,8 @@ export const defaultVisualizerSettings: VisualizerSettings = {
   glintAmount: 1,
   accentShare: .65,
   pointerStrength: 1,
-  linearSpectrum: false
+  linearSpectrum: false,
+  vuReference: DEFAULT_VU_REFERENCE_DBFS
 };
 
 /** Ranges of the tuning sliders; a stored value outside them falls back to the default. */
@@ -82,6 +84,7 @@ const storedVisualizerSettings = (() => {
     }
     if (typeof stored.pointerInteraction !== "boolean") stored.pointerInteraction = defaultVisualizerSettings.pointerInteraction;
     if (typeof stored.linearSpectrum !== "boolean") stored.linearSpectrum = defaultVisualizerSettings.linearSpectrum;
+    stored.vuReference = vuReferenceOf(stored.vuReference);
     for (const [key, [minimum, maximum]] of Object.entries(VISUAL_TUNING_RANGES) as Array<[keyof typeof VISUAL_TUNING_RANGES, readonly [number, number]]>) {
       const value = Number(stored[key]);
       stored[key] = Number.isFinite(value) ? Math.min(maximum, Math.max(minimum, value)) : defaultVisualizerSettings[key];

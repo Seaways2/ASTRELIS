@@ -50,10 +50,14 @@ function loadPlayerStore({ desktop, parseBlob = async () => ({ common: {} }), in
   Function("exports", ts.transpileModule(fs.readFileSync(path.join(root, "src/utils/backgroundDisplay.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(backgroundDisplay.exports);
   const visualizerMode = { exports: {} };
   Function("exports", ts.transpileModule(fs.readFileSync(path.join(root, "src/utils/visualizerMode.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(visualizerMode.exports);
+  // Studio VU's reference level (default and validation).
+  const vuBallistics = { exports: {} };
+  Function("exports", ts.transpileModule(fs.readFileSync(path.join(root, "src/visualizers/vuBallistics.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(vuBallistics.exports);
   const requireModule = name => name === "./folderVisibilityStore" ? visibility.exports : name === "../utils/videoTrack" ? helper.exports : name === "music-metadata" ? { parseBlob }
     : name.includes("libraryCoverMerge") ? { mergeScannedLibrary: tracks => tracks, sanitizeLibraryFolders: folders => folders }
     : name === "../utils/libraryThumbnailRefresh" ? thumbnailRefresh
     : name === "../utils/visualizerMode" ? visualizerMode.exports
+    : name === "../visualizers/vuBallistics" ? vuBallistics.exports
     : name === "../utils/relocateTrack" ? relocateTrack.exports
     : name === "../utils/onlineTrack" ? onlineTrack.exports
     : name === "../utils/onlineTabs" ? onlineTabs.exports

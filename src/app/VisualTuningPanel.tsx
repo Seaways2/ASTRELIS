@@ -4,6 +4,7 @@ import { usePlayerStore } from "../stores/playerStore";
 import { Hint } from "../components/Hint";
 import { usePrefersReducedMotion, visualizerCalm } from "../visualizers/visualizerCalm";
 import { VisualReactionSliders } from "../components/VisualReactionSliders";
+import { VU_REFERENCE_OPTIONS } from "../visualizers/vuBallistics";
 
 /**
  * The 可视化调校 popover: analyser settings and how strongly the particle
@@ -32,6 +33,12 @@ export function VisualTuningPanel({ onClose }: { onClose: () => void }) {
     <label><span>{t("visual.peakHold")} <b>{state.visualSettings.peakHoldMs} ms</b></span><input type="range" min="0" max="2000" step="50" value={state.visualSettings.peakHoldMs} onDoubleClick={() => state.setVisualSetting("peakHoldMs", 650)} onChange={(e) => state.setVisualSetting("peakHoldMs", Number(e.target.value))} /></label>
     {/* Bar, mirror and radial spectra: logarithmic by default, the old linear scale on request. */}
     <label className="visual-settings-toggle"><span>{t("visual.linearSpectrum")}<Hint>{t("visual.linearSpectrumHint")}</Hint></span><input type="checkbox" checked={state.visualSettings.linearSpectrum} onChange={(e) => state.setVisualSetting("linearSpectrum", e.target.checked)} /></label>
+    {/* Studio VU: which RMS reads 0 VU. */}
+    <label className="visual-settings-select"><span>{t("visual.vuReference")}<Hint>{t("visual.vuReferenceHint")}</Hint></span>
+      <select value={state.visualSettings.vuReference} onChange={(e) => state.setVisualSetting("vuReference", Number(e.target.value))}>
+        {VU_REFERENCE_OPTIONS.map(level => <option key={level} value={level}>{`${level} dBFS = 0 VU`}</option>)}
+      </select>
+    </label>
     {/* Galaxy, starfield and black hole: how strongly they react (shared with the appearance page). */}
     <VisualReactionSliders variant="panel" />
     <label className="visual-settings-toggle"><span>{t("visual.pointer")}<Hint>{t("visual.pointerHint")}</Hint></span><input type="checkbox" checked={state.visualSettings.pointerInteraction} onChange={(e) => state.setVisualSetting("pointerInteraction", e.target.checked)} /></label>

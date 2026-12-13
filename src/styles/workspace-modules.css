@@ -640,7 +640,8 @@
    theme's colours with no stage and no edge. contrast() keeps the galaxy core
    from going pure black; the stopped fade only changes the opacity. A custom
    background (the glow over the picture) and OBS (a transparent capture) keep
-   the light. (A dark stage behind them was tried and read as an old TV set.) */
-.app-shell.theme-light:not(.has-custom-background):not(.obs-mode) .visual-area .visualizer-canvas {
+   the light. (A dark stage behind them was tried and read as an old TV set.)
+   Studio VU is a lit hardware panel with its own colours and stays as drawn. */
+.app-shell.theme-light:not(.has-custom-background):not(.obs-mode) .visual-area:not(.visual-mode-studioVu) .visualizer-canvas {
   filter: invert(1) hue-rotate(180deg) saturate(1.45) contrast(.86);
 }

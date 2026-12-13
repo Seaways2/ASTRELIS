@@ -2,6 +2,7 @@ import type { MeterSnapshot, VisualizerMode, VisualizerRenderSettings } from "..
 import { frameIsDue, nextFrameDue } from "./framePacing";
 import { galaxyPalette, rgba, type Rgb } from "./galaxyPalette";
 import { MusicDynamics } from "./musicDynamics";
+import { createStudioVuScene } from "./scenes/studioVuScene";
 
 // Bar count above which particle effects stop growing (the default bar count).
 export const PARTICLE_EFFECT_UNIT_CAP = 90;
@@ -16,7 +17,7 @@ type Glint = { x: number; y: number; size: number; strength: number; color: stri
 export type VisualizerSceneSettings = Pick<VisualizerRenderSettings,
   "smoothing" | "sensitivity" | "barCount" | "barOpacity" | "lineWidth" | "animationSpeed" | "decaySpeed" | "peakHoldMs" | "lowPerformance"
   | "linearSpectrum"
-  | "flashStrength" | "glintAmount" | "accentShare" | "pointerStrength">;
+  | "flashStrength" | "glintAmount" | "accentShare" | "pointerStrength"> & Partial<Pick<VisualizerRenderSettings, "vuReference">>;
 
 export interface VisualizerSceneOptions {
   mode: VisualizerMode;
@@ -128,6 +129,8 @@ export interface VisualizerScene {
   setLensImage(image: ImageBitmap | undefined): void;
   /** The wallpaper's background-position in percentages; changing it does not rebuild the scene. */
   setLensFocus(x: number, y: number): void;
+  /** The ASTRELIS lockup mask, for scenes that show it (Studio VU); the others ignore it. */
+  setLogo?(image: ImageBitmap | undefined): void;
   draw(now: number, audio: VisualizerAudioSource): void;
   pointer(state: VisualizerPointer): void;
   /**
@@ -200,7 +203,7 @@ const seededRandom = (seed: number) => () => {
 };
 
 /** A theme colour (#rgb, #rrggbb or rgb()) as RGB; anything else falls back to the default cyan. */
-const parseAccent = (value: string): Rgb => {
+export const parseAccent = (value: string): Rgb => {
   const functional = /^rgba?\(\s*(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)/i.exec(value.trim());
   if (functional) return [1, 2, 3].map(index => Math.max(0, Math.min(255, Math.round(Number(functional[index]))))) as unknown as Rgb;
   const hex = value.replace("#", "");
@@ -340,6 +343,10 @@ export function createVisualizerScene(
   onFps?: (fps: number) => void,
   carried?: VisualizerSceneCarry
 ): VisualizerScene {
+  // Scenes with their own drawing are picked before any context is taken from the canvas.
+  if (initialOptions.mode === "studioVu") {
+    return createStudioVuScene(canvas, initialOptions, { barSpectrumLevels, visualizerTargetFps, visualizerSceneStructure, parseAccent }, onFps);
+  }
   let options = initialOptions;
   const { mode } = options;
   // A copy that update() writes new slider values into; MusicDynamics reads it live.

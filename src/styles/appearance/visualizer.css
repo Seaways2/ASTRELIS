@@ -11,3 +11,6 @@
   line-height: 1.45;
 }
 .app-shell.theme-light:not(.immersive-mode):not(.obs-mode) .visual-settings-panel .visual-calm-note { color: #3d5a61; }
+
+/* Studio VU reference level: the title and its hint together, the list below. */
+.visual-settings-panel label.visual-settings-select > span { justify-content: flex-start; }

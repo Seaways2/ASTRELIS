@@ -1,3 +1,4 @@
+import type { StarDepth } from "./scenes/starfieldGL";
 import type { AuroraOptions } from "./auroraPalette";
 import { useEffect, useRef, useState } from "react";
 import type { VisualizerMode, VisualizerRenderSettings } from "../types/audio";
@@ -8,6 +9,7 @@ export { PARTICLE_EFFECT_UNIT_CAP } from "./visualizerScene";
 
 interface VisualizerCanvasProps {
   gpuStars?: boolean;
+  starDepth?: StarDepth;
   onStarsReady?: () => void;
   onStarsFailure?: (reason: string) => void;
   aurora?: AuroraOptions;
@@ -44,6 +46,7 @@ const FALLBACK_MODE: VisualizerMode = "spectrum";
 /** The scene itself lives in visualizerScene.ts and normally draws in a worker (see VisualizerHost). */
 export function VisualizerCanvas({
   gpuStars = false,
+  starDepth,
   onStarsReady,
   onStarsFailure,
   aurora,
@@ -134,7 +137,7 @@ export function VisualizerCanvas({
     const current = host.current;
     if (!current || !visible) return;
     current.configure({
-      gpuStars, aurora: shownMode === mode ? aurora : undefined, mode: shownMode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
+      gpuStars, starDepth, aurora: shownMode === mode ? aurora : undefined, mode: shownMode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
         auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference },
       calm, playing,
@@ -144,7 +147,7 @@ export function VisualizerCanvas({
     if (interactive) current.pointer({ ...pointerState.current, pressed: false });
     return () => current.stop();
   }, [
-    mode, gpuStars, aurora, shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
+    mode, gpuStars, starDepth, aurora, shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
     auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference, calm, playing,
     maxBackingRatio, maxBackingPixels, particleScale, glintScale, canvasGeneration

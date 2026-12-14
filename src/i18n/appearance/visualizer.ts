@@ -1,7 +1,10 @@
 // Messages for the 2.18.40 appearance upgrades (visualizer). Keep all three languages.
 export const appearanceVisualizerMessages: Record<"zh-CN" | "en-US" | "ja-JP", Record<string, string>> = {
   "zh-CN": {
-    "stars.gpu": "WebGL2 加速（试验）",
+    "stars.clouds": "星云亮度",
+    "stars.dust": "远星密度",
+    "stars.trails": "光轨长度",
+    "stars.gpu": "深空穿梭（WebGL2 试验）",
     "stars.starting": "正在启动 WebGL2…",
     "stars.failed": "已回退到 Canvas 2D，悬停查看原因。",
     "stars.off": "当前使用 Canvas 2D，请检查 GPU、ECO、OBS 和 Worker 支持。",
@@ -40,7 +43,10 @@ export const appearanceVisualizerMessages: Record<"zh-CN" | "en-US" | "ja-JP", R
     "visual.calmNote": "柔和模式已开启（系统「减少动态效果」或外观里的动画开关已关）：节拍闪光更弱更慢，黑洞不发冲击波，银河没有密度波，转动和飞行减半。OBS 模式下只看应用自己的动画开关。"
   },
   "en-US": {
-    "stars.gpu": "WebGL2 (experimental)",
+    "stars.clouds": "Nebula brightness",
+    "stars.dust": "Distant stars",
+    "stars.trails": "Trail length",
+    "stars.gpu": "Deep Space (WebGL2 preview)",
     "stars.starting": "Starting WebGL2…",
     "stars.failed": "Using Canvas 2D. Hover for details.",
     "stars.off": "Using Canvas 2D. Check GPU, ECO, OBS and worker support.",
@@ -79,7 +85,10 @@ export const appearanceVisualizerMessages: Record<"zh-CN" | "en-US" | "ja-JP", R
     "visual.calmNote": "Calm visuals are on (the system's reduce-motion setting, or the animations switch under Appearance is off): softer, slower beat flashes, no black-hole shockwaves or galaxy density waves, half-speed motion. In OBS mode only the app's own animations switch counts."
   },
   "ja-JP": {
-    "stars.gpu": "WebGL2（試験版）",
+    "stars.clouds": "星雲の明るさ",
+    "stars.dust": "遠景の星の密度",
+    "stars.trails": "光跡の長さ",
+    "stars.gpu": "深宇宙（WebGL2 試験版）",
     "stars.starting": "WebGL2 起動中…",
     "stars.failed": "Canvas 2D に戻りました。詳細はマウスを重ねてください。",
     "stars.off": "Canvas 2D を使用中。GPU、ECO、OBS、Worker を確認してください。",

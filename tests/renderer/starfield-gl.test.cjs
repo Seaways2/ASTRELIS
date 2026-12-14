@@ -7,7 +7,11 @@ installCanvasGlobals();
 function surface(fail=false) {
   const events={}, log={draws:0, buffers:0, deleted:0, count:0};
   const gl=new Proxy({
+    drawArrays:(_type,_first,count)=>{ (log.passes ??= []).push(count); },
+    getUniformLocation:(_program,name)=>name,
+    uniform4f:(name,...values)=>{ log[name]=values; },
     getExtension:()=>({loseContext(){log.released=true;}}),
+    FRAMEBUFFER_COMPLETE:1, checkFramebufferStatus:()=>1,
     NO_ERROR:0, getError:()=>log.error || 0, isContextLost:()=>false,
     getShaderParameter:()=>!fail, getShaderInfoLog:()=>"forced compile error",
     createBuffer:()=>{log.buffers++; return {};},
@@ -144,4 +148,22 @@ test("worker waits for the first frame, delivers live controls and carries stopp
   assert.equal(first.log.deleted,1);
   assert.equal(first.log.released,true);
   send("detach",2);
+});
+
+test("depth controls update on the existing GPU scene without rebaking the clouds",()=>{
+  const canvas=surface();
+  const opts={...options,gpuStars:true,starDepth:{clouds:.45,dust:.5,trails:1.2}};
+  const scene=createVisualizerScene(canvas,opts);
+  scene.resize(layout);
+  scene.draw(1000,audio);
+  assert.deepEqual(canvas.log.passes,[3,3,21000]);
+  assert.equal(canvas.log.uLight[2],.45);
+  assert.equal(canvas.log.optics[0],1.2);
+  assert.ok(scene.update({...opts,starDepth:{clouds:0,dust:0,trails:0}}));
+  scene.draw(1020,audio);
+  assert.equal(canvas.log.passes.length,3);
+  assert.equal(canvas.log.optics[0],0);
+  assert.equal(canvas.log.draws,2);
+  assert.equal(canvas.log.buffers,1);
+  scene.dispose();
 });

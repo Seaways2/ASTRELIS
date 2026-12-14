@@ -40,6 +40,7 @@ function format(key: keyof typeof ranges, value: number) {
 export function VisualTuningPanel({ mode, aurora, stars, onClose }: { mode: VisualizerMode; stars: ReturnType<typeof useStarfieldBackend>; aurora: AuroraState; onClose: () => void }) {
   const { t } = useI18n();
   const liquid = aurora.options?.liquid;
+  const primaryCount = liquid ? 1 : stars.enabled ? 2 : 5;
   const keys = liquid ? (["sensitivity","smoothing","barOpacity","decaySpeed"] as const) : visualControlsFor(mode);
   const visualSettings = usePlayerStore(store => store.visualSettings);
   const setVisualSetting = usePlayerStore(store => store.setVisualSetting);
@@ -100,13 +101,14 @@ export function VisualTuningPanel({ mode, aurora, stars, onClose }: { mode: Visu
           onChange={e => aurora.save({ ...aurora.prefs, [key]: Number(e.target.value) })} />
       </label>)}
     </>}
-    {keys.slice(0, liquid ? 1 : 5).map(control)}
-    {(liquid || keys.length > 5) && <details>
+    {keys.slice(0, primaryCount).map(control)}
+    {keys.length > primaryCount && <details>
       <summary>{t("visual.more")}</summary>
-      {keys.slice(liquid ? 1 : 5).map(control)}
+      {keys.slice(primaryCount).map(control)}
     </details>}
     <button className="visual-reset" onClick={() => {
       resetVisualSettings(keys);
+      if (stars.enabled) stars.resetDepth();
       if (liquid) aurora.save({ ...aurora.prefs, bands:128, ripple:1, reflection:.8 });
     }}>{t("visual.resetPanel")}</button>
   </div>;

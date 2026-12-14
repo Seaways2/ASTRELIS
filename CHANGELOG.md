@@ -3,6 +3,13 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.17 星空律动 · 深空穿梭
+
+（只更新源码，未打安装包。）
+
+- 星空律动的 WebGL2 试验版新增双侧星云、远景星群和有渐变的近景光轨，保留鼠标转向、长按加速和主题跟色。
+- 在星空调校面板打开「深空穿梭」即可调节星云亮度、远星密度和光轨长度。各项独立保存，双击滑杆恢复默认值。关闭后使用原有 Canvas 2D 星空。
+
 ## 2.20.16 星空律动 WebGL2 试验
 
 （只更新源码，未打安装包。）

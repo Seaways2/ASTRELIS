@@ -1,4 +1,4 @@
-import { createStarfieldGL } from "./scenes/starfieldGL";
+import { createStarfieldGL, type StarDepth } from "./scenes/starfieldGL";
 import { createLiquidMirrorScene } from "./scenes/liquidMirror";
 import type { AuroraOptions } from "./auroraPalette";
 import type { MeterSnapshot, VisualizerMode, VisualizerRenderSettings } from "../types/audio";
@@ -27,6 +27,7 @@ export type VisualizerSceneSettings = Pick<VisualizerRenderSettings,
 export interface VisualizerSceneOptions {
   aurora?: AuroraOptions;
   gpuStars?: boolean;
+  starDepth?: StarDepth;
   mode: VisualizerMode;
   accent: string;
   settings: VisualizerSceneSettings;
@@ -187,7 +188,7 @@ export interface VisualizerSceneCarry {
   flight?: {
     stars: Array<{ x:number; y:number; z:number; previousZ:number; size:number; twinkle:number; twinkleSpeed:number; response:number; frequency:number; pace:number }>;
     rolls: (readonly [number,number])[];
-    steerX:number; steerY:number; hold:number; presence:number; motion:number; lastDraw:number;
+    distance:number; steerX:number; steerY:number; hold:number; presence:number; motion:number; lastDraw:number;
   };
 }
 
@@ -654,6 +655,7 @@ export function createVisualizerScene(
   let galaxyMid = 0;
   let galaxyHigh = 0;
   let galaxyCorePhase = carried?.galaxyCorePhase ?? 0;
+  let distance = carried?.flight?.distance ?? 0;
   let starfieldPace = carried?.starfieldPace ?? .13;
   let galaxyRotationVelocity = carried?.galaxyRotationVelocity ?? .055 * settings.animationSpeed;
   const galaxyLayerAngles = carried ? [...carried.galaxyLayerAngles] : [0, .73, 1.41];
@@ -1976,7 +1978,7 @@ export function createVisualizerScene(
           const flare = flareAlpha ? Math.max(1.1, (particle.size + musicalFlash * (1.8 + starGlow * .42)) * ratio * starfieldEffectSize) : 0;
           if (!context) {
             gpu!.add(x, y, previousX, previousY, starRadius, trailWidth / 2, halo, flare,
-              coreAlpha, trailAlpha, haloAlpha, flareAlpha, rgb);
+              coreAlpha, trailAlpha, haloAlpha, flareAlpha, rgb, false, particle.size);
             return;
           }
           if (trailFade > 0) {
@@ -2006,7 +2008,9 @@ export function createVisualizerScene(
         });
       });
       drawGlints(starGlints, starGlintGlow);
-      gpu?.flush();
+      distance += travel;
+      gpu?.flush(cx,cy,distance,Math.min(3,travel/deltaSeconds*3),starBeatFlash,music.mid,palette.accent,
+        barOpacity,starGlow,settings.glintAmount ?? 1,particleScaleOf(options),ratio,options.starDepth);
       if (context) {
         context.globalCompositeOperation = "source-over";
         context.globalAlpha = 1;
@@ -2273,7 +2277,7 @@ export function createVisualizerScene(
       galaxyCorePhase,
       galaxyRotationVelocity,
       starfieldPace,
-      flight: mode === "particles" ? { stars: particles, rolls: fieldRolls, steerX: starfieldSteerX, steerY: starfieldSteerY,
+      flight: mode === "particles" ? { stars: particles, rolls: fieldRolls, distance, steerX: starfieldSteerX, steerY: starfieldSteerY,
         hold: pointerHold, presence: pointerPresence, motion, lastDraw } : undefined
     })
   };

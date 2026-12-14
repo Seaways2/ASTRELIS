@@ -3,6 +3,14 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.20 WebGL2 银河四旋臂与景深
+
+（只更新源码，未打安装包。）
+
+- 银河改为四条顺时针向外展开的主臂，星盘长轴向右上倾斜约 23°。星云和三维星点共用投影与旋臂轨迹，增加前景暗尘和受光面。
+- 黑洞增加有遮挡的轨道粒子、吸积盘下沿与沿光子环运动的高光。星空增加两层星云视差。
+- 柱状频谱增加柱面明暗和地面倒影。环形频谱增加玻璃内圈和可随光带强度调节的交错光轨。
+
 ## 2.20.19 WebGL2 轮廓与运动修正
 
 （只更新源码，未打安装包。）

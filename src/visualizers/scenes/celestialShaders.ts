@@ -52,7 +52,18 @@ vec4 light(vec3 c,float alpha){
 }
 `;
 
-export const galaxyFragment = common+`
+// Gas and stars share a four-arm centreline in disk space. Projection
+// foreshortens the 90-degree separation along the minor axis.
+const spiral = `
+const float arms=4.;
+const float roll=.395;
+const float tiltCos=1./2.04;
+const float zoom=1.095;
+const float perspectiveFactor=.1;
+float winding(float r){return 2.44-2.91*r-.83*log(1.+6.*r);}
+`;
+
+export const galaxyFragment = common+spiral+`
 void main(){
   vec2 p=space();
   vec2 delta=pointerDelta();
@@ -66,48 +77,61 @@ void main(){
     p-=d/max(.001,length(d))*.007*weight*smoothstep(.05,.22,length(p));
     swell+=front*weight;
   }
-  vec2 body=rot(-.32)*p;
-  body.y*=1.62;
-  body/=look.y;
+  vec2 body=rot(-roll)*p;
+  body.y/=tiltCos;
+  body/=(look.y*zoom);
+  // Invert the same perspective projection as the tilted stellar orbits.
+  body/=max(.55,1.-body.y*perspectiveFactor*sqrt(1.-tiltCos*tiltCos));
   float radius=length(body);
   vec2 q=rot(view.w)*body;
   float r=length(q);
-  float phase=atan(q.y,q.x)-2.68*log(.15+r);
+  float phase=atan(q.y,q.x)-winding(r);
   vec2 warp=vec2(fractal(q*5.),fractal(q*6.+19.));
   float gas=fractal(q*13.+warp*2.5);
   float fine=fractal(q*64.+warp*4.+gas*3.);
-  float a=phase+.32*gas+.11*fine+.055*sin(5.*phase+3.*r);
-  float ridge=sin(a*1.5+.26*sin(phase*3.+r*14.));
-  float arm=gauss(ridge*2.65);
-  float dust=gauss((ridge-.27*sign(cos(a*1.5)))*9.);
+  float a=phase+.23*gas+.08*fine+.05*sin(5.*phase+3.*r);
+  float armPhase=a*arms*.5+.15*sin(phase*arms+r*10.);
+  float ridge=sin(armPhase);
+  float arm=gauss(ridge*2.91);
+  float dust=gauss((ridge-.27*sign(cos(armPhase)))*9.);
   float knots=max(0.,.52+gas+fine*.67);
-  float outer=1.-smoothstep(.56,1.21,r+gas*.21);
+  float outer=1.-smoothstep(.56,1.09,r+gas*.21);
   float disk=outer*(.48+.52*exp(-r*2.1));
   float bloom=exp(-r*4.);
   float wave=gauss((r-motion.x)*17.)*motion.y;
   float energy=.94+.27*audio.y+.36*audio.w+.66*wave+.56*swell+.3*pull;
-  float mass=(.039+.52*arm+.34*gauss(ridge*1.28))*exp(3.65*gas+fine*1.65);
+  float mass=(.039+.49*arm+.42*gauss(ridge*1.19))*exp(3.65*gas+fine*1.65);
   mass*=1.-.84*dust*smoothstep(-.26,.1,fine);
   vec3 blue=mix(vec3(.08,.24,1.),accent,.32);
   vec3 lilac=mix(vec3(.25,.49,1.48),accent,.23);
   vec3 band=mix(blue,lilac,smoothstep(.2,.93,arm));
   band=mix(band,vec3(1.,.68,.48),.94*exp(-r*4.6));
   float pink=pow(knots,5.)*arm*look.z*smoothstep(-.12,.14,gas);
-  vec3 c=band*mass+vec3(1.5,.12,.79)*pink*1.36;
+  vec3 c=band*mass+vec3(1.5,.17,.94)*pink*1.65;
   c+=vec3(1.5,.055,.68)*pow(max(0.,fine+gas+.49),6.)*arm*look.z;
   // Filter subpixel grains as the disk rotates.
   float grit=pow(noise(q*302.),7.);
   c+=vec3(.62,.8,1.)*grit*mass*1.55*look.z*stars.x;
   c+=sparkles(q,104.,.66,.18)*(.12+arm*1.68)*knots*look.z*stars.x;
   c+=sparkles(q,51.,.39,.094)*(.24+arm*2.4)*look.z*stars.x;
-  c*=disk*energy;
+  float nearArm=smoothstep(-.49,.64,-body.y);
+  c*=disk*energy*(1.05+.37*nearArm);
+  // Light scattered by the raised face of the spiral arms, absorbed by
+  // the cold foreground dust lane between the observer and the nucleus.
+  float face=gauss((ridge+.32*sign(cos(armPhase)))*4.)*disk;
+  c+=vec3(.14,.39,1.2)*face*exp(gas*3.+fine)*(.35+nearArm)*motion.z;
+  float lane=gauss((ridge-.145*sign(cos(armPhase))+.49*fine)*6.3);
+  c*=1.-.93*lane*(.56+.44*nearArm)*smoothstep(.075,.28,r);
+  c+=vec3(.54,.21,1.)*arm*disk*nearArm*pow(max(.0,.58+gas-fine),4.)*.65;
+  c*=smoothstep(.0,.135,r);
   c+=vec3(1.,.58,.34)*bloom*(.65+audio.x*.33)*(.65+mass);
-  c+=sparkles(p,22.,.22*stars.x,.053)*1.63+sparkles(p,72.,.26*stars.x,.092)*.45;
+  c+=sparkles(p,13.,.26*stars.x,.058)*2.15+sparkles(p,22.,.36*stars.x,.063)*1.96+sparkles(p,72.,.26*stars.x,.092)*.45;
   float center=length(p*vec2(1.,1.13))/(look.y*(1.+.11*audio.x));
   vec2 star=abs(rot(-.22)*p);
   float spike=exp(-min(star.x,star.y)*850.-center*22.);
   c+=vec3(1.,.73,.54)*(4.6*exp(-r*34.)+1.3*exp(-center*18.)+spike*stars.z*2.5)*(1.+audio.w*.75);
   c+=vec3(.95,.79,.66)*exp(-radius*7.)*motion.z*.36;
+  c+=sparkles(p,167.,.6*stars.x,.154)*(.16+.74*arm*disk)*look.z;
   result=light(c,0.);
 }`;
 
@@ -168,6 +192,10 @@ void main(){
   c*=shade;
   float ring=2.3*exp(-abs(edge)*690.)+.41*exp(-abs(edge)*126.)+.12*exp(-abs(edge)*37.);
   c+=fire(ring*power*(1.+.35*sin(a)));
+  float arcLight=pow(max(0.,cos(a+t*1.7)),6.);
+  c+=vec3(1.,.49,.16)*arcLight*exp(-abs(edge)*53.)*power*motion.z;
+  c+=vec3(.86,.44,.2)*gauss((edge-.012)*670.)*arcLight*shade;
+  c+=sparkles(sky,10.,.25*stars.x,.041)*shade*(1.-rim)*2.1;
   // The near side crosses the lower part of the shadow. Its radial
   // coordinate is compressed in projection and increasingly sheared near the rim.
   float u=h+.024*exp(-sq(x*2.7));
@@ -189,7 +217,23 @@ void main(){
   float taper=1.-smoothstep(.46,1.08,abs(x));
   float track=gauss((u+.061*exp(-sq(x*1.98))+.003*curl)*84./look.z)*taper;
   flow+=track*(.76+.51*striation+.56*filaments)*(.75+.66*smoothstep(-.3,.5,x));
-  c*=1.-.87*crossing;
+  // Trace the near lip on a second, lower surface of the disk. A
+  // perspective divide reveals more of its underside in the foreground.
+  vec2 lipPlane=vec2(x,(h+.018)*5.15);
+  lipPlane/=max(.52,1.-.29*lipPlane.y);
+  float lipR=length(lipPlane);
+  float drift=t/(.18+lipR);
+  float folds=strands(vec2(lipPlane.x*6.+drift*3.,lipR*29.+3.*curl));
+  float lip=smoothstep(.39,.52,lipR)*(1.-smoothstep(.68,1.19,lipR))
+    *smoothstep(.0,.09,-h)*exp(folds*4.+curl*2.);
+  float thread=gauss((lipR-.68-.043*folds-.07*curl)*56./look.z);
+  c*=(1.-.97*crossing)*(1.-.72*smoothstep(.07,.55,lip));
+  c+=fire(lip*(.115+.46*thread)*power*taper);
+  // Orbiting white-hot knots and their scattered light.
+  float hot=pow(max(0.,cos(theta+speed*1.5)),18.)*beam*crossing;
+  float glancing=gauss((back-.016*layer)*117./look.z)*smoothstep(.02,.08,h)*shade;
+  c+=vec3(1.,.29,.045)*motion.z*(hot*.86+glancing*.31+rim*shade*.22);
+  flow+=hot*(.57+1.2*density);
   c+=fire(flow*power*1.13);
   c+=vec3(1.,.25,.043)*(.13*exp(-abs(h+.08)*10.)*taper)*motion.z;
   float grit=pow(hash(floor(p*1330.)),30.);
@@ -198,4 +242,76 @@ void main(){
   for(int i=0;i<4;i++) c+=vec3(.96,.42,.14)*waves[i].w*gauss((r-waves[i].z)*91.)*.29;
   c=mix(c,c*mix(vec3(.86),.73+accent*.63,.56),.48);
   result=light(c,max(1.-shade,wall*lens));
+}`;
+
+// Orbital particles are projected independently from the continuous gas.
+// Vertex IDs keep their orbital elements stable through resizes and budget changes.
+export const orbitVertex = `#version 300 es
+precision highp float;
+uniform vec4 view;
+uniform vec4 look;
+uniform vec4 light;
+uniform vec4 optics;
+uniform bool hole;
+${spiral}
+out vec3 colour;
+out float flare;
+float rand(uint i){
+  i ^= i >> 16; i *= 0x7feb352du; i ^= i >> 15; i *= 0x846ca68bu;
+  return float(i ^ (i >> 16))/4294967296.;
+}
+mat2 rotate(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+void main(){
+  uint id=uint(gl_VertexID)*7u+1u;
+  float seed=rand(id), size=rand(id+1u), azimuth=rand(id+2u);
+  float scatter=rand(id+3u)+rand(id+4u)-1.;
+  float elevation=rand(id+5u)+rand(id+6u)-1.;
+  float radius=hole?.32+.89*seed:.04+1.1*seed;
+  float angle=hole?6.283185*azimuth-view.z*.27/pow(.22+radius,1.5)
+    :6.283185/arms*floor(azimuth*arms)+winding(radius)-view.w+scatter*.37;
+  float tilt=hole?.155:tiltCos;
+  float height=elevation*(hole?.102:.096)*(.32+radius);
+  vec3 pos=vec3(radius*cos(angle),radius*sin(angle),height);
+  float s=sqrt(1.-tilt*tilt);
+  float depth=pos.z*tilt-pos.y*s;
+  vec2 projected=vec2(pos.x,pos.y*tilt+pos.z*s);
+  float perspective=1./(1.-depth*(hole?.27:perspectiveFactor));
+  projected*=perspective;
+  float energy=.68+.33*light.y+.48*light.w;
+  if(hole){
+    projected.y-=.024*exp(-pow(abs(projected.x)*2.7,2.));
+    float outside=smoothstep(optics.x,optics.x+.009,length(projected));
+    energy*=mix(outside*.29,1.,smoothstep(.02,.22,depth));
+    energy*=smoothstep(-.012,.05,-projected.y)+.38*outside;
+    colour=mix(vec3(1.,.19,.017),vec3(1.,.82,.42),size*size);
+  }else{
+    projected*=look.y*zoom;
+    energy*=look.z*(.26+.96*smoothstep(-.6,.7,depth))*smoothstep(.025,.33,radius);
+    colour=mix(vec3(.18,.51,1.),vec3(1.,.29,.76),step(.79,fract(azimuth*arms)));
+    colour=mix(colour,vec3(1.,.86,.66),exp(-radius*6.));
+  }
+  projected=rotate(hole?.155:roll)*projected;
+  float side=min(view.x,view.y);
+  float rare=pow(size,45.);
+  float nearSide=smoothstep(-.4,1.,depth);
+  flare=rare*optics.y;
+  float pixel=side/600.;
+  gl_PointSize=clamp((2.3+size*2.+rare*(9.+nearSide*19.))*pixel*perspective*optics.z,2.,64.);
+  float twinkle=.82+.18*sin(azimuth*97.+view.z*(.71+seed));
+  colour*=energy*twinkle*look.x*look.w*(.28+.84*size+rare*1.6);
+  gl_Position=vec4(projected*2.*side/view.xy,0.,1.);
+}`;
+export const orbitFragment = `#version 300 es
+precision highp float;
+in vec3 colour;
+in float flare;
+out vec4 result;
+void main(){
+  vec2 p=abs(gl_PointCoord-.5);
+  float r=length(p);
+  float core=exp(-r*r*(84.+410.*flare));
+  float spike=exp(-r*9.-min(p.x,p.y)*126.);
+  vec3 c=colour*(core+flare*(.62*spike+.38*exp(-r*9.)));
+  c*=1.-smoothstep(.36,.5,r);
+  result=vec4(c,max(c.r,max(c.g,c.b)));
 }`;

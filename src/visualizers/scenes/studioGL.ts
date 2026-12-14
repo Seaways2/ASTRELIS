@@ -2,7 +2,7 @@ import { Gradient, gradientUniforms } from "../auroraPalette";
 import { createProgram, FULLSCREEN_VERTEX, type GL, type Program } from "../gl/program";
 import type { Rgb } from "../galaxyPalette";
 import type { VisualizerLayout, VisualizerSceneOptions, VisualizerSurface } from "../visualizerScene";
-import { galaxyFragment, horizonFragment } from "./celestialShaders";
+import { galaxyFragment, horizonFragment, orbitVertex, orbitFragment } from "./celestialShaders";
 import { spectrumFragment } from "./auroraSpectrum";
 
 export interface StudioLook { intensity:number; extent:number; detail:number }
@@ -48,6 +48,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
   const pieces=new Float32Array(144*4);
   let count=0;
   let gl:GL|null=null, program:Program|undefined, sparks:Program|undefined;
+  let orbit:Program|undefined;
   let field:WebGLTexture|null=null, wallpaper:WebGLTexture|null=null;
   let buffer:WebGLBuffer|null=null, vao:WebGLVertexArrayObject|null=null;
   let error:string|undefined, disposed=false, first=true;
@@ -59,6 +60,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
     events.addEventListener?.("webglcontextlost",lost);
     program=createProgram(gl,FULLSCREEN_VERTEX,spectrum ? spectrumFragment : mode==="pulse" ? horizonFragment : galaxyFragment,
       ["view","look","stars","field","audio","point","motion","accent","waves[0]","wallpaper","wall","crop","radial",...gradientUniforms]);
+    if(!spectrum) orbit=createProgram(gl,orbitVertex,orbitFragment,["view","look","light","optics","hole"]);
     field=gl.createTexture();
     if(!field) throw Error("Texture unavailable");
     gl.bindTexture(gl.TEXTURE_2D,field);
@@ -149,6 +151,21 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
         .5+settings.lineWidth/3,spectrum?opts.glowStrength:(settings.glintAmount ?? 1)*(opts.budget?.glintScale ?? 1),opts.budget?.particleScale ?? 1);
       gl.uniform3f(u.accent,rgb[0]/255,rgb[1]/255,rgb[2]/255);
       gl.drawArrays(gl.TRIANGLES,0,3);
+      if(orbit){
+        const o=orbit.uniforms;
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE,gl.ONE);
+        gl.useProgram(orbit.program);
+        gl.uniform4f(o.view,w,h,time,rotation);
+        gl.uniform4f(o.look,studio.intensity,studio.extent,studio.detail,settings.barOpacity);
+        gl.uniform4f(o.light,bass,mid,high,flash);
+        gl.uniform4f(o.optics,studio.extent*(.286+.013*bass+radius),
+          (settings.glintAmount ?? 1)*(opts.budget?.glintScale ?? 1),.5+settings.lineWidth/3,0);
+        gl.uniform1i(o.hole,mode==="pulse"?1:0);
+        const countScale=Math.min(1.5,settings.barCount/90)*(opts.budget?.particleScale ?? 1);
+        gl.drawArrays(gl.POINTS,0,Math.round((mode==="pulse"?3600:18000)*countScale));
+        gl.disable(gl.BLEND);
+      }
       if(count && sparks){
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE,gl.ONE);
@@ -174,6 +191,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
       events.removeEventListener?.("webglcontextlost",lost);
       if(!gl || gl.isContextLost()) return;
       if(program) gl.deleteProgram(program.program);
+      if(orbit) gl.deleteProgram(orbit.program);
       if(sparks) gl.deleteProgram(sparks.program);
       if(buffer) gl.deleteBuffer(buffer);
       gl.deleteVertexArray(vao);

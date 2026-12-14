@@ -60,6 +60,9 @@ void main(){
   vec2 uv=.5+p/(vec2(3.2,2.)*magnify);
   uv+=vec2(.012*sin(t*.3),.009*cos(t*.41));
   vec3 f=texture(uMap,uv).rgb;
+  // Parallax between a slow, distant cloud and the near dust curtains.
+  vec2 nearUV=.5+(p-uCamera.xy*.19)/(vec2(3.2,2.)*(1.36+.13*sin(t*.66)));
+  vec3 veil=texture(uMap,nearUV).rgb;
   float side=smoothstep(-.22,.22,p.x);
 
   float blue=smoothstep(.02,.5,uAccent.b-uAccent.r);
@@ -67,6 +70,8 @@ void main(){
   vec3 deep=mix(uAccent,vec3(.16,.31,1.),blue*.65);
   vec3 pigment=mix(cold,deep,side);
   vec3 gas=pigment*(.57*f.r+.13*f.b)+mix(vec3(1.,.65,.34),vec3(.62,.78,1.),side)*f.g*1.23;
+  gas*=1.-.46*veil.r;
+  gas+=(pigment*(.38*veil.r+.14*veil.b)+vec3(.94,.82,.65)*veil.g)*smoothstep(.11,.54,r);
   vec3 col=gas*uLight.z*(.84+.26*uLight.y+.13*uLight.x);
   col+=vec3(.006,.025,.055)*(.6+.4*exp(-r*2.));
   col*=uOpacity;
@@ -109,11 +114,11 @@ void main(){
   vec3 ice=mix(uAccent,vec3(.7,.87,1.),.32+.48*seed);
   tint=mix(ice,vec3(1.,.63,.32),warm)*brightness*uPower.x;
   tint*=smoothstep(0.,.1,stage)*(1.-smoothstep(.88,1.,stage))*(1.+.38*uPower.y);
-  core=scale*(.29+.36*stage+.63*hero+close*4.8);
+  core=scale*(.29+.36*stage+.63*hero+close*6.3);
   float blue=smoothstep(.1,.52,uAccent.b-uAccent.r);
   tint=mix(tint,tint*vec3(.43,1.47,1.23),blue*(1.-warm)*step(.49,depth)*hero);
   tint*=1.+close*1.4;
-  ray=radius*(.72+seed*seed*11.+hero*22.+close*29.)*scale*min(2.2,uFlight.w);
+  ray=radius*(.72+seed*seed*11.+hero*22.+close*35.)*scale*min(2.2,uFlight.w);
   sparkle=hero*warm*uPower.z;
   float extent=1.1+core*(3.+11.*sparkle+hero*4.);
   int j=gl_VertexID%6;
@@ -136,7 +141,7 @@ void main(){
   float fade=1.-smoothstep(0.,ray+.1,-p.x);
   float hot=smoothstep(.84,2.3,core);
   float a=clamp(core*(.28+.72*fade)+.46-d,0.,1.)*(.14+.86*fade);
-  a+=hot*exp(-d/(core*1.75))*.62*fade;
+  a+=hot*exp(-d/(core*1.75))*.74*fade;
   float r=length(p)/core;
   a+=.21*exp(-r*.58)+sparkle*(exp(-min(abs(p.x),abs(p.y))*2.-r*.28)+.45*exp(-r*.22));
   vec3 rgb=tint*a+hot*length(tint)*vec3(.67,.8,1.)*exp(-r*.85);

@@ -176,7 +176,7 @@ for (const mode of ["waveform","pulse","spectrum","radial"]) {
     scene.resize(layout);
     scene.draw(1000,audio);
     assert.equal(scene.failure(),undefined);
-    assert.deepEqual(canvas.log.passes,[3]);
+    assert.deepEqual(canvas.log.passes,mode==='pulse'?[3,1200]:mode==='waveform'?[3,6000]:[3]);
     scene.pointer({x:.8,y:.4,inside:true,pressed:true,press:true});
     assert.ok(scene.update({...opts,studio:{intensity:.4,extent:.8,detail:1.2},
       settings:{...opts.settings,barOpacity:.7}}));

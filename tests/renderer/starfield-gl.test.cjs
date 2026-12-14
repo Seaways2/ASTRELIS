@@ -228,6 +228,35 @@ test("galaxy streams react to individual bands, carry click waves and keep a cor
   scene.dispose();
 });
 
+test("galaxy core follows sustained bass while treble lights stars independently",()=>{
+  const canvas=surface();
+  const scene=createVisualizerScene(canvas,{...options,mode:"waveform",studio:{intensity:1,extent:1,detail:1}});
+  const bins=new Uint8Array(256);
+  const source={...audio,getFrequencyData:()=>bins};
+  let now=1000;
+  const advance=frames=>{for(let i=0;i<frames;i++) scene.draw(now+=1000/60,source);};
+  scene.resize(layout);
+  advance(2);
+  bins.fill(235,25,80);
+  advance(8);
+  const treble=canvas.log.light[2];
+  assert.ok(treble>0);
+  assert.equal(canvas.log.motion[3],0);
+  bins.fill(0);
+  bins.fill(235,0,2);
+  advance(6);
+  const attack=canvas.log.motion[3];
+  advance(54);
+  const sustained=canvas.log.motion[3];
+  assert.ok(attack>0 && attack<sustained*.3);
+  assert.ok(canvas.log.light[2]<treble*.1);
+  bins.fill(0);
+  advance(120);
+  assert.ok(canvas.log.motion[3]<sustained*.4);
+  assert.ok(canvas.log.passes.filter((_,i)=>i%3===2).every(n=>n===11520));
+  scene.dispose();
+});
+
 test("spectrum attack keeps transient peaks, rejects stale paused bins and wakes in ECO", () => {
   const canvas=surface();
   const opts={...options,mode:"spectrum",settings:{...options.settings,linearSpectrum:true,sensitivity:1},studio:{intensity:1,extent:1,detail:1}};
@@ -261,4 +290,34 @@ test("galaxy fades the live theme on the existing scene", () => {
   for(let i=2;i<=35;i++) scene.draw(1000+i*50,audio);
   assert.deepEqual(canvas.log.accent,[0,1,0]);
   scene.dispose();
+});
+
+test("refinement leaves spectrum data intact through sweeps and pause", () => {
+  const run=(mode,refined)=>{
+    const canvas=surface();
+    const opts={...options,mode,studio:{intensity:1,extent:1,detail:1},
+      aurora:{refined,preset:"theme",theme:options.accent}};
+    const scene=createVisualizerScene(canvas,opts);
+    scene.resize(layout);
+    let now=1000;
+    const frames=[];
+    for(const hz of [250,1000,8000]){
+      data.fill(0);
+      for(let j=0;j<130;j++)scene.draw(now+=40,audio);
+      data[Math.round(hz*512/48000)]=255;
+      for(let j=0;j<6;j++)scene.draw(now+=40,audio);
+      frames.push(canvas.log.levels.slice());
+    }
+    scene.update({...opts,playing:false,playbackActive:false});
+    for(let j=0;j<200;j++)scene.draw(now+=50,audio);
+    assert.ok(canvas.log.levels.every(v=>v===0));
+    scene.dispose();data.fill(0);
+    return frames;
+  };
+  for(const mode of ["spectrum","radial"]){
+    const frames=run(mode,true);
+    assert.deepEqual(frames,run(mode,false));
+    const peaks=frames.map(frame=>frame.indexOf(Math.max(...frame)));
+    assert.ok(peaks[0]<peaks[1] && peaks[1]<peaks[2],peaks.join(","));
+  }
 });

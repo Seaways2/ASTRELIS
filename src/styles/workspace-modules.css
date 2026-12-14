@@ -642,10 +642,21 @@
    background (the glow over the picture) and OBS (a transparent capture) keep
    the light. (A dark stage behind them was tried and read as an old TV set.)
    Studio VU is a lit hardware panel with its own colours and stays as drawn. */
-.app-shell.theme-light:not(.has-custom-background):not(.obs-mode) .visual-area:not(.visual-mode-studioVu):not(.visual-mode-liquidAurora) .visualizer-canvas {
-  filter: invert(1) hue-rotate(180deg) saturate(1.45) contrast(.86);
+.app-shell.theme-light:not(.has-custom-background):not(.obs-mode) .visual-area:not(.visual-mode-studioVu):not(.visual-mode-liquidAurora) .visualizer-canvas:not([data-aurora="true"]) {
+  filter: invert(1) hue-rotate(180deg) saturate(1.45) contrast(.86) var(--visual-bloom,);
 }
 
-.app-shell.theme-light:not(.has-custom-background):not(.obs-mode) .visual-area .visualizer-canvas[data-aurora="true"] { filter: none; background-color: #030b18 !important; }
-
-.app-shell.gpu-effects-on .visual-area .visualizer-canvas[data-aurora="true"] { filter: none; }
+/* Keep the light-theme backing behind the filtered pixels, so shadows follow the scene. */
+.app-shell.theme-light:not(.has-custom-background):not(.obs-mode) .visualizer-transition-layer:has(> .visualizer-canvas[data-aurora="true"])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: #030b18;
+  transition: opacity .24s;
+}
+.app-shell.theme-light:not(.has-custom-background):not(.obs-mode) .visual-stopped .visualizer-transition-layer:has(> .visualizer-canvas[data-aurora="true"])::before {
+  opacity: 0;
+  transition-duration: 3.2s;
+}

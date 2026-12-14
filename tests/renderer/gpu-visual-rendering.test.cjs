@@ -17,6 +17,17 @@ test("GPU lighting defaults on while preserving a saved manual opt-out", () => {
   assert.match(store,/stored\.gpuQuality === "eco" \|\| stored\.gpuQuality === "cosmic"/);
 });
 
+test("all palettes use the same near and wide bloom, fading both to zero", () => {
+  const styles = read("src/styles/global.css");
+  const modules = read("src/styles/workspace-modules.css");
+  const bloom = styles.match(/--visual-bloom:\s*([^;]+);/)[1];
+  assert.deepEqual([...bloom.matchAll(/drop-shadow\(0 0 var\(--gpu-fx-bloom-(\w+)\)/g)].map(m => m[1]), ["near", "wide"]);
+  assert.equal(bloom.match(/var\(--visual-accent\) calc\(\d+% \* var\(--bloom-gain\)\)/g)?.length, 2);
+  assert.match(styles, /--bloom-gain: clamp\(0, var\(--glow-strength\), 1\)/);
+  assert.match(read("src/visualizers/VisualizerCanvas.tsx"), /"--visual-accent": accent/);
+  assert.doesNotMatch(modules, /\.visualizer-canvas\[data-aurora="true"\]\s*\{[^}]*filter:\s*none/);
+});
+
 test("capability probing respects Chromium safety decisions", () => {
   const runtime = read("src/visualizers/gpuVisualRuntime.ts");
   assert.match(runtime,/getContext\("webgl2"/);

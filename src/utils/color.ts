@@ -63,6 +63,11 @@ const toLinear = (channel: number) => {
 };
 const fromLinear = (value: number) => 255 * (value <= .0031308 ? value * 12.92 : 1.055 * Math.pow(value, 1 / 2.4) - .055);
 
+/** Interpolate display channels in linear light before re-encoding for Canvas or GL. */
+export function blendLight(from: number, to: number, amount: number) {
+  return Math.round(fromLinear(toLinear(from) * (1 - amount) + toLinear(to) * amount));
+}
+
 /** sRGB (0-255) to OKLab (Björn Ottosson's matrices). */
 function rgbToOklab([red, green, blue]: Rgb): Lab {
   const [r, g, b] = [red, green, blue].map(toLinear);

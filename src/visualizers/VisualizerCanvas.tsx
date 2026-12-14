@@ -3,6 +3,7 @@ import type { StarDepth } from "./scenes/starfieldGL";
 import type { AuroraOptions } from "./auroraPalette";
 import { useEffect, useRef, useState } from "react";
 import type { VisualizerMode, VisualizerRenderSettings } from "../types/audio";
+import { bindGalaxyClick } from "./galaxyClick";
 import { acquireVisualizerHost, releaseVisualizerHost, type VisualizerHost } from "./visualizerHost";
 import { DEFAULT_VISUALIZER_BUDGET, type VisualizerBudget, type VisualizerPointer } from "./visualizerScene";
 
@@ -148,7 +149,7 @@ export function VisualizerCanvas({
       budget: { maxBackingRatio, maxBackingPixels, particleScale, glintScale }
     }, mode === "particles" ? previousStars.current : undefined);
     previousStars.current = undefined;
-    if (interactive) current.pointer({ ...pointerState.current, pressed: false });
+    if (interactive && shownMode !== "waveform") current.pointer({ ...pointerState.current, pressed: false });
     return () => current.stop();
   }, [
     mode, studio, gpuStars, starDepth, aurora, shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
@@ -174,6 +175,7 @@ export function VisualizerCanvas({
     const canvas = ref.current;
     const current = host.current;
     if (!canvas || !current || !interactive || !visible) return;
+    if (shownMode === "waveform") return bindGalaxyClick(canvas, click => current.pointer(click));
     const state = pointerState.current;
     let frame = 0;
     const send = (press = false) => current.pointer({ ...state, press });
@@ -222,7 +224,9 @@ export function VisualizerCanvas({
       window.removeEventListener("blur", leave);
       leave();
     };
-  }, [interactive, visible, canvasGeneration]);
+  }, [shownMode, interactive, visible, canvasGeneration]);
 
-  return <canvas ref={ref} key={canvasGeneration} className="visualizer-canvas" data-aurora={studio || (shownMode === mode && aurora && (aurora.liquid || aurora.preset !== "theme")) ? "true" : undefined} />;
+  return <canvas ref={ref} key={canvasGeneration} className="visualizer-canvas"
+    style={{ "--visual-accent": accent } as React.CSSProperties}
+    data-aurora={studio || (shownMode === mode && aurora && (aurora.liquid || aurora.preset !== "theme")) ? "true" : undefined} />;
 }

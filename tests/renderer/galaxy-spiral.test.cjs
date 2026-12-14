@@ -116,7 +116,7 @@ test("Galaxy Spiral reduces the broad fog disk and selectively lifts the existin
   // Seeded (layerRandom), so a rebake for a new colour or effect size keeps every star in place.
   assert.match(canvas, /brightNode \? \.34 : \.065 \+ layerRandom\(\) \* \.13\) \* ridgeLift/);
   // The ridge lift scales the whole star, the pointer's added light included.
-  assert.match(canvas, /sharedBeatFlash \+ pointerLift \* \.5\) \* barOpacity \* star\.ridgeLift/);
+  assert.match(canvas, /sharedBeatFlash\) \* barOpacity \* star\.ridgeLift/);
 });
 
 test("Galaxy Spiral fog uses four continuous cached paths with two-axis falloff", () => {

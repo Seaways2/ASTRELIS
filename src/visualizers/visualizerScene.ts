@@ -1,6 +1,7 @@
 import { createStudioGL, type StudioLook } from "./scenes/studioGL";
 import { createStarfieldGL, type StarDepth } from "./scenes/starfieldGL";
 import { createLiquidMirrorScene } from "./scenes/liquidMirror";
+import { blendLight } from "../utils/color";
 import type { AuroraOptions } from "./auroraPalette";
 import type { MeterSnapshot, VisualizerMode, VisualizerRenderSettings } from "../types/audio";
 import { frameIsDue, nextFrameDue, spectrumRise } from "./framePacing";
@@ -510,7 +511,7 @@ export function createVisualizerScene(
       frequency: Math.floor(Math.random() * 112),
       ridgeLift: 1 + ridgeBand * ridgeCenter * .16,
       tint: pickGalaxyTint(radius),
-      /** Pointer pull, eased so the star lags and springs back (see pointerPull). */
+      /** Eased displacement from the passing click wave. */
       pullX: 0,
       pullY: 0
     };
@@ -716,12 +717,12 @@ export function createVisualizerScene(
   };
   let pulseFeedWaveAt = -Infinity;
   const pointerState = (state: VisualizerPointer) => {
-    if (!interactive) return;
+    if (!interactive || (mode === "waveform" && !state.press)) return;
     wake();
     pointer.x = Math.max(0, Math.min(1, state.x));
     pointer.y = Math.max(0, Math.min(1, state.y));
-    pointer.inside = state.inside;
-    pointer.pressed = state.inside && state.pressed;
+    pointer.inside = mode !== "waveform" && state.inside;
+    pointer.pressed = pointer.inside && state.pressed;
     if (state.press && state.inside) {
       pendingPresses.push({ x: pointer.x, y: pointer.y });
       if (pendingPresses.length > 4) pendingPresses.shift();
@@ -931,6 +932,7 @@ export function createVisualizerScene(
   let accentToCss = accent;
   let accentFade = 1;
   let accentFadeStep = ACCENT_FADE_STEPS;
+  let previewFade = false;
   const startAccentFade = (css: string) => {
     const target = parseAccent(css);
     const shown: Rgb = [accentRed, accentGreen, accentBlue];
@@ -973,7 +975,7 @@ export function createVisualizerScene(
   };
   const stepAccentFade = (deltaSeconds: number) => {
     if (accentFade >= 1) return;
-    accentFade = Math.min(1, accentFade + deltaSeconds / ACCENT_FADE_SECONDS);
+    accentFade = Math.min(1, accentFade + deltaSeconds / (previewFade ? .45 : ACCENT_FADE_SECONDS));
     // The arm texture cross-fade is just an alpha: follow the fade every frame
     // (only while there are outgoing textures; a resize mid-fade drops them).
     galaxyLayerMix = fadingGalaxyLayers ? accentFade * accentFade * (3 - 2 * accentFade) : 1;
@@ -983,7 +985,9 @@ export function createVisualizerScene(
     const progress = step / ACCENT_FADE_STEPS;
     const mix = progress * progress * (3 - 2 * progress);
     if (step >= ACCENT_FADE_STEPS) setAccentColor(accentTo, accentToCss);
-    else setAccentColor(accentFrom.map((value, index) => Math.round(value + (accentTo[index] - value) * mix)) as unknown as Rgb);
+    else setAccentColor(accentFrom.map((value, index) => previewFade
+      ? blendLight(value, accentTo[index], mix)
+      : Math.round(value + (accentTo[index] - value) * mix)) as unknown as Rgb);
     if (step >= ACCENT_FADE_STEPS) {
       fadingGalaxyLayers = undefined;
       fadingGalaxyFogLayer = undefined;
@@ -1052,8 +1056,6 @@ export function createVisualizerScene(
       * (1 - Math.exp(-deltaSeconds / (pointerActive ? .25 : .6)));
     pointerHold += ((pointerActive && pointer.pressed ? 1 : 0) - pointerHold)
       * (1 - Math.exp(-deltaSeconds / (pointer.pressed ? .35 : 1.1)));
-    const pointerX = pointer.x * width;
-    const pointerY = pointer.y * height;
     const presses = pendingPresses.splice(0);
 
     // No canvas shadowBlur anywhere: on a full-screen transparent canvas it
@@ -1106,13 +1108,8 @@ export function createVisualizerScene(
       const effectSize = .5 + settings.lineWidth / 3;
       const galaxyGlow = Math.max(0, Math.min(3, glowStrength));
       const galaxyGlintGlow = glintGlowOf(galaxyGlow);
-      // Pointer: a gravity well bends the live stars and motes towards it (the
-      // cached arm textures stay put), and each press sends a density wave
-      // out across the field. The wave is felt rather than drawn: a broad,
-      // soft band nudges the stars it passes outwards, so the field ripples
-      // without a visible edge. Their light follows the ripple: stars bunch up
-      // and brighten just ahead of the front, and thin out and dim behind it.
-      // Calm: no density waves, from a press either (the gravity well stays).
+      // A completed click sends a local ripple. Its centre stays fixed
+      // while the wave travels through both the stars and the background.
       for (const press of calm ? [] : presses) {
         galaxyPressWaves.push({ x: press.x * width, y: press.y * height, age: 0 });
         if (galaxyPressWaves.length > 4) galaxyPressWaves.shift();
@@ -1130,7 +1127,7 @@ export function createVisualizerScene(
         galaxyPressWaves.forEach((wave,i) => studio.wave(i,(wave.x-cx)/scale,(cy-wave.y)/scale,
           wave.age*.5,(1-wave.age/GALAXY_WAVE_SECONDS)*pointerGain));
         studio.draw(options,layout,deltaSeconds,twinkleTime,galaxyLayerAngles[0],palette.accent,
-          galaxyLow,galaxyMid,galaxyHigh,galaxySceneFlash,pointer.x,pointer.y,pointerPresence*pointerGain,pointerHold,
+          galaxyLow,galaxyMid,galaxyHigh,galaxySceneFlash,0,0,0,0,
           galaxyWaveProgress,calm ? 0 : galaxyWaveStrength);
       } else {
       context.shadowBlur = 0;
@@ -1166,34 +1163,18 @@ export function createVisualizerScene(
         pressWaveBands(x, y, (_band, _dx, _dy, _distance, waveSwell) => { swell += waveSwell; });
         return waveShadeOf(swell);
       };
-      const wellRadius = scale * .2;
-      const wellStrength = scale * .04 * pointerGain * pointerPresence * (1 + pointerHold * .6);
       const pullEase = 1 - Math.exp(-deltaSeconds / .22);
-      const pullActive = wellStrength > .05 || galaxyPressWaves.length > 0;
-      /** Eases a body's pull towards the pointer and out along a wave; returns the well's added light. */
-      const pointerPull = (body: { pullX: number; pullY: number }, x: number, y: number) => {
-        if (!pullActive && body.pullX === 0 && body.pullY === 0) return 0;
-        let targetX = 0, targetY = 0, lift = 0;
-        if (wellStrength > .05) {
-          const dx = pointerX - x, dy = pointerY - y;
-          const distance = Math.hypot(dx, dy);
-          if (distance < wellRadius && distance > .001) {
-            const falloff = Math.pow(1 - distance / wellRadius, 2);
-            // Never past the pointer itself, so the stars gather instead of crossing over.
-            const reach = Math.min(distance * .8, wellStrength * falloff);
-            targetX = dx / distance * reach;
-            targetY = dy / distance * reach;
-            lift = falloff * pointerPresence;
-          }
-        }
+      const waveActive = galaxyPressWaves.length > 0;
+      const applyWave = (body: { pullX: number; pullY: number }, x: number, y: number) => {
+        if (!waveActive && body.pullX === 0 && body.pullY === 0) return;
+        let targetX = 0, targetY = 0;
         pressWaveBands(x, y, (band, dx, dy, distance) => {
           targetX += dx / distance * band * wavePush;
           targetY += dy / distance * band * wavePush;
         });
         body.pullX += (targetX - body.pullX) * pullEase;
         body.pullY += (targetY - body.pullY) * pullEase;
-        if (!pullActive && Math.abs(body.pullX) < .01 && Math.abs(body.pullY) < .01) body.pullX = body.pullY = 0;
-        return lift;
+        if (!waveActive && Math.abs(body.pullX) < .01 && Math.abs(body.pullY) < .01) body.pullX = body.pullY = 0;
       };
 
       // Reuse the Black Hole Pulse star-field layout behind the galaxy. It
@@ -1218,31 +1199,18 @@ export function createVisualizerScene(
           context.arc(x, y, backgroundStarRadius * (1.85 + galaxyGlow * .34), 0, Math.PI * 2);
           context.fill();
         }
-        // The well bends the static field too (its presence is already eased),
-        // and a press wave pushes it outwards as the band passes.
-        let wellX = 0, wellY = 0, wellLift = 0, swell = 0;
+        let waveX = 0, waveY = 0, swell = 0;
         if (galaxyPressWaves.length) pressWaveBands(x, y, (band, dx, dy, distance, waveSwell) => {
-          wellX += dx / distance * band * wavePush;
-          wellY += dy / distance * band * wavePush;
+          waveX += dx / distance * band * wavePush;
+          waveY += dy / distance * band * wavePush;
           swell += waveSwell;
         });
         const shade = swell ? waveShadeOf(swell) : 1;
-        if (wellStrength > .05) {
-          const dx = pointerX - x, dy = pointerY - y;
-          const distance = Math.hypot(dx, dy);
-          if (distance < wellRadius && distance > .001) {
-            const falloff = Math.pow(1 - distance / wellRadius, 2);
-            const reach = Math.min(distance * .8, wellStrength * falloff);
-            wellX += dx / distance * reach;
-            wellY += dy / distance * reach;
-            wellLift = falloff * pointerPresence;
-          }
-        }
         context.globalAlpha = Math.min(.46 * shade,
           (.045 + depth * .075 + energy * star.response * .075 + sparkle * (.11 + galaxyHigh * .18) + backgroundBeatFlash * .62)
-          * barOpacity * shade) + Math.min(.55, wellLift * .55) * barOpacity;
+          * barOpacity * shade);
         context.beginPath();
-        context.arc(x + wellX, y + wellY, backgroundStarRadius * (1 + wellLift * .6) * (1 + (shade - 1) * .35), 0, Math.PI * 2);
+        context.arc(x + waveX, y + waveY, backgroundStarRadius * (1 + (shade - 1) * .35), 0, Math.PI * 2);
         context.fill();
       }); });
 
@@ -1309,20 +1277,20 @@ export function createVisualizerScene(
         const angle = star.angle + galaxyLayerAngles[star.layer];
         const orbitX = cx + Math.cos(angle) * radius;
         const orbitY = cy + Math.sin(angle) * radius * .68;
-        const pointerLift = pointerPull(star, orbitX, orbitY);
+        applyWave(star, orbitX, orbitY);
         const shade = pressWaveShade(orbitX, orbitY);
         const x = orbitX + star.pullX;
         const y = orbitY + star.pullY;
         const energy = music.bin(star.frequency);
         const sparkle = Math.pow(Math.max(0, Math.sin(twinkleTime * star.twinkleSpeed + star.phase)), 8);
         const sharedBeatFlash = galaxySceneFlash * (.4 + star.response * .22);
-        const starSize = Math.max(.48, (star.size + sparkle * .72 + sharedBeatFlash * .62) * ratio * effectSize) * (1 + pointerLift * .6) * (1 + (shade - 1) * .35);
+        const starSize = Math.max(.48, (star.size + sparkle * .72 + sharedBeatFlash * .62) * ratio * effectSize) * (1 + (shade - 1) * .35);
         if (galaxyGlow > 0 && (sparkle > .08 || sharedBeatFlash > .04)) {
           context.globalAlpha = Math.min(.2, (.018 + sparkle * .045 + sharedBeatFlash * .095) * galaxyGlow) * barOpacity;
           const haloSize = starSize * (1.8 + galaxyGlow * .32);
           context.fillRect(x - haloSize / 2, y - haloSize / 2, haloSize, haloSize);
         }
-        context.globalAlpha = Math.min(1, (.16 + star.response * .2 + energy * .22 + sparkle * (.24 + galaxyHigh * .42) + sharedBeatFlash + pointerLift * .5) * barOpacity * star.ridgeLift * shade);
+        context.globalAlpha = Math.min(1, (.16 + star.response * .2 + energy * .22 + sparkle * (.24 + galaxyHigh * .42) + sharedBeatFlash) * barOpacity * star.ridgeLift * shade);
         context.fillRect(x - starSize / 2, y - starSize / 2, starSize, starSize);
         const glintStrength = sparkle * (.55 + galaxyHigh * .6) + sharedBeatFlash * .5;
         if (glintStrength > GLINT_THRESHOLD && glintLimit && galaxyGlintGlow > 0)
@@ -1341,7 +1309,7 @@ export function createVisualizerScene(
         const sin = Math.sin(mote.angle);
         const orbitX = cx + cos * orbit;
         const orbitY = cy + sin * orbit * (.46 + Math.abs(mote.tilt) * .34) + cos * orbit * mote.tilt * .12;
-        const pointerLift = pointerPull(mote, orbitX, orbitY);
+        applyWave(mote, orbitX, orbitY);
         const shade = pressWaveShade(orbitX, orbitY);
         const x = orbitX + mote.pullX;
         const y = orbitY + mote.pullY;
@@ -1349,14 +1317,14 @@ export function createVisualizerScene(
         const energy = music.bin(mote.frequency);
         const sparkle = Math.pow(Math.max(0, Math.sin(twinkleTime * (1.5 + mote.response * 3.2) + mote.phase)), 9);
         const moteBeatFlash = galaxySceneFlash * (.4 + mote.response * .22);
-        const moteRadius = Math.max(.5, mote.size * ratio * (1.1 + sparkle * .78 + moteBeatFlash * .5) * effectSize) * (1 + pointerLift * .6) * (1 + (shade - 1) * .35);
+        const moteRadius = Math.max(.5, mote.size * ratio * (1.1 + sparkle * .78 + moteBeatFlash * .5) * effectSize) * (1 + (shade - 1) * .35);
         if (galaxyGlow > 0 && (sparkle > .06 || moteBeatFlash > .025)) {
           context.globalAlpha = Math.min(.25, (.02 + sparkle * .055 + moteBeatFlash * .15) * galaxyGlow) * barOpacity;
           context.beginPath();
           context.arc(x, y, moteRadius * (1.8 + galaxyGlow * .38), 0, Math.PI * 2);
           context.fill();
         }
-        context.globalAlpha = Math.min(1, (.17 + energy * mote.response * .34 + sparkle * (.3 + galaxyHigh * .46) + moteBeatFlash + pointerLift * .5) * barOpacity * shade);
+        context.globalAlpha = Math.min(1, (.17 + energy * mote.response * .34 + sparkle * (.3 + galaxyHigh * .46) + moteBeatFlash) * barOpacity * shade);
         context.beginPath();
         context.arc(x, y, moteRadius, 0, Math.PI * 2);
         context.fill();
@@ -1522,7 +1490,9 @@ export function createVisualizerScene(
       const pulseEnergy = Math.min(1, low * .42 + pulseBeat * .45 + coreRebound * .14);
       const pulseSceneFlash = pulseBeat / (1 + .38 * pulseBeat);
       const pulseEffectScale = .72 + settings.lineWidth * .19;
-      const coreRadius = studio ? scale * (.286 + low*.013 + pulseCoreMotion) * options.studio!.extent : scale * (.073 + low * .018 + pulseCoreMotion + breath * .0012) * pulseEffectScale;
+      // Keep the shadow, lens, orbit occlusion and pointer hit area on one radius.
+      const shadowMotion = options.aurora?.refined ? Math.max(.001, Math.min(.009, low*.007 + pulseCoreMotion*.4)) - low*.013 : pulseCoreMotion;
+      const coreRadius = studio ? scale * (.286 + low*.013 + shadowMotion) * options.studio!.extent : scale * (.073 + low * .018 + pulseCoreMotion + breath * .0012) * pulseEffectScale;
       const orbitRadius = scale * (.35 + low * .015 + pulseBeat * .016 + coreRebound * .007) * pulseEffectScale;
       const glow = Math.min(2.2, Math.max(0, glowStrength));
       const pulseGlintGlow = glintGlowOf(glow);
@@ -1834,7 +1804,7 @@ export function createVisualizerScene(
 
       if (studio) {
         studio.draw(options,layout,deltaSeconds,time,0,palette.accent,low,pulseMidLevel,pulseHighLevel,pulseSceneFlash,
-          pulseLens.x,pulseLens.y,pointerPresence*pointerGain,pointerHold,pulseCoreMotion,pulseFeed);
+          pulseLens.x,pulseLens.y,pointerPresence*pointerGain,pointerHold,shadowMotion,pulseFeed);
       } else {
       // Accretion glow and disk are rendered before the dark core so the
       // event horizon cleanly occludes their rear half.
@@ -2054,7 +2024,7 @@ export function createVisualizerScene(
       drawGlints(starGlints, starGlintGlow);
       distance += travel;
       gpu?.flush(cx,cy,distance,Math.min(3,travel/deltaSeconds*3),starBeatFlash,music.mid,palette.accent,
-        barOpacity,starGlow,settings.glintAmount ?? 1,particleScaleOf(options),ratio,options.starDepth);
+        barOpacity,starGlow,settings.glintAmount ?? 1,particleScaleOf(options),ratio,options.starDepth,options.aurora?.refined);
       if (context) {
         context.globalCompositeOperation = "source-over";
         context.globalAlpha = 1;
@@ -2305,7 +2275,10 @@ export function createVisualizerScene(
     // The galaxy's dust is baked at the effect size; the black hole's warm zone and the starfield's colour mix are assigned.
     if (!studio && mode === "waveform" && lineWidthChanged) galaxyLayersStale = true;
     if ((lineWidthChanged || accentShareChanged) && fieldTintsAssigned) assignFieldTints();
-    if (next.accent !== previous.accent) startAccentFade(next.accent);
+    if (next.accent !== previous.accent) {
+      previewFade = Boolean(next.aurora?.refined || previous.aurora?.refined);
+      startAccentFade(next.accent);
+    }
     // Paused from full speed: the motion eases out at the playing frame rate (ECO always draws at its paused rate).
     if (playingOf(next)) easingOut = false;
     else if (playingOf(previous) && previous.playbackActive && !next.playbackActive) easingOut = true;

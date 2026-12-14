@@ -145,7 +145,7 @@ layout(location = 1) in float aLayer;
 uniform sampler2D uBands;
 uniform float uBandCount;
 uniform vec2 uView;
-uniform float uRatio, uSize, uMaxPoint, uGain, uTime;
+uniform float uFinish, uRatio, uSize, uMaxPoint, uGain, uTime;
 uniform float uSpin, uRipple, uLoud, uBass, uMid, uHigh, uWave, uWaveAge, uRoll, uTilt, uTwinkle;
 ${gradientShader}
 uniform vec3 uColorA, uColorB, uColorC;
@@ -265,6 +265,10 @@ void main() {
   gl_Position = vec4(p.x * perspective * uView.y / uView.x, p.y * perspective * uView.y + .025, 0.0, 1.0);
   vec3 pigment = mix(palette(hue),auroraColour(.5+.5*cos(theta)),uMix);
   vec3 colour = mix(pigment, vec3(1.0), clamp(white, 0.0, .6));
+  // Compress the bright folds locally, preserving fine grains on the near edge.
+  float foldLight=smoothstep(.76,.99,abs(cos(theta)));
+  if(mote) bright*=1.-.56*uFinish;
+  else bright/=1.+uFinish*foldLight*.19*bright;
   vColor = colour * bright * uGain * (mote ? 1.0 : .92 + .18 * near);
   vMote = mote ? 1.0 : 0.0;
   gl_PointSize = clamp(size * (mote ? 1.0 : pow(perspective, 1.4)) * uRatio, 1.0, uMaxPoint);
@@ -328,7 +332,7 @@ void main() {
   outColor = vec4(c, max(max(c.r, c.g), c.b));
 }`;
 
-const POINT_UNIFORMS = [...gradientUniforms, "uBands", "uBandCount", "uView", "uRatio", "uSize", "uMaxPoint", "uGain", "uTime", "uSpin", "uRipple", "uLoud", "uBass", "uMid",
+const POINT_UNIFORMS = [...gradientUniforms, "uFinish", "uBands", "uBandCount", "uView", "uRatio", "uSize", "uMaxPoint", "uGain", "uTime", "uSpin", "uRipple", "uLoud", "uBass", "uMid",
   "uHigh", "uWave", "uWaveAge", "uRoll", "uTilt", "uTwinkle", "uColorA", "uColorB", "uColorC"] as const;
 
 interface GlResources {
@@ -526,6 +530,7 @@ export function createParticleBloomScene(
     context.uniform1f(u.uSize, 1.3 + Math.max(.5, Math.min(4, settings.lineWidth)) * .5);
     context.uniform1f(u.uMaxPoint, r.maxPoint);
     // Fewer points each carry a little more light, so the levels look alike.
+    context.uniform1f(u.uFinish, options.aurora?.refined ? 1 : 0);
     context.uniform1f(u.uGain, .38 * Math.sqrt(BLOOM_MEDIUM_POINTS / count) * (r.halfFloat ? 1 : .8));
     context.uniform1f(u.uTime, clock);
     context.uniform1f(u.uSpin, drive.spin);

@@ -44,10 +44,14 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
   const mode=initial.mode;
   const spectrum=mode==="spectrum" || mode==="radial";
   const events=canvas as unknown as EventTarget;
-  const gradient=new Gradient(initial.aurora);
+  // Only the thermal ramp needs four colours for the black hole. Keep its
+  // last stops during fade-out, while the single-colour scene fades back in.
+  const gradient=new Gradient(spectrum || initial.aurora?.preset==="amber" ? initial.aurora : undefined);
   const flow=mode==='waveform' ? createBloomDrive() : undefined;
   const armBands=flow && new Float32Array(flow.bands.length);
+  let coreBreath=0;
   let travel=0;
+  let heat=initial.aurora?.preset==="amber" ? 1 : 0;
   const levels=new Float32Array(160*2);
   const waves=new Float32Array(16);
   const pieces=new Float32Array(144*4);
@@ -64,8 +68,8 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
     if(!gl || gl.isContextLost()) throw Error("WebGL2 unavailable");
     events.addEventListener?.("webglcontextlost",lost);
     program=createProgram(gl,FULLSCREEN_VERTEX,spectrum ? spectrumFragment : mode==="pulse" ? horizonFragment : galaxyFragment,
-      ["view","look","stars","field","audio","point","motion","accent","waves[0]","wallpaper","wall","crop","radial",...gradientUniforms]);
-    if(!spectrum) orbit=createProgram(gl,orbitVertex,orbitFragment,["view","look","light","optics","hole","density","diffusion","bands[0]","flow","pointer","waves[0]","accent"]);
+      ["view","look","stars","field","audio","point","motion","accent","waves[0]","wallpaper","wall","crop","radial","finish","heat",...gradientUniforms]);
+    if(!spectrum) orbit=createProgram(gl,orbitVertex,orbitFragment,["view","look","light","optics","hole","density","diffusion","bands[0]","flow","waves[0]","accent","finish","heat","field"]);
     field=gl.createTexture();
     if(!field) throw Error("Texture unavailable");
     gl.bindTexture(gl.TEXTURE_2D,field);
@@ -95,7 +99,9 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
   } catch(e){ error=String(e); }
   return {
     failure:()=>error,
-    update(next:VisualizerSceneOptions){ gradient.update(next.aurora); },
+    update(next:VisualizerSceneOptions){
+      if(spectrum || next.aurora?.preset==="amber") gradient.update(next.aurora);
+    },
     focus(x:number,y:number){focusX=x;focusY=y;},
     background(next?:ImageBitmap) {
       if(!gl || !wallpaper || image===next || disposed || error) return;
@@ -108,7 +114,10 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
     drive(data:ArrayLike<number>,rate:number,signals:BloomSignals,dt:number,sensitivity:number,speed:number){
       if(!flow || !armBands) return;
       stepBloomDrive(flow,data,rate,signals,dt,sensitivity,speed);
-      // Adjacent frequencies bend neighbouring strands together. Keep
+      // A sustained bass phrase opens the core more slowly than a single kick.
+      const breathTime=flow.bass>coreBreath ? .38 : .85;
+      coreBreath+=(flow.bass-coreBreath)*(1-Math.exp(-dt/breathTime));
+      // Adjacent frequencies light neighbouring regions of the disk. Keep
       // the faster beat envelope separate for the travelling highlight.
       const gain=1-Math.exp(-dt/.085);
       const bands=flow.bands;
@@ -142,8 +151,6 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
       if(spectrum){
         gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,160,1,gl.RG,gl.FLOAT,levels);
         gl.uniform1i(u.radial,mode==="radial"?1:0);
-        gradient.advance(dt);
-        gradient.bind(gl,program);
       }
       if(wallpaper){
         gl.activeTexture(gl.TEXTURE1);
@@ -158,11 +165,20 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
         }
         gl.activeTexture(gl.TEXTURE0);
       }
+      const finish=opts.aurora?.refined ? 1 : 0;
+      const target=opts.aurora?.preset==="amber" ? 1 : 0;
+      heat+=Math.sign(target-heat)*Math.min(Math.abs(target-heat),dt/.45);
+      if(spectrum || (mode==="pulse" && heat>0)){
+        gradient.advance(dt);
+        gradient.bind(gl,program);
+      }
+      gl.uniform1f(u.finish,finish);
+      gl.uniform1f(u.heat,heat);
       gl.uniform4f(u.view,w,h,time,rotation);
       gl.uniform4f(u.audio,bass,mid,high,flash);
       gl.uniform4f(u.look,studio.intensity,studio.extent,studio.detail,settings.barOpacity);
       gl.uniform4f(u.point,px,py,presence,hold);
-      gl.uniform4f(u.motion,radius,strength,opts.glowStrength,time);
+      gl.uniform4f(u.motion,radius,strength,opts.glowStrength,flow ? coreBreath*(opts.calm ? .32 : 1) : time);
       gl.uniform4fv(u["waves[0]"],waves);
 
       gl.uniform4f(u.stars,spectrum?bands:Math.min(1.5,settings.barCount/90)*(opts.budget?.particleScale ?? 1),
@@ -178,16 +194,18 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
         gl.useProgram(orbit.program);
         gl.uniform4f(o.view,w,h,time,rotation);
         gl.uniform4f(o.look,studio.intensity,studio.extent,studio.detail,settings.barOpacity);
-        gl.uniform4f(o.light,bass,mid,high,flash);
+        gl.uniform4f(o.light,bass,mid,flow?.high ?? high,flash);
         gl.uniform4f(o.optics,studio.extent*(.286+.013*bass+radius),
           (settings.glintAmount ?? 1)*(opts.budget?.glintScale ?? 1),.5+settings.lineWidth/3,opts.glowStrength);
+        gl.uniform1f(o.finish,finish);
+        gl.uniform1f(o.heat,heat);
         gl.uniform1i(o.hole,mode==="pulse"?1:0);
         gl.uniform3f(o.accent,rgb[0]/255,rgb[1]/255,rgb[2]/255);
         if(flow && armBands){
+          gl.uniform1i(o.field,0);
           gl.uniform4fv(o["bands[0]"],armBands);
           gl.uniform4fv(o["waves[0]"],waves);
           gl.uniform4f(o.flow,travel,flow.waveAge,bloomWave(flow)*Math.min(1,flow.waveAge/.075),opts.calm ? .32 : 1);
-          gl.uniform4f(o.pointer,px,py,presence,hold);
         }
         const countScale=Math.min(1.5,settings.barCount/90)*(opts.budget?.particleScale ?? 1);
         // Keep the four ridges visible even with the cluster slider at zero.

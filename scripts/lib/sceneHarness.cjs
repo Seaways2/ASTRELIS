@@ -23,6 +23,7 @@ const modules = {
 // Studio VU (picked by createVisualizerScene before it takes a 2D context).
 const vuBallistics = load("src/visualizers/vuBallistics.ts");
 const color = load("src/utils/color.ts");
+modules["../utils/color"] = color;
 const studioVu = load("src/visualizers/scenes/studioVu.ts", name => ({ "../vuBallistics": vuBallistics, "../../utils/color": color })[name]);
 modules["./scenes/studioVuScene"] = load("src/visualizers/scenes/studioVuScene.ts", name => ({
   "../framePacing": modules["./framePacing"], "../vuBallistics": vuBallistics, "./studioVu": studioVu,

@@ -91,26 +91,30 @@ flat out vec3 tint;
 flat out float core;
 flat out float ray;
 flat out float sparkle;
-float hash(float x){
-  uint v=uint(x)+12345u;
+float hash(uint x){
+  uint v=x+12345u;
   v ^= v >> 16; v *= 0x7feb352du; v ^= v >> 15; v *= 0x846ca68bu; v ^= v >> 16;
   return float(v)/4294967296.;
 }
 void main(){
-  float id=float(gl_VertexID/6);
+  uint id=uint(gl_VertexID/6);
   float angle=hash(id)*6.2831853;
-  float seed=hash(id+14002.);
-  float depth=hash(id+28004.);
-  float stage=fract(hash(id+42006.)+uFlight.x*(.019+.08*depth));
+  float seed=hash(id+14002u);
+  float depth=hash(id+28004u);
+  float flight=hash(id+42006u)+uFlight.x*(.019+.08*depth);
+  float stage=fract(flight);
   vec2 dir=vec2(cos(angle),sin(angle));
-  float radius=1.32*pow(stage,1.42);
+  // Spread the far plane uniformly by area. Each star keeps its transverse
+  // offset throughout the pass and picks a new one only while invisible.
+  float offset=sqrt(hash(id+56008u+uint(floor(flight))*104729u));
+  float radius=offset*(.17+1.96*pow(stage,1.6));
   float scale=uView.w;
   vec2 centre=uFlight.yz;
   vec2 head=centre+dir*radius*uView.z;
-  float hero=pow(seed,19.);
+  float hero=pow(seed,19.)*smoothstep(.06,.38,stage);
   float close=pow(seed,67.)*smoothstep(.16,.83,radius);
   float brightness=(.27+.73*depth)*(.66+.34*sin(97.*seed+uFlight.x*4.));
-  float warm=step(.89,hash(id+84012.));
+  float warm=step(.89,hash(id+84012u));
   vec3 ice=mix(uAccent,vec3(1.),.14+.39*seed);
   tint=mix(ice,vec3(1.,.63,.32),warm)*brightness*uPower.x;
   tint*=smoothstep(0.,.1,stage)*(1.-smoothstep(.88,1.,stage))*(1.+.38*uPower.y);

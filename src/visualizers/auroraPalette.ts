@@ -4,14 +4,18 @@ export const presets = {
   aurora: ["00e5ff","2979ff","845eff","f05bce"],
   glacier: ["155ad6","238dff","54dcff","eaf8ff"],
   sunset: ["ffd06b","ff8339","f74781","8849ff"],
+  amber: ["8a321b","ffac50","ffcf86","fff0ca"],
+  frost: ["43698c","69acd9","91bada","bacde4"],
   jade: ["00b777","17ebb3","3adbec","a3dcff"]
 };
 export type Palette = { preset: keyof typeof presets | "theme" | "cover"; manual: keyof typeof presets; saturation: number; exposure: number };
-export type AuroraOptions = Palette & { cover?: readonly string[]; theme: string; liquid: boolean; bands: number; reflection: number; ripple: number };
+export type AuroraOptions = Palette & { refined?: boolean; cover?: readonly string[]; theme: string; liquid: boolean; bands: number; reflection: number; ripple: number };
 export const family = ["waveform","particles","pulse","spectrum","mirror","radial","studioVu","particleBloom","liquidAurora"] as const;
 export type Member = typeof family[number];
 export type Preferences = {
   shared: Palette;
+  // A separate preview layer leaves the saved global and per-mode colours intact.
+  trial?: { group: Palette; linked: boolean; local: Partial<Record<Member, Palette>> };
   local: Partial<Record<Member, Palette>>;
   liquid: boolean;
   bands: number;
@@ -30,16 +34,58 @@ export function parsePreferences(raw: string | null): Preferences {
   try { p = JSON.parse(raw || "{}") ?? {}; } catch { /* keep legacy theme */ }
   const local: Preferences["local"] = {};
   for (const id of family) if (p.local?.[id]) local[id] = validate(p.local[id]);
-  return { shared: validate(p.shared), local, liquid: p.liquid === true,
+  let trial: Preferences["trial"];
+  if (p.trial && typeof p.trial === "object" && p.trial.group) {
+    trial = { group: validate(p.trial.group), linked: p.trial.linked !== false, local: {} };
+    for (const id of family) if (p.trial.local?.[id]) trial.local[id] = validate(p.trial.local[id]);
+  }
+  return { shared: validate(p.shared), local, ...(trial && { trial }), liquid: p.liquid === true,
     bands: p.bands === 64 || p.bands === 256 ? p.bands : 128,
     reflection: limit(p.reflection,0,1,.8), ripple: limit(p.ripple,0,2) };
 }
 
-export function syncPalette(p: Preferences, id: Member, linked: boolean) {
-  const local = { ...p.local };
+const recommended: Partial<Record<Member, Palette["manual"]>> = {
+  waveform: "glacier", particles: "frost", pulse: "amber", spectrum: "frost", radial: "frost", studioVu: "frost"
+};
+const presetPalette = (manual: Palette["manual"]): Palette => ({ manual, preset: manual, saturation: 1, exposure: 1 });
+
+export function toggleRecommendation(p: Preferences): Preferences {
+  if (p.trial) {
+    const next = { ...p };
+    delete next.trial;
+    return next;
+  }
+  return { ...p, trial: { group: presetPalette("aurora"), linked: true, local: { ...p.local } } };
+}
+
+export function groupMember(p: Preferences, id: Member) {
+  return id === "particleBloom" || id === "liquidAurora" || (id === "mirror" && p.liquid);
+}
+
+export function paletteFor(p: Preferences, id: Member): Palette {
+  if (!p.trial) return p.local[id] ?? p.shared;
+  if (p.trial.local[id]) return p.trial.local[id];
+  if (groupMember(p,id)) return p.trial.linked ? p.trial.group : p.shared;
+  const preset = recommended[id];
+  return preset ? presetPalette(preset) : p.shared;
+}
+
+export function syncPalette(p: Preferences, id: Member, linked: boolean): Preferences {
+  const local = { ...(p.trial ?? p).local };
   if (linked) delete local[id];
-  else local[id] = { ...p.shared };
-  return { ...p, local };
+  else local[id] = { ...paletteFor(p,id) };
+  return p.trial ? { ...p, trial: { ...p.trial, local } } : { ...p, local };
+}
+
+export function patchPalette(p: Preferences, id: Member, values: Partial<Palette>): Preferences {
+  const next = { ...paletteFor(p,id), ...values };
+  if (p.trial) {
+    const trial = p.trial;
+    if (!trial.local[id] && groupMember(p,id) && trial.linked)
+      return { ...p, trial: { ...trial, group: next } };
+    return { ...p, trial: { ...trial, local: { ...trial.local, [id]: next } } };
+  }
+  return p.local[id] ? { ...p, local: { ...p.local, [id]: next } } : { ...p, shared: next };
 }
 
 function toHex(rgb: ArrayLike<number>) {

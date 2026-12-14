@@ -29,7 +29,10 @@ void main(){
   float hot=smoothstep(.18,.92,-colour.w);
   bloom=colour.w>0. ? 0. : nearStar*(.22+.78*hot)*optics.y;
   if(colour.w<=0.){
+    float proximity=smoothstep(.8,1.,nearStar);
     span=min(min(viewport.x,viewport.y)*.19,span*optics.x*(2.5+1.8*bloom));
+    span*=mix(1.,.76+.68*proximity,optics.z);
+    bloom*=1.-optics.z*(.4-.27*proximity);
   }
   float extent=max(max(sizes.x,sizes.y),max(sizes.z,sizes.w))+1.+bloom*sizes.x*9.;
   border=extent;
@@ -38,7 +41,7 @@ void main(){
   vec2 pos=segment.xy+cameraShift+tangent*local.x+vec2(-tangent.y,tangent.x)*local.y;
   gl_Position=vec4(pos/viewport*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
   radii=sizes;
-  radii.y*=1.+bloom*1.6;
+  radii.y*=(1.+bloom*1.6)*(1.-optics.z*nearStar*.18);
   gains=alphas;
   if(span<.001 && colour.w<=0.) gains.y=0.;
   tint=colour;
@@ -147,7 +150,7 @@ export function createStarfieldGL(canvas: VisualizerSurface, capacity: number) {
       data[used++]=rgb[0]/255; data[used++]=rgb[1]/255; data[used++]=rgb[2]/255; data[used++]=glint ? 1 : -seed;
     },
     flush(cx:number,cy:number,distance:number,speed:number,beat:number,mid:number,accent:Rgb,
-      opacity:number,glow:number,glints:number,quality:number,ratio:number,style:StarDepth=starDefaults) {
+      opacity:number,glow:number,glints:number,quality:number,ratio:number,style:StarDepth=starDefaults,refined=false) {
       if (!gl || !program || disposed || error) return;
       if (gl.isContextLost()) { error="WebGL2 context lost"; return; }
       gl.viewport(0,0,canvas.width,canvas.height);
@@ -164,7 +167,7 @@ export function createStarfieldGL(canvas: VisualizerSurface, capacity: number) {
         gl.bindTexture(gl.TEXTURE_2D,cloud.texture);
         gl.uniform1i(sky.uniforms.uMap,0);
         gl.uniform4f(sky.uniforms.uCamera,(cx-w*.5)/h,(h*.5-cy)/h,Math.min(2.8,w/h),distance);
-        gl.uniform4f(sky.uniforms.uLight,beat,mid,style.clouds,0);
+        gl.uniform4f(sky.uniforms.uLight,beat,mid,style.clouds*(refined ? .7 : 1),0);
         gl.uniform3f(sky.uniforms.uAccent,accent[0]/255,accent[1]/255,accent[2]/255);
         gl.uniform1f(sky.uniforms.uOpacity,opacity);
         gl.drawArrays(gl.TRIANGLES,0,3);
@@ -179,7 +182,7 @@ export function createStarfieldGL(canvas: VisualizerSurface, capacity: number) {
       }
       gl.useProgram(program.program);
       gl.uniform2f(program.uniforms.cameraShift,shiftX,shiftY);
-      gl.uniform4f(program.uniforms.optics,style.trails,Math.min(1.5,glow),0,ratio);
+      gl.uniform4f(program.uniforms.optics,style.trails,Math.min(1.5,glow),refined ? 1 : 0,ratio);
       gl.uniform2f(program.uniforms.viewport,canvas.width,canvas.height);
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);

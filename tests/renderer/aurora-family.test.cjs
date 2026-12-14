@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load, createVisualizerScene, defaultSettings } = require("../../scripts/lib/sceneHarness.cjs");
-const { family, paletteAccent, parsePreferences, syncPalette, paletteStops, Gradient } = load("src/visualizers/auroraPalette.ts");
+const { family, paletteFor, patchPalette, toggleRecommendation, paletteAccent, parsePreferences, syncPalette, paletteStops, Gradient } = load("src/visualizers/auroraPalette.ts");
 const { Ripples } = load("src/visualizers/scenes/liquidMirror.ts");
 
 test("legacy profiles use classic mirror and theme colours, corrupt values are bounded", () => {
@@ -92,4 +92,55 @@ test("all nine effects share the theme and can detach their own palette", () => 
     assert.equal(restored.shared.preset, "theme");
     assert.deepEqual(syncPalette(restored, mode, true), prefs);
   }
+});
+
+test("recommendations survive reload, respect local overrides and restore the original palette only", () => {
+  const old=parsePreferences(JSON.stringify({shared:{preset:"cover",manual:"jade",saturation:.8},
+    local:{pulse:{preset:"sunset"},particleBloom:{preset:"theme"}},liquid:true}));
+  const copy=JSON.stringify(old);
+  let p=toggleRecommendation(old);
+  assert.deepEqual(paletteFor(p,"pulse"),old.local.pulse);
+  assert.equal(paletteFor(p,"mirror").preset,"aurora");
+  p=patchPalette(p,"mirror",{preset:"glacier",exposure:.75});
+  assert.deepEqual(paletteFor(p,"liquidAurora"),paletteFor(p,"mirror"));
+  assert.equal(paletteFor(p,"particleBloom").preset,"theme");
+  p=syncPalette(p,"liquidAurora",false);
+  p=patchPalette(p,"mirror",{preset:"jade"});
+  assert.equal(paletteFor(p,"liquidAurora").preset,"glacier");
+  p=syncPalette(p,"liquidAurora",true);
+  assert.equal(paletteFor(p,"liquidAurora").preset,"jade");
+  p.trial.linked=false;
+  assert.deepEqual(paletteFor(p,"mirror"),old.shared);
+  p=patchPalette(p,"mirror",{preset:"frost"});
+  assert.deepEqual(paletteFor(p,"liquidAurora"),old.shared);
+  p=patchPalette(p,"pulse",{preset:"amber"});
+  const reloaded=parsePreferences(JSON.stringify({...p,bands:256,ripple:.3}));
+  assert.equal(paletteFor(reloaded,"pulse").preset,"amber");
+  assert.equal(JSON.stringify(old),copy);
+  assert.deepEqual(toggleRecommendation(reloaded),{...old,bands:256,ripple:.3});
+});
+
+test("classic mirror stays independent and palette transitions are time based even during rapid cover changes", () => {
+  const p=toggleRecommendation(parsePreferences(null));
+  assert.deepEqual(paletteFor(p,"mirror"),p.shared);
+  assert.equal(paletteFor(p,"pulse").preset,"amber");
+  assert.equal(parsePreferences('{"trial":true}').trial,undefined);
+  const sample = g => {
+    let stops;
+    g.bind({uniform3fv:(_,v)=>{stops=Array.from(v);},uniform1f(){}},{uniforms:{}});
+    return stops;
+  };
+  const run = hz => {
+    const base={...p.shared,preset:"cover",cover:["#eb6338","#123456"]};
+    const g=new Gradient(base);
+    g.update({...base,cover:["#efefff","#10ff00"]});
+    for(let i=0;i<hz/5;i++) g.advance(1/hz);
+    const before=sample(g);
+    g.update({...base,cover:["#3388dd","#ff1133"]});
+    assert.deepEqual(sample(g),before);
+    for(let i=0;i<hz/5;i++) g.advance(1/hz);
+    return sample(g);
+  };
+  const a=run(30),b=run(120);
+  assert.ok(a.every((v,i)=>Math.abs(v-b[i])<1e-6));
 });

@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { createVisualizerScene, installCanvasGlobals, layoutOf, song, smoothFrequencyFrame, defaultSettings } = require("../../scripts/lib/sceneHarness.cjs");
+const { load, createVisualizerScene, installCanvasGlobals, layoutOf, song, smoothFrequencyFrame, defaultSettings } = require("../../scripts/lib/sceneHarness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -133,14 +133,54 @@ test("starfield: the flight turns towards the pointer and back when it leaves", 
   assert.ok(Math.abs(settled) < WIDTH * .03, `the view should settle back after the pointer leaves (off by ${settled.toFixed(0)} px)`);
 });
 
-test("galaxy: hovering gathers and lights the stars near the pointer, and lets go after", () => {
-  const [px, py] = [WIDTH * .62, HEIGHT * .5];
-  const near = (run, from, to) => { const probe = lightNear(px, py, 0, SCALE * .1, within(from, to)); simulate("waveform", { ...run, observe: probe.observe }); return probe.total.value; };
-  const base = near({ seconds: 4 }, 3, 4);
-  assert.ok(near({ seconds: 4, pointerAt: hover(.62, .5, 1) }, 3, 4) > base * 1.25, "the gravity well should gather light around the pointer");
-  const after = near({ seconds: 7, pointerAt: hover(.62, .5, 1, 4) }, 6, 7);
-  const baseAfter = near({ seconds: 7 }, 6, 7);
-  assert.ok(Math.abs(after - baseAfter) < baseAfter * .1, "the stars should spring back once the pointer leaves");
+test("galaxy: hovering, holding and moving without a confirmed click leave the stars alone", () => {
+  const plain = simulate("waveform", { seconds: 3 });
+  const moved = simulate("waveform", { seconds: 3, pointerAt: t => ({
+    x: t < 1.5 ? .62 : .62 - (t - 1.5) * .3, y: .5, inside: true, pressed: t > 1
+  }) });
+  assert.deepEqual(moved, plain);
+});
+
+test("galaxy: only a primary click released on the canvas triggers one wave", () => {
+  const { bindGalaxyClick } = load("src/visualizers/galaxyClick.ts");
+  const canvas = new EventTarget(), view = new EventTarget(), clicks = [];
+  canvas.ownerDocument = { defaultView: view };
+  canvas.getBoundingClientRect = () => ({ left: 10, top: 20, width: 200, height: 100 });
+  const detach = bindGalaxyClick(canvas, event => clicks.push(event));
+  const fire = (type, changes = {}) => {
+    const event = new Event(type);
+    const props = { clientX: 110, clientY: 70, button: 0, isPrimary: true, pointerId: 2, timeStamp: 50, ...changes };
+    for (const [key, value] of Object.entries(props)) Object.defineProperty(event, key, { value });
+    canvas.dispatchEvent(event);
+  };
+  fire("pointerdown");
+  fire("pointermove", { clientX: 140 });
+  fire("pointermove");
+  fire("pointerup");
+  fire("pointerdown");
+  fire("pointerup", { clientX: 180 });
+  fire("pointerdown");
+  fire("pointerup", { timeStamp: 850 });
+  for (const type of ["pointerleave", "pointercancel", "blur"]) {
+    fire("pointerdown");
+    if (type === "blur") view.dispatchEvent(new Event("blur"));
+    else fire(type);
+    fire("pointerup");
+  }
+  fire("pointerdown", {button: 2});
+  fire("pointerup", {button: 2});
+  fire("pointerdown", {isPrimary: false});
+  fire("pointerup");
+  fire("pointerdown");
+  fire("pointerup", {pointerId: 3});
+  assert.equal(clicks.length, 0);
+  fire("pointermove", {clientY: 72});
+  fire("pointerup", {timeStamp: 170});
+  fire("pointerup");
+  detach();
+  fire("pointerdown");
+  fire("pointerup");
+  assert.deepEqual(clicks, [{x: .5, y: .5, inside: true, pressed: false, press: true}]);
 });
 
 test("galaxy: a press sends a density wave outwards at its own speed", () => {

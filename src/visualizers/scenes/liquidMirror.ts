@@ -8,6 +8,7 @@ const upper = `#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 frag;
+uniform float uFinish;
 uniform highp sampler2D uBands;
 uniform vec4 uView;
 uniform vec4 uLight;
@@ -27,9 +28,9 @@ void main(){
   float bar=1.-smoothstep(.31,.31+min(.18,n/uView.x),dist);
   float mask=1.-smoothstep(h,h+px,y);
   float ratio=min(1.,y/max(h,.001));
-  vec3 col=dye*(.36+.48*ratio)*mask*bar;
+  vec3 col=dye*(.36+.48*ratio-.14*uFinish*(1.-ratio))*mask*bar;
   col+=mix(dye,vec3(1.),.32)*bar*exp(-abs(h-y)/(1.35*px))*.7;
-  col+=dye*(.15*mask+.19*exp(-abs(y-h)*14.))*uLight.x;
+  col+=dye*((.15-.084*uFinish)*mask+.19*exp(-abs(y-h)*(14.+11.*uFinish)))*uLight.x;
   int j=int(floor(a-.5));
   for(int k=1;k<=5;k++){
     if(float(k)>uView.w) break;
@@ -39,7 +40,7 @@ void main(){
     float d=abs(y-(v*.78+.011*l+wave)*smoothstep(0.,.09,v));
     float energy=smoothstep(.005,.18,v);
     vec3 silk=mix(dye,vec3(1.),.32/l);
-    col+=silk*energy*(exp(-d/(px*1.12))*.91+uLight.x*.21*exp(-d*47.))/sqrt(l);
+    col+=silk*energy*(1.-uFinish*step(1.5,l)*.39)*(exp(-d/(px*1.12))*.91+uLight.x*.21*exp(-d*47.))/sqrt(l);
   }
   float seed=fract(sin(float(i)*12.33)*3453.);
   float pulse=pow(max(0.,sin(seed*45.+uLight.y*6.)),22.);
@@ -54,6 +55,7 @@ const water = `#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 frag;
+uniform float uFinish;
 uniform sampler2D uImage;
 uniform vec4 uWater;
 uniform vec4 uWaves[4];
@@ -71,11 +73,13 @@ void main(){
       float r=length(vec2((x-w.x)*2.,d))-w.y*.76;
       wave+=w.z*.022*sin(r*43.)*exp(-abs(r)*9.);
     }
-    float offset=wave*uWater.y*smoothstep(0.,.25,d);
+    // Anchor the first few pixels of reflection to their source columns.
+    float offset=wave*uWater.y*smoothstep(.065*uFinish,.25,d);
     vec2 uv=vec2(x+offset,d+offset*.46);
-    vec2 blur=vec2(uPixel.x*3.,uPixel.y*1.5)*d;
+    vec2 blur=vec2(uPixel.x*3.,uPixel.y*1.5)*max(0.,d-.065*uFinish);
     c=texture(uImage,uv).rgb*.5+.25*(texture(uImage,uv+blur).rgb+texture(uImage,uv-blur).rgb);
-    c*=uWater.z*exp(-d*2.35)*(.93+.07*cos(d*236.+offset*150.));
+    float stripe=.07*(1.-.84*uFinish*smoothstep(.06,.35,d));
+    c*=uWater.z*exp(-d*(2.35-.55*uFinish))*(1.-stripe+stripe*cos(d*236.+offset*150.));
   }
   vec3 base=texture(uImage,vec2(x,0.)).rgb;
   c+=mix(base,vec3(1.),.36)*exp(-d/max(uPixel.y,.0001))*.8;
@@ -124,8 +128,8 @@ export function createLiquidMirrorScene(canvas: VisualizerSurface, initial: Visu
   try {
     if (!gl) throw Error("WebGL2 unavailable");
     events.addEventListener?.("webglcontextlost",lost);
-    source=createProgram(gl,FULLSCREEN_VERTEX,upper,["uBands","uView","uLight",...gradientUniforms]);
-    composite=createProgram(gl,FULLSCREEN_VERTEX,water,["uImage","uWater","uPixel","uWaves[0]"]);
+    source=createProgram(gl,FULLSCREEN_VERTEX,upper,["uFinish","uBands","uView","uLight",...gradientUniforms]);
+    composite=createProgram(gl,FULLSCREEN_VERTEX,water,["uFinish","uImage","uWater","uPixel","uWaves[0]"]);
     texture=gl.createTexture();
     if (!texture) throw Error("Liquid Mirror texture allocation failed");
     gl.bindTexture(gl.TEXTURE_2D,texture);
@@ -201,6 +205,7 @@ export function createLiquidMirrorScene(canvas: VisualizerSurface, initial: Visu
       gl.bindTexture(gl.TEXTURE_2D,texture);
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,6,gl.RED,gl.FLOAT,rows);
       gradient.bind(gl,source);
+      gl.uniform1f(source.uniforms.uFinish,style.refined ? 1 : 0);
       gl.uniform1i(source.uniforms.uBands,0);
       gl.uniform4f(source.uniforms.uView,image.width,image.height,n,layers);
       gl.uniform4f(source.uniforms.uLight,Math.min(1.5,options.glowStrength),clock,low||calm ? 0 : music.high,options.settings.barOpacity);
@@ -209,6 +214,7 @@ export function createLiquidMirrorScene(canvas: VisualizerSurface, initial: Visu
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.useProgram(composite.program);
       gl.bindTexture(gl.TEXTURE_2D,image.texture);
+      gl.uniform1f(composite.uniforms.uFinish,style.refined ? 1 : 0);
       gl.uniform1i(composite.uniforms.uImage,0);
       gl.uniform2f(composite.uniforms.uPixel,1/image.width,1/image.height);
       gl.uniform4f(composite.uniforms.uWater,clock,style.ripple,style.reflection,music.mid);

@@ -63,7 +63,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
     events.addEventListener?.("webglcontextlost",lost);
     program=createProgram(gl,FULLSCREEN_VERTEX,spectrum ? spectrumFragment : mode==="pulse" ? horizonFragment : galaxyFragment,
       ["view","look","stars","field","audio","point","motion","accent","waves[0]","wallpaper","wall","crop","radial",...gradientUniforms]);
-    if(!spectrum) orbit=createProgram(gl,orbitVertex,orbitFragment,["view","look","light","optics","hole","diffusion","bands[0]","flow","pointer","waves[0]","accent"]);
+    if(!spectrum) orbit=createProgram(gl,orbitVertex,orbitFragment,["view","look","light","optics","hole","density","diffusion","bands[0]","flow","pointer","waves[0]","accent"]);
     field=gl.createTexture();
     if(!field) throw Error("Texture unavailable");
     gl.bindTexture(gl.TEXTURE_2D,field);
@@ -162,7 +162,9 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
       if(orbit){
         const o=orbit.uniforms;
         gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE,gl.ONE);
+        // Galaxy uses premultiplied coverage. Summing directly into RGBA8
+        // clipped all channels at the folds, especially during beat waves.
+        gl.blendFunc(gl.ONE,flow ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
         gl.useProgram(orbit.program);
         gl.uniform4f(o.view,w,h,time,rotation);
         gl.uniform4f(o.look,studio.intensity,studio.extent,studio.detail,settings.barOpacity);
@@ -180,12 +182,13 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
         const countScale=Math.min(1.5,settings.barCount/90)*(opts.budget?.particleScale ?? 1);
         // Keep the four ridges visible even with the cluster slider at zero.
         const particles=Math.round((flow ? 11520+23040*studio.detail : 3600)*countScale);
-        gl.uniform1i(o.diffusion,0);
-        gl.drawArrays(gl.POINTS,0,particles);
+        gl.uniform1f(o.density,particles/34560);
         if(flow && opts.glowStrength>0){
           gl.uniform1i(o.diffusion,1);
           gl.drawArrays(gl.POINTS,0,Math.floor(particles/4));
         }
+        gl.uniform1i(o.diffusion,0);
+        gl.drawArrays(gl.POINTS,0,particles);
         gl.disable(gl.BLEND);
       }
       waves.fill(0);

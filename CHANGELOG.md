@@ -3,6 +3,13 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.22 银河强拍过曝修正
+
+（只更新源码，未打安装包。）
+
+- WebGL2 银河先画光晕，再按透明度混合星点。密集旋臂在强拍下保留蓝紫色，减少大块白斑。
+- 根据星点数量、尺寸和星盘大小调整光强与粒径，略微收小星盘，给星核和外臂留出更多空间。沿用原有调节值。
+
 ## 2.20.21 WebGL2 银河粒子流
 
 （只更新源码，未打安装包。）

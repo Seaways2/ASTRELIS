@@ -58,7 +58,7 @@ const spiral = `
 const float arms=4.;
 const float roll=.395;
 const float tiltCos=1./2.04;
-const float zoom=1.095;
+const float zoom=1.015;
 const float perspectiveFactor=.1;
 float winding(float r){return 2.44-2.91*r-.83*log(1.+6.*r);}
 `;
@@ -87,7 +87,9 @@ void main(){
   c+=vec3(.1,.3,.72)*mist*.48*wave;
   c+=vec3(1.,.61,.33)*exp(-r*5.5)*(.36+audio.x*.34)*(.74+cloud);
   c+=vec3(1.,.75,.55)*(3.8*exp(-r*36.)+1.32*exp(-center*18.)+spike*stars.z*2.5)*(1.+audio.w*.75);
-  result=light(c,0.);
+  // Reduce background wash behind the arms without covering the user's wallpaper.
+  float backing=.76*(1.-smoothstep(.5,1.47,r));
+  result=light(c+vec3(.006,.015,.034)*backing,backing);
 }`;
 
 export const horizonFragment = common+`
@@ -209,6 +211,7 @@ uniform vec4 light;
 uniform vec4 optics;
 uniform bool hole;
 uniform bool diffusion;
+uniform float density;
 uniform vec4 bands[24];
 uniform vec4 flow;
 uniform vec4 pointer;
@@ -254,12 +257,12 @@ void main(){
     float ripple=radius*16.-t*2.45+phase;
     float fold=sin(ripple+lane*2.1)+.51*sin(radius*29.+t*1.45+phase+lane*4.);
     float lift=(.012+.045*level+.038*crest)*flow.w;
-    float width=.081+.086*level+.057*fold;
+    float width=.11+.085*level+.042*fold;
     float freeDrift=sin(t*(.6+azimuth)+seed*20.);
     radius+=flow.w*(.044*crest+.018*level*sin(ripple)+.009*fold);
-    angle=phase+winding(radius)-view.w+lane*width+scatter*.017
+    angle=phase+winding(radius)-view.w+lane*width+scatter*.037
       +flow.w*(.08*sin(ripple)+.073*level*fold)+mist*(scatter*.44+.18*freeDrift);
-    height=fade*(lift*fold+.008*scatter+mist*(.23*elevation+lift*freeDrift*1.9));
+    height=fade*(lift*fold+.012*scatter+mist*(.23*elevation+lift*freeDrift*1.9));
   }
   float tilt=hole?.155:tiltCos;
   vec3 pos=vec3(radius*cos(angle),radius*sin(angle),height);
@@ -278,13 +281,14 @@ void main(){
   }else{
     projected*=look.y*zoom;
     float nearArm=smoothstep(-.7,.8,depth);
-    energy*=fade*(.78+.52*nearArm)*(.51+1.15*level+1.3*crest);
+    energy*=fade*(.78+.52*nearArm)*(.58+.98*level+.84*crest);
+    energy*=.45+.55*smoothstep(.05,.43,radius);
     energy*=mix(1.,.61,mist);
-    colour=mix(vec3(.17,.44,1.),accent,.39);
-    colour=mix(colour,vec3(.88,.24,1.),smoothstep(.18,.94,lane));
-    colour=mix(colour,vec3(.66,.91,1.),.65*exp(-lane*lane*8.)+.24*level);
+    colour=mix(vec3(.07,.33,1.),accent,.32);
+    colour=mix(colour,vec3(.85,.21,1.),smoothstep(.18,.94,lane));
+    colour=mix(colour,vec3(.66,.91,1.),.55*exp(-lane*lane*8.)+.13*level);
     colour=mix(colour,vec3(1.,.77,.48),exp(-radius*5.));
-    colour+=vec3(.65,.78,1.)*crest;
+    colour=mix(colour,vec3(.76,.92,1.),.44*crest);
 
   }
   projected=rotate(hole?.155:roll)*projected;
@@ -303,21 +307,30 @@ void main(){
   float rare=pow(size,45.);
   float nearSide=smoothstep(-.4,1.,depth);
   flare=rare*optics.y;
-  halo=hole?0.:optics.w;
+  halo=hole?0.:min(1.65,optics.w);
   float pixel=side/600.;
   gl_PointSize=clamp((2.3+size*2.+rare*(9.+nearSide*19.))*pixel*perspective*optics.z,2.,64.);
   if(!hole){
     flare*=mist*.64;
-    float bead=(4.2+3.1*size+2.1*level+3.*crest)*(1.+.3*nearSide);
-    gl_PointSize=clamp((bead+mist*rare*(11.+18.*nearSide))*pixel*perspective*optics.z,2.,60.);
+    float bead=(3.35+2.8*size+1.32*level+1.31*crest)*(1.+.21*nearSide);
+    float scale=pow(optics.z,.65)*pow(clamp(density,.7,3.),-.23)*sqrt(look.y);
+    gl_PointSize=clamp((bead+mist*rare*(11.+18.*nearSide))*pixel*perspective*scale,2.,60.);
+    colour=mix(colour,vec3(1.,.8,.58),smoothstep(.992,1.,size)*mist);
     colour*=.58+.42*pow(.5+.5*sin(31.*seed+view.z*(1.8+4.*azimuth)),3.)+.3*light.z;
   }
   float twinkle=.82+.18*sin(azimuth*97.+view.z*(.71+seed));
-  colour*=energy*twinkle*look.x*look.w*(.28+.84*size+rare*1.6);
+  colour*=energy*twinkle*(.28+.84*size+rare*1.6);
+  if(!hole){
+    float centre=length(projected)/look.y;
+    colour=mix(vec3(1.,.82,.61),colour,smoothstep(.02,.11,centre));
+    colour*=smoothstep(.018,.073,centre);
+    colour*=1.72/(pow(max(1.,density),.38)*max(1.,optics.z));
+  }
+  colour*=look.x*look.w;
   if(diffusion){
     // A subsampled, broader pass follows the same moving knots.
     gl_PointSize=min(96.,gl_PointSize*6.);
-    colour*=.079*halo;
+    colour*=vec3(.63,.79,1.)*.054*halo;
     flare=0.;
     halo=0.;
   }
@@ -328,14 +341,25 @@ precision highp float;
 in vec3 colour;
 in float flare;
 in float halo;
+uniform bool hole;
 out vec4 result;
 void main(){
   vec2 p=abs(gl_PointCoord-.5);
   float r=length(p);
   float core=exp(-r*r*(84.+410.*flare));
-  core+=halo*.16*exp(-r*r*18.);
+  core+=halo*.105*exp(-r*r*18.);
   float spike=exp(-r*9.-min(p.x,p.y)*126.);
   vec3 c=colour*(core+flare*(.62*spike+.38*exp(-r*9.)));
   c*=1.-smoothstep(.36,.5,r);
-  result=vec4(c,max(c.r,max(c.g,c.b)));
+  float intensity=max(c.r,max(c.g,c.b));
+  if(hole) result=vec4(c,intensity);
+  else {
+    // Saturate coverage, not RGB. Overlapping stars keep their hue.
+    float alpha=1.-exp(-intensity);
+    vec3 tint=c/max(.00001,intensity);
+    // A small bright centre separates individual beads from the coloured mist.
+    float gleam=exp(-r*r*154.)*smoothstep(.24,1.5,intensity);
+    tint=mix(tint,vec3(.95,.98,1.),.79*gleam);
+    result=vec4(tint*alpha,alpha);
+  }
 }`;

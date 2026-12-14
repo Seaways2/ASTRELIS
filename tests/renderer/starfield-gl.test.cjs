@@ -8,6 +8,9 @@ function surface(fail=false) {
   const events={}, log={draws:0, buffers:0, deleted:0, count:0};
   const gl=new Proxy({
     drawArrays:(_type,_first,count)=>{ (log.passes ??= []).push(count); },
+    ONE:1, ONE_MINUS_SRC_ALPHA:771,
+    blendFunc:(src,dst)=>{log.blend=[src,dst];},
+    uniform1f:(name,value)=>{ log[name]=value; },
     getUniformLocation:(_program,name)=>name,
     uniform4f:(name,...values)=>{ log[name]=values; },
     uniform4fv:(name,values)=>{log[name]=Array.from(values);},
@@ -177,7 +180,12 @@ for (const mode of ["waveform","pulse","spectrum","radial"]) {
     scene.resize(layout);
     scene.draw(1000,audio);
     assert.equal(scene.failure(),undefined);
-    assert.deepEqual(canvas.log.passes,mode==='pulse'?[3,1200]:mode==='waveform'?[3,11520,2880]:[3]);
+    assert.deepEqual(canvas.log.passes,mode==='pulse'?[3,1200]:mode==='waveform'?[3,2880,11520]:[3]);
+    if(mode==="waveform") {
+      assert.deepEqual(canvas.log.blend,[1,771],"galaxy must not accumulate highlights additively");
+      assert.equal(canvas.log.density,1/3);
+    }
+    if(mode==="pulse") assert.deepEqual(canvas.log.blend,[1,1]);
     scene.pointer({x:.8,y:.4,inside:true,pressed:true,press:true});
     assert.ok(scene.update({...opts,studio:{intensity:.4,extent:.8,detail:1.2},
       settings:{...opts.settings,barOpacity:.7}}));
@@ -201,7 +209,7 @@ test("galaxy streams react to individual bands, carry click waves and keep a cor
   const source={...audio,getFrequencyData:()=>bins};
   scene.resize(layout);
   scene.draw(1000,source);
-  assert.deepEqual(canvas.log.passes,[3,3840,960]);
+  assert.deepEqual(canvas.log.passes,[3,960,3840]);
   const start=canvas.log.flow[0];
   bins.fill(230,4,22);
   scene.pointer({x:.7,y:.4,inside:true,pressed:true,press:true});

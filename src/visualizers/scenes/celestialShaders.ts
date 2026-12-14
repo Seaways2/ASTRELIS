@@ -56,18 +56,18 @@ export const galaxyFragment = common+`
 void main(){
   vec2 p=space();
   vec2 delta=pointerDelta();
-  float pull=point.z*gauss(length(delta)*8.)*(.55+.42*point.w);
+  float pull=min(point.z,1.5)*gauss(length(delta)*7.)*(.16+.08*point.w)*smoothstep(.055,.23,length(p));
   p+=delta*pull;
   float swell=0.;
   for(int i=0;i<4;i++){
     vec2 d=p-waves[i].xy;
     float front=(length(d)-waves[i].z)*18.;
     float weight=waves[i].w*gauss(front);
-    p-=d/max(.001,length(d))*.022*weight;
+    p-=d/max(.001,length(d))*.007*weight*smoothstep(.05,.22,length(p));
     swell+=front*weight;
   }
   vec2 body=rot(-.32)*p;
-  body.y*=1.76;
+  body.y*=1.62;
   body/=look.y;
   float radius=length(body);
   vec2 q=rot(view.w)*body;
@@ -76,7 +76,7 @@ void main(){
   vec2 warp=vec2(fractal(q*5.),fractal(q*6.+19.));
   float gas=fractal(q*13.+warp*2.5);
   float fine=fractal(q*64.+warp*4.+gas*3.);
-  float a=phase+.32*gas+.11*fine+.15*sin(5.*phase+3.*r);
+  float a=phase+.32*gas+.11*fine+.055*sin(5.*phase+3.*r);
   float ridge=sin(a*1.5+.26*sin(phase*3.+r*14.));
   float arm=gauss(ridge*2.65);
   float dust=gauss((ridge-.27*sign(cos(a*1.5)))*9.);
@@ -89,15 +89,16 @@ void main(){
   float mass=(.039+.52*arm+.34*gauss(ridge*1.28))*exp(3.65*gas+fine*1.65);
   mass*=1.-.84*dust*smoothstep(-.26,.1,fine);
   vec3 blue=mix(vec3(.08,.24,1.),accent,.32);
-  vec3 lilac=mix(vec3(.32,.46,1.34),accent,.23);
+  vec3 lilac=mix(vec3(.25,.49,1.48),accent,.23);
   vec3 band=mix(blue,lilac,smoothstep(.2,.93,arm));
   band=mix(band,vec3(1.,.68,.48),.94*exp(-r*4.6));
   float pink=pow(knots,5.)*arm*look.z*smoothstep(-.12,.14,gas);
   vec3 c=band*mass+vec3(1.5,.12,.79)*pink*1.36;
   c+=vec3(1.5,.055,.68)*pow(max(0.,fine+gas+.49),6.)*arm*look.z;
-  float grit=pow(hash(floor(q*1250.)),15.);
-  c+=vec3(.62,.8,1.)*grit*mass*2.65*look.z*stars.x;
-  c+=sparkles(q,122.,.69,.16)*(.12+arm*1.68)*knots*look.z*stars.x;
+  // Filter subpixel grains as the disk rotates.
+  float grit=pow(noise(q*302.),7.);
+  c+=vec3(.62,.8,1.)*grit*mass*1.55*look.z*stars.x;
+  c+=sparkles(q,104.,.66,.18)*(.12+arm*1.68)*knots*look.z*stars.x;
   c+=sparkles(q,51.,.39,.094)*(.24+arm*2.4)*look.z*stars.x;
   c*=disk*energy;
   c+=vec3(1.,.58,.34)*bloom*(.65+audio.x*.33)*(.65+mass);
@@ -128,14 +129,16 @@ vec3 fire(float f){
 }
 void main(){
   vec2 p=space(), delta=pointerDelta();
-  p-=delta*gauss(length(delta)*6.)*point.z*(.85+.25*point.w);
+  // Keep the shadow and the accretion plane in screen space. Pointer
+  // lensing only displaces the background, never the circular silhouette.
+  float pull=gauss(length(delta)*6.)*min(point.z,1.5)*(.38+.14*point.w);
   float R=look.y*(.286+.013*audio.x+motion.x);
   vec2 q=rot(-.155)*p;
   float r=max(.0001,length(q)), a=atan(q.y,q.x);
   float t=view.z*.27;
   float edge=r-R;
   float lens=exp(-abs(edge)*8.);
-  vec2 sky=rot(.22*lens)*p*(1.-.64*lens);
+  vec2 sky=rot(.22*lens)*(p-delta*pull)*(1.-.64*lens);
   vec3 c=sparkles(sky,18.,.21*stars.x,.056)+sparkles(sky,81.,.12*stars.x,.064)*.5;
   c*=1.28+.53*audio.z;
   if(wall>0.){
@@ -146,15 +149,18 @@ void main(){
   float h=q.y;
   float x=q.x;
   float turbulence=strands(vec2(x*3.+t,h*33.));
-  float bend=.39*exp(-sq(x/(R*1.41)));
-  float arc=length(vec2(x,h*(1.+.09*smoothstep(.05,.6,h))))-R;
-  float back=mix(h-.008,arc-.136*look.y,smoothstep(.02,.37,h+bend*.39));
-  back+=.011*turbulence;
+  // Smooth union of the lensed far side and its projected equatorial plane.
+  // Keep the arc inside the frame even at the largest shadow setting.
+  float arc=r-R-min(.125,.48-R);
+  float plane=h+.009;
+  float blend=.18;
+  float back=min(arc,plane)-.25*blend*sq(max(0.,1.-abs(arc-plane)/blend));
+  back+=.006*turbulence;
   vec2 orbital=vec2(cos(a-t),sin(a-t));
   float layer=fractal(orbital*4.+r*6.);
   float fine=strands(vec2(x*7.-t*1.7,back*109.+layer*2.));
-  float rim=exp(-abs(back)*31./look.z)*smoothstep(-.06,.09,h);
-  float stream=rim*exp(4.7*layer+2.95*fine)*(.35+.9*smoothstep(-.28,.4,x));
+  float rim=exp(-abs(back)*31./look.z)*smoothstep(-.055,.055,h);
+  float stream=rim*exp(4.1*layer+3.4*fine)*(.35+.9*smoothstep(-.28,.4,x));
   stream+=.11*gauss((edge-.071)*11.)*exp(2.8*layer+fine);
   float farSide=gauss((edge-.045)*35.)*smoothstep(.0,.22,-h);
   c+=fire(power*(stream+farSide*.23*exp(fine*3.)));
@@ -164,13 +170,14 @@ void main(){
   c+=fire(ring*power*(1.+.35*sin(a)));
   // The near side crosses the lower part of the shadow. Its radial
   // coordinate is compressed in projection and increasingly sheared near the rim.
-  float u=h+.045*exp(-sq(x*2.7));
-  float orbit=length(vec2(x,u*5.6));
-  float theta=atan(u*5.6,x);
+  float u=h+.024*exp(-sq(x*2.7));
+  vec2 projected=vec2(x,u*6.5);
+  float orbit=length(projected);
+  float theta=atan(projected.y,x);
   float speed=t/(.22+orbit);
   vec2 axis=vec2(cos(theta+speed),sin(theta+speed));
   float curl=fractal(axis*3.6+orbit*7.);
-  float radius=orbit+.039*curl+.017*turbulence;
+  float radius=orbit+.024*curl+.009*turbulence;
   float filaments=strands(vec2(x*5.+speed*2.,radius*43.+curl*.84));
   float striation=.5+.5*cos(radius*166.+curl*14.+filaments*6.);
   float density=exp(3.3*filaments+1.7*curl)*(.46+.64*striation);
@@ -178,16 +185,16 @@ void main(){
   float front=1.-smoothstep(-.029,.034,u);
   float crossing=front*gate;
   float beam=exp(-abs(radius-.425)*11./look.z);
-  float flow=crossing*(.28+.72*beam)*density*(.62+smoothstep(-.45,.54,x));
-  float taper=1.-smoothstep(.47,1.18,abs(x));
-  float track=gauss((h+.091-.07*abs(x)+.006*curl)*64./look.z)*taper;
+  float flow=crossing*(.21+.79*beam)*density*(.62+smoothstep(-.45,.54,x));
+  float taper=1.-smoothstep(.46,1.08,abs(x));
+  float track=gauss((u+.061*exp(-sq(x*1.98))+.003*curl)*84./look.z)*taper;
   flow+=track*(.76+.51*striation+.56*filaments)*(.75+.66*smoothstep(-.3,.5,x));
   c*=1.-.87*crossing;
-  c+=fire(flow*power);
+  c+=fire(flow*power*1.13);
   c+=vec3(1.,.25,.043)*(.13*exp(-abs(h+.08)*10.)*taper)*motion.z;
   float grit=pow(hash(floor(p*1330.)),30.);
-  c+=vec3(1.,.58,.23)*grit*(flow+stream)*(.5+audio.z)*stars.x;
-  c+=vec3(1.,.45,.12)*sparkles(sky,35.,.52*stars.x,.07)*min(1.,(stream+flow)*1.8)*1.9;
+  c+=vec3(1.,.58,.23)*grit*(flow+stream*shade)*(.5+audio.z)*stars.x;
+  c+=vec3(1.,.45,.12)*sparkles(sky,35.,.52*stars.x,.07)*min(1.,(stream*shade+flow)*1.8)*1.9;
   for(int i=0;i<4;i++) c+=vec3(.96,.42,.14)*waves[i].w*gauss((r-waves[i].z)*91.)*.29;
   c=mix(c,c*mix(vec3(.86),.73+accent*.63,.56),.48);
   result=light(c,max(1.-shade,wall*lens));

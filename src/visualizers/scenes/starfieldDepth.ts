@@ -53,7 +53,7 @@ uniform vec4 uLight;
 uniform vec3 uAccent;
 uniform float uOpacity;
 void main(){
-  vec2 p=(vUv-.5)*vec2(uCamera.z,1.)-uCamera.xy*.38;
+  vec2 p=(vUv-.5)*vec2(uCamera.z,1.)-uCamera.xy*.78;
   float r=length(p);
   float t=uCamera.w;
   float magnify=1.+.044*sin(t*.37)+.019*uLight.x;
@@ -100,7 +100,7 @@ void main(){
   vec2 dir=vec2(cos(angle),sin(angle));
   float radius=1.32*pow(stage,1.42);
   float scale=uView.w;
-  vec2 centre=mix(uView.xy*.5,uFlight.yz,.85+.15*stage);
+  vec2 centre=uFlight.yz;
   vec2 head=centre+dir*radius*uView.z;
   float hero=pow(seed,19.);
   float close=pow(seed,67.)*smoothstep(.16,.83,radius);
@@ -113,7 +113,7 @@ void main(){
   float blue=smoothstep(.1,.52,uAccent.b-uAccent.r);
   tint=mix(tint,tint*vec3(.43,1.47,1.23),blue*(1.-warm)*step(.49,depth)*hero);
   tint*=1.+close*1.4;
-  ray=radius*(.72+seed*seed*11.+hero*22.+close*29.)*scale*min(2.8,uFlight.w);
+  ray=radius*(.72+seed*seed*11.+hero*22.+close*29.)*scale*min(2.2,uFlight.w);
   sparkle=hero*warm*uPower.z;
   float extent=1.1+core*(3.+11.*sparkle+hero*4.);
   int j=gl_VertexID%6;

@@ -3,6 +3,14 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.19 WebGL2 轮廓与运动修正
+
+（只更新源码，未打安装包。）
+
+- 黑洞光子环和吸积盘不再被鼠标拉伸。重新连接远侧光弧和近侧盘面，保留外围星尘引力与点击投料。
+- 减弱银河局部扭曲和旋转时的细粒闪烁。星空的远近星点共用消失点，缩短过长的光迹。
+- 柱状和环形频谱仅平滑装饰光带，保留各频段的柱高与峰值，减小内环跳动。
+
 ## 2.20.18 银河、黑洞与双频谱 · WebGL2
 
 （只更新源码，未打安装包。）

@@ -12,6 +12,7 @@ layout(location=1) in vec4 sizes;
 layout(location=2) in vec4 alphas;
 layout(location=3) in vec4 colour;
 uniform vec2 viewport;
+uniform vec2 cameraShift;
 uniform vec4 optics;
 out float bloom;
 flat out float border;
@@ -28,13 +29,13 @@ void main(){
   float hot=smoothstep(.18,.92,-colour.w);
   bloom=colour.w>0. ? 0. : nearStar*(.22+.78*hot)*optics.y;
   if(colour.w<=0.){
-    span=min(viewport.y*.31,span*optics.x*(2.8+2.6*bloom));
+    span=min(min(viewport.x,viewport.y)*.19,span*optics.x*(2.5+1.8*bloom));
   }
   float extent=max(max(sizes.x,sizes.y),max(sizes.z,sizes.w))+1.+bloom*sizes.x*9.;
   border=extent;
   vec2 corner=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));
   local=mix(vec2(-extent),vec2(span+extent,extent),corner);
-  vec2 pos=segment.xy+tangent*local.x+vec2(-tangent.y,tangent.x)*local.y;
+  vec2 pos=segment.xy+cameraShift+tangent*local.x+vec2(-tangent.y,tangent.x)*local.y;
   gl_Position=vec4(pos/viewport*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
   radii=sizes;
   radii.y*=1.+bloom*1.6;
@@ -105,7 +106,7 @@ export function createStarfieldGL(canvas: VisualizerSurface, capacity: number) {
     gl = canvas.getContext("webgl2", { alpha:true, premultipliedAlpha:true, antialias:false, depth:false, stencil:false }) as GL | null;
     if (!gl || gl.isContextLost()) throw Error("WebGL2 unavailable");
     events.addEventListener?.("webglcontextlost", lost);
-    program = createProgram(gl,vertex,fragment,["viewport","optics"]);
+    program = createProgram(gl,vertex,fragment,["viewport","optics","cameraShift"]);
     sky = createProgram(gl,FULLSCREEN_VERTEX,skyFragment,["uMap","uCamera","uLight","uAccent","uOpacity"]);
     dust = createProgram(gl,dustVertex,dustFragment,["uView","uFlight","uPower","uAccent"]);
     const bake = createProgram(gl,FULLSCREEN_VERTEX,cloudMap,[]);
@@ -151,6 +152,11 @@ export function createStarfieldGL(canvas: VisualizerSurface, capacity: number) {
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT);
       const w=canvas.width,h=canvas.height;
+      // Adjust only the projection so steering never changes shared star respawns.
+      const shiftX=Math.max(-36,Math.min(36,(cx-w*.5)*(Math.min(.64,.84*h/w)-1)));
+      const shiftY=Math.max(-36,Math.min(36,(cy-h*.5)*(Math.min(.64,.84*w/h)-1)));
+      cx+=shiftX;
+      cy+=shiftY;
       const scale=Math.max(.8,Math.min(2.7,Math.min(w,h)/620));
       if (sky && cloud && style.clouds>0) {
         gl.useProgram(sky.program);
@@ -171,6 +177,7 @@ export function createStarfieldGL(canvas: VisualizerSurface, capacity: number) {
         gl.drawArrays(gl.TRIANGLES,0,6*Math.round(7000*style.dust*quality));
       }
       gl.useProgram(program.program);
+      gl.uniform2f(program.uniforms.cameraShift,shiftX,shiftY);
       gl.uniform4f(program.uniforms.optics,style.trails,Math.min(1.5,glow),0,ratio);
       gl.uniform2f(program.uniforms.viewport,canvas.width,canvas.height);
       gl.bindVertexArray(vao);

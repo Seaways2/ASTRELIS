@@ -309,9 +309,19 @@ export default function App() {
   useEffect(() => {
     const tabs = modeTabs.current;
     const active = tabs?.querySelector<HTMLButtonElement>("button.active");
-    if (tabs && active && tabs.scrollWidth > tabs.clientWidth) {
-      active.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
+    if (!tabs || !active) return;
+    const reveal = () => {
+      if (!tabs.clientWidth || tabs.scrollWidth <= tabs.clientWidth) return;
+      const strip = tabs.getBoundingClientRect();
+      const button = active.getBoundingClientRect();
+      if (button.left < strip.left) tabs.scrollLeft -= strip.left - button.left;
+      else if (button.right > strip.right) tabs.scrollLeft += button.right - strip.right;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(tabs);
+    observer.observe(active);
+    return () => observer.disconnect();
   }, [state.visualizer, renderedPage, videoActive]);
   const displayedVisualizer: VisualizerMode = GL_VISUALIZER_MODES.includes(state.visualizer) && !glVisualsAvailable ? "spectrum" : state.visualizer;
   const [glFallbackNote, setGlFallbackNote] = useState(false);

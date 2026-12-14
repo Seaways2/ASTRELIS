@@ -3,6 +3,12 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.13 小窗口播放页布局
+
+（只更新源码，未打安装包。）
+
+- 修复可视化区域被模式栏撑宽、底部出现横向滚动条和全屏按钮被截断的问题。缩放窗口时，仅在模式栏内滚动以显示当前选项。
+
 ## 2.20.12 流体极光清晰度
 
 （只更新源码，未打安装包。）

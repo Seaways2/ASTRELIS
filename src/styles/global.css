@@ -2226,12 +2226,14 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 /* 2.1.7: keep the original six analysis visualizers as the only center-stage
    content and let their overview consume every remaining vertical pixel. */
 .center-stage {
+  /* Keep the header and canvas inside the player. Only the mode strip scrolls. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 60px minmax(0, 1fr);
   gap: 0;
   padding-right: 0;
   padding-bottom: 0;
 }
-.center-stage .visual-head { padding-right: 26px; }
+.center-stage .visual-head { padding-right: 26px; column-gap: 8px; }
 
 /* The right rail starts with the optical deck, followed by primary readouts
    and stream information. Lower diagnostic panels remain available by scroll. */

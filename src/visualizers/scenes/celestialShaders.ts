@@ -87,9 +87,8 @@ void main(){
   c+=accent*mist*.29*wave;
   c+=vec3(1.,.61,.33)*exp(-r*5.5)*(.36+audio.x*.34)*(.74+cloud);
   c+=vec3(1.,.75,.55)*(3.8*exp(-r*36.)+1.32*exp(-center*18.)+spike*stars.z*2.5)*(1.+audio.w*.75);
-  // Reduce background wash behind the arms without covering the user's wallpaper.
-  float backing=.76*(1.-smoothstep(.5,1.47,r));
-  result=light(c+vec3(.006,.015,.034)*backing,backing);
+  // Only emitted light contributes alpha. Empty space reveals the window.
+  result=light(c,0.);
 }`;
 
 export const horizonFragment = common+`

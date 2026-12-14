@@ -70,3 +70,11 @@ test("in the light theme the visualizers are drawn as ink, with no stage or edge
   assert.match(canvas, /playbackActive, visible, interactive, ink,/);
   assert.match(read("src/visualizers/visualizerScene.ts"), /const shade = \(red: number, green: number, blue: number, alpha: number\) => options\.ink\s*\? `rgba\(\$\{255 - red\}/);
 });
+
+test("dark visualizers reveal the window between stars", () => {
+  const css = read("src/styles/global.css");
+  assert.match(css, /\.visual-area \.visualizer-canvas\s*\{\s*background: transparent;/);
+  assert.doesNotMatch(css, /\.theme-dark[^{}]*\.visualizer-canvas\s*\{[^}]*background[^;]*gradient/);
+  const shader = read("src/visualizers/scenes/celestialShaders.ts").split("export const galaxyFragment")[1].split("export const horizonFragment")[0];
+  assert.match(shader, /result\s*=\s*light\(c,\s*0\.\);/);
+});

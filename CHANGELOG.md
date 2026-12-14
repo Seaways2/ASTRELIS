@@ -3,6 +3,12 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.24 恢复可视化背景透明
+
+（只更新源码，未打安装包。）
+
+- 移除暗色主题下可视化画布的深色渐变和 WebGL 银河的额外暗底，让窗口背景透过星点和旋臂间隙。保留粒子、配色和律动。
+
 ## 2.20.23 可视化律动和配色统一
 
 （只更新源码，未打安装包。）

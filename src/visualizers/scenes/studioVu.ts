@@ -92,17 +92,14 @@ const seeded = (seed: number) => () => {
 const frequencyLabel = (hz: number) => hz < 1000 ? (hz === 20 ? "20 Hz" : String(hz)) : `${(hz / 1000).toFixed(hz < 10000 ? 1 : 0)}K`;
 const markLabel = (vu: number) => vu > 0 ? `+${vu}` : vu < 0 ? `−${-vu}` : "0";
 /**
- * The LED colour at OKLCH lightness `lightness`: the accent's perceived hue,
- * with at least LED_CHROMA of colour (a pale theme colour would read as
- * white). OKLCH, not HSL: darkening Neon Purple (#8f75ff, HSL hue 251°)
- * at a fixed HSL hue turns it indigo-blue, while its OKLCH hue (≈ 290°)
- * stays purple at every lightness.
+ * Adjust LED lightness in OKLCH to preserve hue across rows. Boost chroma
+ * for pale colours and taper the boost near grey.
  */
 const LED_CHROMA = .17;
 export const ledColour = (accent: [number, number, number], lightness: number, alpha = 1) => {
   const [, chroma, hue] = oklchOfRgb(accent);
-  // A grey accent has no hue of its own: the LEDs fall back to the analyser blue.
-  const [r, g, b] = chroma < .02 ? rgbOfOklch(lightness, LED_CHROMA, 255) : rgbOfOklch(lightness, Math.max(LED_CHROMA, chroma), hue);
+  // Fade to silver for neutral themes and desaturated presets.
+  const [r, g, b] = rgbOfOklch(lightness, Math.max(LED_CHROMA, chroma) * Math.min(1, chroma / .045), hue);
   return `rgba(${r},${g},${b},${alpha})`;
 };
 
@@ -748,7 +745,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
   let litOrigin = { x: 0, y: 0 };
   let litGlow = 0;
   /** The brighter top segment of a column, set with the lit layer. */
-  let tipColour = "";
+  let tipColour = "", peakColour = "", peakHalo = "";
   const paintLit = () => {
     // A soft, short glow: the segments themselves carry the shape.
     litGlow = Math.max(1, Math.round(grid.rowPitch * 1.5));
@@ -773,6 +770,9 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
       litContext.fill();
     }
     tipColour = ledColour(look.accent, .86, .5);
+    const tint = look.accent.map(channel => Math.round(204 + channel * .2));
+    peakColour = `rgb(${tint.join(",")})`;
+    peakHalo = `rgba(${look.accent.join(",")},.14)`;
   };
 
   const rebuild = () => {
@@ -865,7 +865,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     // Peak marks: a white dash in the segment the peak holds, with a faint halo.
     const dash = Math.max(1, Math.round(ratio), Math.round(rowH * .6));
     const peakY = (peak: number) => rowY[Math.min(rows - 1, litRows(peak))] + rowH - dash;
-    context.fillStyle = "#e4ecf8";
+    context.fillStyle = peakColour;
     context.beginPath();
     for (let i = 0; i < bandCount; i++) {
       const peak = Math.max(0, Math.min(1, peaks[i] ?? 0));
@@ -875,7 +875,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     context.fill();
     context.save();
     context.globalCompositeOperation = "lighter";
-    context.fillStyle = "rgba(200,225,255,.08)";
+    context.fillStyle = peakHalo;
     context.beginPath();
     for (let i = 0; i < bandCount; i++) {
       const peak = Math.max(0, Math.min(1, peaks[i] ?? 0));

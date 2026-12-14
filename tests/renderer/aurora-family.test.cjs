@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load, createVisualizerScene, defaultSettings } = require("../../scripts/lib/sceneHarness.cjs");
-const { parsePreferences, syncPalette, paletteStops, Gradient } = load("src/visualizers/auroraPalette.ts");
+const { family, paletteAccent, parsePreferences, syncPalette, paletteStops, Gradient } = load("src/visualizers/auroraPalette.ts");
 const { Ripples } = load("src/visualizers/scenes/liquidMirror.ts");
 
 test("legacy profiles use classic mirror and theme colours, corrupt values are bounded", () => {
@@ -23,9 +23,12 @@ test("unlinked mirror keeps its sunset while shared glacier survives restart", (
   assert.deepEqual(syncPalette(prefs,"mirror",true).local,{});
 });
 
-test("album art accepts the app's rgb strings, insufficient colours restore the last preset", () => {
+test("album art keeps single swatches and only falls back when no colour is available", () => {
   const p = { ...parsePreferences(null).shared, preset:"cover",manual:"jade" };
-  assert.deepEqual(paletteStops({...p,cover:["rgb(255, 0, 0)",""]}),paletteStops({...p,preset:"jade"}));
+  assert.deepEqual(paletteStops(p),paletteStops({...p,preset:"jade"}));
+  const single = { ...p, cover:["rgb(255, 0, 0)",""] };
+  assert.equal(paletteAccent(single),"#ff0000");
+  assert.deepEqual([...paletteStops(single)],[1,0,0,1,0,0,1,0,0,1,0,0]);
   const colours = paletteStops({...p,cover:["rgb(255, 0, 0)","rgb(0, 0, 255)"]});
   assert.deepEqual([...colours.slice(0,3),...colours.slice(-3)],[1,0,0,0,0,1]);
 });
@@ -71,4 +74,22 @@ test("liquid mirror claims WebGL2 before 2D and reports initialization failure",
   assert.match(scene.failure(),/WebGL2/);
   scene.dispose();
   scene.dispose();
+});
+
+test("all nine effects share the theme and can detach their own palette", () => {
+  const prefs = parsePreferences(null);
+  const theme = "#90dcff";
+  assert.equal(paletteAccent({ ...prefs.shared, theme }), theme);
+  assert.equal(paletteAccent({ ...prefs.shared, preset: "sunset" }), "#ff8339");
+  const cover = { ...prefs.shared, preset: "cover", cover: ["#ff0000","#ff8800"] };
+  assert.match(paletteAccent(cover), /^#ff[0-7][0-9a-f]00$/);
+  assert.equal(family.length, 9);
+  for (const mode of family) {
+    const detached = syncPalette(prefs, mode, false);
+    detached.local[mode].preset = "jade";
+    const restored = parsePreferences(JSON.stringify(detached));
+    assert.equal(paletteAccent(restored.local[mode]), "#17ebb3");
+    assert.equal(restored.shared.preset, "theme");
+    assert.deepEqual(syncPalette(restored, mode, true), prefs);
+  }
 });

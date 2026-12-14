@@ -69,8 +69,8 @@ void main() {
   float curl=uFlow.z;
   vec2 p=vUv;
   p.x+=uFlow.y*.035;
-  p=whirl(p,vec2(.265+.04*sin(t*.59),.50+.042*sin(t*.8)),curl*(2.48+.46*sin(t*.9)+.25*bass),26.);
-  p=whirl(p,vec2(.74+.05*cos(t*.47),.68+.035*cos(t)),curl*(-2.65+.45*sin(t*.62)-.28*beat),39.);
+  p=whirl(p,vec2(.265+.04*sin(t*.59),.50+.042*sin(t*.8)),curl*(2.48+.46*sin(t*.9)+.17*bass),26.);
+  p=whirl(p,vec2(.74+.05*cos(t*.47),.68+.035*cos(t)),curl*(-2.65+.45*sin(t*.62)-.14*beat),39.);
   p=whirl(p,vec2(.79+.034*sin(t*.73),.27+.03*cos(t*.8)),curl*(2.7+.52*cos(t*.7)),56.);
   vec2 q=p*vec2(uFlow.w,1.);
   vec2 drift=vec2(-.19*t,.09*t);
@@ -80,7 +80,7 @@ void main() {
   p+=vec2(n*.108,m*.105+grain*.012)*curl*(.83+.4*mid);
   float x=p.x, y=p.y;
   float a=6.283185*(x-.046)+.42*sin(t*.51);
-  float crest=.531+(.115+.044*bass)*sin(a)+.038*sin(2.*a+.56*t);
+  float crest=.531+(.12+.027*bass)*sin(a)+.038*sin(2.*a+.56*t);
   float width=.147+.063*cos(a-1.5)+.027*sin(13.*x-t)+.022*mid;
   float lower=.267+.07*sin(6.7*x+2.22+.46*sin(t*.6))+.048*sin(14.*x-t*.42);
   float hue=clamp(x+.09+.13*n+.073*sin(a+t*.45)+.08*(y-.5),0.,1.);
@@ -89,7 +89,7 @@ void main() {
   hue=clamp(.5+(hue-.5)*uSpan,0.,1.);
   mainDye=mix(mainDye,auroraColour(hue),uMix);
   lowDye=mix(lowDye,auroraColour(hue),uMix);
-  float sheen=.48+.52*bell((x-.36)*5.)+.62*bell((x-.71)*7.)+.5*high;
+  float sheen=.48+.52*bell((x-.36)*5.)+.62*bell((x-.71)*7.)+.38*high+.08*beat;
   vec3 col=silk(y-crest,max(.065,width),grain,sheen,mainDye);
   col+=.47*silk(crest+width*.98+.055*n-y,width*.78,m,sheen*.65,mix(mainDye,uB,.38*(1.-uMix)));
   col+=.61*silk(lower-y,.118+.035*sin(a+t),m,.74,lowDye);

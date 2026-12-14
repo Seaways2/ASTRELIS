@@ -10,6 +10,8 @@ function surface(fail=false) {
     drawArrays:(_type,_first,count)=>{ (log.passes ??= []).push(count); },
     ONE:1, ONE_MINUS_SRC_ALPHA:771,
     blendFunc:(src,dst)=>{log.blend=[src,dst];},
+    texSubImage2D:(...args)=>{ log.levels=Array.from(args.at(-1)); },
+    uniform3f:(name,...values)=>{ log[name]=values; },
     uniform1f:(name,value)=>{ log[name]=value; },
     getUniformLocation:(_program,name)=>name,
     uniform4f:(name,...values)=>{ log[name]=values; },
@@ -223,5 +225,40 @@ test("galaxy streams react to individual bands, carry click waves and keep a cor
   bins.fill(0);
   for(let i=13;i<=60;i++) scene.draw(1000+i*17,source);
   assert.ok(Math.max(...canvas.log["bands[0]"])<peak);
+  scene.dispose();
+});
+
+test("spectrum attack keeps transient peaks, rejects stale paused bins and wakes in ECO", () => {
+  const canvas=surface();
+  const opts={...options,mode:"spectrum",settings:{...options.settings,linearSpectrum:true,sensitivity:1},studio:{intensity:1,extent:1,detail:1}};
+  const scene=createVisualizerScene(canvas,opts);
+  scene.resize(layout);
+  data.fill(255);
+  scene.draw(1000,audio);
+  const [bar,peak]=canvas.log.levels;
+  assert.ok(bar>0 && bar<1);
+  assert.equal(peak,1);
+  assert.ok(scene.update({...opts,playing:false,playbackActive:false}));
+  for(let i=1;i<=270;i++) scene.draw(1000+i*1000/30,audio);
+  assert.ok(canvas.log.levels.every(v=>v===0));
+  assert.ok(scene.update({...opts,playing:true,playbackActive:false}));
+  scene.draw(16000,audio);
+  assert.ok(canvas.log.levels[0]>0 && canvas.log.levels[0]<.8);
+  assert.equal(canvas.log.levels[1],1);
+  scene.dispose();
+});
+
+test("galaxy fades the live theme on the existing scene", () => {
+  const canvas=surface();
+  const opts={...options,mode:"waveform",accent:"#ff0000",studio:{intensity:1,extent:1,detail:1}};
+  const scene=createVisualizerScene(canvas,opts);
+  scene.resize(layout);
+  scene.draw(1000,audio);
+  assert.ok(scene.update({...opts,accent:"#00ff00"}));
+  scene.draw(1050,audio);
+  const [r,g]=canvas.log.accent;
+  assert.ok(r>0 && g>0 && r>g);
+  for(let i=2;i<=35;i++) scene.draw(1000+i*50,audio);
+  assert.deepEqual(canvas.log.accent,[0,1,0]);
   scene.dispose();
 });

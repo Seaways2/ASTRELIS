@@ -3,6 +3,14 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.23 可视化律动和配色统一
+
+（只更新源码，未打安装包。）
+
+- 九种效果共用主题、封面或预设配色，仍可单独取消同步。单色场景取渐变主色，封面只有一种可用颜色时保留该颜色。双表保留暖色机械表盘。
+- 收敛银河旋臂、黑洞吸积盘、星空飞行和粒子星环的强拍位移，柔化流体和镜面波动。频谱平滑上升，峰值标记保留瞬态，暂停时忽略残留频谱。
+- 统一暗色背景、边缘和高光。环形频谱中心改为倾斜星尘轨道，保留自定义背景、OBS 透明输出和浅色墨迹模式。
+
 ## 2.20.22 银河强拍过曝修正
 
 （只更新源码，未打安装包。）

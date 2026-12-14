@@ -173,7 +173,7 @@ void main() {
   float theta = aPoint.x + uSpin;
   float f = frequencyAt(theta);
   float level = bandAt(f);
-  float breath = 1.0 + uBass * .05;
+  float breath = 1.0 + uBass * .037;
   float front = .8 + uWaveAge * 1.3;
   float twinkle = .5 + .5 * sin(uTime * (4.0 + seed * 9.0) + seed * 40.0);
   vec3 p;
@@ -202,7 +202,7 @@ void main() {
     float r = breath + offset + scatter + .032*sin(flow) + offset*fold*.48;
     float delta = (r - front)/.085;
     float wave = uWave*exp(-delta*delta);
-    r += wave*.045;
+    r += wave*.026;
     float y = ridge + scatter + offset*(.59 + .51*level)*fold
       + (core ? .009 + .021*shoulder : .068)*sin(11.0*t + lane*4.0 - uRipple);
     p = vec3(cos(t)*r, y, sin(t)*r);
@@ -219,7 +219,7 @@ void main() {
     float burst = smoothstep(.1, .79, level*(1.0 + 1.2*f));
     float cluster = .8 + .2*sin(9.0*theta + uRipple*.5);
     float reach = clamp(cluster*burst*burst*aPoint.z*aPoint.z*1.15, 0.0, 1.0);
-    float shown = step(h, reach)*step(.06, reach);
+    float shown = smoothstep(h-.045,h+.025,reach)*smoothstep(.025,.085,reach);
     float tip = smoothstep(reach - .17, reach, h);
     float r = breath + h*(.31 - .05*sin(theta));
     float lift = mix(.34, -.045, smoothstep(-.1,.5,sin(theta)));
@@ -382,7 +382,9 @@ export function createParticleBloomScene(
   const drive = createBloomDrive(BLOOM_BANDS);
   const bandBytes = new Uint8Array(BLOOM_BANDS);
   const gradient = new Gradient(options.aurora);
-  let colours = bloomColours(helpers.parseAccent(options.accent));
+  const colours = bloomColours(helpers.parseAccent(options.accent));
+  let targetColours = colours;
+  let colourTime = 0;
   let accent = options.accent;
   let resources: GlResources | undefined;
   let layout: VisualizerLayout | undefined;
@@ -608,8 +610,14 @@ export function createParticleBloomScene(
       beatHit: music.beatHit, beatStrength: music.beatStrength,
       leftRms: meters.leftRms, rightRms: meters.rightRms, playing
     }, dt, options.settings.sensitivity, speed);
+    if (colourTime > 0) {
+      const k = Math.min(1,dt/colourTime);
+      for (let i=0;i<3;i++) for (let channel=0;channel<3;channel++)
+        colours[i][channel] += (targetColours[i][channel]-colours[i][channel])*k;
+      colourTime = Math.max(0,colourTime-dt);
+    }
     gradient.advance(dt);
-    clock += dt * Math.max(.15, drive.motion);
+    clock += dt * drive.motion;
     render();
 
     if (playing) {
@@ -657,7 +665,8 @@ export function createParticleBloomScene(
       musicSettings.decaySpeed = next.settings.decaySpeed;
       if (next.accent !== accent) {
         accent = next.accent;
-        colours = bloomColours(helpers.parseAccent(accent));
+        targetColours = bloomColours(helpers.parseAccent(accent));
+        colourTime = .45;
       }
       if (glowChanged && resources && !lost) {
         try { sizeTargets(); } catch (error) { release(); failure = (error as Error).message; }

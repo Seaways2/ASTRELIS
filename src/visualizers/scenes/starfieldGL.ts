@@ -43,8 +43,8 @@ void main(){
   if(span<.001 && colour.w<=0.) gains.y=0.;
   tint=colour;
   if(colour.w<=0.){
-    tint.rgb=mix(colour.rgb,vec3(.78,.93,1.),.18+nearStar*.3);
-    if(colour.b>colour.r+.35 && hot>.34) tint.rgb=mix(tint.rgb,vec3(.15,.94,1.),hot*.72);
+    tint.rgb=mix(colour.rgb,vec3(1.),.11+nearStar*.21);
+    if(colour.b>max(colour.r+.35,colour.g*.88) && hot>.34) tint.rgb=mix(tint.rgb,vec3(.15,.94,1.),hot*.72);
   }
 }`;
 
@@ -76,8 +76,9 @@ void main(){
     float glow=exp(-line/(width*2.6))*(.09+.55*bloom)*tail*gains.y;
     float head=exp(-r/max(.35,radii.x*(.72+1.22*bloom)));
     a+=glow+head*gains.x*(.18+bloom*.86);
-    vec3 light=tint.rgb*a+vec3(.6,.72,.88)*(head*.64+.54*stroke*tail*gains.y)*bloom*gains.x;
+    vec3 light=tint.rgb*a+mix(tint.rgb,vec3(1.),.38)*(head*.64+.54*stroke*tail*gains.y)*bloom*gains.x;
     light*=1.-smoothstep(.5*border,border,line);
+    light/=1.+.46*light;
     result=vec4(light,max(light.r,max(light.g,light.b)));
     return;
   }
@@ -157,7 +158,7 @@ export function createStarfieldGL(canvas: VisualizerSurface, capacity: number) {
       const shiftY=Math.max(-36,Math.min(36,(cy-h*.5)*(Math.min(.64,.84*w/h)-1)));
       cx+=shiftX;
       cy+=shiftY;
-      const scale=Math.max(.8,Math.min(2.7,Math.min(w,h)/620));
+      const scale=Math.max(.55,Math.min(2.7,Math.min(w,h)/620));
       if (sky && cloud && style.clouds>0) {
         gl.useProgram(sky.program);
         gl.bindTexture(gl.TEXTURE_2D,cloud.texture);

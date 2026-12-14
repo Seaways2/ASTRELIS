@@ -149,7 +149,7 @@ export class VisualizerHost {
   private readonly observer: ResizeObserver;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
-    canvas.style.background = "transparent";
+    // CSS owns the backdrop so wallpaper and OBS stay transparent.
     const worker = typeof canvas.transferControlToOffscreen === "function" ? visualizerWorker() : null;
     if (worker) {
       const offscreen = canvas.transferControlToOffscreen();

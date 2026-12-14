@@ -49,8 +49,12 @@ test("audio drives continuous motion independent of frame rate and speed changes
 
 test("theme palettes handle warm, cold and neutral accents", () => {
   const cyan = auroraPalette([56,211,225]), gold = auroraPalette([165,149,53]);
-  assert.ok(cyan[2] > cyan[0] && cyan[6] > cyan[7]);
+  assert.ok(cyan[2] > cyan[0] && cyan[8] > cyan[6] && cyan[8] > cyan[7]);
   assert.ok(gold[0] > gold[2] && gold[3] > gold[5]);
+  const amber = auroraPalette([255,129,38]);
+  assert.ok(amber[6] > amber[8] * 2, "the end of an amber flow stays warm");
+  const ice = auroraPalette([164,226,255]);
+  assert.ok(ice[8] > ice[6] * 2, "pale blue stays blue at default span");
   const grey = auroraPalette([120,120,120]);
   assert.equal(grey[0], grey[2]);
 });

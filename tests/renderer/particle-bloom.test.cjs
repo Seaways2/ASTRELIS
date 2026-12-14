@@ -183,6 +183,10 @@ test("changing the accent replaces the GL palette without rebuilding particles",
   assert.deepEqual(sent.slice(-3), bloomColours([56, 211, 225]));
   assert.equal(scene.update(optionsOf({ accent: "#a59535" })), true);
   frames(scene, 1100, 2);
+  const midway = sent.slice(-3);
+  assert.notDeepEqual(midway, bloomColours([56, 211, 225]));
+  assert.notDeepEqual(midway, bloomColours([165, 149, 53]));
+  frames(scene, 1150, 36);
   assert.deepEqual(sent.slice(-3), bloomColours([165, 149, 53]));
   assert.deepEqual(log.uploads, [40000]);
   scene.dispose();

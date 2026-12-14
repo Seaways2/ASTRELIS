@@ -1,5 +1,5 @@
 import type { Rgb } from "../galaxyPalette";
-import { frameIsDue, nextFrameDue } from "../framePacing";
+import { frameIsDue, nextFrameDue, spectrumRise } from "../framePacing";
 import type { VisualizerAudioSource, VisualizerLayout, VisualizerScene, VisualizerSceneOptions, VisualizerSurface } from "../visualizerScene";
 import { stepVuNeedle, vuReferenceOf, vuTargetOfRms, type VuNeedle } from "../vuBallistics";
 import { createStudioVuPainter } from "./studioVu";
@@ -109,15 +109,17 @@ export function createStudioVuScene(
     syncBandLabels();
     // Paused (and ECO, which draws as paused) falls more slowly, like the other bar spectra.
     const decay = Math.max(.05, options.settings.decaySpeed) * (options.playbackActive ? 1 : .28);
+    const rise = spectrumRise(dt, options.calm);
+    const fall = (playing ? decay : Math.max(.5, decay)) * dt;
     const hold = Math.max(0, options.settings.peakHoldMs);
     for (let i = 0; i < bands; i++) {
       const target = playing ? levels[i] : 0;
-      shown[i] = Math.max(target, shown[i] - decay * dt);
-      if (shown[i] >= peaks[i]) {
-        peaks[i] = shown[i];
+      shown[i] = target > shown[i] ? shown[i] + (target - shown[i]) * rise : Math.max(target, shown[i] - fall);
+      if (target >= peaks[i]) {
+        peaks[i] = target;
         peakTimes[i] = now;
       } else if (now - peakTimes[i] > hold) {
-        peaks[i] = Math.max(shown[i], peaks[i] - decay * .55 * dt);
+        peaks[i] = Math.max(shown[i], peaks[i] - fall * .55);
       }
     }
 

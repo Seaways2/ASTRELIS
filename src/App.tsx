@@ -196,9 +196,6 @@ export default function App() {
   // text) and is only deepened on the light one, as before.
   const ambientAccent = useMemo(() => lightTheme ? readableAccent(accentTarget, lightSurface) : accentTarget,
     [lightTheme, accentTarget, lightSurface]);
-  // The running visualizer scene fades to a new accent in place (VisualizerScene.update),
-  // so it follows the cover or Windows colour too.
-  const visualizerAccent = accentTarget;
   // Only whether playback has moved off zero matters here; the position itself
   // is rendered by WithDisplayTime so ticks do not re-render the shell.
   const hasPlaybackProgress = usePlayerStore(store => (onlineSession ? store.onlineMedia?.currentTime ?? 0 : store.currentTime) > .05);
@@ -332,7 +329,8 @@ export default function App() {
   const workerGL = glVisualsAvailable && !state.obsMode && typeof Worker !== "undefined" &&
     typeof HTMLCanvasElement.prototype.transferControlToOffscreen === "function";
   const studio = useStudio(displayedVisualizer,workerGL);
-  const aurora = useAurora(displayedVisualizer, visualizerAccent, displayCover, workerGL && !mirrorFailed, Boolean(studio.options));
+  const aurora = useAurora(displayedVisualizer, accentTarget, displayCover, workerGL && !mirrorFailed);
+  const visualizerAccent = aurora.accent;
   useEffect(() => {
     if (!aurora.prefs.liquid || displayedVisualizer !== "mirror") setMirrorFailed(false);
   }, [aurora.prefs.liquid, displayedVisualizer]);
@@ -1670,7 +1668,7 @@ export default function App() {
   const titlebarHoldsForDoubleClick = titlebarGrace || transientPopoverOpen;
   // The light theme shows the visualizers as ink (workspace-modules.css); the
   // scene paints what must stay dark to match. Not over a custom background or in OBS.
-  const visualizerInk = lightTheme && !customBackgroundActive && !state.obsMode;
+  const visualizerInk = lightTheme && aurora.palette.preset === "theme" && !studio.options && !customBackgroundActive && !state.obsMode;
   return <main
     ref={shellRef}
     className={`app-shell ${videoSidebarMode ? `video-layout ${queueOpen ? "video-queue-open" : ""} ${videoVolumeOpen ? "video-volume-open" : ""}` : ""} ${visualsVisible ? "" : "visuals-suspended"} ${lightTheme ? "theme-light" : "theme-dark"} ${maximized ? "maximized" : ""} ${titlebarHoldsForDoubleClick ? "popover-open" : ""} ${dragging ? "dragging" : ""} ${state.obsMode ? "obs-mode" : ""} ${!state.obsMode && !lowPerformanceMode && state.uiSettings.glassMaterial !== "none" ? (!customBackgroundActive ? "native-glass" : "css-glass") : "glass-off"} ${immersiveMode ? "immersive-mode" : ""} ${immersiveMode && immersiveFullscreen ? "immersive-fullscreen" : ""} ${immersiveCursorHidden ? "immersive-cursor-hidden" : ""} ${compactMode ? "compact-mode" : ""} ${customBackgroundActive ? "has-custom-background" : ""} ${motionEnabled ? "" : "animations-off"} ${lowPerformanceMode ? "low-performance-mode" : ""} ${gpuEffectsActive ? `gpu-effects-on gpu-effects-${gpuEffectsQuality}` : ""}`}

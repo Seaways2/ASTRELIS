@@ -41,7 +41,7 @@ vec3 sparkles(vec2 p,float cells,float odds,float size){
   float core=gauss(r/k);
   float crossLight=exp(-r*9.-min(abs(q.x),abs(q.y))*103.);
   float halo=exp(-r*13.)*rare*.41*motion.z;
-  vec3 color=mix(vec3(.43,.65,1.),vec3(1.,.78,.5),step(.85,seed.y));
+  vec3 color=mix(mix(accent,vec3(1.),.26),vec3(1.,.84,.62),step(.93,seed.y));
   return (color*(core+halo+rare*crossLight*stars.z)+core*.53)*smoothstep(1.-odds,1.,seed.z)*t*(.72+audio.z*.55);
 }
 vec2 space(){return (vUv-.5)*view.xy/min(view.x,view.y);}
@@ -78,13 +78,13 @@ void main(){
   float cloud=fractal(q*5.+drift);
   float dust=fractal(q*17.+cloud*2.-drift);
   float mist=exp(3.8*cloud+1.45*dust-r*2.9);
-  vec3 c=mix(vec3(.048,.11,.36),accent*.29,.32)*mist*(.42+.37*audio.y);
+  vec3 c=accent*.26*mist*(.42+.37*audio.y);
   c+=sparkles(p,15.,.21*stars.x,.045)*1.4+sparkles(p,68.,.21*stars.x,.09)*.38;
   float center=length(p*vec2(1.,1.13))/(look.y*(1.+.11*audio.x));
   vec2 star=abs(rot(-.22)*p);
   float spike=exp(-min(star.x,star.y)*850.-center*22.);
   float wave=gauss((r-motion.x)*13.)*motion.y;
-  c+=vec3(.1,.3,.72)*mist*.48*wave;
+  c+=accent*mist*.29*wave;
   c+=vec3(1.,.61,.33)*exp(-r*5.5)*(.36+audio.x*.34)*(.74+cloud);
   c+=vec3(1.,.75,.55)*(3.8*exp(-r*36.)+1.32*exp(-center*18.)+spike*stars.z*2.5)*(1.+audio.w*.75);
   // Reduce background wash behind the arms without covering the user's wallpaper.
@@ -104,9 +104,15 @@ float strands(vec2 p){
   }
   return a;
 }
+// Rescale the live theme colour for hot, emissive material. The rim
+// keeps the same hue as the disk, with neutral highlights at high energy.
+vec3 plasma(){
+  vec3 base=accent/max(.18,max(accent.r,max(accent.g,accent.b)));
+  return .045+.955*base*base*base;
+}
 vec3 fire(float f){
   f=max(0.,f);
-  return vec3(f*1.9,f*(.32+min(.56,.29*f)),f*(.05+.09*f));
+  return f*(1.42*plasma()+.115*min(f,3.5));
 }
 void main(){
   vec2 p=space(), delta=pointerDelta();
@@ -126,7 +132,7 @@ void main(){
     vec2 uv=.5+sky*min(view.x,view.y)/view.xy;
     c+=texture(wallpaper,crop.xy+vec2(uv.x,1.-uv.y)*crop.zw).rgb*wall*lens;
   }
-  float power=(.93+.35*audio.x+.41*audio.w+motion.y*.72)*(.76+.24*motion.z);
+  float power=(.95+.27*audio.x+.28*audio.w+motion.y*.72)*(.76+.24*motion.z);
   float h=q.y;
   float x=q.x;
   float turbulence=strands(vec2(x*3.+t,h*33.));
@@ -150,8 +156,8 @@ void main(){
   float ring=2.3*exp(-abs(edge)*690.)+.41*exp(-abs(edge)*126.)+.12*exp(-abs(edge)*37.);
   c+=fire(ring*power*(1.+.35*sin(a)));
   float arcLight=pow(max(0.,cos(a+t*1.7)),6.);
-  c+=vec3(1.,.49,.16)*arcLight*exp(-abs(edge)*53.)*power*motion.z;
-  c+=vec3(.86,.44,.2)*gauss((edge-.012)*670.)*arcLight*shade;
+  c+=mix(plasma(),vec3(1.),.24)*arcLight*exp(-abs(edge)*53.)*power*motion.z;
+  c+=accent*gauss((edge-.012)*670.)*arcLight*shade;
   c+=sparkles(sky,10.,.25*stars.x,.041)*shade*(1.-rim)*2.1;
   // The near side crosses the lower part of the shadow. Its radial
   // coordinate is compressed in projection and increasingly sheared near the rim.
@@ -189,15 +195,16 @@ void main(){
   // Orbiting white-hot knots and their scattered light.
   float hot=pow(max(0.,cos(theta+speed*1.5)),18.)*beam*crossing;
   float glancing=gauss((back-.016*layer)*117./look.z)*smoothstep(.02,.08,h)*shade;
-  c+=vec3(1.,.29,.045)*motion.z*(hot*.86+glancing*.31+rim*shade*.22);
+  c+=plasma()*motion.z*(hot*.86+glancing*.31+rim*shade*.22);
   flow+=hot*(.57+1.2*density);
   c+=fire(flow*power*1.13);
-  c+=vec3(1.,.25,.043)*(.13*exp(-abs(h+.08)*10.)*taper)*motion.z;
+  c+=plasma()*(.13*exp(-abs(h+.08)*10.)*taper)*motion.z;
   float grit=pow(hash(floor(p*1330.)),30.);
-  c+=vec3(1.,.58,.23)*grit*(flow+stream*shade)*(.5+audio.z)*stars.x;
-  c+=vec3(1.,.45,.12)*sparkles(sky,35.,.52*stars.x,.07)*min(1.,(stream*shade+flow)*1.8)*1.9;
-  for(int i=0;i<4;i++) c+=vec3(.96,.42,.14)*waves[i].w*gauss((r-waves[i].z)*91.)*.29;
-  c=mix(c,c*mix(vec3(.86),.73+accent*.63,.56),.48);
+  c+=mix(accent,vec3(1.),.3)*grit*(flow+stream*shade)*(.5+audio.z)*stars.x;
+  c+=accent*sparkles(sky,35.,.52*stars.x,.07)*min(1.,(stream*shade+flow)*1.8)*1.9;
+  for(int i=0;i<4;i++) c+=accent*waves[i].w*gauss((r-waves[i].z)*91.)*.29;
+  // Compress the very brightest fragments without dimming the fine streams.
+  c/=1.+.18*max(c-1.,vec3(0.));
   result=light(c,max(1.-shade,wall*lens));
 }`;
 
@@ -244,8 +251,8 @@ void main(){
     lane=(mod(row,16.)-7.5)/7.5;
     mist=step(16.,row);
     float phase=arm*1.5707963;
-    float rate=.046+.016*sin(row*2.4+phase);
-    float u=fract(float(gl_VertexID/96)*.61803399+row*.351+arm*.13+t*mix(rate,.032+.058*azimuth,mist));
+    float rate=.036+.011*sin(row*2.4+phase);
+    float u=fract(float(gl_VertexID/96)*.61803399+row*.351+arm*.13+t*mix(rate,.026+.041*azimuth,mist));
     fade=smoothstep(0.,.1,u)*(1.-smoothstep(.72,1.,u));
     radius=.033+1.06*u;
     float f=.5-.49*cos(3.141593*u+phase);
@@ -254,15 +261,16 @@ void main(){
     level=mix(bands[j/4][j%4],bands[k/4][k%4],fract(index));
     float front=(radius-.05-flow.y*1.65)*9.;
     crest=flow.z*exp(-front*front);
-    float ripple=radius*16.-t*2.45+phase;
+    float ripple=radius*13.-t*1.69+phase;
     float fold=sin(ripple+lane*2.1)+.51*sin(radius*29.+t*1.45+phase+lane*4.);
-    float lift=(.012+.045*level+.038*crest)*flow.w;
-    float width=.11+.085*level+.042*fold;
+    float lift=(.007+.019*level+.004*crest)*flow.w;
+    float width=.125+flow.w*(.042*level+.023*fold);
     float freeDrift=sin(t*(.6+azimuth)+seed*20.);
-    radius+=flow.w*(.044*crest+.018*level*sin(ripple)+.009*fold);
+    // A new beat changes the light, never the radial position of a moving star.
+    radius+=flow.w*(.006*level*sin(ripple)+.003*fold);
     angle=phase+winding(radius)-view.w+lane*width+scatter*.037
-      +flow.w*(.08*sin(ripple)+.073*level*fold)+mist*(scatter*.44+.18*freeDrift);
-    height=fade*(lift*fold+.012*scatter+mist*(.23*elevation+lift*freeDrift*1.9));
+      +flow.w*(.036*sin(ripple)+.026*level*fold)+mist*(scatter*.42+.10*freeDrift);
+    height=fade*(lift*fold+.012*scatter+mist*(.23*elevation+lift*freeDrift*1.45));
   }
   float tilt=hole?.155:tiltCos;
   vec3 pos=vec3(radius*cos(angle),radius*sin(angle),height);
@@ -277,18 +285,20 @@ void main(){
     float outside=smoothstep(optics.x,optics.x+.009,length(projected));
     energy*=mix(outside*.29,1.,smoothstep(.02,.22,depth));
     energy*=smoothstep(-.012,.05,-projected.y)+.38*outside;
-    colour=mix(vec3(1.,.19,.017),vec3(1.,.82,.42),size*size);
+    colour=mix(accent*accent,vec3(1.),.6*size*size);
   }else{
     projected*=look.y*zoom;
     float nearArm=smoothstep(-.7,.8,depth);
-    energy*=fade*(.78+.52*nearArm)*(.58+.98*level+.84*crest);
+    energy*=fade*(.78+.52*nearArm)*(.57+.94*level+.62*crest);
     energy*=.45+.55*smoothstep(.05,.43,radius);
     energy*=mix(1.,.61,mist);
-    colour=mix(vec3(.07,.33,1.),accent,.32);
-    colour=mix(colour,vec3(.85,.21,1.),smoothstep(.18,.94,lane));
-    colour=mix(colour,vec3(.66,.91,1.),.55*exp(-lane*lane*8.)+.13*level);
+    vec3 base=accent/max(.25,max(accent.r,max(accent.g,accent.b)));
+    vec3 deep=base*base;
+    vec3 sideHue=mix(deep,deep.brg,.42);
+    colour=mix(deep,sideHue,smoothstep(.18,.94,lane));
+    colour=mix(colour,mix(base,vec3(1.),.48),.55*exp(-lane*lane*8.)+.13*level);
     colour=mix(colour,vec3(1.,.77,.48),exp(-radius*5.));
-    colour=mix(colour,vec3(.76,.92,1.),.44*crest);
+    colour=mix(colour,vec3(1.),.39*crest);
 
   }
   projected=rotate(hole?.155:roll)*projected;
@@ -312,7 +322,7 @@ void main(){
   gl_PointSize=clamp((2.3+size*2.+rare*(9.+nearSide*19.))*pixel*perspective*optics.z,2.,64.);
   if(!hole){
     flare*=mist*.64;
-    float bead=(3.35+2.8*size+1.32*level+1.31*crest)*(1.+.21*nearSide);
+    float bead=(3.35+2.8*size+1.14*level+.41*crest)*(1.+.21*nearSide);
     float scale=pow(optics.z,.65)*pow(clamp(density,.7,3.),-.23)*sqrt(look.y);
     gl_PointSize=clamp((bead+mist*rare*(11.+18.*nearSide))*pixel*perspective*scale,2.,60.);
     colour=mix(colour,vec3(1.,.8,.58),smoothstep(.992,1.,size)*mist);
@@ -330,7 +340,7 @@ void main(){
   if(diffusion){
     // A subsampled, broader pass follows the same moving knots.
     gl_PointSize=min(96.,gl_PointSize*6.);
-    colour*=vec3(.63,.79,1.)*.054*halo;
+    colour*=mix(accent,vec3(1.),.41)*.054*halo;
     flare=0.;
     halo=0.;
   }

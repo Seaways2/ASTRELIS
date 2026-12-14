@@ -13,3 +13,9 @@ export function nextFrameDue(now: number, nextDue: number, frameInterval: number
   if (now - nextDue > frameInterval) return now + frameInterval;
   return Math.max(nextDue + frameInterval, now + frameInterval / 2);
 }
+
+// The same attack time at 30, 60 and 120 Hz. Only the displayed level
+// is eased: the peak marker still samples the original transient.
+export function spectrumRise(dt: number, calm = false) {
+  return 1 - Math.exp(-dt / (calm ? .075 : .034));
+}

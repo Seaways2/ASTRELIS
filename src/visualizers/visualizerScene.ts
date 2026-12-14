@@ -3,7 +3,7 @@ import { createStarfieldGL, type StarDepth } from "./scenes/starfieldGL";
 import { createLiquidMirrorScene } from "./scenes/liquidMirror";
 import type { AuroraOptions } from "./auroraPalette";
 import type { MeterSnapshot, VisualizerMode, VisualizerRenderSettings } from "../types/audio";
-import { frameIsDue, nextFrameDue } from "./framePacing";
+import { frameIsDue, nextFrameDue, spectrumRise } from "./framePacing";
 import { galaxyPalette, rgba, type Rgb } from "./galaxyPalette";
 import { MusicDynamics } from "./musicDynamics";
 import { createLiquidAuroraScene } from "./scenes/liquidAurora";
@@ -633,11 +633,15 @@ export function createVisualizerScene(
   let resting = false;
   let barsChecksum = -1;
   const wake = () => {
+    if (resting) lastDraw = 0;
     resting = false;
     pausedAt = -1;
     stillSince = -1;
   };
   const displayedBars: number[] = [];
+  // The analyser can retain its last nonzero frame after the transport stops.
+  // Never zero the shared buffer: ECO may still be playing with playbackActive off.
+  let silence = new Uint8Array(256);
   /** The bar spectra's logarithmic band levels (analyser bytes), filled each frame. */
   let bandLevels = new Float32Array(256);
   /** barSpectrumLevels' layout and per-bar floors; kept while the scene updates in place. */
@@ -933,7 +937,7 @@ export function createVisualizerScene(
     const shownCss = accent;
     accentToCss = css;
     // Nothing to fade from yet (the galaxy bakes its arms on its first layout).
-    if (target.every((value, index) => value === shown[index]) || (mode === "waveform" && !galaxyLayerSize)) {
+    if (target.every((value, index) => value === shown[index]) || (mode === "waveform" && !studio && !galaxyLayerSize)) {
       accentFade = 1;
       accentFadeStep = ACCENT_FADE_STEPS;
       setAccentColor(target, css);
@@ -1011,7 +1015,7 @@ export function createVisualizerScene(
     // (Re)start the schedule after a pause or a stall instead of catching up.
     if (nextDue === 0 || now - nextDue > frameInterval) nextDue = now;
     if (!frameIsDue(now, nextDue)) return;
-    const deltaSeconds = Math.min(.1, Math.max(.001, (now - lastDraw) / 1000));
+    const deltaSeconds = lastDraw ? Math.min(.1, Math.max(.001, (now - lastDraw) / 1000)) : 1 / 60;
     // Paused, everything slows to a stop instead of freezing mid-turn; it picks up again with the music.
     const playing = playingOf(options);
     motion += ((playing ? 1 : 0) - motion) * (1 - Math.exp(-deltaSeconds / (playing ? PAUSE_EASE_IN_SECONDS : PAUSE_EASE_OUT_SECONDS)));
@@ -1027,6 +1031,9 @@ export function createVisualizerScene(
       galaxyLayersBakedAt = now;
       rebuildGalaxyLayers(true);
     }
+    const source = audio.getFrequencyData();
+    if (!playing && silence.length !== source.length) silence = new Uint8Array(source.length);
+    const data = playing ? source : silence;
     const visualDecaySpeed = settings.decaySpeed * (playbackActive ? 1 : .28);
     lastDraw = now;
     nextDue = nextFrameDue(now, nextDue, frameInterval);
@@ -1060,7 +1067,6 @@ export function createVisualizerScene(
 
     if (mode === "waveform") {
       const context = surface2D!;
-      const data = audio.getFrequencyData();
       const currentTime = now / 1000;
       const twinkleTime = animationClock;
       const smoothing = Math.max(0, Math.min(.98, settings.smoothing));
@@ -1081,8 +1087,8 @@ export function createVisualizerScene(
       // Straight from the beat envelope: lit on the kick, dark again before
       // the next one. A second smoothing stage here used to lag the kick by
       // ~200 ms and never let the scene go dark at dance tempos.
-      const galaxySceneFlash = music.beat * .6 * flashGain;
-      const targetRotationVelocity = .055 * settings.animationSpeed * (1 + galaxyLow * .18 + galaxySceneFlash * .43);
+      const galaxySceneFlash = music.beat * .46 * flashGain;
+      const targetRotationVelocity = .055 * settings.animationSpeed * (1 + galaxyLow * .13 + galaxySceneFlash * .24);
       galaxyRotationVelocity += (targetRotationVelocity - galaxyRotationVelocity)
         * Math.min(1, deltaSeconds * (2.2 + (1 - smoothing) * 3.8));
       const layerSpeed = [1.32, .92, .62];
@@ -1119,7 +1125,7 @@ export function createVisualizerScene(
         studio.drive(data,meters.sampleRate,{
           playing,low:music.low,mid:music.mid,high:music.high,level:music.level,
           beatHit:!calm && music.beatHit,beatStrength:music.beatStrength
-        },deltaSeconds,settings.sensitivity,animationSpeedBase*(calm ? .5 : 1));
+        },deltaSeconds,settings.sensitivity,animationSpeedBase);
         galaxyCorePhase += deltaSeconds * settings.animationSpeed * (.54 + galaxyMid * .22);
         galaxyPressWaves.forEach((wave,i) => studio.wave(i,(wave.x-cx)/scale,(cy-wave.y)/scale,
           wave.age*.5,(1-wave.age/GALAXY_WAVE_SECONDS)*pointerGain));
@@ -1472,7 +1478,6 @@ export function createVisualizerScene(
       }
     } else if (mode === "pulse") {
       const context = surface2D!;
-      const data = audio.getFrequencyData();
       const currentTime = now / 1000;
       music.update(data, audio.meters().sampleRate, currentTime, deltaSeconds);
       if (music.beatHit) {
@@ -1503,16 +1508,19 @@ export function createVisualizerScene(
       const low = displayedPulseEnergy;
       // A damped spring gives the whole black-hole body a continuous
       // contraction and rebound. No beat can reset its scale or direction.
-      const springStep = Math.min(deltaSeconds, .05);
-      pulseCoreVelocity += (-pulseCoreMotion * 30 - pulseCoreVelocity * 7.5) * springStep;
-      pulseCoreMotion += pulseCoreVelocity * springStep;
+      const steps = Math.ceil(deltaSeconds * 120);
+      const springStep = deltaSeconds / steps;
+      for (let step = 0; step < steps; step++) {
+        pulseCoreVelocity += (-pulseCoreMotion * 30 - pulseCoreVelocity * 7.5) * springStep;
+        pulseCoreMotion += pulseCoreVelocity * springStep;
+      }
       const coreRebound = Math.min(1, Math.max(0, pulseCoreMotion / .004));
       const cx = width / 2, cy = height / 2;
       const scale = Math.min(width, height);
       const time = animationClock;
       const breath = .5 + Math.sin(time * .72) * .5;
       const pulseEnergy = Math.min(1, low * .42 + pulseBeat * .45 + coreRebound * .14);
-      const pulseSceneFlash = pulseBeat;
+      const pulseSceneFlash = pulseBeat / (1 + .38 * pulseBeat);
       const pulseEffectScale = .72 + settings.lineWidth * .19;
       const coreRadius = studio ? scale * (.286 + low*.013 + pulseCoreMotion) * options.studio!.extent : scale * (.073 + low * .018 + pulseCoreMotion + breath * .0012) * pulseEffectScale;
       const orbitRadius = scale * (.35 + low * .015 + pulseBeat * .016 + coreRebound * .007) * pulseEffectScale;
@@ -1913,7 +1921,6 @@ export function createVisualizerScene(
       }
     } else if (mode === "particles") {
       const context = surface2D;
-      const data = audio.getFrequencyData();
       // Pointer: the flight turns towards the pointer (the vanishing point
       // follows it and the stars sweep the other way), and a held press warps.
       const steerEase = 1 - Math.exp(-deltaSeconds / .45);
@@ -1929,7 +1936,7 @@ export function createVisualizerScene(
       const starBeatFlash = music.beat * .62 * flashGain;
       // Flight speed has inertia: it picks up over ~half a second and coasts
       // down over a second, instead of jerking with every change in level.
-      const targetPace = .13 + music.level * .34 + starBeatFlash * .05;
+      const targetPace = .15 + music.level * .27 + starBeatFlash * .026;
       starfieldPace += (targetPace - starfieldPace)
         * (1 - Math.exp(-deltaSeconds / (targetPace > starfieldPace ? .6 : 1.2)));
       const travel = deltaSeconds * starfieldPace * settings.animationSpeed * (1 + warp * 4.5);
@@ -1974,8 +1981,11 @@ export function createVisualizerScene(
           }
           const x = cx + particle.x / particle.z * perspective;
           const y = cy + particle.y / particle.z * perspective;
-          const previousX = cx + particle.x / particle.previousZ * perspective;
-          const previousY = cy + particle.y / particle.previousZ * perspective;
+          // A constant exposure interval keeps the trail length stable across frame rates.
+          const exposureZ = particle.previousZ === particle.z ? particle.z
+            : particle.z + (particle.previousZ - particle.z) / (60 * deltaSeconds);
+          const previousX = cx + particle.x / exposureZ * perspective;
+          const previousY = cy + particle.y / exposureZ * perspective;
           if (x < -40 || x > width + 40 || y < -40 || y > height + 40) {
             particle.z = 1;
             particle.previousZ = 1;
@@ -1997,7 +2007,7 @@ export function createVisualizerScene(
           const trailAlpha = Math.min(1, (.25 + depth * .58 + musicalFlash * .68) * shimmer) * trailFade * starfieldOpacity;
           const trailWidth = Math.max(.52, (particle.size * .72 + depth * .92 + energy * particle.response * .52) * ratio * starfieldEffectSize);
           const coreAlpha = Math.min(1, .48 + depth * .52 + musicalFlash) * starfieldOpacity;
-          const starRadius = Math.max(.55, (particle.size + depth * .82 + musicalFlash * .92) * ratio * starfieldEffectSize);
+          const starRadius = Math.max(.55, (particle.size + depth * .82 + musicalFlash * .65) * ratio * starfieldEffectSize);
           // The same glints as the galaxy's arms, on nearer stars as they twinkle.
           const nearness = Math.min(1, Math.max(0, (depth - .3) / .3));
           const glintSparkle = Math.pow(Math.max(0, Math.sin(particle.twinkle + particle.frequency)), 8);
@@ -2006,7 +2016,7 @@ export function createVisualizerScene(
             starGlints.push({ x, y, size: starRadius * 2, strength: glintStrength, color: group.tint === "warm" ? glintColors.warm : glintColors.ice });
           const haloFade = Math.min(1, Math.max((depth - .18) / .1, (musicalFlash - .18) / .2));
           const haloAlpha = starGlow > 0 && haloFade > 0 ? Math.min(.42, (.035 + depth * .075 + musicalFlash * .14) * starGlow) * haloFade * starfieldOpacity : 0;
-          const halo = haloAlpha ? Math.max(1.25, (particle.size + 1.2 + depth * 2.15 + musicalFlash * 2.4) * ratio * (.72 + starGlow * .28) * starfieldEffectSize) : 0;
+          const halo = haloAlpha ? Math.max(1.25, (particle.size + 1.2 + depth * 2.15 + musicalFlash * 1.7) * ratio * (.72 + starGlow * .28) * starfieldEffectSize) : 0;
           const flareFade = Math.min(1, (musicalFlash - .52) / .35);
           const flareAlpha = flareFade > 0 ? Math.min(.82, musicalFlash * (.42 + starGlow * .13)) * flareFade * starfieldOpacity : 0;
           const flare = flareAlpha ? Math.max(1.1, (particle.size + musicalFlash * (1.8 + starGlow * .42)) * ratio * starfieldEffectSize) : 0;
@@ -2052,7 +2062,6 @@ export function createVisualizerScene(
       }
     } else {
       const context = surface2D!;
-      const data = audio.getFrequencyData();
       const bars = Math.max(12, Math.min(settings.barCount, data.length));
       // A glint on a peak marker once its bar has topped out: it swells and
       // fades over PEAK_GLINT_MS from the moment the peak was set, so it never
@@ -2071,7 +2080,9 @@ export function createVisualizerScene(
       music.update(data, audio.meters().sampleRate, now / 1000, deltaSeconds);
       const barGlow = Math.min(2, Math.max(0, glowStrength));
       const beatGlow = Math.min(1.5, music.beat * flashGain);
-      // By default every bar follows its own bins and jumps on changes, with
+      const attack = spectrumRise(deltaSeconds, calm);
+      const fall = (playing ? visualDecaySpeed : Math.max(.5, visualDecaySpeed)) * deltaSeconds;
+      // By default every bar follows its own bins, with
       // the bass, mids and treble each given a share of the row; the tuning
       // panel can bring back the old linear scale.
       const linear = Boolean(settings.linearSpectrum);
@@ -2083,7 +2094,7 @@ export function createVisualizerScene(
       if (mode === "radial") {
         const scale = Math.min(width, height);
         // The ring breathes with the bass: it swells quickly and settles slowly (calm: half as far, twice as slow).
-        const bassTarget = Math.max(0, Math.min(1, (music.low - .3) / .7)) * (calm ? .5 : 1);
+        const bassTarget = .61 * Math.max(0, Math.min(1, (music.low - .3) / .7)) * (calm ? .5 : 1);
         radialBass += (bassTarget - radialBass) * (1 - Math.exp(-deltaSeconds / ((bassTarget > radialBass ? .12 : .45) * (calm ? 2 : 1))));
         const cx = width / 2, cy = height / 2, radius = scale * (.17 + radialBass * .035 + beatGlow * .006);
         if (!studio) context.lineWidth = settings.lineWidth * ratio;
@@ -2093,13 +2104,14 @@ export function createVisualizerScene(
           // peaks up; the default scale's expander already does that, and the
           // curve on top of it pinned every spoke from 0.76 up (2.18.42).
           const raw = linear ? Math.min(1, (energy ** 1.42) * 1.48) : energy;
-          const value = Math.max(raw, (displayedBars[i] ?? 0) - visualDecaySpeed * deltaSeconds);
+          const previous = displayedBars[i] ?? 0;
+          const value = raw > previous ? previous + (raw - previous) * attack : Math.max(raw, previous - fall);
           displayedBars[i] = value;
-          if (value >= (peakBars[i] ?? 0)) {
-            peakBars[i] = value;
+          if (raw >= (peakBars[i] ?? 0)) {
+            peakBars[i] = raw;
             peakTimes[i] = now;
           } else if (now - (peakTimes[i] ?? 0) > settings.peakHoldMs) {
-            peakBars[i] = Math.max(value, (peakBars[i] ?? 0) - visualDecaySpeed * .46 * deltaSeconds);
+            peakBars[i] = Math.max(value, (peakBars[i] ?? 0) - fall * .46);
           }
           if (studio) { studio.band(i,value,peakBars[i]); continue; }
           const angle = (i / bars) * Math.PI * 2 - Math.PI / 2;
@@ -2157,13 +2169,14 @@ export function createVisualizerScene(
         const barWidth = Math.max(1, width / bars - gap);
         for (let i = 0; i < bars; i++) {
           const raw = bandHeight(i, .5);
-          const value = Math.max(raw, (displayedBars[i] ?? 0) - visualDecaySpeed * deltaSeconds);
+          const previous = displayedBars[i] ?? 0;
+          const value = raw > previous ? previous + (raw - previous) * attack : Math.max(raw, previous - fall);
           displayedBars[i] = value;
-          if (value >= (peakBars[i] ?? 0)) {
-            peakBars[i] = value;
+          if (raw >= (peakBars[i] ?? 0)) {
+            peakBars[i] = raw;
             peakTimes[i] = now;
           } else if (now - (peakTimes[i] ?? 0) > settings.peakHoldMs) {
-            peakBars[i] = Math.max(0, (peakBars[i] ?? 0) - visualDecaySpeed * .55 * deltaSeconds);
+            peakBars[i] = Math.max(value, (peakBars[i] ?? 0) - fall * .55);
           }
           if (studio) { studio.band(i,value,peakBars[i]); continue; }
           const h = Math.max(2 * ratio, value * height * (mode === "mirror" ? .42 : .82));
@@ -2290,7 +2303,7 @@ export function createVisualizerScene(
       pendingPresses.length = 0;
     }
     // The galaxy's dust is baked at the effect size; the black hole's warm zone and the starfield's colour mix are assigned.
-    if (!studio && lineWidthChanged) galaxyLayersStale = true;
+    if (!studio && mode === "waveform" && lineWidthChanged) galaxyLayersStale = true;
     if ((lineWidthChanged || accentShareChanged) && fieldTintsAssigned) assignFieldTints();
     if (next.accent !== previous.accent) startAccentFade(next.accent);
     // Paused from full speed: the motion eases out at the playing frame rate (ECO always draws at its paused rate).

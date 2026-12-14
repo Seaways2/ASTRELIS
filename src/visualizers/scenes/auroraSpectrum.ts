@@ -26,7 +26,7 @@ void main(){
   float pixel=1./min(view.x,view.y);
   float r=length(p);
   float x=ring?fract(atan(p.x,p.y)/tau+1.):vUv.x;
-  float base=ring?(.179+.012*audio.x+.004*audio.w)*look.y:.132;
+  float base=ring?(.179+.012*audio.x+.002*audio.w)*look.y:.132;
   float y=ring?r-base:vUv.y-base;
   float unit=ring?.47-base:.75*look.y;
   float pos=x*n;
@@ -38,8 +38,8 @@ void main(){
   vec2 value=band(i,int(n));
   float h=max(.003,value.x*unit), peak=max(h,value.y*unit);
   float phase=ring?.5-.5*cos(tau*x):x;
-  vec3 dye=mix(accent,auroraColour(phase),uMix);
-  vec3 ice=mix(dye,vec3(.78,.95,1.),.55);
+  vec3 dye=mix(pow(accent,vec3(1.75)),auroraColour(phase),uMix);
+  vec3 ice=mix(dye,vec3(1.),.45);
   float gain=clamp(y/h,0.,1.);
   float lit=smoothstep(-pixel,pixel,y)*(1.-smoothstep(h-pixel,h+pixel,y));
   float ribs=1.-.22*smoothstep(.29,.46,abs(fract(y*min(view.x,view.y)/5.)-.5));
@@ -79,7 +79,7 @@ void main(){
     c+=dye*beam(y+.021,pixel)*(.2+.46*tick);
     c+=ice*beam(y+.041,pixel)*(.16+.58*pow(max(0.,cos(tau*x*3.-view.z*.52)),14.));
     c+=dye*smoothstep(0.,base,r)*.084*(1.-smoothstep(-.01,.01,y));
-    // Recessed glass centre with a rotating pair of oblique luminous orbits.
+    // Recessed glass with a thin, inclined dust lane around the central glint.
     float lens=base-.041;
     float z=sqrt(max(0.,1.-r*r/(lens*lens)));
     vec3 normal=vec3(p/lens,z);
@@ -90,16 +90,16 @@ void main(){
     c+=inside*(dye*(.025+.45*fresnel)+ice*.21*glint);
     float rim=beam(y+.009,.004);
     c+=rim*ice*(.25+.6*max(0.,cos(tau*x+.72)));
-    for(int k=0;k<2;k++){
-      float direction=k==0?1.:-1.;
-      float angle=direction*.53+.16*sin(view.z*.31);
-      vec2 axis=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p;
-      axis.y*=2.72;
-      float orbit=length(axis)-lens*(.7+.11*audio.x);
-      float tail=pow(max(0.,cos(atan(axis.y,axis.x)+direction*view.z*1.26)),16.);
-      float litSide=smoothstep(-.08,.08,-axis.y);
-      c+=(ice*beam(orbit,pixel*1.6)+dye*.3*beam(orbit,.012))*(.09+.37*litSide+1.92*tail)*inside*look.z;
-    }
+    vec2 axis=mat2(.966,-.259,.259,.966)*p;
+    axis.y*=2.65;
+    float orbit=length(axis)-lens*.66;
+    float phaseDust=atan(axis.y,axis.x+.00001)-view.z*.56;
+    float grains=pow(max(0.,cos(phaseDust*48.)),6.);
+    float shimmer=.32+.68*pow(max(0.,cos(phaseDust*3.)),8.);
+    float front=1.-smoothstep(-.08,.08,axis.y);
+    c+=inside*look.z*shimmer*(.24+.76*front)*
+       (ice*beam(orbit,pixel*1.8)*grains+dye*beam(orbit,.011)*.26);
+    c+=ice*beam(min(abs(p.x),abs(p.y)),pixel)*beam(r,.024)*.39*look.z;
     c+=ice*beam(r,.006)*(.55+audio.w)*look.z;
     c+=dye*beam(r,.031)*(.32+.48*audio.x)*glow;
   } else {
@@ -115,6 +115,6 @@ void main(){
     c+=ice*beam(y,.004)*sweep*glow;
     c+=dye*beam(y,.09)*sweep*.22*glow;
   }
-  vec3 colOut=pow(1.-exp(-c*look.x*1.48),vec3(.69))*look.w;
+  vec3 colOut=pow(1.-exp(-c*look.x*1.24),vec3(.69))*look.w;
   result=vec4(colOut,max(colOut.r,max(colOut.g,colOut.b)));
 }`;

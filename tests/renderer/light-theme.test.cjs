@@ -63,7 +63,7 @@ test("in the light theme the visualizers are drawn as ink, with no stage or edge
   assert.doesNotMatch(modules, /#08141a|deep-space screen/);
   // The page tells the scene, which paints the black hole's silhouette to show dark after inversion.
   const app = read("src/App.tsx");
-  assert.match(app, /const visualizerInk = lightTheme && !customBackgroundActive && !state\.obsMode;/);
+  assert.match(app, /const visualizerInk = lightTheme && aurora\.palette\.preset === "theme" && !studio\.options && !customBackgroundActive && !state\.obsMode;/);
   assert.match(app, /interactive=\{visualizerInteractive\} ink=\{visualizerInk\} \/>/);
   const canvas = read("src/visualizers/VisualizerCanvas.tsx");
   assert.match(canvas, /backgroundOpacity, interactive, ink,\s*settings:/);

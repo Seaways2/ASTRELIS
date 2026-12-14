@@ -2,25 +2,25 @@ import { useMemo, useState } from "react";
 import type { VisualizerMode } from "../types/audio";
 import { useI18n } from "../i18n";
 import { useCoverPalette } from "./useCoverPalette";
-import { family, parsePreferences, presets, syncPalette, type Member, type Palette, type Preferences } from "../visualizers/auroraPalette";
+import { family, paletteAccent, parsePreferences, presets, syncPalette, type Member, type Palette, type Preferences } from "../visualizers/auroraPalette";
 
 const storageKey = "astrelis.aurora.v1";
-export function useAurora(mode: VisualizerMode, theme: string, artwork: string | undefined, enabled: boolean, studioSpectrum = false) {
+export function useAurora(mode: VisualizerMode, theme: string, artwork: string | undefined, enabled: boolean) {
   const [prefs, setPrefs] = useState(() => parsePreferences(localStorage.getItem(storageKey)));
   const member = family.find(id => id === mode);
   const palette = member && prefs.local[member] || prefs.shared;
   const liquid = member === "mirror" && prefs.liquid && enabled;
-  const active = member && (member === "mirror" ? liquid : member === "spectrum" || member === "radial" ? studioSpectrum : true);
-  const cover = useCoverPalette(artwork, Boolean(active && palette.preset === "cover"));
-  const options = useMemo(() => active ? {
+  const cover = useCoverPalette(artwork, Boolean(member && palette.preset === "cover"));
+  const options = useMemo(() => member ? {
     ...palette, theme, cover: cover ?? undefined, liquid,
     bands: prefs.bands, ripple: prefs.ripple, reflection: prefs.reflection
-  } : undefined, [active, palette, theme, cover, liquid, prefs.bands, prefs.ripple, prefs.reflection]);
+  } : undefined, [member, palette, theme, cover, liquid, prefs.bands, prefs.ripple, prefs.reflection]);
   function save(next: Preferences) {
     localStorage.setItem(storageKey, JSON.stringify(next));
     setPrefs(next);
   }
-  return { member, prefs, palette, options, enabled, save };
+  const accent = useMemo(() => options ? paletteAccent(options) : theme, [options, theme]);
+  return { member, prefs, palette, options, accent, enabled, save };
 }
 export type AuroraState = ReturnType<typeof useAurora>;
 

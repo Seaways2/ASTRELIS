@@ -39,7 +39,8 @@ test("the app derives the accent without writing it back", () => {
   assert.match(app, /<AtmosphereLayer accent=\{accentTarget\}/);
   // The visualizer scene fades to a new accent in place (merged with the visualizer
   // upgrade), so it follows the cover and Windows colours too.
-  assert.match(app, /const visualizerAccent = accentTarget;/);
+  assert.match(app, /useAurora\(displayedVisualizer, accentTarget,/);
+  assert.match(app, /const visualizerAccent = aurora\.accent;/);
   assert.match(read("src/visualizers/visualizerScene.ts"), /ACCENT_FADE_STEPS/);
   assert.match(app, /<VisualizerCanvas mode=\{displayedVisualizer\} onFallback=\{showGlFallbackNote\} accent=\{visualizerAccent\}/);
 });

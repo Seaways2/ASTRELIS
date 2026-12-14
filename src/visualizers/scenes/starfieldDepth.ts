@@ -65,15 +65,15 @@ void main(){
   vec3 veil=texture(uMap,nearUV).rgb;
   float side=smoothstep(-.22,.22,p.x);
 
-  float blue=smoothstep(.02,.5,uAccent.b-uAccent.r);
+  float blue=smoothstep(.02,.5,uAccent.b-max(uAccent.r,uAccent.g*.88));
   vec3 cold=mix(uAccent,vec3(.09,.91,1.),blue*.66);
   vec3 deep=mix(uAccent,vec3(.16,.31,1.),blue*.65);
   vec3 pigment=mix(cold,deep,side);
-  vec3 gas=pigment*(.57*f.r+.13*f.b)+mix(vec3(1.,.65,.34),vec3(.62,.78,1.),side)*f.g*1.23;
+  vec3 gas=pigment*(.57*f.r+.13*f.b)+mix(mix(uAccent,vec3(1.,.72,.45),.55),mix(uAccent,vec3(1.),.49),side)*f.g*1.23;
   gas*=1.-.46*veil.r;
-  gas+=(pigment*(.38*veil.r+.14*veil.b)+vec3(.94,.82,.65)*veil.g)*smoothstep(.11,.54,r);
+  gas+=(pigment*(.38*veil.r+.14*veil.b)+mix(uAccent,vec3(1.),.49)*veil.g)*smoothstep(.11,.54,r);
   vec3 col=gas*uLight.z*(.84+.26*uLight.y+.13*uLight.x);
-  col+=vec3(.006,.025,.055)*(.6+.4*exp(-r*2.));
+  col+=(.005+.036*uAccent)*(.6+.4*exp(-r*2.));
   col*=uOpacity;
   result=vec4(col,max(col.r,max(col.g,col.b)));
 }`;
@@ -111,13 +111,13 @@ void main(){
   float close=pow(seed,67.)*smoothstep(.16,.83,radius);
   float brightness=(.27+.73*depth)*(.66+.34*sin(97.*seed+uFlight.x*4.));
   float warm=step(.89,hash(id+84012.));
-  vec3 ice=mix(uAccent,vec3(.7,.87,1.),.32+.48*seed);
+  vec3 ice=mix(uAccent,vec3(1.),.14+.39*seed);
   tint=mix(ice,vec3(1.,.63,.32),warm)*brightness*uPower.x;
   tint*=smoothstep(0.,.1,stage)*(1.-smoothstep(.88,1.,stage))*(1.+.38*uPower.y);
   core=scale*(.29+.36*stage+.63*hero+close*6.3);
-  float blue=smoothstep(.1,.52,uAccent.b-uAccent.r);
+  float blue=smoothstep(.1,.52,uAccent.b-max(uAccent.r,uAccent.g*.88));
   tint=mix(tint,tint*vec3(.43,1.47,1.23),blue*(1.-warm)*step(.49,depth)*hero);
-  tint*=1.+close*1.4;
+  tint*=1.+close*.82;
   ray=radius*(.72+seed*seed*11.+hero*22.+close*35.)*scale*min(2.2,uFlight.w);
   sparkle=hero*warm*uPower.z;
   float extent=1.1+core*(3.+11.*sparkle+hero*4.);
@@ -144,8 +144,9 @@ void main(){
   a+=hot*exp(-d/(core*1.75))*.74*fade;
   float r=length(p)/core;
   a+=.21*exp(-r*.58)+sparkle*(exp(-min(abs(p.x),abs(p.y))*2.-r*.28)+.45*exp(-r*.22));
-  vec3 rgb=tint*a+hot*length(tint)*vec3(.67,.8,1.)*exp(-r*.85);
+  vec3 rgb=tint*a+hot*length(tint)*mix(tint/max(length(tint),.001),vec3(1.),.54)*exp(-r*.85);
   float heroExtent=11.*sparkle+4.*hot;
   rgb*=1.-smoothstep(1.7+heroExtent,3.+heroExtent,d/core);
+  rgb=1.-exp(-rgb);
   result=vec4(rgb,max(rgb.r,max(rgb.g,rgb.b)));
 }`;

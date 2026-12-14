@@ -2689,22 +2689,25 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   clip-path: inset(0);
   will-change: opacity, transform, filter, clip-path;
 }
-/* The three atmospheric focused scenes fill their canvas with a dark sky.
-   Fade only a narrow edge band so it merges with the workstation backdrop
-   without turning the full scene into a vignette. Overview tiles stay crisp. */
-.visual-area:is(.visual-mode-waveform, .visual-mode-particles, .visual-mode-pulse):not(.overview-active) .visualizer-transition-layer {
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0%, #000 4%, #000 96%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 5%, #000 95%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-size: 100% 100%;
+/* Keep a consistent dark field underneath transparent scenes. The background
+   shares the canvas fade, leaving wallpaper, OBS and light ink untouched. */
+.app-shell.theme-dark:not(.has-custom-background):not(.obs-mode) .visual-area:not(.overview-active):not(.visual-mode-studioVu) .visualizer-canvas {
+  background: radial-gradient(ellipse at 50% 48%, rgb(7 18 31 / .88), rgb(2 8 16 / .93));
+}
+.visual-area:not(.visual-mode-studioVu):not(.overview-active) .visualizer-transition-layer {
+  --edge-x: 4%;
+  --edge-y: 5%;
   mask-image:
-    linear-gradient(to right, transparent 0%, #000 4%, #000 96%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 5%, #000 95%, transparent 100%);
+    linear-gradient(to right, transparent, #000 var(--edge-x), #000 calc(100% - var(--edge-x)), transparent),
+    linear-gradient(to bottom, transparent, #000 var(--edge-y), #000 calc(100% - var(--edge-y)), transparent);
   mask-composite: intersect;
   mask-repeat: no-repeat;
   mask-size: 100% 100%;
+}
+/* Keep the end bands and baseline legible. */
+.visual-area:is(.visual-mode-spectrum, .visual-mode-mirror):not(.overview-active) .visualizer-transition-layer {
+  --edge-x: 3px;
+  --edge-y: 2px;
 }
 .visual-transition-dissolve.visual-switch-out .visualizer-transition-layer,
 .page-transition-dissolve.page-switch-out {
@@ -3302,8 +3305,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   transform: translateZ(0);
   will-change: filter, opacity;
 }
-/* The visualizer shares the window light. A second low-alpha local wash
-   produced visible rings and a different backdrop on this page. */
+/* Stopping playback fades the canvas together with its backdrop. */
 .app-shell.gpu-effects-on .visual-area.visual-stopped .visualizer-canvas {
   filter: brightness(.12) saturate(.72);
 }

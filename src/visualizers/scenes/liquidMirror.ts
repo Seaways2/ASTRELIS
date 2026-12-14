@@ -1,6 +1,6 @@
 import { Gradient, gradientShader, gradientUniforms } from "../auroraPalette";
 import { createProgram, createTarget, deleteTarget, FULLSCREEN_VERTEX, type GL, type Program, type RenderTarget } from "../gl/program";
-import { frameIsDue, nextFrameDue } from "../framePacing";
+import { frameIsDue, nextFrameDue, spectrumRise } from "../framePacing";
 import { MusicDynamics } from "../musicDynamics";
 import type { BarSpectrumState, VisualizerSceneOptions, VisualizerScene, VisualizerSurface, visualizerTargetFps, barSpectrumLevels } from "../visualizerScene";
 
@@ -28,7 +28,7 @@ void main(){
   float mask=1.-smoothstep(h,h+px,y);
   float ratio=min(1.,y/max(h,.001));
   vec3 col=dye*(.36+.48*ratio)*mask*bar;
-  col+=mix(dye,vec3(.83,.95,1.),.32)*bar*exp(-abs(h-y)/(1.35*px))*.7;
+  col+=mix(dye,vec3(1.),.32)*bar*exp(-abs(h-y)/(1.35*px))*.7;
   col+=dye*(.15*mask+.19*exp(-abs(y-h)*14.))*uLight.x;
   int j=int(floor(a-.5));
   for(int k=1;k<=5;k++){
@@ -38,16 +38,16 @@ void main(){
     float wave=.009*l*sin(13.*x+uLight.y*.7+.7*l);
     float d=abs(y-(v*.78+.011*l+wave)*smoothstep(0.,.09,v));
     float energy=smoothstep(.005,.18,v);
-    vec3 silk=mix(dye,vec3(.82,.94,1.),.32/l);
+    vec3 silk=mix(dye,vec3(1.),.32/l);
     col+=silk*energy*(exp(-d/(px*1.12))*.91+uLight.x*.21*exp(-d*47.))/sqrt(l);
   }
   float seed=fract(sin(float(i)*12.33)*3453.);
   float pulse=pow(max(0.,sin(seed*45.+uLight.y*6.)),22.);
   vec2 q=vec2((fract(a)-.5)*uView.x/n,(y-h)*uView.y);
-  col+=vec3(.83,.94,1.)*exp(-dot(q,q)*.16)*pulse*uLight.z*step(.68,seed)*step(.1,h);
+  col+=mix(dye,vec3(1.),.45)*exp(-dot(q,q)*.16)*pulse*uLight.z*step(.68,seed)*step(.1,h);
   col+=dye*.24*exp(-y*25.);
   col*=mix(.14,1.,edge)*uLight.w*(.08+.92*smoothstep(.0,.07,h));
-  frag=vec4(pow(1.-exp(-col*1.6),vec3(.56)),1.);
+  frag=vec4(pow(1.-exp(-col*1.38),vec3(.56)),1.);
 }`;
 
 const water = `#version 300 es
@@ -65,11 +65,11 @@ void main(){
   else {
     float warp=sin(13.*x+time*.84)+.6*sin(49.*d-time);
     float wave=sin(d*98.+time*2.+sin(x*26.+time)+warp)*.004+sin(d*191.-time*2.7+x*19.+warp)*.002;
-    wave*=.6+uWater.w;
+    wave*=.64+.64*uWater.w;
     for(int i=0;i<4;i++){
       vec4 w=uWaves[i];
       float r=length(vec2((x-w.x)*2.,d))-w.y*.76;
-      wave+=w.z*.032*sin(r*43.)*exp(-abs(r)*9.);
+      wave+=w.z*.022*sin(r*43.)*exp(-abs(r)*9.);
     }
     float offset=wave*uWater.y*smoothstep(0.,.25,d);
     vec2 uv=vec2(x+offset,d+offset*.46);
@@ -78,7 +78,7 @@ void main(){
     c*=uWater.z*exp(-d*2.35)*(.93+.07*cos(d*236.+offset*150.));
   }
   vec3 base=texture(uImage,vec2(x,0.)).rgb;
-  c+=mix(base,vec3(.79,.93,1.),.36)*exp(-d/max(uPixel.y,.0001))*.8;
+  c+=mix(base,vec3(1.),.36)*exp(-d/max(uPixel.y,.0001))*.8;
   c=clamp(c,0.,1.);
   frag=vec4(c,max(c.r,max(c.g,c.b)));
 }`;
@@ -176,10 +176,11 @@ export function createLiquidMirrorScene(canvas: VisualizerSurface, initial: Visu
       const n=Math.max(12,Math.min(style.bands,Math.floor(image.width/4)));
       if (count!==n) { rows.fill(0); count=n; }
       const levels=helpers.barSpectrumLevels(data,n,meters.sampleRate,spectrum,dt,dynamics.sensitivity);
+      const rise=spectrumRise(dt,calm);
       let peak=0;
       for (let i=0;i<n;i++) {
         const v=playing ? levels[i] : 0;
-        rows[i]=Math.max(v,rows[i]-dt*(playing ? dynamics.decaySpeed : 1.4));
+        rows[i]=v>rows[i] ? rows[i]+(v-rows[i])*rise : Math.max(v,rows[i]-dt*(playing ? dynamics.decaySpeed : 1.4));
         if (i<n*.33 && v>levels[peak]) peak=i;
       }
       const layers=low ? 3 : 5;

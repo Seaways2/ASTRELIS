@@ -13,13 +13,13 @@ type Helpers = {
   visualizerSceneStructure(options: VisualizerSceneOptions): string;
 };
 
-// The familiar cyan accent opens into indigo and rose. Other accents
-// rotate the same gradient towards the selected cover or theme.
+// Keep the theme hue dominant. The span slider still opens the gradient.
 export function auroraPalette(accent: Rgb, range = 1) {
   const [, chroma, hue] = oklchOfRgb([...accent]);
   const saturation = Math.min(1, chroma / .11);
-  // Cool accents travel towards violet, warm ones towards amber and rose.
-  const span = range * 122.5 * Math.sin((hue - 132) * Math.PI / 180);
+  // Keep the default flow close to the theme. The upper end of the span
+  // slider still reaches the wider violet/rose gradient.
+  const span = (34 * range + 85 * Math.max(0, range - 1)) * Math.sin((hue - 132) * Math.PI / 180);
   const stop = (l: number, c: number, offset: number) =>
     rgbOfOklch(l, c * saturation, hue + offset * span).map(v => (v / 255) ** 2.2);
   return new Float32Array([...stop(.78,.18,0), ...stop(.56,.25,.49), ...stop(.69,.24,1.13)]);

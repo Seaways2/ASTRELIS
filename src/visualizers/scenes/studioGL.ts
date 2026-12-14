@@ -21,11 +21,12 @@ void main(){
 const sparkFragment = `#version 300 es
 precision highp float;
 in float power;
+uniform vec3 accent;
 out vec4 result;
 void main(){
   float r=length(gl_PointCoord-.5);
   float a=(exp(-r*9.)+exp(-r*r*95.))*power;
-  result=vec4(vec3(1.,.58,.22)*a,a);
+  result=vec4(mix(accent,vec3(1.),.32)*a,a);
 }`;
 
 function noiseBytes() {
@@ -45,6 +46,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
   const events=canvas as unknown as EventTarget;
   const gradient=new Gradient(initial.aurora);
   const flow=mode==='waveform' ? createBloomDrive() : undefined;
+  const armBands=flow && new Float32Array(flow.bands.length);
   let travel=0;
   const levels=new Float32Array(160*2);
   const waves=new Float32Array(16);
@@ -72,7 +74,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,spectrum?gl.NEAREST:gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,spectrum?gl.NEAREST:gl.LINEAR);
     if(mode==="pulse"){
-      sparks=createProgram(gl,sparkVertex,sparkFragment,["size"]);
+      sparks=createProgram(gl,sparkVertex,sparkFragment,["size","accent"]);
       buffer=gl.createBuffer();
       vao=gl.createVertexArray();
       wallpaper=gl.createTexture();
@@ -104,9 +106,17 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
       gl.bindTexture(gl.TEXTURE_2D,null);
     },
     drive(data:ArrayLike<number>,rate:number,signals:BloomSignals,dt:number,sensitivity:number,speed:number){
-      if(!flow) return;
+      if(!flow || !armBands) return;
       stepBloomDrive(flow,data,rate,signals,dt,sensitivity,speed);
-      travel+=dt*speed*flow.motion*(.64+flow.loud*.94+flow.bass*.64);
+      // Adjacent frequencies bend neighbouring strands together. Keep
+      // the faster beat envelope separate for the travelling highlight.
+      const gain=1-Math.exp(-dt/.085);
+      const bands=flow.bands;
+      for(let i=0;i<bands.length;i++){
+        const local=(bands[Math.max(0,i-1)]+2*bands[i]+bands[Math.min(i+1,bands.length-1)])*.25;
+        armBands[i]+=(local-armBands[i])*gain;
+      }
+      travel+=dt*speed*flow.motion*(.62+flow.loud*.65+flow.bass*.28);
     },
     band(i:number,value:number,peak:number){ levels[i*2]=value;levels[i*2+1]=peak; },
     wave(i:number,x:number,y:number,r:number,strength:number){
@@ -172,12 +182,12 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
         gl.uniform4f(o.optics,studio.extent*(.286+.013*bass+radius),
           (settings.glintAmount ?? 1)*(opts.budget?.glintScale ?? 1),.5+settings.lineWidth/3,opts.glowStrength);
         gl.uniform1i(o.hole,mode==="pulse"?1:0);
-        if(flow){
-          gl.uniform4fv(o["bands[0]"],flow.bands);
+        gl.uniform3f(o.accent,rgb[0]/255,rgb[1]/255,rgb[2]/255);
+        if(flow && armBands){
+          gl.uniform4fv(o["bands[0]"],armBands);
           gl.uniform4fv(o["waves[0]"],waves);
-          gl.uniform4f(o.flow,travel,flow.waveAge,bloomWave(flow),opts.calm ? .32 : 1);
+          gl.uniform4f(o.flow,travel,flow.waveAge,bloomWave(flow)*Math.min(1,flow.waveAge/.075),opts.calm ? .32 : 1);
           gl.uniform4f(o.pointer,px,py,presence,hold);
-          gl.uniform3f(o.accent,rgb[0]/255,rgb[1]/255,rgb[2]/255);
         }
         const countScale=Math.min(1.5,settings.barCount/90)*(opts.budget?.particleScale ?? 1);
         // Keep the four ridges visible even with the cluster slider at zero.
@@ -197,6 +207,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
         gl.blendFunc(gl.ONE,gl.ONE);
         gl.useProgram(sparks.program);
         gl.uniform2f(sparks.uniforms.size,w,h);
+        gl.uniform3f(sparks.uniforms.accent,rgb[0]/255,rgb[1]/255,rgb[2]/255);
         gl.bindVertexArray(vao);
         gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
         gl.bufferSubData(gl.ARRAY_BUFFER,0,pieces,0,count);

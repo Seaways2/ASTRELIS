@@ -242,8 +242,8 @@ test("the LEDs keep the accent's perceived hue: Neon Purple stays purple instead
   // The deep rows of purple were HSL hue 251° at 82% saturation, i.e. indigo blue; now red stays well above green.
   const [r, g, b] = rgbOf(ledColour([143, 117, 255], .45));
   assert.ok(r > g * 1.6 && b > r, `purple row: ${r},${g},${b}`);
-  // A grey accent falls back to the analyser blue rather than white LEDs.
-  assert.ok(color.oklchOfRgb(rgbOf(ledColour([128, 128, 128], .6)))[1] > .1);
+  // A grey accent keeps the analyser neutral.
+  assert.ok(color.oklchOfRgb(rgbOf(ledColour([128, 128, 128], .6)))[1] < .01);
 });
 
 test("the LED grid lies on whole device pixels and lights whole segments", () => {

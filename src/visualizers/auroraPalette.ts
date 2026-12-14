@@ -8,7 +8,7 @@ export const presets = {
 };
 export type Palette = { preset: keyof typeof presets | "theme" | "cover"; manual: keyof typeof presets; saturation: number; exposure: number };
 export type AuroraOptions = Palette & { cover?: readonly string[]; theme: string; liquid: boolean; bands: number; reflection: number; ripple: number };
-export const family = ["particleBloom","liquidAurora","mirror","spectrum","radial"] as const;
+export const family = ["waveform","particles","pulse","spectrum","mirror","radial","studioVu","particleBloom","liquidAurora"] as const;
 export type Member = typeof family[number];
 export type Preferences = {
   shared: Palette;
@@ -42,6 +42,13 @@ export function syncPalette(p: Preferences, id: Member, linked: boolean) {
   return { ...p, local };
 }
 
+function toHex(rgb: ArrayLike<number>) {
+  return "#" + Array.from(rgb, value => {
+    const c = Math.min(1, Math.max(0, value));
+    return Math.round(255 * (c < .0031308 ? c*12.92 : 1.055*c**(1/2.4)-.055)).toString(16).padStart(2,"0");
+  }).join("");
+}
+
 function linear(hex: string) {
   const rgb = hex.match(/^rgba?\(([^)]+)\)/i);
   const n = parseInt(hex.replace("#","").replace(/^([a-f0-9])([a-f0-9])([a-f0-9])$/i,"$1$1$2$2$3$3"),16);
@@ -53,15 +60,15 @@ function linear(hex: string) {
 }
 export function paletteStops(p: AuroraOptions) {
   let colours = presets[p.preset === "theme" || p.preset === "cover" ? p.manual ?? "aurora" : p.preset];
-  if (p.preset === "theme") colours = [p.theme, p.theme, p.theme, "eaf8ff"];
-  if (p.preset === "cover" && p.cover?.length === 2 && p.cover[0] && p.cover[1]) {
-    const [a,b] = p.cover;
+  if (p.preset === "theme") colours = [p.theme, p.theme, p.theme, p.theme];
+  if (p.preset === "cover" && p.cover?.[0]) {
+    const [a, secondary] = p.cover;
+    const b = secondary || a;
+    // Artwork can have a single usable swatch. Keep its hue across the ramp.
+    colours = [a,a,a,a];
     const first = linear(a), last = linear(b);
     if (first.some((channel,i) => Math.abs(channel-last[i]) > .055)) {
-      const blend = (t: number) => "#" + first.map((v,i) => {
-        const c = v*(1-t)+last[i]*t;
-        return Math.round(255*(c < .0031308 ? c*12.92 : 1.055*c**(1/2.4)-.055)).toString(16).padStart(2,"0");
-      }).join("");
+      const blend = (t: number) => toHex(first.map((v,i) => v*(1-t)+last[i]*t));
       colours = [a,blend(.35),blend(.7),b];
     }
   }
@@ -72,6 +79,11 @@ export function paletteStops(p: AuroraOptions) {
     const l = .2126*r + .7152*g + .0722*b;
     return [r,g,b].map(v => Math.max(0,l+(v-l)*saturation)*exposure);
   }));
+}
+
+/** Single-colour scenes take the body of the same ramp used by the spectrum shaders. */
+export function paletteAccent(p: AuroraOptions) {
+  return p.preset === "theme" ? p.theme : toHex(paletteStops(p).subarray(3,6));
 }
 
 // Four linear-light stops sampled analytically in both shader stages.

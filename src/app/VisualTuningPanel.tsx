@@ -1,3 +1,4 @@
+import { StarfieldBackend, type useStarfieldBackend } from "./StarfieldBackend";
 import { AuroraControls, type AuroraState } from "./AuroraControls";
 import { X } from "lucide-react";
 import { useI18n } from "../i18n";
@@ -36,7 +37,7 @@ function format(key: keyof typeof ranges, value: number) {
   }
 }
 
-export function VisualTuningPanel({ mode, aurora, onClose }: { mode: VisualizerMode; aurora: AuroraState; onClose: () => void }) {
+export function VisualTuningPanel({ mode, aurora, stars, onClose }: { mode: VisualizerMode; stars: ReturnType<typeof useStarfieldBackend>; aurora: AuroraState; onClose: () => void }) {
   const { t } = useI18n();
   const liquid = aurora.options?.liquid;
   const keys = liquid ? (["sensitivity","smoothing","barOpacity","decaySpeed"] as const) : visualControlsFor(mode);
@@ -84,6 +85,7 @@ export function VisualTuningPanel({ mode, aurora, onClose }: { mode: VisualizerM
       <button aria-label={t("common.close")} onClick={onClose}><X /></button>
     </div>
     {calm && <p className="visual-calm-note">{t("visual.calmNote")}</p>}
+    {mode === "particles" && <StarfieldBackend backend={stars} />}
     {aurora.member && <AuroraControls state={aurora} id={aurora.member} />}
     {liquid && <>
       <label><span>{t("aurora.bands")}</span>

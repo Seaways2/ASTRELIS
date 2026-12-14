@@ -118,6 +118,8 @@ export class VisualizerHost {
   /** The scene cannot draw on this canvas (see VisualizerScene.failure); reported once. */
   onFailed?: (reason: string) => void;
   private failed = false;
+  onReady?: () => void;
+  get surfaceId() { return this.id; }
   private ready = false;
   private waitingMs = 0;
   private lastWait = 0;
@@ -152,7 +154,7 @@ export class VisualizerHost {
     if (worker) {
       const offscreen = canvas.transferControlToOffscreen();
       fpsListeners.set(this.id, fps => this.onFps?.(fps));
-      readyListeners.set(this.id, () => { this.ready = true; });
+      readyListeners.set(this.id, () => { this.ready = true; this.onReady?.(); });
       failureListeners.set(this.id, reason => this.fail(reason));
       // A scene at rest (paused and still) needs no analyser frames; it wakes on new options or the pointer.
       restListeners.set(this.id, resting => {
@@ -168,11 +170,11 @@ export class VisualizerHost {
   }
 
   /** New options for the scene; the running scene takes them in place unless they change its structure. */
-  configure(options: VisualizerSceneOptions) {
+  configure(options: VisualizerSceneOptions, previousStars?: number) {
     this.options = options;
     this.stopped = false;
-    if (!this.worker && options.aurora?.liquid) { this.fail("Worker unavailable"); return; }
-    if (this.worker) this.post({ type: "configure", id: this.id, options });
+    if (!this.worker && (options.aurora?.liquid || options.gpuStars)) { this.fail("Worker unavailable"); return; }
+    if (this.worker) this.post({ type: "configure", id: this.id, options, previousStars });
     else if (!this.scene?.update(options)) {
       const carried = this.scene?.carry();
       this.scene?.dispose?.();
@@ -355,10 +357,10 @@ export class VisualizerHost {
     }
     // Read the analyser at the scene's frame rate, not the display's.
     if (!this.options) return;
-    if (this.options.aurora?.liquid && !this.ready && this.layout && !document.hidden) {
+    if ((this.options.aurora?.liquid || this.options.gpuStars) && !this.ready && this.layout && !document.hidden) {
       if (this.lastWait) this.waitingMs += Math.min(100, now - this.lastWait);
       this.lastWait = now;
-      if (this.waitingMs > 5000) { this.fail("Liquid Mirror first frame timeout"); return; }
+      if (this.waitingMs > 5000) { this.fail("WebGL2 first frame timeout"); return; }
     }
     const frameInterval = 1000 / visualizerTargetFps(this.options);
     if (this.nextDue === 0 || now - this.nextDue > frameInterval) this.nextDue = now;

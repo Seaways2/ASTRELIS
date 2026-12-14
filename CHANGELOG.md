@@ -3,6 +3,14 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.16 星空律动 WebGL2 试验
+
+（只更新源码，未打安装包。）
+
+- 星空律动的调校面板增加可选 WebGL2 绘制。默认保留 Canvas 2D，试验开关独立保存。
+- 两种绘制方式沿用同一套星体运动、节拍检测、主题色、鼠标转向与长按加速逻辑。WebGL2 用实例化四边形批量绘制星核、拖尾、光晕和星芒。
+- ECO、OBS、关闭 GPU 或缺少 Worker 支持时使用原版星空。初始化失败或上下文丢失会切回 Canvas 2D，可在调校面板重试。
+
 ## 2.20.15 Aurora 配色与液态镜像试用版
 
 （只更新源码，未打安装包。）

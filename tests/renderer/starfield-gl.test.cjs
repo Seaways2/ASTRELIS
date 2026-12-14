@@ -1,0 +1,147 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { load, createVisualizerScene, defaultSettings, lightCanvas, layoutOf, installCanvasGlobals } = require("../../scripts/lib/sceneHarness.cjs");
+
+installCanvasGlobals();
+
+function surface(fail=false) {
+  const events={}, log={draws:0, buffers:0, deleted:0, count:0};
+  const gl=new Proxy({
+    getExtension:()=>({loseContext(){log.released=true;}}),
+    NO_ERROR:0, getError:()=>log.error || 0, isContextLost:()=>false,
+    getShaderParameter:()=>!fail, getShaderInfoLog:()=>"forced compile error",
+    createBuffer:()=>{log.buffers++; return {};},
+    deleteBuffer:()=>{log.deleted++;},
+    bufferSubData:(_t,_off,data,_start,count)=>{
+      assert.ok(count<=data.length);
+      for (let i=0;i<count;i++) assert.ok(Number.isFinite(data[i]));
+      log.count=count/16;
+    },
+    drawArraysInstanced:(_type,_offset,vertices,n)=>{
+      assert.equal(vertices,4);
+      assert.equal(n,log.count);
+      log.draws++;
+    }
+  },{get:(target,key)=>target[key] ?? (()=>({}))});
+  return {log,events,getContext(type){assert.equal(type,"webgl2");return gl;},
+    addEventListener(key,fn){events[key]=fn;},removeEventListener(key){delete events[key];}};
+}
+const options={mode:"particles",settings:{...defaultSettings,barCount:30},accent:"#43c5ff",glowStrength:1,
+  playing:true,playbackActive:true,interactive:true};
+const layout=layoutOf(960,540);
+const data=new Uint8Array(256);
+const audio={getFrequencyData:()=>data,meters:()=>({sampleRate:48000})};
+
+function simulate(gpuStars) {
+  let seed=42;
+  const random=Math.random;
+  Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  try {
+    const canvas=gpuStars ? surface() : lightCanvas({light:0});
+    const scene=createVisualizerScene(canvas,{...options,gpuStars});
+    scene.resize(layout);
+    const track=[];
+    for (let frame=0;frame<205;frame++) {
+      if(frame===10 || frame===130) scene.pointer({x:.8,y:.25,inside:frame===10,pressed:frame===10});
+      data.fill(0);data.fill(frame%30<4 ? 230 : 50,0,18);
+      scene.draw(1000+frame*17,audio);
+      const {flight,starfieldPace,music}=scene.carry();
+      track.push([flight.steerX,flight.steerY,flight.hold,starfieldPace,music.beat,flight.stars[1].z]);
+    }
+    if(gpuStars) {
+      assert.equal(canvas.log.draws,205);
+      assert.equal(canvas.log.buffers,1);
+      assert.ok(canvas.log.count>0);
+      const carried=scene.carry();
+      const next=createVisualizerScene(lightCanvas({light:0}),options,undefined,carried).carry();
+      assert.deepEqual(next.flight,carried.flight);
+      scene.dispose();scene.dispose();
+      assert.equal(canvas.log.deleted,1);
+      assert.deepEqual(canvas.events,{});
+    }
+    return track;
+  } finally { Math.random=random; }
+}
+
+test("WebGL2 retains Canvas flight, beat, pointer warp and coasting on identical frames",()=>{
+  const reference=simulate(false);
+  assert.ok(reference[129][2]>.99 && reference[204][2]<.4);
+  assert.deepEqual(simulate(true),reference);
+});
+
+test("starfield shader and context failures are reported without binding 2D on the same canvas",()=>{
+  const opts={...options,gpuStars:true};
+  const failed=createVisualizerScene(surface(true),opts);
+  assert.match(failed.failure(),/forced compile error/);
+  failed.dispose();
+  const canvas=surface();
+  const scene=createVisualizerScene(canvas,opts);
+  canvas.events.webglcontextlost({preventDefault(){}});
+  assert.match(scene.failure(),/context lost/);
+  scene.draw(1000,audio);
+  assert.equal(canvas.log.draws,0);
+  scene.dispose();
+});
+
+test("a failed first GPU submission is not reported as ready",()=>{
+  const canvas=surface();
+  const scene=createVisualizerScene(canvas,{...options,gpuStars:true});
+  scene.resize(layout);
+  canvas.log.error=1282;
+  scene.draw(1000,audio);
+  assert.match(scene.failure(),/first frame failed/);
+  scene.dispose();
+});
+
+test("ECO uses Canvas even when WebGL2 was requested",()=>{
+  const canvas=lightCanvas({light:0});
+  const context=canvas.getContext();
+  canvas.getContext=kind=>{assert.equal(kind,"2d");return context;};
+  const scene=createVisualizerScene(canvas,{...options,gpuStars:true,settings:{...defaultSettings,lowPerformance:true}});
+  scene.resize(layout);
+  scene.draw(1000,audio);
+  assert.equal(scene.failure?.(),undefined);
+});
+
+test("worker waits for the first frame, delivers live controls and carries stopped stars across canvases",t=>{
+  const events=[], instances=[];
+  const original=new Map(["onmessage","postMessage","requestAnimationFrame"].map(k=>[k,globalThis[k]]));
+  t.after(()=>{ for(const [k,v] of original) {
+    if(v===undefined) delete globalThis[k]; else globalThis[k]=v;
+  }});
+  let tick;
+  globalThis.postMessage=e=>events.push(e);
+  globalThis.requestAnimationFrame=fn=>{tick=fn;return 1;};
+  load("src/workers/visualizer.worker.ts",()=>({
+    createVisualizerScene(...args) {
+      const scene=createVisualizerScene(...args);
+      instances.push(scene);
+      return scene;
+    }
+  }));
+  const send=(type,id,payload={})=>globalThis.onmessage({data:{type,id,...payload}});
+  const first=surface();
+  const opts={...options,gpuStars:true};
+  send("attach",1,{canvas:first});
+  send("configure",1,{options:opts});
+  send("layout",1,{layout});
+  assert.ok(!events.some(e=>e.type==="ready"));
+  send("audio",1,{frequency:data,meters:{sampleRate:48000}});
+  tick(1000);
+  assert.equal(first.log.draws,1);
+  assert.equal(events.filter(e=>e.type==="ready").length,1);
+  send("configure",1,{options:{...opts,settings:{...opts.settings,barOpacity:.3,lineWidth:2}}});
+  tick(1020);
+  assert.equal(first.log.draws,2);
+  assert.equal(first.log.buffers,1);
+  assert.equal(events.filter(e=>e.type==="ready").length,1);
+  const snapshot=instances[0].carry();
+  send("stop",1);
+  send("attach",2,{canvas:lightCanvas({light:0})});
+  send("configure",2,{options,previousStars:1});
+  assert.equal(instances[1].carry().flight.stars,snapshot.flight.stars);
+  send("detach",1);
+  assert.equal(first.log.deleted,1);
+  assert.equal(first.log.released,true);
+  send("detach",2);
+});

@@ -1,3 +1,4 @@
+import { createStarfieldGL } from "./scenes/starfieldGL";
 import { createLiquidMirrorScene } from "./scenes/liquidMirror";
 import type { AuroraOptions } from "./auroraPalette";
 import type { MeterSnapshot, VisualizerMode, VisualizerRenderSettings } from "../types/audio";
@@ -25,6 +26,7 @@ export type VisualizerSceneSettings = Pick<VisualizerRenderSettings,
 
 export interface VisualizerSceneOptions {
   aurora?: AuroraOptions;
+  gpuStars?: boolean;
   mode: VisualizerMode;
   accent: string;
   settings: VisualizerSceneSettings;
@@ -163,8 +165,7 @@ export interface VisualizerScene {
   wake(): void;
   /**
    * Why this scene cannot draw (a GL scene whose context or shaders could not
-   * be made); undefined while it can. The page then shows the spectrum on a
-   * new canvas, since this one may already hold a webgl2 context.
+   * be made); undefined while it can. Fallback uses a fresh canvas.
    */
   failure?(): string | undefined;
   /** Releases GPU resources; safe to call more than once. */
@@ -183,6 +184,11 @@ export interface VisualizerSceneCarry {
   galaxyCorePhase: number;
   galaxyRotationVelocity: number;
   starfieldPace: number;
+  flight?: {
+    stars: Array<{ x:number; y:number; z:number; previousZ:number; size:number; twinkle:number; twinkleSpeed:number; response:number; frequency:number; pace:number }>;
+    rolls: (readonly [number,number])[];
+    steerX:number; steerY:number; hold:number; presence:number; motion:number; lastDraw:number;
+  };
 }
 
 const PARTICLE_MODES: readonly VisualizerMode[] = ["waveform", "particles", "pulse"];
@@ -194,7 +200,7 @@ const PARTICLE_MODES: readonly VisualizerMode[] = ["waveform", "particles", "pul
 export function visualizerSceneStructure(options: VisualizerSceneOptions) {
   const particles = PARTICLE_MODES.includes(options.mode);
   return [
-    options.mode, Boolean(options.aurora?.liquid),
+    options.mode, Boolean(options.aurora?.liquid), Boolean(options.gpuStars),
     Boolean(options.settings.lowPerformance),
     particles ? Math.min(options.settings.barCount, PARTICLE_EFFECT_UNIT_CAP) : 0,
     particles ? particleScaleOf(options) : 1
@@ -387,9 +393,10 @@ export function createVisualizerScene(
   // A copy that update() writes new slider values into; MusicDynamics reads it live.
   const settings: VisualizerSceneSettings = { ...options.settings };
   let interactive = Boolean(options.interactive);
-  // Both canvas kinds expose the same 2D API for everything drawn here.
-  const context = canvas.getContext("2d", { alpha: true }) as unknown as CanvasRenderingContext2D | null;
-  if (!context) return { resize() {}, setLensImage() {}, setLensFocus() {}, draw() {}, pointer() {}, update: () => true, carry: () => undefined, resting: () => true, wake() {} };
+  // Choose before binding a context. A failed GL canvas is replaced by the host.
+  const useGL = mode === "particles" && options.gpuStars && !settings.lowPerformance;
+  const surface2D = useGL ? null : canvas.getContext("2d", { alpha: true }) as unknown as CanvasRenderingContext2D | null;
+  if (!surface2D && !useGL) return { resize() {}, setLensImage() {}, setLensFocus() {}, draw() {}, pointer() {}, update: () => true, carry: () => undefined, resting: () => true, wake() {} };
   let lensBackground: ImageBitmap | undefined;
   const lensFocus = { x: 50, y: 50 };
   let layout: VisualizerLayout = {
@@ -446,7 +453,10 @@ export function createVisualizerScene(
   let starEffectSize = .5 + settings.lineWidth / 3;
   // Thumbnails keep the same distributions with a thinner population.
   const particleCount = starCount;
-  const particles = Array.from({ length: particleCount }, (_, index) => ({
+  // Each star submits one instance and at most one extra glint.
+  const gpu = useGL ? createStarfieldGL(canvas, particleCount * 2) : undefined;
+  const flight = mode === "particles" ? carried?.flight : undefined;
+  const particles = flight?.stars.length === particleCount ? flight.stars : Array.from({ length: particleCount }, (_, index) => ({
     x: (Math.random() - .5) * 2.2,
     y: (Math.random() - .5) * 1.45,
     z: .04 + (index / particleCount) * .96,
@@ -557,7 +567,7 @@ export function createVisualizerScene(
   const tintedField = mode === "particles" || mode === "pulse";
   // Fixed per star, so a black-hole star keeps its colour when the window
   // (and with it the star's distance from the hole) changes size.
-  const fieldRolls = tintedField ? particles.map(() => [Math.random(), Math.random()] as const) : [];
+  const fieldRolls = flight?.rolls.length === particleCount ? flight.rolls : tintedField ? particles.map(() => [Math.random(), Math.random()] as const) : [];
   // Drawn one colour at a time, like the galaxy's live stars.
   const fieldTintGroups = starTints.map(tint => ({ tint, color: starTintColors[tint], stars: [] as typeof particles }));
   const assignFieldTints = () => {
@@ -601,14 +611,14 @@ export function createVisualizerScene(
   const galaxyLayerSeed = mode === "waveform" ? Math.floor(Math.random() * 4294967296) : 0;
   let galaxyLayerSize = 0;
   let frame = 0;
-  let lastDraw = 0;
+  let lastDraw = flight?.lastDraw ?? 0;
   let nextDue = 0;
   let fpsStarted = performance.now();
   let fpsFrames = 0;
   // Pause: the motion eases out, then the scene rests (see VisualizerScene.resting).
   const playingOf = (value: VisualizerSceneOptions) => value.playing ?? value.playbackActive;
   /** 0 when stopped, 1 at full speed; scales every motion speed (settings.animationSpeed). */
-  let motion = playingOf(options) ? 1 : 0;
+  let motion = flight?.motion ?? (playingOf(options) ? 1 : 0);
   /** Paused from full speed: keep the playing frame rate until the motion has eased out. */
   let easingOut = false;
   /** Seconds of motion so far (speed included): twinkles and breathing stop with it. */
@@ -657,11 +667,11 @@ export function createVisualizerScene(
   const pointer: VisualizerPointer = { x: .5, y: .5, inside: false, pressed: false };
   const pendingPresses: Array<{ x: number; y: number }> = [];
   /** 0–1 while the pointer is over the canvas. */
-  let pointerPresence = 0;
+  let pointerPresence = flight?.presence ?? 0;
   /** 0–1 while a press is held: the starfield's warp. */
-  let pointerHold = 0;
-  let starfieldSteerX = 0;
-  let starfieldSteerY = 0;
+  let pointerHold = flight?.hold ?? 0;
+  let starfieldSteerX = flight?.steerX ?? 0;
+  let starfieldSteerY = flight?.steerY ?? 0;
   /** Density waves sent out by presses on the galaxy. */
   const galaxyPressWaves: Array<{ x: number; y: number; age: number }> = [];
   const GALAXY_WAVE_SECONDS = 1.9;
@@ -859,12 +869,19 @@ export function createVisualizerScene(
       glints.length = glintLimit;
     }
     const opacity = Math.max(0, Math.min(1, settings.barOpacity));
-    context.shadowBlur = 0;
+    const context = surface2D;
+    if (context) context.shadowBlur = 0;
     glints.forEach(glint => {
       const visibility = Math.min(1, (glint.strength - GLINT_THRESHOLD) / (1 - GLINT_THRESHOLD));
       // About a quarter shorter than before, for many small glints rather than a few large ones.
       const length = glint.size * (3.4 + visibility * 3.75) * (.75 + glow * .25);
-      context.globalAlpha = Math.min(.7, visibility * .55 * glow) * opacity;
+      const alpha = Math.min(.7, visibility * .55 * glow) * opacity;
+      if (!context) {
+        gpu?.add(glint.x,glint.y,glint.x,glint.y,length,Math.max(.5,glint.size*.32)/2,0,0,
+          alpha,0,0,0,glint.color === glintColors.warm ? palette.warm : palette.ice,true);
+        return;
+      }
+      context.globalAlpha = alpha;
       context.lineWidth = Math.max(.5, glint.size * .32);
       for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
         const spike = context.createLinearGradient(glint.x - dx * length, glint.y - dy * length, glint.x + dx * length, glint.y + dy * length);
@@ -982,7 +999,7 @@ export function createVisualizerScene(
   };
 
   const draw = (now: number, audio: VisualizerAudioSource) => {
-    if (resting) return;
+    if (resting || gpu?.failure()) return;
     const { glowStrength, playbackActive, backgroundBrightness, backgroundOpacity } = options;
     const frameInterval = 1000 / (easingOut ? (settings.lowPerformance ? 30 : 60) : visualizerTargetFps(options));
     // (Re)start the schedule after a pause or a stall instead of catching up.
@@ -1015,7 +1032,7 @@ export function createVisualizerScene(
     }
     const ratio = layout.ratio;
     const { width, height } = size;
-    context.clearRect(0, 0, width, height);
+    surface2D?.clearRect(0, 0, width, height);
     // Pointer presence and hold ease in and out; each press is taken once.
     const pointerActive = interactive && pointer.inside;
     pointerPresence += ((pointerActive ? 1 : 0) - pointerPresence)
@@ -1029,11 +1046,14 @@ export function createVisualizerScene(
     // No canvas shadowBlur anywhere: on a full-screen transparent canvas it
     // cost more than the rest of a frame. The bar spectra draw a cheap halo
     // instead, and the GPU effects' compositor bloom adds the soft glow.
-    context.shadowBlur = 0;
-    context.strokeStyle = context.fillStyle = accent;
+    if (surface2D) {
+      surface2D.shadowBlur = 0;
+      surface2D.strokeStyle = surface2D.fillStyle = accent;
+    }
     const barOpacity = Math.max(0, Math.min(1, settings.barOpacity));
 
     if (mode === "waveform") {
+      const context = surface2D!;
       const data = audio.getFrequencyData();
       const currentTime = now / 1000;
       const twinkleTime = animationClock;
@@ -1432,6 +1452,7 @@ export function createVisualizerScene(
       context.globalCompositeOperation = "source-over";
       context.globalAlpha = 1;
     } else if (mode === "pulse") {
+      const context = surface2D!;
       const data = audio.getFrequencyData();
       const currentTime = now / 1000;
       music.update(data, audio.meters().sampleRate, currentTime, deltaSeconds);
@@ -1855,6 +1876,7 @@ export function createVisualizerScene(
       context.fillStyle = accent;
       context.globalAlpha = 1;
     } else if (mode === "particles") {
+      const context = surface2D;
       const data = audio.getFrequencyData();
       // Pointer: the flight turns towards the pointer (the vanishing point
       // follows it and the stars sweep the other way), and a held press warps.
@@ -1883,96 +1905,115 @@ export function createVisualizerScene(
       const starGlintGlow = glintGlowOf(starGlow);
       const starfieldOpacity = barOpacity;
       const starfieldEffectSize = starEffectSize * .6;
-      context.globalCompositeOperation = "lighter";
-      // Canvas shadowBlur is disproportionately expensive on a fullscreen
-      // transparent surface. Additive cores provide the glow at a fraction
-      // of the GPU cost.
-      context.shadowBlur = 0;
-      context.lineCap = "round";
+      if (context) {
+        context.globalCompositeOperation = "lighter";
+        context.shadowBlur = 0;
+        context.lineCap = "round";
+      }
       const starGlints: Glint[] = [];
       // Each colour group sets its style once; a star's trail matches it.
-      fieldTintGroups.forEach(group => { context.fillStyle = context.strokeStyle = group.color; group.stars.forEach((particle) => {
-        const energy = music.bin(particle.frequency);
-        particle.previousZ = particle.z;
-        // Each star eases towards its own band's speed as well.
-        particle.pace += (.72 + particle.size * .2 + energy * .75 - particle.pace) * paceEase;
-        particle.z -= travel * particle.pace;
-        if (starfieldSteerX || starfieldSteerY) {
-          particle.x -= starfieldSteerX * travel * .9;
-          particle.y -= starfieldSteerY * travel * .9;
-        }
-        particle.twinkle += deltaSeconds * Math.min(maximumTwinkleRate,
-          particle.twinkleSpeed * (1 + energy * 1.8) * settings.animationSpeed);
-        if (particle.z <= .025) {
-          particle.x = (Math.random() - .5) * 2.2;
-          particle.y = (Math.random() - .5) * 1.45;
-          particle.z = 1;
-          particle.previousZ = 1;
-          particle.size = .26 + Math.random() * .84;
-          particle.twinkleSpeed = 1.3 + Math.random() * 6.7;
-          particle.response = .25 + Math.random() * .95;
-        }
-        const x = cx + particle.x / particle.z * perspective;
-        const y = cy + particle.y / particle.z * perspective;
-        const previousX = cx + particle.x / particle.previousZ * perspective;
-        const previousY = cy + particle.y / particle.previousZ * perspective;
-        if (x < -40 || x > width + 40 || y < -40 || y > height + 40) {
-          particle.z = 1;
-          particle.previousZ = 1;
-          particle.x = (Math.random() - .5) * 2.2;
-          particle.y = (Math.random() - .5) * 1.45;
-          return;
-        }
-        const depth = 1 - particle.z;
-        const slowShimmer = .58 + Math.sin(particle.twinkle) * .23;
-        const sharpSparkle = Math.pow(Math.max(0, Math.sin(particle.twinkle * 2.17 + particle.frequency)), 9);
-        const musicalFlash = Math.min(1.4,
-          energy * particle.response * (.18 + sharpSparkle * .82)
-          + starBeatFlash * (.4 + particle.response * .22));
-        const shimmer = slowShimmer + musicalFlash;
-        // Trails, halos and flares fade in from their thresholds instead of
-        // appearing at once across the field on every beat.
-        const trailFade = Math.max(Math.min(1, Math.max((depth - .26) / .12, (musicalFlash - .32) / .3)),
-          warp * Math.min(1, depth * 2.5));
-        if (trailFade > 0) {
-          context.globalAlpha = Math.min(1, (.25 + depth * .58 + musicalFlash * .68) * shimmer) * trailFade * starfieldOpacity;
-          context.lineWidth = Math.max(.52, (particle.size * .72 + depth * .92 + energy * particle.response * .52) * ratio * starfieldEffectSize);
+      fieldTintGroups.forEach(group => {
+        if (context) context.fillStyle = context.strokeStyle = group.color;
+        const rgb = group.tint === "jewel" ? palette.nebula : palette[group.tint];
+        group.stars.forEach((particle) => {
+          const energy = music.bin(particle.frequency);
+          particle.previousZ = particle.z;
+          // Each star eases towards its own band's speed as well.
+          particle.pace += (.72 + particle.size * .2 + energy * .75 - particle.pace) * paceEase;
+          particle.z -= travel * particle.pace;
+          if (starfieldSteerX || starfieldSteerY) {
+            particle.x -= starfieldSteerX * travel * .9;
+            particle.y -= starfieldSteerY * travel * .9;
+          }
+          particle.twinkle += deltaSeconds * Math.min(maximumTwinkleRate,
+            particle.twinkleSpeed * (1 + energy * 1.8) * settings.animationSpeed);
+          if (particle.z <= .025) {
+            particle.x = (Math.random() - .5) * 2.2;
+            particle.y = (Math.random() - .5) * 1.45;
+            particle.z = 1;
+            particle.previousZ = 1;
+            particle.size = .26 + Math.random() * .84;
+            particle.twinkleSpeed = 1.3 + Math.random() * 6.7;
+            particle.response = .25 + Math.random() * .95;
+          }
+          const x = cx + particle.x / particle.z * perspective;
+          const y = cy + particle.y / particle.z * perspective;
+          const previousX = cx + particle.x / particle.previousZ * perspective;
+          const previousY = cy + particle.y / particle.previousZ * perspective;
+          if (x < -40 || x > width + 40 || y < -40 || y > height + 40) {
+            particle.z = 1;
+            particle.previousZ = 1;
+            particle.x = (Math.random() - .5) * 2.2;
+            particle.y = (Math.random() - .5) * 1.45;
+            return;
+          }
+          const depth = 1 - particle.z;
+          const slowShimmer = .58 + Math.sin(particle.twinkle) * .23;
+          const sharpSparkle = Math.pow(Math.max(0, Math.sin(particle.twinkle * 2.17 + particle.frequency)), 9);
+          const musicalFlash = Math.min(1.4,
+            energy * particle.response * (.18 + sharpSparkle * .82)
+            + starBeatFlash * (.4 + particle.response * .22));
+          const shimmer = slowShimmer + musicalFlash;
+          // Trails, halos and flares fade in from their thresholds instead of
+          // appearing at once across the field on every beat.
+          const trailFade = Math.max(Math.min(1, Math.max((depth - .26) / .12, (musicalFlash - .32) / .3)),
+            warp * Math.min(1, depth * 2.5));
+          const trailAlpha = Math.min(1, (.25 + depth * .58 + musicalFlash * .68) * shimmer) * trailFade * starfieldOpacity;
+          const trailWidth = Math.max(.52, (particle.size * .72 + depth * .92 + energy * particle.response * .52) * ratio * starfieldEffectSize);
+          const coreAlpha = Math.min(1, .48 + depth * .52 + musicalFlash) * starfieldOpacity;
+          const starRadius = Math.max(.55, (particle.size + depth * .82 + musicalFlash * .92) * ratio * starfieldEffectSize);
+          // The same glints as the galaxy's arms, on nearer stars as they twinkle.
+          const nearness = Math.min(1, Math.max(0, (depth - .3) / .3));
+          const glintSparkle = Math.pow(Math.max(0, Math.sin(particle.twinkle + particle.frequency)), 8);
+          const glintStrength = (glintSparkle * (.55 + energy * .6) + starBeatFlash * .5) * nearness;
+          if (glintStrength > GLINT_THRESHOLD && glintLimit && starGlintGlow > 0)
+            starGlints.push({ x, y, size: starRadius * 2, strength: glintStrength, color: group.tint === "warm" ? glintColors.warm : glintColors.ice });
+          const haloFade = Math.min(1, Math.max((depth - .18) / .1, (musicalFlash - .18) / .2));
+          const haloAlpha = starGlow > 0 && haloFade > 0 ? Math.min(.42, (.035 + depth * .075 + musicalFlash * .14) * starGlow) * haloFade * starfieldOpacity : 0;
+          const halo = haloAlpha ? Math.max(1.25, (particle.size + 1.2 + depth * 2.15 + musicalFlash * 2.4) * ratio * (.72 + starGlow * .28) * starfieldEffectSize) : 0;
+          const flareFade = Math.min(1, (musicalFlash - .52) / .35);
+          const flareAlpha = flareFade > 0 ? Math.min(.82, musicalFlash * (.42 + starGlow * .13)) * flareFade * starfieldOpacity : 0;
+          const flare = flareAlpha ? Math.max(1.1, (particle.size + musicalFlash * (1.8 + starGlow * .42)) * ratio * starfieldEffectSize) : 0;
+          if (!context) {
+            gpu!.add(x, y, previousX, previousY, starRadius, trailWidth / 2, halo, flare,
+              coreAlpha, trailAlpha, haloAlpha, flareAlpha, rgb);
+            return;
+          }
+          if (trailFade > 0) {
+            context.globalAlpha = trailAlpha;
+            context.lineWidth = trailWidth;
+            context.beginPath();
+            context.moveTo(previousX, previousY);
+            context.lineTo(x, y);
+            context.stroke();
+          }
+          context.globalAlpha = coreAlpha;
           context.beginPath();
-          context.moveTo(previousX, previousY);
-          context.lineTo(x, y);
-          context.stroke();
-        }
-        context.globalAlpha = Math.min(1, .48 + depth * .52 + musicalFlash) * starfieldOpacity;
-        const starRadius = Math.max(.55, (particle.size + depth * .82 + musicalFlash * .92) * ratio * starfieldEffectSize);
-        context.beginPath();
-        context.arc(x, y, starRadius, 0, Math.PI * 2);
-        context.fill();
-        // The same glints as the galaxy's arms, on nearer stars as they twinkle.
-        const nearness = Math.min(1, Math.max(0, (depth - .3) / .3));
-        const glintSparkle = Math.pow(Math.max(0, Math.sin(particle.twinkle + particle.frequency)), 8);
-        const glintStrength = (glintSparkle * (.55 + energy * .6) + starBeatFlash * .5) * nearness;
-        if (glintStrength > GLINT_THRESHOLD && glintLimit && starGlintGlow > 0)
-          starGlints.push({ x, y, size: starRadius * 2, strength: glintStrength, color: group.tint === "warm" ? glintColors.warm : glintColors.ice });
-        const haloFade = Math.min(1, Math.max((depth - .18) / .1, (musicalFlash - .18) / .2));
-        if (starGlow > 0 && haloFade > 0) {
-          context.globalAlpha = Math.min(.42, (.035 + depth * .075 + musicalFlash * .14) * starGlow) * haloFade * starfieldOpacity;
-          context.beginPath();
-          context.arc(x, y, Math.max(1.25, (particle.size + 1.2 + depth * 2.15 + musicalFlash * 2.4) * ratio * (.72 + starGlow * .28) * starfieldEffectSize), 0, Math.PI * 2);
+          context.arc(x, y, starRadius, 0, Math.PI * 2);
           context.fill();
-        }
-        const flareFade = Math.min(1, (musicalFlash - .52) / .35);
-        if (flareFade > 0) {
-          context.globalAlpha = Math.min(.82, musicalFlash * (.42 + starGlow * .13)) * flareFade * starfieldOpacity;
-          context.beginPath();
-          context.arc(x, y, Math.max(1.1, (particle.size + musicalFlash * (1.8 + starGlow * .42)) * ratio * starfieldEffectSize), 0, Math.PI * 2);
-          context.fill();
-        }
-      }); });
+          if (haloAlpha) {
+            context.globalAlpha = haloAlpha;
+            context.beginPath();
+            context.arc(x, y, halo, 0, Math.PI * 2);
+            context.fill();
+          }
+          if (flareAlpha) {
+            context.globalAlpha = flareAlpha;
+            context.beginPath();
+            context.arc(x, y, flare, 0, Math.PI * 2);
+            context.fill();
+          }
+        });
+      });
       drawGlints(starGlints, starGlintGlow);
-      context.globalCompositeOperation = "source-over";
-      context.globalAlpha = 1;
-      context.fillStyle = context.strokeStyle = accent;
+      gpu?.flush();
+      if (context) {
+        context.globalCompositeOperation = "source-over";
+        context.globalAlpha = 1;
+        context.fillStyle = context.strokeStyle = accent;
+      }
     } else {
+      const context = surface2D!;
       const data = audio.getFrequencyData();
       const bars = Math.max(12, Math.min(settings.barCount, data.length));
       // A glint on a peak marker once its bar has topped out: it swells and
@@ -2222,6 +2263,7 @@ export function createVisualizerScene(
     setLensFocus: (x, y) => { lensFocus.x = x; lensFocus.y = y; wake(); },
     draw,
     pointer: pointerState,
+    failure: gpu?.failure, dispose: gpu?.dispose, releaseContext: gpu?.releaseContext,
     update,
     resting: () => resting,
     wake,
@@ -2230,7 +2272,9 @@ export function createVisualizerScene(
       galaxyLayerAngles: [...galaxyLayerAngles],
       galaxyCorePhase,
       galaxyRotationVelocity,
-      starfieldPace
+      starfieldPace,
+      flight: mode === "particles" ? { stars: particles, rolls: fieldRolls, steerX: starfieldSteerX, steerY: starfieldSteerY,
+        hold: pointerHold, presence: pointerPresence, motion, lastDraw } : undefined
     })
   };
 }

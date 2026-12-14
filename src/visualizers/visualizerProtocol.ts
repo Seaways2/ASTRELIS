@@ -7,7 +7,7 @@ import type { VisualizerLayout, VisualizerPointer, VisualizerSceneOptions } from
  */
 export type VisualizerWorkerRequest =
   | { type: "attach"; id: number; canvas: OffscreenCanvas }
-  | { type: "configure"; id: number; options: VisualizerSceneOptions }
+  | { type: "configure"; id: number; previousStars?: number; options: VisualizerSceneOptions }
   | { type: "layout"; id: number; layout: VisualizerLayout }
   | { type: "lens"; id: number; image?: ImageBitmap }
   | { type: "lensFocus"; id: number; x: number; y: number }

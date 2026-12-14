@@ -59,7 +59,7 @@ const tick = (now: number) => {
     if (surface.scene && surface.layout && latest.frequency) {
       try {
         surface.scene.draw(now, audio);
-        if (surface.options?.aurora?.liquid && !surface.ready && !surface.scene.failure?.()) {
+        if ((surface.options?.aurora?.liquid || surface.options?.gpuStars) && !surface.ready && !surface.scene.failure?.()) {
           surface.ready = true;
           scope.postMessage({ type: "ready", id });
         }
@@ -106,12 +106,16 @@ const closeArt = (art?: { panel: ImageBitmap; cap?: ImageBitmap }) => {
 };
 
 /** A new scene for the surface's options, continuing from the one it replaces. */
-const buildScene = (surface: Surface, id: number) => {
+const buildScene = (surface: Surface, id: number, previousStars?: number) => {
   clearTimeout(surface.rebuild);
   surface.rebuild = undefined;
   if (!surface.options) return;
   const previous = surface.scene;
-  const carried = previous?.carry();
+  // A backend switch replaces just the canvas. Only inherit a stopped starfield
+  // from this component, never another live view or its consumed input queue.
+  const old = previousStars === undefined ? undefined : surfaces.get(previousStars);
+  const inherit = old && !old.running && old.options?.mode === "particles" && surface.options.mode === "particles";
+  const carried = previous?.carry() ?? (inherit ? old.scene?.carry() : undefined);
   previous?.dispose?.();
   surface.scene = createVisualizerScene(surface.canvas, surface.options,
     fps => scope.postMessage({ type: "fps", id, fps }), carried);
@@ -145,7 +149,7 @@ scope.onmessage = ({ data }) => {
       surface.options = data.options;
       // Most changes reach the running scene; only a new mode or particle
       // population needs a new one, and that waits for the slider to rest.
-      if (!surface.scene) buildScene(surface, data.id);
+      if (!surface.scene) buildScene(surface, data.id, data.previousStars);
       else if (surface.scene.update(data.options)) {
         clearTimeout(surface.rebuild);
         surface.rebuild = undefined;

@@ -1,6 +1,11 @@
 // Messages for the 2.18.40 appearance upgrades (visualizer). Keep all three languages.
 export const appearanceVisualizerMessages: Record<"zh-CN" | "en-US" | "ja-JP", Record<string, string>> = {
   "zh-CN": {
+    "stars.gpu": "WebGL2 加速（试验）",
+    "stars.starting": "正在启动 WebGL2…",
+    "stars.failed": "已回退到 Canvas 2D，悬停查看原因。",
+    "stars.off": "当前使用 Canvas 2D，请检查 GPU、ECO、OBS 和 Worker 支持。",
+    "stars.retry": "重试 WebGL2",
     "aurora.style": "镜像样式",
     "aurora.classic": "经典",
     "aurora.liquid": "液态镜像",
@@ -35,6 +40,11 @@ export const appearanceVisualizerMessages: Record<"zh-CN" | "en-US" | "ja-JP", R
     "visual.calmNote": "柔和模式已开启（系统「减少动态效果」或外观里的动画开关已关）：节拍闪光更弱更慢，黑洞不发冲击波，银河没有密度波，转动和飞行减半。OBS 模式下只看应用自己的动画开关。"
   },
   "en-US": {
+    "stars.gpu": "WebGL2 (experimental)",
+    "stars.starting": "Starting WebGL2…",
+    "stars.failed": "Using Canvas 2D. Hover for details.",
+    "stars.off": "Using Canvas 2D. Check GPU, ECO, OBS and worker support.",
+    "stars.retry": "Retry WebGL2",
     "aurora.style": "Mirror style",
     "aurora.classic": "Classic",
     "aurora.liquid": "Liquid Mirror",
@@ -69,6 +79,11 @@ export const appearanceVisualizerMessages: Record<"zh-CN" | "en-US" | "ja-JP", R
     "visual.calmNote": "Calm visuals are on (the system's reduce-motion setting, or the animations switch under Appearance is off): softer, slower beat flashes, no black-hole shockwaves or galaxy density waves, half-speed motion. In OBS mode only the app's own animations switch counts."
   },
   "ja-JP": {
+    "stars.gpu": "WebGL2（試験版）",
+    "stars.starting": "WebGL2 起動中…",
+    "stars.failed": "Canvas 2D に戻りました。詳細はマウスを重ねてください。",
+    "stars.off": "Canvas 2D を使用中。GPU、ECO、OBS、Worker を確認してください。",
+    "stars.retry": "WebGL2 を再試行",
     "aurora.style": "ミラーの種類",
     "aurora.classic": "クラシック",
     "aurora.liquid": "リキッドミラー",

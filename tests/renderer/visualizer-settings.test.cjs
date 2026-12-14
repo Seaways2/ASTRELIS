@@ -134,3 +134,26 @@ test("only the global resource choice determines the runtime low-performance fla
   assert.equal(resolveVisualizerSettings({ ...tuning, lowPerformance: false }, true).lowPerformance, true);
   assertNoRemoved(tuning);
 });
+
+test("visualizer panels expose only the controls for their own scene", () => {
+  const controls = resolverModule.exports.visualControlsFor;
+  const modes = ["waveform", "particles", "pulse", "spectrum", "mirror", "radial", "studioVu", "particleBloom", "liquidAurora"];
+  const using = key => modes.filter(mode => controls(mode).includes(key));
+  assert.deepEqual(using("linearSpectrum"), ["spectrum", "mirror", "radial"]);
+  assert.deepEqual(using("pointerInteraction"), ["waveform", "particles", "pulse"]);
+  assert.deepEqual(using("accentShare"), ["particles"]);
+  assert.deepEqual(using("vuReference"), ["studioVu"]);
+  assert.deepEqual(using("auroraCurl"), ["liquidAurora"]);
+  assert.deepEqual(using("glintAmount"), ["waveform", "particles", "pulse", "particleBloom"]);
+  assert.deepEqual(using("peakHoldMs"), ["spectrum", "mirror", "radial", "studioVu"]);
+});
+
+test("panel reset preserves unlisted settings after restart", () => {
+  const { store, persisted } = loadPlayerStore();
+  store.getState().setVisualSetting("auroraSpeed", 2);
+  store.getState().setVisualSetting("barCount", 56);
+  store.getState().resetVisualSettings(resolverModule.exports.visualControlsFor("liquidAurora"));
+  const saved = loadPlayerStore({ initialStorage: [...persisted] }).store.getState().visualSettings;
+  assert.equal(saved.auroraSpeed, 1);
+  assert.equal(saved.barCount, 56);
+});

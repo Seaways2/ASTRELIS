@@ -243,7 +243,7 @@ interface PlayerState {
   cycleRepeat: () => void;
   setVisualizer: (mode: VisualizerMode) => void;
   setVisualSetting: <K extends keyof VisualizerSettings>(key: K, value: VisualizerSettings[K]) => void;
-  resetVisualSettings: () => void;
+  resetVisualSettings: (keys?: readonly (keyof VisualizerSettings)[]) => void;
   setActivePage: (page: PageId) => void;
   requestNativeOutputForVst: () => boolean;
   setAccent: (accent: string) => void;
@@ -1226,10 +1226,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     localStorage.setItem("auralis.visual.settings", JSON.stringify(visualSettings));
     return { visualSettings };
   }),
-  resetVisualSettings: () => {
-    localStorage.setItem("auralis.visual.settings", JSON.stringify(defaultVisualizerSettings));
-    set({ visualSettings: { ...defaultVisualizerSettings } });
-  },
+  resetVisualSettings: keys => set(state => {
+    const visualSettings = keys
+      ? { ...state.visualSettings, ...Object.fromEntries(keys.map(key => [key, defaultVisualizerSettings[key]])) }
+      : { ...defaultVisualizerSettings };
+    localStorage.setItem("auralis.visual.settings", JSON.stringify(visualSettings));
+    return { visualSettings };
+  }),
   setActivePage: (activePage) => set({ activePage }),
   requestNativeOutputForVst: () => {
     if (get().uiSettings.nativeOutputEnabled) return true;

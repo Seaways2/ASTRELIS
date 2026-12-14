@@ -9,8 +9,8 @@ const app = readAppSource();
 const canvas = fs.readFileSync(path.join(root, "src/visualizers/visualizerScene.ts"), "utf8");
 
 test("Decay Speed uses the requested direct 0.05 to 1.0 range", () => {
-  assert.match(app, /visual\.decay[\s\S]*?min="\.05" max="1" step="\.05"/);
-  assert.match(app, /setVisualSetting\("decaySpeed", 1\)/);
+  assert.match(app, /decaySpeed: \["visual\.decay", \.05, 1, \.05\]/);
+  assert.match(app, /onDoubleClick=\{\(\) => setVisualSetting\(key, defaultVisualizerSettings\[key\]\)\}/);
   assert.match(canvas, /visualDecaySpeed = settings\.decaySpeed \* \(playbackActive \? 1 : \.28\)/);
   assert.doesNotMatch(canvas, /effectiveDecaySpeed|normalizedDecaySpeed/);
 });

@@ -1479,7 +1479,7 @@ export default function App() {
       if (!(target instanceof Element)) return;
       // A press on the bare titlebar may be the first half of a double-click.
       if (event.button === 0 && target.closest(".titlebar") && !target.closest(TITLEBAR_CONTROLS)) holdTitlebarForDoubleClick();
-      if (visualSettingsOpen && !target.closest(".visual-settings-panel") && !target.closest(".visual-settings-trigger")) {
+      if (visualSettingsOpen && !target.closest(".visual-settings-panel") && !target.closest(".visual-settings-trigger, .mode-tabs")) {
         setVisualSettingsOpen(false);
       }
       if (queueOpen && !target.closest(".queue-drawer") && !target.closest(".playback-queue-button") && !target.closest(".video-queue-trigger")) {
@@ -1808,7 +1808,7 @@ export default function App() {
             <VisualizerCanvas mode={displayedVisualizer} onFallback={showGlFallbackNote} accent={visualizerAccent} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive && customBackground.url ? customBackground.url : undefined} backgroundFocusX={customBackground.position.x} backgroundFocusY={customBackground.position.y} backgroundBrightness={1} backgroundOpacity={state.uiSettings.backgroundOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
           </div>}
           {!videoActive && glFallbackNote && <div className="visual-gl-note" role="status">{t("visual.glFailed")}</div>}
-          {!videoActive && visualSettingsOpen && <VisualTuningPanel onClose={() => setVisualSettingsOpen(false)} />}
+          {!videoActive && visualSettingsOpen && <VisualTuningPanel key={displayedVisualizer} mode={displayedVisualizer} onClose={() => setVisualSettingsOpen(false)} />}
           {/* Synced lyrics of the current queue entry (not for videos, the YouTube web player or OBS output). */}
           {!videoActive && !videoLanding && !state.obsMode && <NowPlayingLyrics track={onlineSession ? undefined : current} />}
           {/* Immersive and fullscreen hide the player bar: a card names the track after each change. Not in OBS output. */}

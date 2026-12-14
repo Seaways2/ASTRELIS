@@ -80,7 +80,7 @@ test("the tuning panel has the four sliders with copy in every language", () => 
   const app = read("src/app/VisualTuningPanel.tsx");
   assert.match(app, new RegExp(`state\\.setVisualSetting\\("pointerStrength", Number\\(e\\.target\\.value\\)\\)`), "pointerStrength");
   // 2.18.40: flash, glints and accent share are one component shared with the appearance page.
-  assert.match(app, /<VisualReactionSliders variant="panel" \/>/);
+  assert.match(app, /<VisualReactionSliders key=\{key\} variant="panel" only=\{key\} \/>/);
   const shared = read("src/components/VisualReactionSliders.tsx");
   for (const key of ["flashStrength", "glintAmount", "accentShare"]) assert.ok(shared.includes(`key: "${key}"`), key);
   assert.match(shared, /onChange=\{event => setVisualSetting\(key, Number\(event\.target\.value\)\)\}/);

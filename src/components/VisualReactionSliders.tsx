@@ -17,11 +17,12 @@ export const VISUAL_REACTIONS: Reaction[] = [
  * popover ("panel") and the appearance page's music response card ("appearance").
  * Both read and write the same visual settings; double-click resets a slider.
  */
-export function VisualReactionSliders({ variant }: { variant: "panel" | "appearance" }) {
+export function VisualReactionSliders({ variant, only }: { variant: "panel" | "appearance"; only?: ReactionKey }) {
   const { t } = useI18n();
   const visualSettings = usePlayerStore(store => store.visualSettings);
   const setVisualSetting = usePlayerStore(store => store.setVisualSetting);
   return <>{VISUAL_REACTIONS.map(({ key, label, hint, min, max, step, format }) => {
+    if (only && only !== key) return null;
     const value = visualSettings[key];
     const input = <input type="range" aria-label={t(label)} min={min} max={max} step={step} value={value}
       onDoubleClick={() => setVisualSetting(key, defaultVisualizerSettings[key])}

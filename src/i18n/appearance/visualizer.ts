@@ -1,6 +1,8 @@
 // Messages for the 2.18.40 appearance upgrades (visualizer). Keep all three languages.
 export const appearanceVisualizerMessages: Record<"zh-CN" | "en-US" | "ja-JP", Record<string, string>> = {
   "zh-CN": {
+    "visual.more": "更多调节",
+    "visual.resetPanel": "重置面板参数",
     "mode.studioVu": "录音室双表",
     "mode.particleBloom": "粒子星环",
     "mode.liquidAurora": "流体极光",
@@ -15,6 +17,8 @@ export const appearanceVisualizerMessages: Record<"zh-CN" | "en-US" | "ja-JP", R
     "visual.calmNote": "柔和模式已开启（系统「减少动态效果」或外观里的动画开关已关）：节拍闪光更弱更慢，黑洞不发冲击波，银河没有密度波，转动和飞行减半。OBS 模式下只看应用自己的动画开关。"
   },
   "en-US": {
+    "visual.more": "More controls",
+    "visual.resetPanel": "Reset panel controls",
     "mode.studioVu": "Studio VU",
     "mode.particleBloom": "Particle Bloom",
     "mode.liquidAurora": "Liquid Aurora",
@@ -29,6 +33,8 @@ export const appearanceVisualizerMessages: Record<"zh-CN" | "en-US" | "ja-JP", R
     "visual.calmNote": "Calm visuals are on (the system's reduce-motion setting, or the animations switch under Appearance is off): softer, slower beat flashes, no black-hole shockwaves or galaxy density waves, half-speed motion. In OBS mode only the app's own animations switch counts."
   },
   "ja-JP": {
+    "visual.more": "詳細調整",
+    "visual.resetPanel": "パネルの設定をリセット",
     "mode.studioVu": "スタジオ VU",
     "mode.particleBloom": "パーティクルブルーム",
     "mode.liquidAurora": "リキッドオーロラ",

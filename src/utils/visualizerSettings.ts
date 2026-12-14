@@ -1,4 +1,4 @@
-import type { VisualizerRenderSettings, VisualizerSettings } from "../types/audio";
+import type { VisualizerMode, VisualizerRenderSettings, VisualizerSettings } from "../types/audio";
 
 // Keep resource limits out of the saved visual parameters so leaving ECO mode
 // restores the user's full-quality tuning without another settings migration.
@@ -14,4 +14,25 @@ export function resolveVisualizerSettings(
     torusTrailStrength: 0,
     lowPerformance: true
   } : { ...settings, lowPerformance: false };
+}
+
+const stars = ["barCount", "lineWidth", "animationSpeed", "barOpacity", "decaySpeed",
+  "flashStrength", "glintAmount", "pointerInteraction", "pointerStrength"] as const;
+const bars = ["barCount", "barOpacity", "decaySpeed", "peakHoldMs", "linearSpectrum"] as const;
+
+// All scenes consume the analyser. Keep the first five controls in the compact view.
+const modeControls = {
+  waveform: stars,
+  particles: [...stars, "accentShare"],
+  pulse: stars,
+  spectrum: bars,
+  mirror: bars,
+  radial: ["lineWidth", ...bars],
+  studioVu: ["vuReference", "decaySpeed", "peakHoldMs"],
+  particleBloom: ["lineWidth", "animationSpeed", "decaySpeed", "flashStrength", "glintAmount"],
+  liquidAurora: ["auroraSpeed", "auroraCurl", "auroraSpan"]
+} as const satisfies Record<VisualizerMode, readonly (keyof VisualizerSettings)[]>;
+
+export function visualControlsFor(mode: VisualizerMode) {
+  return ["smoothing", "sensitivity", ...modeControls[mode]] as const;
 }

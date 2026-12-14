@@ -3,6 +3,13 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.14 按可视化模式调校
+
+（只更新源码，未打安装包。）
+
+- 九种效果按当前模式显示调节项，切换标签时保持面板打开。粒子互动等选项收进「更多调节」。
+- 重置仅作用于面板列出的参数，跨模式共用的参数仍然共享。外观页保留全局重置。
+
 ## 2.20.13 小窗口播放页布局
 
 （只更新源码，未打安装包。）

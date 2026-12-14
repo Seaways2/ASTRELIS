@@ -43,8 +43,8 @@ float bell(float x) {return exp(-x*x);}
 vec3 silk(float d,float width,float grain,float sheen,vec3 dye) {
   float z=d/width;
   float edge=abs(z);
-  float aa=max(.005,.36*fwidth(z));
-  float rim=exp(-edge/(.012+aa))*.019/(.012+aa);
+  float aa=max(.0035,.33*fwidth(z));
+  float rim=exp(-edge/(.008+aa))*.014/(.008+aa);
   float body=bell(z*.94)*(.27+.73*smoothstep(-.19,.07,z));
   float warp=z+grain*.72;
   vec3 normal=normalize(vec3(dFdx(z),dFdy(z),.011));
@@ -54,10 +54,10 @@ vec3 silk(float d,float width,float grain,float sheen,vec3 dye) {
   float glint=bell((warp-.13+fibre*.11)*11.)*(.42+tilt);
   float silkNoise=noise(vec2(warp*19.,grain*2.));
   float thread=bell((warp-.32)*22.)+.54*bell((warp-.83)*34.);
-  float folds=.42+.29*sin(warp*7.+grain*6.)+.64*fibre+.22*silkNoise+.24*streak;
+  float folds=.42+.29*sin(warp*7.+grain*6.)+.64*fibre+.22*silkNoise+.31*streak;
   folds=max(.025,folds);
   float halo=exp(-edge*2.5)*uGlow;
-  vec3 light=dye*(body*(folds+.28*thread)+.095*halo);
+  vec3 light=dye*(body*(folds+.28*thread)+.075*halo);
   light+=mix(dye,vec3(1.),.32)*(rim*(.74+grain+tilt*tilt)+(.31*thread+.85*glint)*body)*sheen;
   return light;
 }
@@ -94,7 +94,7 @@ void main() {
   float veil=.79+.106*sin(6.4*x+.57*t)+.041*m;
   col+=silk(veil-y,.125,grain,.26,mix(uB,mainDye,.62))*.34*bell((x-.79)*5.);
   col+=silk(y-lower+.067+.025*sin(17.*x+.42*t),.12,grain,.43,lowDye)*.36;
-  col+=mainDye*(.027+.043*uGlow)*bell((y-crest)*3.4)*(.73+n);
+  col+=mainDye*(.019+.032*uGlow)*bell((y-crest)*3.4)*(.73+n);
   float fade=smoothstep(0.,.14,vUv.y)*smoothstep(0.,.13,1.-vUv.y);
   col*=fade*(1.2+.58*grain+.28*mid);
   vec3 rgb=pow(1.-exp(-max(col,vec3(0.))*1.75),vec3(.68));

@@ -26,7 +26,10 @@ export function auroraPalette(accent: Rgb, range = 1) {
 
 export function auroraSize(w: number, h: number, scale = 1) {
   const layers = scale < .8 ? 4 : scale >= 1.2 ? 6 : 5;
-  const fraction = Math.min(1, Math.max(1 / (8 - layers), 240 / Math.max(1, Math.min(w, h))));
+  // The host has already applied DPR. Keep its pixels until the quality
+  // budget is reached, then scale both axes equally.
+  const pixels = layers === 6 ? 2560 * 1440 : layers === 5 ? 1920 * 1080 : 1280 * 720;
+  const fraction = Math.min(1, Math.sqrt(pixels / Math.max(1, w*h)));
   return { width: Math.max(1, Math.round(w * fraction)), height: Math.max(1, Math.round(h * fraction)), layers };
 }
 

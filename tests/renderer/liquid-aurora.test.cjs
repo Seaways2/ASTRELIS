@@ -15,15 +15,15 @@ test("Liquid Aurora is the ninth mode, persisted with its own validated controls
   ] });
   assert.equal(store.getState().visualizer, "liquidAurora");
   const settings = store.getState().visualSettings;
-  assert.deepEqual([settings.auroraSpeed, settings.auroraCurl, settings.auroraSpan], [2, 1, 0]);
+  assert.deepEqual([settings.auroraSpeed, settings.auroraCurl, settings.auroraSpan], [3, 1, 0]);
   store.getState().setVisualSetting("auroraCurl", .55);
   assert.equal(store.getState().visualSettings.lineWidth, 3);
 });
 
 test("the render budget scales both axes and never upscales a small window", () => {
-  for (const [scale, divisor, layers] of [[.65,4,4],[1,3,5],[1.25,2,6]]) {
+  for (const [scale, divisor, layers] of [[.65,3,4],[1,2,5],[1.25,1.5,6]]) {
     assert.deepEqual(auroraSize(3840,2160,scale), { width: 3840/divisor, height: 2160/divisor, layers });
-    assert.equal(auroraSize(800,400,scale).height, 240);
+    assert.deepEqual(auroraSize(800,400,scale), { width: 800, height: 400, layers });
     assert.equal(auroraSize(160,90,scale).width, 160);
   }
 });

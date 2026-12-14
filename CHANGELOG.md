@@ -3,6 +3,13 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.12 流体极光清晰度
+
+（只更新源码，未打安装包。）
+
+- 极光按实际画布尺寸绘制，超过画质档位的像素预算才等比缩小。收窄光带亮边，降低雾状辉光，增强细丝对比。
+- 保留自然卷动和已保存的流速，流速推杆上限提升到 3 倍。
+
 ## 2.20.11 流体极光 Liquid Aurora
 
 （只更新源码，未打安装包。）

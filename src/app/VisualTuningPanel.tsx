@@ -28,7 +28,7 @@ export function VisualTuningPanel({ onClose }: { onClose: () => void }) {
     <label><span>{t("visual.sensitivity")} <b>{state.visualSettings.sensitivity.toFixed(2)}×</b></span><input type="range" min=".5" max="2" step=".05" value={state.visualSettings.sensitivity} onDoubleClick={() => state.setVisualSetting("sensitivity", 1)} onChange={(e) => state.setVisualSetting("sensitivity", Number(e.target.value))} /></label>
     {isAurora ? <>
       {([
-        ["auroraSpeed", "visual.speed", .25, 2],
+        ["auroraSpeed", "visual.speed", .25, 3],
         ["auroraCurl", "visual.auroraCurl", 0, 1.6],
         ["auroraSpan", "visual.auroraSpan", 0, 1.4]
       ] as const).map(([key, label, min, max]) =>

@@ -34,6 +34,10 @@ const bloomDrive = load("src/visualizers/scenes/particleBloomDrive.ts", name => 
 const glProgram = load("src/visualizers/gl/program.ts");
 const gradient = load("src/visualizers/auroraPalette.ts");
 const glModules = { "../auroraPalette": gradient, "../gl/program": glProgram, "../framePacing": modules["./framePacing"], "../musicDynamics": modules["./musicDynamics"] };
+const studioShaders = load("src/visualizers/scenes/celestialShaders.ts");
+const spectrumShader = load("src/visualizers/scenes/auroraSpectrum.ts", name => glModules[name]);
+modules["./scenes/studioGL"] = load("src/visualizers/scenes/studioGL.ts", name =>
+  name === "./celestialShaders" ? studioShaders : name === "./auroraSpectrum" ? spectrumShader : glModules[name]);
 const depth = load("src/visualizers/scenes/starfieldDepth.ts");
 modules["./scenes/starfieldGL"] = load("src/visualizers/scenes/starfieldGL.ts", name => name === "./starfieldDepth" ? depth : glModules[name]);
 modules["./scenes/liquidMirror"] = load("src/visualizers/scenes/liquidMirror.ts", name => glModules[name]);

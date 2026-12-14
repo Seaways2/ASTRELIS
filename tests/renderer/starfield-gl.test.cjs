@@ -167,3 +167,28 @@ test("depth controls update on the existing GPU scene without rebaking the cloud
   assert.equal(canvas.log.buffers,1);
   scene.dispose();
 });
+
+for (const mode of ["waveform","pulse","spectrum","radial"]) {
+  test(mode+" supports live WebGL2 tuning, pointer input and context loss",()=>{
+    const canvas=surface();
+    const opts={...options,mode,studio:{intensity:1,extent:1,detail:1}};
+    const scene=createVisualizerScene(canvas,opts);
+    scene.resize(layout);
+    scene.draw(1000,audio);
+    assert.equal(scene.failure(),undefined);
+    assert.deepEqual(canvas.log.passes,[3]);
+    scene.pointer({x:.8,y:.4,inside:true,pressed:true,press:true});
+    assert.ok(scene.update({...opts,studio:{intensity:.4,extent:.8,detail:1.2},
+      settings:{...opts.settings,barOpacity:.7}}));
+    scene.draw(1020,audio);
+    assert.deepEqual(canvas.log.look,[.4,.8,1.2,.7]);
+    const draws=canvas.log.passes.length;
+    canvas.events.webglcontextlost({preventDefault(){}});
+    assert.match(scene.failure(),/context lost/);
+    scene.draw(1040,audio);
+    assert.equal(canvas.log.passes.length,draws);
+    scene.dispose();
+    assert.deepEqual(canvas.events,{});
+    assert.equal(canvas.log.deleted,canvas.log.buffers);
+  });
+}

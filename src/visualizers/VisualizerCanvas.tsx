@@ -1,3 +1,4 @@
+import type { StudioLook } from "./scenes/studioGL";
 import type { StarDepth } from "./scenes/starfieldGL";
 import type { AuroraOptions } from "./auroraPalette";
 import { useEffect, useRef, useState } from "react";
@@ -8,10 +9,11 @@ import { DEFAULT_VISUALIZER_BUDGET, type VisualizerBudget, type VisualizerPointe
 export { PARTICLE_EFFECT_UNIT_CAP } from "./visualizerScene";
 
 interface VisualizerCanvasProps {
+  studio?: StudioLook;
   gpuStars?: boolean;
   starDepth?: StarDepth;
   onStarsReady?: () => void;
-  onStarsFailure?: (reason: string) => void;
+  onBackendFailure?: (reason: string) => void;
   aurora?: AuroraOptions;
   mode: VisualizerMode;
   accent: string;
@@ -45,10 +47,11 @@ const FALLBACK_MODE: VisualizerMode = "spectrum";
 
 /** The scene itself lives in visualizerScene.ts and normally draws in a worker (see VisualizerHost). */
 export function VisualizerCanvas({
+  studio,
   gpuStars = false,
   starDepth,
   onStarsReady,
-  onStarsFailure,
+  onBackendFailure,
   aurora,
   mode,
   accent,
@@ -77,12 +80,13 @@ export function VisualizerCanvas({
   const pointerState = useRef<VisualizerPointer>({ x: .5, y: .5, inside: false, pressed: false });
   // Bumped when a canvas element cannot be used, so React mounts a new one.
   const [attempt, setAttempt] = useState(0);
-  const canvasGeneration = `${gpuStars ? "webgl-stars" : "default"}-${attempt}`;
+  const enhanced = Boolean(studio || gpuStars);
+  const canvasGeneration = `${enhanced ? "enhanced" : "default"}-${attempt}`;
   const previousStars = useRef<number>();
   const readyListener = useRef(onStarsReady);
   readyListener.current = onStarsReady;
-  const starFailure = useRef(onStarsFailure);
-  starFailure.current = onStarsFailure;
+  const backendFailure = useRef(onBackendFailure);
+  backendFailure.current = onBackendFailure;
   // The mode whose scene failed on this canvas: it shows the spectrum on a new canvas instead.
   // The user's choice is kept; picking the mode again (a new component) tries once more.
   const [failedMode, setFailedMode] = useState<VisualizerMode>();
@@ -98,7 +102,7 @@ export function VisualizerCanvas({
     if (!canvas) return;
     const current = acquireVisualizerHost(canvas);
     if (!current) {
-      if (gpuStars) { starFailure.current?.("Canvas transfer failed"); return; }
+      if (enhanced) { backendFailure.current?.("Canvas transfer failed"); return; }
       if (liquid) { fallbackListener.current?.("mirror", "Canvas transfer failed"); return; }
       if (attempt < 3) setAttempt(attempt + 1);
       return;
@@ -107,7 +111,7 @@ export function VisualizerCanvas({
     current.onFps = fps => fpsListener.current?.(fps);
     current.onFailed = reason => {
       const failed = modeRef.current;
-      if (gpuStars) { starFailure.current?.(reason); return; }
+      if (enhanced) { backendFailure.current?.(reason); return; }
       if (attempt >= 2) return;
       if (failed === "mirror" && liquid) { fallbackListener.current?.(failed, reason); return; }
       if (failed === "particleBloom" || failed === "liquidAurora") {
@@ -125,7 +129,7 @@ export function VisualizerCanvas({
       host.current = undefined;
       releaseVisualizerHost(canvas);
     };
-  }, [canvasGeneration, liquid, gpuStars, attempt]);
+  }, [canvasGeneration, enhanced, liquid, gpuStars, attempt]);
 
   // Only the fields the scene reads are sent. A change reaches the running
   // scene in place (VisualizerScene.update); only a new particle population
@@ -137,7 +141,7 @@ export function VisualizerCanvas({
     const current = host.current;
     if (!current || !visible) return;
     current.configure({
-      gpuStars, starDepth, aurora: shownMode === mode ? aurora : undefined, mode: shownMode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
+      studio, gpuStars, starDepth, aurora: shownMode === mode ? aurora : undefined, mode: shownMode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
         auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference },
       calm, playing,
@@ -147,7 +151,7 @@ export function VisualizerCanvas({
     if (interactive) current.pointer({ ...pointerState.current, pressed: false });
     return () => current.stop();
   }, [
-    mode, gpuStars, starDepth, aurora, shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
+    mode, studio, gpuStars, starDepth, aurora, shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
     auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference, calm, playing,
     maxBackingRatio, maxBackingPixels, particleScale, glintScale, canvasGeneration
@@ -220,5 +224,5 @@ export function VisualizerCanvas({
     };
   }, [interactive, visible, canvasGeneration]);
 
-  return <canvas ref={ref} key={canvasGeneration} className="visualizer-canvas" data-aurora={shownMode === mode && aurora && (aurora.liquid || aurora.preset !== "theme") ? "true" : undefined} />;
+  return <canvas ref={ref} key={canvasGeneration} className="visualizer-canvas" data-aurora={studio || (shownMode === mode && aurora && (aurora.liquid || aurora.preset !== "theme")) ? "true" : undefined} />;
 }

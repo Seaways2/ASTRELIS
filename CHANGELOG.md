@@ -3,6 +3,14 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.18 银河、黑洞与双频谱 · WebGL2
+
+（只更新源码，未打安装包。）
+
+- 银河旋涡增加星云旋臂、暗尘带与暖色星核，黑洞脉冲增加倾斜吸积盘、弯曲光流与光子环。保留音乐响应和指针互动。
+- 柱状频谱和环形频谱统一渐变、峰值和光带，支持跟随主题及极光配色。
+- 四项均在当前效果的调校面板独立启用，分别记忆参数。默认使用原版，低性能模式或渲染失败时使用 Canvas 2D。
+
 ## 2.20.17 星空律动 · 深空穿梭
 
 （只更新源码，未打安装包。）

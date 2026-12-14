@@ -1,3 +1,4 @@
+import { StudioControls, type useStudio } from "./StudioControls";
 import { StarfieldBackend, type useStarfieldBackend } from "./StarfieldBackend";
 import { AuroraControls, type AuroraState } from "./AuroraControls";
 import { X } from "lucide-react";
@@ -37,10 +38,10 @@ function format(key: keyof typeof ranges, value: number) {
   }
 }
 
-export function VisualTuningPanel({ mode, aurora, stars, onClose }: { mode: VisualizerMode; stars: ReturnType<typeof useStarfieldBackend>; aurora: AuroraState; onClose: () => void }) {
+export function VisualTuningPanel({ mode, aurora, stars, studio, onClose }: { mode: VisualizerMode; studio: ReturnType<typeof useStudio>; stars: ReturnType<typeof useStarfieldBackend>; aurora: AuroraState; onClose: () => void }) {
   const { t } = useI18n();
   const liquid = aurora.options?.liquid;
-  const primaryCount = liquid ? 1 : stars.enabled ? 2 : 5;
+  const primaryCount = liquid ? 1 : stars.enabled || studio.options ? 2 : 5;
   const keys = liquid ? (["sensitivity","smoothing","barOpacity","decaySpeed"] as const) : visualControlsFor(mode);
   const visualSettings = usePlayerStore(store => store.visualSettings);
   const setVisualSetting = usePlayerStore(store => store.setVisualSetting);
@@ -86,6 +87,7 @@ export function VisualTuningPanel({ mode, aurora, stars, onClose }: { mode: Visu
       <button aria-label={t("common.close")} onClick={onClose}><X /></button>
     </div>
     {calm && <p className="visual-calm-note">{t("visual.calmNote")}</p>}
+    <StudioControls state={studio} />
     {mode === "particles" && <StarfieldBackend backend={stars} />}
     {aurora.member && <AuroraControls state={aurora} id={aurora.member} />}
     {liquid && <>
@@ -109,6 +111,7 @@ export function VisualTuningPanel({ mode, aurora, stars, onClose }: { mode: Visu
     <button className="visual-reset" onClick={() => {
       resetVisualSettings(keys);
       if (stars.enabled) stars.resetDepth();
+      if (studio.options) studio.reset();
       if (liquid) aurora.save({ ...aurora.prefs, bands:128, ripple:1, reflection:.8 });
     }}>{t("visual.resetPanel")}</button>
   </div>;

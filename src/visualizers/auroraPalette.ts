@@ -8,7 +8,7 @@ export const presets = {
 };
 export type Palette = { preset: keyof typeof presets | "theme" | "cover"; manual: keyof typeof presets; saturation: number; exposure: number };
 export type AuroraOptions = Palette & { cover?: readonly string[]; theme: string; liquid: boolean; bands: number; reflection: number; ripple: number };
-export const family = ["particleBloom","liquidAurora","mirror"] as const;
+export const family = ["particleBloom","liquidAurora","mirror","spectrum","radial"] as const;
 export type Member = typeof family[number];
 export type Preferences = {
   shared: Palette;

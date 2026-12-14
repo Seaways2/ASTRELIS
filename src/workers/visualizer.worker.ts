@@ -59,7 +59,7 @@ const tick = (now: number) => {
     if (surface.scene && surface.layout && latest.frequency) {
       try {
         surface.scene.draw(now, audio);
-        if ((surface.options?.aurora?.liquid || surface.options?.gpuStars) && !surface.ready && !surface.scene.failure?.()) {
+        if ((surface.options?.aurora?.liquid || surface.options?.gpuStars || surface.options?.studio) && !surface.ready && !surface.scene.failure?.()) {
           surface.ready = true;
           scope.postMessage({ type: "ready", id });
         }

@@ -5,12 +5,12 @@ import { useCoverPalette } from "./useCoverPalette";
 import { family, parsePreferences, presets, syncPalette, type Member, type Palette, type Preferences } from "../visualizers/auroraPalette";
 
 const storageKey = "astrelis.aurora.v1";
-export function useAurora(mode: VisualizerMode, theme: string, artwork: string | undefined, enabled: boolean) {
+export function useAurora(mode: VisualizerMode, theme: string, artwork: string | undefined, enabled: boolean, studioSpectrum = false) {
   const [prefs, setPrefs] = useState(() => parsePreferences(localStorage.getItem(storageKey)));
   const member = family.find(id => id === mode);
   const palette = member && prefs.local[member] || prefs.shared;
   const liquid = member === "mirror" && prefs.liquid && enabled;
-  const active = member && (member !== "mirror" || liquid);
+  const active = member && (member === "mirror" ? liquid : member === "spectrum" || member === "radial" ? studioSpectrum : true);
   const cover = useCoverPalette(artwork, Boolean(active && palette.preset === "cover"));
   const options = useMemo(() => active ? {
     ...palette, theme, cover: cover ?? undefined, liquid,

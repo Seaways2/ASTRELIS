@@ -1,3 +1,4 @@
+import { createStudioGL, type StudioLook } from "./scenes/studioGL";
 import { createStarfieldGL, type StarDepth } from "./scenes/starfieldGL";
 import { createLiquidMirrorScene } from "./scenes/liquidMirror";
 import type { AuroraOptions } from "./auroraPalette";
@@ -26,6 +27,7 @@ export type VisualizerSceneSettings = Pick<VisualizerRenderSettings,
 
 export interface VisualizerSceneOptions {
   aurora?: AuroraOptions;
+  studio?: StudioLook;
   gpuStars?: boolean;
   starDepth?: StarDepth;
   mode: VisualizerMode;
@@ -201,7 +203,7 @@ const PARTICLE_MODES: readonly VisualizerMode[] = ["waveform", "particles", "pul
 export function visualizerSceneStructure(options: VisualizerSceneOptions) {
   const particles = PARTICLE_MODES.includes(options.mode);
   return [
-    options.mode, Boolean(options.aurora?.liquid), Boolean(options.gpuStars),
+    options.mode, Boolean(options.aurora?.liquid), Boolean(options.gpuStars), Boolean(options.studio),
     Boolean(options.settings.lowPerformance),
     particles ? Math.min(options.settings.barCount, PARTICLE_EFFECT_UNIT_CAP) : 0,
     particles ? particleScaleOf(options) : 1
@@ -396,8 +398,10 @@ export function createVisualizerScene(
   let interactive = Boolean(options.interactive);
   // Choose before binding a context. A failed GL canvas is replaced by the host.
   const useGL = mode === "particles" && options.gpuStars && !settings.lowPerformance;
-  const surface2D = useGL ? null : canvas.getContext("2d", { alpha: true }) as unknown as CanvasRenderingContext2D | null;
-  if (!surface2D && !useGL) return { resize() {}, setLensImage() {}, setLensFocus() {}, draw() {}, pointer() {}, update: () => true, carry: () => undefined, resting: () => true, wake() {} };
+  const studio = options.studio && !settings.lowPerformance && ["waveform","pulse","spectrum","radial"].includes(mode)
+    ? createStudioGL(canvas,options) : undefined;
+  const surface2D = useGL || studio ? null : canvas.getContext("2d", { alpha: true }) as unknown as CanvasRenderingContext2D | null;
+  if (!surface2D && !useGL && !studio) return { resize() {}, setLensImage() {}, setLensFocus() {}, draw() {}, pointer() {}, update: () => true, carry: () => undefined, resting: () => true, wake() {} };
   let lensBackground: ImageBitmap | undefined;
   const lensFocus = { x: 50, y: 50 };
   let layout: VisualizerLayout = {
@@ -721,7 +725,7 @@ export function createVisualizerScene(
   };
 
   const rebuildGalaxyLayers = (force = false) => {
-    if (mode !== "waveform") return;
+    if (mode !== "waveform" || studio) return;
     const nextSize = Math.max(96, Math.ceil(Math.min(size.width, size.height) * 1.16));
     if (nextSize === galaxyLayerSize && !force) return;
     if (nextSize !== galaxyLayerSize) {
@@ -1001,7 +1005,7 @@ export function createVisualizerScene(
   };
 
   const draw = (now: number, audio: VisualizerAudioSource) => {
-    if (resting || gpu?.failure()) return;
+    if (resting || gpu?.failure() || studio?.failure()) return;
     const { glowStrength, playbackActive, backgroundBrightness, backgroundOpacity } = options;
     const frameInterval = 1000 / (easingOut ? (settings.lowPerformance ? 30 : 60) : visualizerTargetFps(options));
     // (Re)start the schedule after a pause or a stall instead of catching up.
@@ -1095,10 +1099,6 @@ export function createVisualizerScene(
       const effectSize = .5 + settings.lineWidth / 3;
       const galaxyGlow = Math.max(0, Math.min(3, glowStrength));
       const galaxyGlintGlow = glintGlowOf(galaxyGlow);
-      context.shadowBlur = 0;
-      context.globalCompositeOperation = "lighter";
-      context.fillStyle = accent;
-
       // Pointer: a gravity well bends the live stars and motes towards it (the
       // cached arm textures stay put), and each press sends a density wave
       // out across the field. The wave is felt rather than drawn: a broad,
@@ -1114,6 +1114,17 @@ export function createVisualizerScene(
         galaxyPressWaves[index].age += deltaSeconds;
         if (galaxyPressWaves[index].age > GALAXY_WAVE_SECONDS) galaxyPressWaves.splice(index, 1);
       }
+      if (studio) {
+        galaxyCorePhase += deltaSeconds * settings.animationSpeed * (.54 + galaxyMid * .22);
+        galaxyPressWaves.forEach((wave,i) => studio.wave(i,(wave.x-cx)/scale,(cy-wave.y)/scale,
+          wave.age*.5,(1-wave.age/GALAXY_WAVE_SECONDS)*pointerGain));
+        studio.draw(options,layout,deltaSeconds,twinkleTime,galaxyLayerAngles[0],palette.accent,
+          galaxyLow,galaxyMid,galaxyHigh,galaxySceneFlash,pointer.x,pointer.y,pointerPresence*pointerGain,pointerHold,
+          galaxyWaveProgress,calm ? 0 : galaxyWaveStrength);
+      } else {
+      context.shadowBlur = 0;
+      context.globalCompositeOperation = "lighter";
+      context.fillStyle = accent;
       const waveSpeed = scale * .5;
       const waveWidth = scale * .06;
       /** How far the wave pushes a star outwards. */
@@ -1453,6 +1464,7 @@ export function createVisualizerScene(
       }
       context.globalCompositeOperation = "source-over";
       context.globalAlpha = 1;
+      }
     } else if (mode === "pulse") {
       const context = surface2D!;
       const data = audio.getFrequencyData();
@@ -1497,7 +1509,7 @@ export function createVisualizerScene(
       const pulseEnergy = Math.min(1, low * .42 + pulseBeat * .45 + coreRebound * .14);
       const pulseSceneFlash = pulseBeat;
       const pulseEffectScale = .72 + settings.lineWidth * .19;
-      const coreRadius = scale * (.073 + low * .018 + pulseCoreMotion + breath * .0012) * pulseEffectScale;
+      const coreRadius = studio ? scale * (.286 + low*.013 + pulseCoreMotion) * options.studio!.extent : scale * (.073 + low * .018 + pulseCoreMotion + breath * .0012) * pulseEffectScale;
       const orbitRadius = scale * (.35 + low * .015 + pulseBeat * .016 + coreRebound * .007) * pulseEffectScale;
       const glow = Math.min(2.2, Math.max(0, glowStrength));
       const pulseGlintGlow = glintGlowOf(glow);
@@ -1530,8 +1542,6 @@ export function createVisualizerScene(
       followPulseLens(deltaSeconds);
       const pointerLensX = pulseLens.x * width;
       const pointerLensY = pulseLens.y * height;
-      context.globalCompositeOperation = "lighter";
-      context.shadowBlur = 0;
       const makeLineGradient = (from: number, to: number, alpha = 1) => {
         const gradient = context.createLinearGradient(from, 0, to, 0);
         gradient.addColorStop(0, "transparent");
@@ -1543,6 +1553,9 @@ export function createVisualizerScene(
         return gradient;
       };
 
+      if (!studio) {
+      context.globalCompositeOperation = "lighter";
+      context.shadowBlur = 0;
       // Re-sample the custom wallpaper through thin concentric annuli. Each
       // annulus uses a slightly different scale around the event horizon,
       // producing real local pixel displacement instead of a blurred ring.
@@ -1640,6 +1653,7 @@ export function createVisualizerScene(
       }); });
       drawGlints(pulseGlints, pulseGlintGlow);
 
+      }
       // Low-frequency transients release restrained gravitational waves.
       // Keep their travel independent from coreRadius: a fresh beat briefly
       // contracts the core, but an already emitted wave must never reverse.
@@ -1653,6 +1667,10 @@ export function createVisualizerScene(
         wave.radius += shockwaveUnitRadius * 7.2 * travelStep;
         if (wave.progress > 1) { pulseShockwaves.splice(index, 1); continue; }
         const fade = Math.pow(1 - wave.progress, 2);
+        if (studio) {
+          studio.wave(index,0,0,coreRadius/scale+wave.progress*.62,fade*wave.strength);
+          continue;
+        }
         const radius = wave.radius;
         context.save();
         context.translate(cx, cy);
@@ -1678,6 +1696,7 @@ export function createVisualizerScene(
         context.stroke();
         context.restore();
       }
+      if (!studio) {
       context.fillStyle = accent;
       context.strokeStyle = accent;
 
@@ -1746,6 +1765,7 @@ export function createVisualizerScene(
         }
       }); });
 
+      }
       // Dropped matter: orbits faster and falls faster as it nears the hole,
       // with a short trail, warm once it is close.
       for (let index = pulseInfall.length - 1; index >= 0; index--) {
@@ -1767,6 +1787,10 @@ export function createVisualizerScene(
         }
         const x = cx + Math.cos(piece.angle) * piece.radius;
         const y = cy + Math.sin(piece.angle) * piece.radius * infallFlatten(piece.radius);
+        if (studio) {
+          studio.piece(x,y,Math.max(3,piece.size*ratio*starEffectSize*6),pulseOpacity*(.6+.4*closeness));
+          continue;
+        }
         const pieceColor = closeness > .45 ? starTintColors.warm : accent;
         const pieceAlpha = Math.min(1, .55 + closeness * .4) * pulseOpacity;
         if (piece.drawn) {
@@ -1795,6 +1819,10 @@ export function createVisualizerScene(
         piece.drawn = true;
       }
 
+      if (studio) {
+        studio.draw(options,layout,deltaSeconds,time,0,palette.accent,low,pulseMidLevel,pulseHighLevel,pulseSceneFlash,
+          pulseLens.x,pulseLens.y,pointerPresence*pointerGain,pointerHold,pulseCoreMotion,pulseFeed);
+      } else {
       // Accretion glow and disk are rendered before the dark core so the
       // event horizon cleanly occludes their rear half.
       const haloRadius = coreRadius * (2.18 + glow * .3 + pulseEnergy * .075);
@@ -1877,6 +1905,7 @@ export function createVisualizerScene(
       context.globalCompositeOperation = "source-over";
       context.fillStyle = accent;
       context.globalAlpha = 1;
+      }
     } else if (mode === "particles") {
       const context = surface2D;
       const data = audio.getFrequencyData();
@@ -2052,7 +2081,7 @@ export function createVisualizerScene(
         const bassTarget = Math.max(0, Math.min(1, (music.low - .3) / .7)) * (calm ? .5 : 1);
         radialBass += (bassTarget - radialBass) * (1 - Math.exp(-deltaSeconds / ((bassTarget > radialBass ? .12 : .45) * (calm ? 2 : 1))));
         const cx = width / 2, cy = height / 2, radius = scale * (.17 + radialBass * .035 + beatGlow * .006);
-        context.lineWidth = settings.lineWidth * ratio;
+        if (!studio) context.lineWidth = settings.lineWidth * ratio;
         for (let i = 0; i < bars; i++) {
           const energy = bandHeight(i, .46);
           // The linear scale keeps its curve, which pulls quiet bands down and
@@ -2067,6 +2096,7 @@ export function createVisualizerScene(
           } else if (now - (peakTimes[i] ?? 0) > settings.peakHoldMs) {
             peakBars[i] = Math.max(value, (peakBars[i] ?? 0) - visualDecaySpeed * .46 * deltaSeconds);
           }
+          if (studio) { studio.band(i,value,peakBars[i]); continue; }
           const angle = (i / bars) * Math.PI * 2 - Math.PI / 2;
           context.beginPath();
           context.moveTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
@@ -2087,7 +2117,7 @@ export function createVisualizerScene(
           context.restore();
           peakGlint(i, markerX, markerY, Math.max(1.2 * ratio, Math.min(2.6 * ratio, markerWidth * .8)));
         }
-        if (barGlow > 0) {
+        if (!studio && barGlow > 0) {
           // Halo: every spoke once more, wider and faint, in one path; and a
           // soft ring round the inner circle that rises with the kick.
           context.globalCompositeOperation = "lighter";
@@ -2116,7 +2146,7 @@ export function createVisualizerScene(
           }
           context.globalCompositeOperation = "source-over";
         }
-        context.globalAlpha = 1;
+        if (!studio) context.globalAlpha = 1;
       } else {
         const gap = Math.min(3 * ratio, width / bars * .3);
         const barWidth = Math.max(1, width / bars - gap);
@@ -2130,6 +2160,7 @@ export function createVisualizerScene(
           } else if (now - (peakTimes[i] ?? 0) > settings.peakHoldMs) {
             peakBars[i] = Math.max(0, (peakBars[i] ?? 0) - visualDecaySpeed * .55 * deltaSeconds);
           }
+          if (studio) { studio.band(i,value,peakBars[i]); continue; }
           const h = Math.max(2 * ratio, value * height * (mode === "mirror" ? .42 : .82));
           const x = i * (barWidth + gap);
           if (mode === "mirror") {
@@ -2157,7 +2188,7 @@ export function createVisualizerScene(
             peakGlint(i, x + barWidth / 2, peakY, Math.max(1.2 * ratio, Math.min(2.6 * ratio, barWidth * .7)));
           }
         }
-        if (barGlow > 0) {
+        if (!studio && barGlow > 0) {
           // Halo: the bars once more, a little wider, in two faint passes of
           // one path each (overlapping halos fill once), then a soft band of
           // light along the base, or the centre line, that rises with the kick.
@@ -2199,6 +2230,8 @@ export function createVisualizerScene(
           context.globalAlpha = 1;
         }
       }
+      studio?.draw(options,layout,deltaSeconds,animationClock,0,palette.accent,radialBass,music.mid,music.high,
+        beatGlow,0,0,0,0,0,0,bars);
       if (barGlints.length) {
         context.globalCompositeOperation = "lighter";
         drawGlints(barGlints, barGlintGlow);
@@ -2237,6 +2270,7 @@ export function createVisualizerScene(
     if (visualizerSceneStructure(next) !== visualizerSceneStructure(options)) return false;
     const previous = options;
     options = next;
+    studio?.update(next);
     const lineWidthChanged = next.settings.lineWidth !== settings.lineWidth;
     const accentShareChanged = next.settings.accentShare !== settings.accentShare;
     Object.assign(settings, next.settings);
@@ -2251,7 +2285,7 @@ export function createVisualizerScene(
       pendingPresses.length = 0;
     }
     // The galaxy's dust is baked at the effect size; the black hole's warm zone and the starfield's colour mix are assigned.
-    if (lineWidthChanged) galaxyLayersStale = true;
+    if (!studio && lineWidthChanged) galaxyLayersStale = true;
     if ((lineWidthChanged || accentShareChanged) && fieldTintsAssigned) assignFieldTints();
     if (next.accent !== previous.accent) startAccentFade(next.accent);
     // Paused from full speed: the motion eases out at the playing frame rate (ECO always draws at its paused rate).
@@ -2263,11 +2297,12 @@ export function createVisualizerScene(
 
   return {
     resize,
-    setLensImage: image => { lensBackground = image; wake(); },
-    setLensFocus: (x, y) => { lensFocus.x = x; lensFocus.y = y; wake(); },
+    setLensImage: image => { lensBackground = image; studio?.background(image); wake(); },
+    setLensFocus: (x, y) => { lensFocus.x = x; lensFocus.y = y; studio?.focus(x,y); wake(); },
     draw,
     pointer: pointerState,
-    failure: gpu?.failure, dispose: gpu?.dispose, releaseContext: gpu?.releaseContext,
+    failure: gpu?.failure ?? studio?.failure, dispose: gpu?.dispose ?? studio?.dispose,
+    releaseContext: gpu?.releaseContext ?? studio?.releaseContext,
     update,
     resting: () => resting,
     wake,

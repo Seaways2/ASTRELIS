@@ -173,7 +173,7 @@ export class VisualizerHost {
   configure(options: VisualizerSceneOptions, previousStars?: number) {
     this.options = options;
     this.stopped = false;
-    if (!this.worker && (options.aurora?.liquid || options.gpuStars)) { this.fail("Worker unavailable"); return; }
+    if (!this.worker && (options.aurora?.liquid || options.gpuStars || options.studio)) { this.fail("Worker unavailable"); return; }
     if (this.worker) this.post({ type: "configure", id: this.id, options, previousStars });
     else if (!this.scene?.update(options)) {
       const carried = this.scene?.carry();
@@ -357,7 +357,7 @@ export class VisualizerHost {
     }
     // Read the analyser at the scene's frame rate, not the display's.
     if (!this.options) return;
-    if ((this.options.aurora?.liquid || this.options.gpuStars) && !this.ready && this.layout && !document.hidden) {
+    if ((this.options.aurora?.liquid || this.options.gpuStars || this.options.studio) && !this.ready && this.layout && !document.hidden) {
       if (this.lastWait) this.waitingMs += Math.min(100, now - this.lastWait);
       this.lastWait = now;
       if (this.waitingMs > 5000) { this.fail("WebGL2 first frame timeout"); return; }

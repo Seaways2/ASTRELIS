@@ -305,6 +305,14 @@ export default function App() {
   // The WebGL2 modes (Particle Bloom) need GPU acceleration and are off in the global low-performance mode;
   // unlike the page effects they also run in OBS output. Unavailable, they show the bar spectrum.
   const glVisualsAvailable = state.uiSettings.gpuAccelerationEnabled && !lowPerformanceMode && gpuCapabilities.webgl2;
+  const modeTabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const tabs = modeTabs.current;
+    const active = tabs?.querySelector<HTMLButtonElement>("button.active");
+    if (tabs && active && tabs.scrollWidth > tabs.clientWidth) {
+      active.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [state.visualizer, renderedPage, videoActive]);
   const displayedVisualizer: VisualizerMode = GL_VISUALIZER_MODES.includes(state.visualizer) && !glVisualsAvailable ? "spectrum" : state.visualizer;
   const [glFallbackNote, setGlFallbackNote] = useState(false);
   const glFallbackTimer = useRef(0);
@@ -1779,7 +1787,7 @@ export default function App() {
         <div className="visual-head">
           <div><span className="eyebrow">{videoActive ? "VIDEO PLAYBACK" : "REALTIME ANALYSIS"}</span><b>{t(videoActive ? "video.title" : "visual.title")}</b></div>
           <div className="visual-head-actions" >
-            <div className="mode-tabs" style={videoActive ? {display:"none"} : undefined}>{modes.map((mode) => { const glOff = !glVisualsAvailable && GL_VISUALIZER_MODES.includes(mode.id); return <button className={`${state.visualizer === mode.id ? "active" : ""} ${glOff ? "mode-unavailable" : ""}`} disabled={glOff && state.visualizer !== mode.id} aria-disabled={glOff || undefined} title={glOff ? t("visual.glUnavailable") : undefined} onClick={() => { if (!glOff) switchVisualizer(mode.id); }} key={mode.id}>{t(mode.key)}</button>; })}</div>
+            <div className="mode-tabs" ref={modeTabs} style={videoActive ? {display:"none"} : undefined}>{modes.map((mode) => { const glOff = !glVisualsAvailable && GL_VISUALIZER_MODES.includes(mode.id); return <button className={`${state.visualizer === mode.id ? "active" : ""} ${glOff ? "mode-unavailable" : ""}`} disabled={glOff && state.visualizer !== mode.id} aria-disabled={glOff || undefined} title={glOff ? t("visual.glUnavailable") : undefined} onClick={() => { if (!glOff) switchVisualizer(mode.id); }} key={mode.id}>{t(mode.key)}</button>; })}</div>
             <LyricsToggle hidden={videoActive} />
             <button style={videoActive ? {display:"none"} : undefined} className={`visual-tune-toggle visual-settings-trigger ${visualSettingsOpen ? "active" : ""}`} title={t("visual.tune")} onClick={() => { if (!visualSettingsOpen) setQueueOpen(false); setVisualSettingsOpen(!visualSettingsOpen); }}><SlidersHorizontal /></button>
             <button className="visual-tune-toggle" title={`${t(videoActive ? "video.fullscreen" : "visual.immersive")}（F11）`} onClick={() => { setVisualSettingsOpen(false); if (videoActive) void detachVideo(); else setImmersiveMode(true); }}><Expand /></button>

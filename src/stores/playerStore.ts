@@ -51,11 +51,13 @@ export const defaultVisualizerSettings: VisualizerSettings = {
   accentShare: .65,
   pointerStrength: 1,
   linearSpectrum: false,
+  auroraCurl: 1, auroraSpeed: 1, auroraSpan: 1,
   vuReference: DEFAULT_VU_REFERENCE_DBFS
 };
 
 /** Ranges of the tuning sliders; a stored value outside them falls back to the default. */
 export const VISUAL_TUNING_RANGES = {
+  auroraCurl: [0, 1.6], auroraSpeed: [.25, 2], auroraSpan: [0, 1.4],
   flashStrength: [0, 2], glintAmount: [0, 2], accentShare: [.3, .95], pointerStrength: [.25, 2]
 } as const;
 

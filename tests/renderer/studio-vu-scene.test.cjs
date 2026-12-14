@@ -61,7 +61,7 @@ test("Studio VU is listed, named in three languages and keeps its own colours in
   }
   assert.equal(appearanceVisualizerMessages["zh-CN"]["mode.studioVu"], "录音室双表");
   // The light theme inverts the other visualizers into ink; not the hardware panel.
-  assert.match(read("src/styles/workspace-modules.css"), /\.visual-area:not\(\.visual-mode-studioVu\) \.visualizer-canvas \{\s*filter: invert\(1\)/);
+  assert.match(read("src/styles/workspace-modules.css"), /\.visual-area:not\(\.visual-mode-studioVu\):not\(\.visual-mode-liquidAurora\) \.visualizer-canvas \{\s*filter: invert\(1\)/);
 });
 
 test("the VU reference is a saved, validated setting sent to the scene", () => {

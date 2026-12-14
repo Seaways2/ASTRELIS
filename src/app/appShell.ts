@@ -7,10 +7,11 @@ export const nav = [
   [Blocks, "plugins", "nav.plugins"], [MonitorSpeaker, "devices", "nav.devices"], [Palette, "appearance", "nav.appearance"], [Settings, "settings", "nav.settings"]
 ] as const;
 // Galaxy, starfield and black hole first; the bar-based spectra after them, then Studio VU.
-export const modes: { id: VisualizerMode; key: "mode.spectrum" | "mode.mirror" | "mode.waveform" | "mode.radial" | "mode.particles" | "mode.pulse" | "mode.studioVu" | "mode.particleBloom" }[] = [
+export const modes: { id: VisualizerMode; key: "mode.spectrum" | "mode.mirror" | "mode.waveform" | "mode.radial" | "mode.particles" | "mode.pulse" | "mode.studioVu" | "mode.particleBloom" | "mode.liquidAurora" }[] = [
   { id: "waveform", key: "mode.waveform" }, { id: "particles", key: "mode.particles" }, { id: "pulse", key: "mode.pulse" },
   { id: "spectrum", key: "mode.spectrum" }, { id: "mirror", key: "mode.mirror" }, { id: "radial", key: "mode.radial" },
-  { id: "studioVu", key: "mode.studioVu" }, { id: "particleBloom", key: "mode.particleBloom" }
+  { id: "studioVu", key: "mode.studioVu" }, { id: "particleBloom", key: "mode.particleBloom" },
+  { id: "liquidAurora", key: "mode.liquidAurora" }
 ];
 export const visualTransitionTimings = {
   dissolve: { out: 180, in: 280 },

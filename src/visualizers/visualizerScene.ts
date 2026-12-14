@@ -2,6 +2,7 @@ import type { MeterSnapshot, VisualizerMode, VisualizerRenderSettings } from "..
 import { frameIsDue, nextFrameDue } from "./framePacing";
 import { galaxyPalette, rgba, type Rgb } from "./galaxyPalette";
 import { MusicDynamics } from "./musicDynamics";
+import { createLiquidAuroraScene } from "./scenes/liquidAurora";
 import { createParticleBloomScene } from "./scenes/particleBloom";
 import { createStudioVuScene } from "./scenes/studioVuScene";
 
@@ -17,7 +18,7 @@ type Glint = { x: number; y: number; size: number; strength: number; color: stri
 /** The render settings a scene reads; the options cross to the worker, so they stay plain values. */
 export type VisualizerSceneSettings = Pick<VisualizerRenderSettings,
   "smoothing" | "sensitivity" | "barCount" | "barOpacity" | "lineWidth" | "animationSpeed" | "decaySpeed" | "peakHoldMs" | "lowPerformance"
-  | "linearSpectrum"
+  | "auroraCurl" | "auroraSpeed" | "auroraSpan" | "linearSpectrum"
   | "flashStrength" | "glintAmount" | "accentShare" | "pointerStrength"> & Partial<Pick<VisualizerRenderSettings, "vuReference">>;
 
 export interface VisualizerSceneOptions {
@@ -168,7 +169,7 @@ export interface VisualizerScene {
 }
 
 /** Modes drawn with WebGL2: they need GPU acceleration and are off in the global low-performance mode. */
-export const GL_VISUALIZER_MODES: readonly VisualizerMode[] = ["particleBloom"];
+export const GL_VISUALIZER_MODES: readonly VisualizerMode[] = ["particleBloom", "liquidAurora"];
 
 /** State a rebuilt scene continues from, so a rebuild does not restart the motion or the beat learning. */
 export interface VisualizerSceneCarry {
@@ -366,6 +367,9 @@ export function createVisualizerScene(
   // Scenes with their own drawing are picked before any context is taken from the canvas.
   if (initialOptions.mode === "studioVu") {
     return createStudioVuScene(canvas, initialOptions, { visualizerTargetFps, visualizerSceneStructure, parseAccent }, onFps);
+  }
+  if (initialOptions.mode === "liquidAurora") {
+    return createLiquidAuroraScene(canvas, initialOptions, { visualizerTargetFps, visualizerSceneStructure, parseAccent }, onFps);
   }
   if (initialOptions.mode === "particleBloom") {
     return createParticleBloomScene(canvas, initialOptions, { visualizerTargetFps, visualizerSceneStructure, parseAccent }, onFps);

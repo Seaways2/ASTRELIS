@@ -642,6 +642,6 @@
    background (the glow over the picture) and OBS (a transparent capture) keep
    the light. (A dark stage behind them was tried and read as an old TV set.)
    Studio VU is a lit hardware panel with its own colours and stays as drawn. */
-.app-shell.theme-light:not(.has-custom-background):not(.obs-mode) .visual-area:not(.visual-mode-studioVu) .visualizer-canvas {
+.app-shell.theme-light:not(.has-custom-background):not(.obs-mode) .visual-area:not(.visual-mode-studioVu):not(.visual-mode-liquidAurora) .visualizer-canvas {
   filter: invert(1) hue-rotate(180deg) saturate(1.45) contrast(.86);
 }

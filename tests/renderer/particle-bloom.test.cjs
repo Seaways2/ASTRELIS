@@ -283,7 +283,7 @@ test("wiring: the mode is listed, named in three languages and drawn by its own 
   }
   assert.match(i18n, /粒子星环/);
   const scene = read("src/visualizers/visualizerScene.ts");
-  assert.match(scene, /export const GL_VISUALIZER_MODES[^=]*= \["particleBloom"\]/);
+  assert.match(scene, /export const GL_VISUALIZER_MODES[^=]*= \["particleBloom", "liquidAurora"\]/);
   assert.match(scene, /mode === "particleBloom"\) \{\s*return createParticleBloomScene\(canvas, initialOptions/);
   assert.ok(scene.indexOf("createParticleBloomScene(canvas") < scene.indexOf("getContext(\"2d\""), "picked before any 2D context");
 });

@@ -3,6 +3,14 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.11 流体极光 Liquid Aurora
+
+（只更新源码，未打安装包。）
+
+- 播放页新增第九种可视化。WebGL2 实时绘制多层半透明光带，低频带动波峰，中频改变褶皱，高频提亮边缘，节拍推动局部回旋。
+- 配色平滑跟随主题、封面或系统强调色。在可视化调校里独立保存流速、卷曲强度与色彩跨度。跨度设为零时保留同色系的明暗变化。
+- 画质档位控制内部画布尺寸和噪声层数，暂停后逐渐收静。关闭 GPU 或不支持 WebGL2 时沿用柱状频谱降级。浅色模式保留原色，OBS 可透出背景。
+
 ## 2.20.10 粒子星环跟随主题色
 
 （只更新源码，未打安装包。）

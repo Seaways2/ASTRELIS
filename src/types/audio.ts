@@ -9,7 +9,8 @@ export type VisualizerMode =
   | "mirror"
   | "radial"
   | "studioVu"
-  | "particleBloom";
+  | "particleBloom"
+  | "liquidAurora";
 
 export type PageId = "nowPlaying" | "playlist" | "library" | "online" | "devices" | "plugins" | "appearance" | "settings";
 
@@ -57,6 +58,10 @@ export interface VisualizerSettings {
   linearSpectrum: boolean;
   /** Studio VU: the RMS level (dBFS) that reads 0 VU; -20, -18 or -14. */
   vuReference: number;
+  /** Liquid Aurora controls are independent of the spectrum and particle settings. */
+  auroraCurl: number;
+  auroraSpeed: number;
+  auroraSpan: number;
 }
 
 // Derived for rendering only; resource policy is owned by the system settings.

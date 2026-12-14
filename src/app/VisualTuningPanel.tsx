@@ -12,6 +12,7 @@ import { VU_REFERENCE_OPTIONS } from "../visualizers/vuBallistics";
  */
 export function VisualTuningPanel({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
+  const isAurora = usePlayerStore(store => store.visualizer === "liquidAurora");
   const visualSettings = usePlayerStore(store => store.visualSettings);
   const setVisualSetting = usePlayerStore(store => store.setVisualSetting);
   const resetVisualSettings = usePlayerStore(store => store.resetVisualSettings);
@@ -25,6 +26,17 @@ export function VisualTuningPanel({ onClose }: { onClose: () => void }) {
     {calm && <p className="visual-calm-note">{t("visual.calmNote")}</p>}
     <label><span>{t("visual.smoothing")} <b>{state.visualSettings.smoothing.toFixed(2)}</b></span><input type="range" min="0" max=".98" step=".01" value={state.visualSettings.smoothing} onDoubleClick={() => state.setVisualSetting("smoothing", .76)} onChange={(e) => state.setVisualSetting("smoothing", Number(e.target.value))} /></label>
     <label><span>{t("visual.sensitivity")} <b>{state.visualSettings.sensitivity.toFixed(2)}×</b></span><input type="range" min=".5" max="2" step=".05" value={state.visualSettings.sensitivity} onDoubleClick={() => state.setVisualSetting("sensitivity", 1)} onChange={(e) => state.setVisualSetting("sensitivity", Number(e.target.value))} /></label>
+    {isAurora ? <>
+      {([
+        ["auroraSpeed", "visual.speed", .25, 2],
+        ["auroraCurl", "visual.auroraCurl", 0, 1.6],
+        ["auroraSpan", "visual.auroraSpan", 0, 1.4]
+      ] as const).map(([key, label, min, max]) =>
+        <label key={key}><span>{t(label)} <b>{visualSettings[key].toFixed(2)}×</b></span>
+          <input type="range" min={min} max={max} step=".05" value={visualSettings[key]}
+            onDoubleClick={() => setVisualSetting(key, 1)} onChange={e => setVisualSetting(key, Number(e.target.value))} />
+        </label>)}
+    </> : <>
     <label><span>{t("visual.bars")} <b>{state.visualSettings.barCount}</b></span><input type="range" min="24" max="160" step="2" value={state.visualSettings.barCount} onDoubleClick={() => state.setVisualSetting("barCount", 90)} onChange={(e) => state.setVisualSetting("barCount", Number(e.target.value))} /></label>
     <label><span>{t("visual.barOpacity")} <b>{Math.round(state.visualSettings.barOpacity * 100)}%</b></span><input type="range" min="0" max="1" step=".05" value={state.visualSettings.barOpacity} onDoubleClick={() => state.setVisualSetting("barOpacity", 1)} onChange={(e) => state.setVisualSetting("barOpacity", Number(e.target.value))} /></label>
     <label><span>{t("visual.lineWidth")} <b>{state.visualSettings.lineWidth.toFixed(1)}</b></span><input type="range" min=".5" max="4" step=".1" value={state.visualSettings.lineWidth} onDoubleClick={() => state.setVisualSetting("lineWidth", 1.5)} onChange={(e) => state.setVisualSetting("lineWidth", Number(e.target.value))} /></label>
@@ -43,6 +55,11 @@ export function VisualTuningPanel({ onClose }: { onClose: () => void }) {
     <VisualReactionSliders variant="panel" />
     <label className="visual-settings-toggle"><span>{t("visual.pointer")}<Hint>{t("visual.pointerHint")}</Hint></span><input type="checkbox" checked={state.visualSettings.pointerInteraction} onChange={(e) => state.setVisualSetting("pointerInteraction", e.target.checked)} /></label>
     <label><span>{t("visual.pointerStrength")} <b>{state.visualSettings.pointerStrength.toFixed(2)}×</b></span><input type="range" min=".25" max="2" step=".05" disabled={!state.visualSettings.pointerInteraction} value={state.visualSettings.pointerStrength} onDoubleClick={() => state.setVisualSetting("pointerStrength", 1)} onChange={(e) => state.setVisualSetting("pointerStrength", Number(e.target.value))} /></label>
-    <button className="visual-reset" onClick={state.resetVisualSettings}>{t("visual.reset")}</button>
+    </>}
+    <button className="visual-reset" onClick={isAurora ? () => {
+      setVisualSetting("auroraSpeed", 1);
+      setVisualSetting("auroraCurl", 1);
+      setVisualSetting("auroraSpan", 1);
+    } : state.resetVisualSettings}>{t("visual.reset")}</button>
   </div>;
 }

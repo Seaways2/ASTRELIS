@@ -36,6 +36,10 @@ modules["./scenes/particleBloom"] = load("src/visualizers/scenes/particleBloom.t
   "../../utils/color": color, "../framePacing": modules["./framePacing"], "../gl/program": glProgram,
   "../musicDynamics": modules["./musicDynamics"], "./particleBloomDrive": bloomDrive
 })[name]);
+modules["./scenes/liquidAurora"] = load("src/visualizers/scenes/liquidAurora.ts", name => ({
+  "../../utils/color": color, "../framePacing": modules["./framePacing"], "../gl/program": glProgram,
+  "../musicDynamics": modules["./musicDynamics"], "./auroraShader": load("src/visualizers/scenes/auroraShader.ts")
+})[name]);
 const { createVisualizerScene, visualizerTargetFps } = load("src/visualizers/visualizerScene.ts", name => modules[name]);
 const { smoothFrequencyFrame } = load("src/utils/frequencySmoothing.ts");
 const { MusicDynamics } = modules["./musicDynamics"];
@@ -140,7 +144,7 @@ function runScene(mode, frames, { seconds = 34, settings = defaultSettings, widt
 }
 
 module.exports = {
-  bloomDrive, glProgram, particleBloom: modules["./scenes/particleBloom"], color,
+  liquidAurora: modules["./scenes/liquidAurora"], bloomDrive, glProgram, particleBloom: modules["./scenes/particleBloom"], color,
   load, palette, createVisualizerScene, visualizerTargetFps, smoothFrequencyFrame, MusicDynamics,
   defaultSettings, layoutOf, lightCanvas, installCanvasGlobals, song, songSections, runScene, clamp
 };

@@ -102,7 +102,7 @@ export function VisualizerCanvas({
   // scene in place (VisualizerScene.update); only a new particle population
   // builds a new one, so pausing, sliders and colour changes never restart it.
   const { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-    flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference } = settings;
+    auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference } = settings;
   const { maxBackingRatio, maxBackingPixels, particleScale, glintScale } = budget;
   useEffect(() => {
     const current = host.current;
@@ -110,7 +110,7 @@ export function VisualizerCanvas({
     current.configure({
       mode: shownMode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-        flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference },
+        auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference },
       calm, playing,
       budget: { maxBackingRatio, maxBackingPixels, particleScale, glintScale }
     });
@@ -119,7 +119,7 @@ export function VisualizerCanvas({
   }, [
     shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-    flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference, calm, playing,
+    auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference, calm, playing,
     maxBackingRatio, maxBackingPixels, particleScale, glintScale, canvasGeneration
   ]);
 

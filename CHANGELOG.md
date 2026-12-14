@@ -3,6 +3,14 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.21 WebGL2 银河粒子流
+
+（只更新源码，未打安装包。）
+
+- 银河旋涡的四条旋臂改用流动粒子绘制，每条主臂由 24 束粒子组成。保留原来的倾角、暖色星核与背景星云。
+- 与粒子星环共用 96 频段分析，节拍推动粒子从星核向外扩散，旋臂局部跟随频段起伏。悬停吸引，点击释放波纹。
+- 星团密度直接控制粒子数量，最低档仍保留主臂。原版 Canvas 和粒子星环保持不变。
+
 ## 2.20.20 WebGL2 银河四旋臂与景深
 
 （只更新源码，未打安装包。）

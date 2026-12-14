@@ -1,3 +1,4 @@
+import { createBloomDrive, stepBloomDrive, bloomWave, type BloomSignals } from "./particleBloomDrive";
 import { Gradient, gradientUniforms } from "../auroraPalette";
 import { createProgram, FULLSCREEN_VERTEX, type GL, type Program } from "../gl/program";
 import type { Rgb } from "../galaxyPalette";
@@ -43,6 +44,8 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
   const spectrum=mode==="spectrum" || mode==="radial";
   const events=canvas as unknown as EventTarget;
   const gradient=new Gradient(initial.aurora);
+  const flow=mode==='waveform' ? createBloomDrive() : undefined;
+  let travel=0;
   const levels=new Float32Array(160*2);
   const waves=new Float32Array(16);
   const pieces=new Float32Array(144*4);
@@ -60,7 +63,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
     events.addEventListener?.("webglcontextlost",lost);
     program=createProgram(gl,FULLSCREEN_VERTEX,spectrum ? spectrumFragment : mode==="pulse" ? horizonFragment : galaxyFragment,
       ["view","look","stars","field","audio","point","motion","accent","waves[0]","wallpaper","wall","crop","radial",...gradientUniforms]);
-    if(!spectrum) orbit=createProgram(gl,orbitVertex,orbitFragment,["view","look","light","optics","hole"]);
+    if(!spectrum) orbit=createProgram(gl,orbitVertex,orbitFragment,["view","look","light","optics","hole","diffusion","bands[0]","flow","pointer","waves[0]","accent"]);
     field=gl.createTexture();
     if(!field) throw Error("Texture unavailable");
     gl.bindTexture(gl.TEXTURE_2D,field);
@@ -99,6 +102,11 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
       gl.bindTexture(gl.TEXTURE_2D,wallpaper);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,image);
       gl.bindTexture(gl.TEXTURE_2D,null);
+    },
+    drive(data:ArrayLike<number>,rate:number,signals:BloomSignals,dt:number,sensitivity:number,speed:number){
+      if(!flow) return;
+      stepBloomDrive(flow,data,rate,signals,dt,sensitivity,speed);
+      travel+=dt*speed*flow.motion*(.64+flow.loud*.94+flow.bass*.64);
     },
     band(i:number,value:number,peak:number){ levels[i*2]=value;levels[i*2+1]=peak; },
     wave(i:number,x:number,y:number,r:number,strength:number){
@@ -146,7 +154,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
       gl.uniform4f(u.point,px,py,presence,hold);
       gl.uniform4f(u.motion,radius,strength,opts.glowStrength,time);
       gl.uniform4fv(u["waves[0]"],waves);
-      waves.fill(0);
+
       gl.uniform4f(u.stars,spectrum?bands:Math.min(1.5,settings.barCount/90)*(opts.budget?.particleScale ?? 1),
         .5+settings.lineWidth/3,spectrum?opts.glowStrength:(settings.glintAmount ?? 1)*(opts.budget?.glintScale ?? 1),opts.budget?.particleScale ?? 1);
       gl.uniform3f(u.accent,rgb[0]/255,rgb[1]/255,rgb[2]/255);
@@ -160,12 +168,27 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
         gl.uniform4f(o.look,studio.intensity,studio.extent,studio.detail,settings.barOpacity);
         gl.uniform4f(o.light,bass,mid,high,flash);
         gl.uniform4f(o.optics,studio.extent*(.286+.013*bass+radius),
-          (settings.glintAmount ?? 1)*(opts.budget?.glintScale ?? 1),.5+settings.lineWidth/3,0);
+          (settings.glintAmount ?? 1)*(opts.budget?.glintScale ?? 1),.5+settings.lineWidth/3,opts.glowStrength);
         gl.uniform1i(o.hole,mode==="pulse"?1:0);
+        if(flow){
+          gl.uniform4fv(o["bands[0]"],flow.bands);
+          gl.uniform4fv(o["waves[0]"],waves);
+          gl.uniform4f(o.flow,travel,flow.waveAge,bloomWave(flow),opts.calm ? .32 : 1);
+          gl.uniform4f(o.pointer,px,py,presence,hold);
+          gl.uniform3f(o.accent,rgb[0]/255,rgb[1]/255,rgb[2]/255);
+        }
         const countScale=Math.min(1.5,settings.barCount/90)*(opts.budget?.particleScale ?? 1);
-        gl.drawArrays(gl.POINTS,0,Math.round((mode==="pulse"?3600:18000)*countScale));
+        // Keep the four ridges visible even with the cluster slider at zero.
+        const particles=Math.round((flow ? 11520+23040*studio.detail : 3600)*countScale);
+        gl.uniform1i(o.diffusion,0);
+        gl.drawArrays(gl.POINTS,0,particles);
+        if(flow && opts.glowStrength>0){
+          gl.uniform1i(o.diffusion,1);
+          gl.drawArrays(gl.POINTS,0,Math.floor(particles/4));
+        }
         gl.disable(gl.BLEND);
       }
+      waves.fill(0);
       if(count && sparks){
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE,gl.ONE);

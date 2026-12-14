@@ -1064,7 +1064,8 @@ export function createVisualizerScene(
       const currentTime = now / 1000;
       const twinkleTime = animationClock;
       const smoothing = Math.max(0, Math.min(.98, settings.smoothing));
-      music.update(data, audio.meters().sampleRate, currentTime, deltaSeconds);
+      const meters = audio.meters();
+      music.update(data, meters.sampleRate, currentTime, deltaSeconds);
       // Bands are relative to the song's own level (see MusicDynamics); the
       // smoothing here only keeps the core size and arm opacity from jittering.
       const lowAttack = 3.2 + (1 - smoothing) * 6;
@@ -1115,6 +1116,10 @@ export function createVisualizerScene(
         if (galaxyPressWaves[index].age > GALAXY_WAVE_SECONDS) galaxyPressWaves.splice(index, 1);
       }
       if (studio) {
+        studio.drive(data,meters.sampleRate,{
+          playing,low:music.low,mid:music.mid,high:music.high,level:music.level,
+          beatHit:!calm && music.beatHit,beatStrength:music.beatStrength
+        },deltaSeconds,settings.sensitivity,animationSpeedBase*(calm ? .5 : 1));
         galaxyCorePhase += deltaSeconds * settings.animationSpeed * (.54 + galaxyMid * .22);
         galaxyPressWaves.forEach((wave,i) => studio.wave(i,(wave.x-cx)/scale,(cy-wave.y)/scale,
           wave.age*.5,(1-wave.age/GALAXY_WAVE_SECONDS)*pointerGain));

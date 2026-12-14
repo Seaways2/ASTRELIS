@@ -33,7 +33,7 @@ const studioVuSpectrum = load("src/visualizers/scenes/studioVuSpectrum.ts");
 const bloomDrive = load("src/visualizers/scenes/particleBloomDrive.ts", name => ({ "./studioVuSpectrum": studioVuSpectrum })[name]);
 const glProgram = load("src/visualizers/gl/program.ts");
 const gradient = load("src/visualizers/auroraPalette.ts");
-const glModules = { "../auroraPalette": gradient, "../gl/program": glProgram, "../framePacing": modules["./framePacing"], "../musicDynamics": modules["./musicDynamics"] };
+const glModules = { "./particleBloomDrive": bloomDrive, "../auroraPalette": gradient, "../gl/program": glProgram, "../framePacing": modules["./framePacing"], "../musicDynamics": modules["./musicDynamics"] };
 const studioShaders = load("src/visualizers/scenes/celestialShaders.ts");
 const spectrumShader = load("src/visualizers/scenes/auroraSpectrum.ts", name => glModules[name]);
 modules["./scenes/studioGL"] = load("src/visualizers/scenes/studioGL.ts", name =>

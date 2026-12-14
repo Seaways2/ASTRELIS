@@ -10,6 +10,7 @@ function surface(fail=false) {
     drawArrays:(_type,_first,count)=>{ (log.passes ??= []).push(count); },
     getUniformLocation:(_program,name)=>name,
     uniform4f:(name,...values)=>{ log[name]=values; },
+    uniform4fv:(name,values)=>{log[name]=Array.from(values);},
     getExtension:()=>({loseContext(){log.released=true;}}),
     FRAMEBUFFER_COMPLETE:1, checkFramebufferStatus:()=>1,
     NO_ERROR:0, getError:()=>log.error || 0, isContextLost:()=>false,
@@ -176,7 +177,7 @@ for (const mode of ["waveform","pulse","spectrum","radial"]) {
     scene.resize(layout);
     scene.draw(1000,audio);
     assert.equal(scene.failure(),undefined);
-    assert.deepEqual(canvas.log.passes,mode==='pulse'?[3,1200]:mode==='waveform'?[3,6000]:[3]);
+    assert.deepEqual(canvas.log.passes,mode==='pulse'?[3,1200]:mode==='waveform'?[3,11520,2880]:[3]);
     scene.pointer({x:.8,y:.4,inside:true,pressed:true,press:true});
     assert.ok(scene.update({...opts,studio:{intensity:.4,extent:.8,detail:1.2},
       settings:{...opts.settings,barOpacity:.7}}));
@@ -192,3 +193,27 @@ for (const mode of ["waveform","pulse","spectrum","radial"]) {
     assert.equal(canvas.log.deleted,canvas.log.buffers);
   });
 }
+
+test("galaxy streams react to individual bands, carry click waves and keep a core at zero density",()=>{
+  const canvas=surface();
+  const scene=createVisualizerScene(canvas,{...options,mode:"waveform",studio:{intensity:1,extent:1,detail:0}});
+  const bins=new Uint8Array(256);
+  const source={...audio,getFrequencyData:()=>bins};
+  scene.resize(layout);
+  scene.draw(1000,source);
+  assert.deepEqual(canvas.log.passes,[3,3840,960]);
+  const start=canvas.log.flow[0];
+  bins.fill(230,4,22);
+  scene.pointer({x:.7,y:.4,inside:true,pressed:true,press:true});
+  for(let i=1;i<=12;i++) scene.draw(1000+i*17,source);
+  const bands=canvas.log["bands[0]"];
+  assert.equal(bands.length,96);
+  assert.ok(Math.max(...bands)>Math.min(...bands));
+  assert.ok(canvas.log.flow[0]>start);
+  assert.ok(canvas.log["waves[0]"][3]>0);
+  const peak=Math.max(...bands);
+  bins.fill(0);
+  for(let i=13;i<=60;i++) scene.draw(1000+i*17,source);
+  assert.ok(Math.max(...canvas.log["bands[0]"])<peak);
+  scene.dispose();
+});

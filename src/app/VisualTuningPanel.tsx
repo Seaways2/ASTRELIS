@@ -1,3 +1,4 @@
+import { AuroraControls, type AuroraState } from "./AuroraControls";
 import { X } from "lucide-react";
 import { useI18n } from "../i18n";
 import { defaultVisualizerSettings, usePlayerStore } from "../stores/playerStore";
@@ -35,9 +36,10 @@ function format(key: keyof typeof ranges, value: number) {
   }
 }
 
-export function VisualTuningPanel({ mode, onClose }: { mode: VisualizerMode; onClose: () => void }) {
+export function VisualTuningPanel({ mode, aurora, onClose }: { mode: VisualizerMode; aurora: AuroraState; onClose: () => void }) {
   const { t } = useI18n();
-  const keys = visualControlsFor(mode);
+  const liquid = aurora.options?.liquid;
+  const keys = liquid ? (["sensitivity","smoothing","barOpacity","decaySpeed"] as const) : visualControlsFor(mode);
   const visualSettings = usePlayerStore(store => store.visualSettings);
   const setVisualSetting = usePlayerStore(store => store.setVisualSetting);
   const resetVisualSettings = usePlayerStore(store => store.resetVisualSettings);
@@ -82,11 +84,28 @@ export function VisualTuningPanel({ mode, onClose }: { mode: VisualizerMode; onC
       <button aria-label={t("common.close")} onClick={onClose}><X /></button>
     </div>
     {calm && <p className="visual-calm-note">{t("visual.calmNote")}</p>}
-    {keys.slice(0, 5).map(control)}
-    {keys.length > 5 && <details>
+    {aurora.member && <AuroraControls state={aurora} id={aurora.member} />}
+    {liquid && <>
+      <label><span>{t("aurora.bands")}</span>
+        <select value={aurora.prefs.bands} onChange={e => aurora.save({ ...aurora.prefs, bands: Number(e.target.value) })}>
+          {[64,128,256].map(n => <option key={n}>{n}</option>)}
+        </select>
+      </label>
+      {(["reflection","ripple"] as const).map(key => <label key={key}>
+        <span>{t("aurora."+key)} <b>{aurora.prefs[key].toFixed(2)}×</b></span>
+        <input type="range" min="0" max={key === "ripple" ? 2 : 1} step=".05" value={aurora.prefs[key]}
+          onDoubleClick={() => aurora.save({ ...aurora.prefs, [key]: key === "ripple" ? 1 : .8 })}
+          onChange={e => aurora.save({ ...aurora.prefs, [key]: Number(e.target.value) })} />
+      </label>)}
+    </>}
+    {keys.slice(0, liquid ? 1 : 5).map(control)}
+    {(liquid || keys.length > 5) && <details>
       <summary>{t("visual.more")}</summary>
-      {keys.slice(5).map(control)}
+      {keys.slice(liquid ? 1 : 5).map(control)}
     </details>}
-    <button className="visual-reset" onClick={() => resetVisualSettings(keys)}>{t("visual.resetPanel")}</button>
+    <button className="visual-reset" onClick={() => {
+      resetVisualSettings(keys);
+      if (liquid) aurora.save({ ...aurora.prefs, bands:128, ripple:1, reflection:.8 });
+    }}>{t("visual.resetPanel")}</button>
   </div>;
 }

@@ -32,13 +32,16 @@ modules["./scenes/studioVuScene"] = load("src/visualizers/scenes/studioVuScene.t
 const studioVuSpectrum = load("src/visualizers/scenes/studioVuSpectrum.ts");
 const bloomDrive = load("src/visualizers/scenes/particleBloomDrive.ts", name => ({ "./studioVuSpectrum": studioVuSpectrum })[name]);
 const glProgram = load("src/visualizers/gl/program.ts");
+const gradient = load("src/visualizers/auroraPalette.ts");
+const glModules = { "../auroraPalette": gradient, "../gl/program": glProgram, "../framePacing": modules["./framePacing"], "../musicDynamics": modules["./musicDynamics"] };
+modules["./scenes/liquidMirror"] = load("src/visualizers/scenes/liquidMirror.ts", name => glModules[name]);
 modules["./scenes/particleBloom"] = load("src/visualizers/scenes/particleBloom.ts", name => ({
-  "../../utils/color": color, "../framePacing": modules["./framePacing"], "../gl/program": glProgram,
+  "../auroraPalette": gradient, "../../utils/color": color, "../framePacing": modules["./framePacing"], "../gl/program": glProgram,
   "../musicDynamics": modules["./musicDynamics"], "./particleBloomDrive": bloomDrive
 })[name]);
 modules["./scenes/liquidAurora"] = load("src/visualizers/scenes/liquidAurora.ts", name => ({
-  "../../utils/color": color, "../framePacing": modules["./framePacing"], "../gl/program": glProgram,
-  "../musicDynamics": modules["./musicDynamics"], "./auroraShader": load("src/visualizers/scenes/auroraShader.ts")
+  "../auroraPalette": gradient, "../../utils/color": color, "../framePacing": modules["./framePacing"], "../gl/program": glProgram,
+  "../musicDynamics": modules["./musicDynamics"], "./auroraShader": load("src/visualizers/scenes/auroraShader.ts", name => glModules[name])
 })[name]);
 const { createVisualizerScene, visualizerTargetFps } = load("src/visualizers/visualizerScene.ts", name => modules[name]);
 const { smoothFrequencyFrame } = load("src/utils/frequencySmoothing.ts");

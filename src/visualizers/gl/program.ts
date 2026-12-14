@@ -30,9 +30,11 @@ export interface Program {
 /** Compiles and links a program and looks up the named uniforms once. */
 export function createProgram(gl: GL, vertex: string, fragment: string, uniformNames: readonly string[], attributes: Record<string, number> = {}): Program {
   const vs = compile(gl, gl.VERTEX_SHADER, vertex);
-  const fs = compile(gl, gl.FRAGMENT_SHADER, fragment);
+  let fs: WebGLShader;
+  try { fs = compile(gl, gl.FRAGMENT_SHADER, fragment); }
+  catch (error) { gl.deleteShader(vs); throw error; }
   const program = gl.createProgram();
-  if (!program) throw new GlSetupError("createProgram failed");
+  if (!program) { gl.deleteShader(vs); gl.deleteShader(fs); throw new GlSetupError("createProgram failed"); }
   gl.attachShader(program, vs);
   gl.attachShader(program, fs);
   for (const [name, location] of Object.entries(attributes)) gl.bindAttribLocation(program, location, name);
@@ -72,7 +74,11 @@ export interface RenderTarget {
 export function createTarget(gl: GL, width: number, height: number, halfFloat: boolean): RenderTarget {
   const texture = gl.createTexture();
   const framebuffer = gl.createFramebuffer();
-  if (!texture || !framebuffer) throw new GlSetupError("createTexture/createFramebuffer failed");
+  if (!texture || !framebuffer) {
+    gl.deleteTexture(texture);
+    gl.deleteFramebuffer(framebuffer);
+    throw new GlSetupError("createTexture/createFramebuffer failed");
+  }
   gl.bindTexture(gl.TEXTURE_2D, texture);
   if (halfFloat) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null);
   else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);

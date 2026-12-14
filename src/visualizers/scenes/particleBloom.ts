@@ -1,3 +1,4 @@
+import { Gradient, gradientShader, gradientUniforms } from "../auroraPalette";
 import { oklchOfRgb, rgbOfOklch } from "../../utils/color";
 import type { Rgb } from "../galaxyPalette";
 import { frameIsDue, nextFrameDue } from "../framePacing";
@@ -146,6 +147,7 @@ uniform float uBandCount;
 uniform vec2 uView;
 uniform float uRatio, uSize, uMaxPoint, uGain, uTime;
 uniform float uSpin, uRipple, uLoud, uBass, uMid, uHigh, uWave, uWaveAge, uRoll, uTilt, uTwinkle;
+${gradientShader}
 uniform vec3 uColorA, uColorB, uColorC;
 out vec3 vColor;
 out float vMote;
@@ -261,7 +263,7 @@ void main() {
     near = clamp((p.z + 1.2) / 2.4, 0.0, 1.0);
   }
   gl_Position = vec4(p.x * perspective * uView.y / uView.x, p.y * perspective * uView.y + .025, 0.0, 1.0);
-  vec3 pigment = palette(hue);
+  vec3 pigment = mix(palette(hue),auroraColour(.5+.5*cos(theta)),uMix);
   vec3 colour = mix(pigment, vec3(1.0), clamp(white, 0.0, .6));
   vColor = colour * bright * uGain * (mote ? 1.0 : .92 + .18 * near);
   vMote = mote ? 1.0 : 0.0;
@@ -326,7 +328,7 @@ void main() {
   outColor = vec4(c, max(max(c.r, c.g), c.b));
 }`;
 
-const POINT_UNIFORMS = ["uBands", "uBandCount", "uView", "uRatio", "uSize", "uMaxPoint", "uGain", "uTime", "uSpin", "uRipple", "uLoud", "uBass", "uMid",
+const POINT_UNIFORMS = [...gradientUniforms, "uBands", "uBandCount", "uView", "uRatio", "uSize", "uMaxPoint", "uGain", "uTime", "uSpin", "uRipple", "uLoud", "uBass", "uMid",
   "uHigh", "uWave", "uWaveAge", "uRoll", "uTilt", "uTwinkle", "uColorA", "uColorB", "uColorC"] as const;
 
 interface GlResources {
@@ -379,6 +381,7 @@ export function createParticleBloomScene(
   const music = new MusicDynamics(musicSettings);
   const drive = createBloomDrive(BLOOM_BANDS);
   const bandBytes = new Uint8Array(BLOOM_BANDS);
+  const gradient = new Gradient(options.aurora);
   let colours = bloomColours(helpers.parseAccent(options.accent));
   let accent = options.accent;
   let resources: GlResources | undefined;
@@ -463,19 +466,20 @@ export function createParticleBloomScene(
     }
   };
 
+  const target = canvas as unknown as EventTarget;
+  function onLost(event: Event) {
+    event.preventDefault();
+    lost = true;
+    resources = undefined;
+  }
+  function onRestore() {
+    lost = false;
+    build();
+    resting = false;
+  }
   if (gl) {
-    // A lost context (driver reset, GPU switch) pauses drawing; on restore everything is made again.
-    const target = canvas as unknown as EventTarget;
-    target.addEventListener?.("webglcontextlost", event => {
-      event.preventDefault();
-      lost = true;
-      resources = undefined;
-    });
-    target.addEventListener?.("webglcontextrestored", () => {
-      lost = false;
-      build();
-      resting = false;
-    });
+    target.addEventListener?.("webglcontextlost", onLost);
+    target.addEventListener?.("webglcontextrestored", onRestore);
     build();
   }
 
@@ -534,6 +538,7 @@ export function createParticleBloomScene(
     context.uniform1f(u.uRoll, drive.roll);
     context.uniform1f(u.uTilt, TILT);
     context.uniform1f(u.uTwinkle, Math.max(0, Math.min(2, settings.glintAmount ?? 1)) * .9);
+    gradient.bind(context,r.points);
     context.uniform3fv(u.uColorA, colours[0]);
     context.uniform3fv(u.uColorB, colours[1]);
     context.uniform3fv(u.uColorC, colours[2]);
@@ -603,6 +608,7 @@ export function createParticleBloomScene(
       beatHit: music.beatHit, beatStrength: music.beatStrength,
       leftRms: meters.leftRms, rightRms: meters.rightRms, playing
     }, dt, options.settings.sensitivity, speed);
+    gradient.advance(dt);
     clock += dt * Math.max(.15, drive.motion);
     render();
 
@@ -645,6 +651,7 @@ export function createParticleBloomScene(
     update(next) {
       if (helpers.visualizerSceneStructure(next) !== structure) return false;
       const glowChanged = (next.budget?.particleScale ?? 1) < .8 !== (options.budget?.particleScale ?? 1) < .8;
+      gradient.update(next.aurora);
       options = next;
       musicSettings.sensitivity = next.settings.sensitivity;
       musicSettings.decaySpeed = next.settings.decaySpeed;
@@ -662,8 +669,11 @@ export function createParticleBloomScene(
     resting: () => resting || Boolean(failure),
     wake,
     failure: () => failure,
+    releaseContext() { gl?.getExtension("WEBGL_lose_context")?.loseContext(); },
     dispose() {
       if (disposed) return;
+      target.removeEventListener?.("webglcontextlost",onLost);
+      target.removeEventListener?.("webglcontextrestored",onRestore);
       release();
       disposed = true;
     }

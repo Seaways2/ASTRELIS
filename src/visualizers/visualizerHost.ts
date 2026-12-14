@@ -46,6 +46,7 @@ const sameLayout = (a: VisualizerLayout | undefined, b: VisualizerLayout) => Boo
 let sharedWorker: Worker | null | undefined;
 const fpsListeners = new Map<number, (fps: number) => void>();
 const restListeners = new Map<number, (resting: boolean) => void>();
+const readyListeners = new Map<number, () => void>();
 const failureListeners = new Map<number, (reason: string) => void>();
 let nextSurfaceId = 1;
 let lastAudioPost = -1;
@@ -88,9 +89,15 @@ function visualizerWorker() {
     worker.onmessage = ({ data }: MessageEvent<VisualizerWorkerEvent>) => {
       if (data.type === "fps") fpsListeners.get(data.id)?.(data.fps);
       else if (data.type === "rest") restListeners.get(data.id)?.(data.resting);
+      else if (data.type === "ready") readyListeners.get(data.id)?.();
       else if (data.type === "failed") failureListeners.get(data.id)?.(data.reason);
     };
-    worker.onerror = event => console.error("[visualizer] worker failed:", event.message);
+    worker.onerror = event => {
+      if (worker !== sharedWorker) return;
+      sharedWorker = null;
+      worker.terminate();
+      for (const fail of failureListeners.values()) fail(event.message || "Worker stopped");
+    };
     sharedWorker = worker;
   } catch (error) {
     console.warn("[visualizer] drawing on the page:", error);
@@ -111,6 +118,9 @@ export class VisualizerHost {
   /** The scene cannot draw on this canvas (see VisualizerScene.failure); reported once. */
   onFailed?: (reason: string) => void;
   private failed = false;
+  private ready = false;
+  private waitingMs = 0;
+  private lastWait = 0;
   private readonly worker?: Worker;
   private readonly id = nextSurfaceId++;
   /** Page-side scene, used only when the canvas could not move to the worker. */
@@ -142,6 +152,7 @@ export class VisualizerHost {
     if (worker) {
       const offscreen = canvas.transferControlToOffscreen();
       fpsListeners.set(this.id, fps => this.onFps?.(fps));
+      readyListeners.set(this.id, () => { this.ready = true; });
       failureListeners.set(this.id, reason => this.fail(reason));
       // A scene at rest (paused and still) needs no analyser frames; it wakes on new options or the pointer.
       restListeners.set(this.id, resting => {
@@ -160,6 +171,7 @@ export class VisualizerHost {
   configure(options: VisualizerSceneOptions) {
     this.options = options;
     this.stopped = false;
+    if (!this.worker && options.aurora?.liquid) { this.fail("Worker unavailable"); return; }
     if (this.worker) this.post({ type: "configure", id: this.id, options });
     else if (!this.scene?.update(options)) {
       const carried = this.scene?.carry();
@@ -185,6 +197,7 @@ export class VisualizerHost {
   /** Stops drawing; the scene is kept, so the next configure continues where it left off. */
   stop() {
     this.stopped = true;
+    this.lastWait = 0;
     this.pauseTick();
     if (this.worker) this.post({ type: "stop", id: this.id });
   }
@@ -230,6 +243,7 @@ export class VisualizerHost {
   dispose() {
     this.stop();
     this.scene?.dispose?.();
+    this.scene?.releaseContext?.();
     this.scene = undefined;
     this.disposed = true;
     this.observer.disconnect();
@@ -239,6 +253,7 @@ export class VisualizerHost {
       this.post({ type: "detach", id: this.id });
       fpsListeners.delete(this.id);
       restListeners.delete(this.id);
+      readyListeners.delete(this.id);
       failureListeners.delete(this.id);
     }
     this.lens?.close();
@@ -340,6 +355,11 @@ export class VisualizerHost {
     }
     // Read the analyser at the scene's frame rate, not the display's.
     if (!this.options) return;
+    if (this.options.aurora?.liquid && !this.ready && this.layout && !document.hidden) {
+      if (this.lastWait) this.waitingMs += Math.min(100, now - this.lastWait);
+      this.lastWait = now;
+      if (this.waitingMs > 5000) { this.fail("Liquid Mirror first frame timeout"); return; }
+    }
     const frameInterval = 1000 / visualizerTargetFps(this.options);
     if (this.nextDue === 0 || now - this.nextDue > frameInterval) this.nextDue = now;
     if (!frameIsDue(now, this.nextDue)) return;

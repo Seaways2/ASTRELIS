@@ -1,0 +1,115 @@
+import type { GL, Program } from "./gl/program";
+
+export const presets = {
+  aurora: ["00e5ff","2979ff","845eff","f05bce"],
+  glacier: ["155ad6","238dff","54dcff","eaf8ff"],
+  sunset: ["ffd06b","ff8339","f74781","8849ff"],
+  jade: ["00b777","17ebb3","3adbec","a3dcff"]
+};
+export type Palette = { preset: keyof typeof presets | "theme" | "cover"; manual: keyof typeof presets; saturation: number; exposure: number };
+export type AuroraOptions = Palette & { cover?: readonly string[]; theme: string; liquid: boolean; bands: number; reflection: number; ripple: number };
+export const family = ["particleBloom","liquidAurora","mirror"] as const;
+export type Member = typeof family[number];
+export type Preferences = {
+  shared: Palette;
+  local: Partial<Record<Member, Palette>>;
+  liquid: boolean;
+  bands: number;
+  reflection: number;
+  ripple: number;
+};
+const limit = (v: unknown, min: number, max: number, fallback = 1) =>
+  typeof v === "number" && Number.isFinite(v) ? Math.max(min, Math.min(v,max)) : fallback;
+function validate(p?: Partial<Palette>): Palette {
+  const manual = p?.manual && Object.hasOwn(presets,p.manual) ? p.manual : "aurora";
+  const preset = p?.preset && (p.preset === "cover" || Object.hasOwn(presets,p.preset)) ? p.preset : "theme";
+  return { preset, manual, saturation: limit(p?.saturation,0,1.5), exposure: limit(p?.exposure,.5,1.5) };
+}
+export function parsePreferences(raw: string | null): Preferences {
+  let p: Partial<Preferences> = {};
+  try { p = JSON.parse(raw || "{}") ?? {}; } catch { /* keep legacy theme */ }
+  const local: Preferences["local"] = {};
+  for (const id of family) if (p.local?.[id]) local[id] = validate(p.local[id]);
+  return { shared: validate(p.shared), local, liquid: p.liquid === true,
+    bands: p.bands === 64 || p.bands === 256 ? p.bands : 128,
+    reflection: limit(p.reflection,0,1,.8), ripple: limit(p.ripple,0,2) };
+}
+
+export function syncPalette(p: Preferences, id: Member, linked: boolean) {
+  const local = { ...p.local };
+  if (linked) delete local[id];
+  else local[id] = { ...p.shared };
+  return { ...p, local };
+}
+
+function linear(hex: string) {
+  const rgb = hex.match(/^rgba?\(([^)]+)\)/i);
+  const n = parseInt(hex.replace("#","").replace(/^([a-f0-9])([a-f0-9])([a-f0-9])$/i,"$1$1$2$2$3$3"),16);
+  const values = rgb ? rgb[1].trim().split(/[,\s]+/).slice(0,3).map(Number) : [16,8,0].map(shift => (n >> shift) & 255);
+  return values.map(value => {
+    const s = limit(value,0,255,0) / 255;
+    return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4;
+  });
+}
+export function paletteStops(p: AuroraOptions) {
+  let colours = presets[p.preset === "theme" || p.preset === "cover" ? p.manual ?? "aurora" : p.preset];
+  if (p.preset === "theme") colours = [p.theme, p.theme, p.theme, "eaf8ff"];
+  if (p.preset === "cover" && p.cover?.length === 2 && p.cover[0] && p.cover[1]) {
+    const [a,b] = p.cover;
+    const first = linear(a), last = linear(b);
+    if (first.some((channel,i) => Math.abs(channel-last[i]) > .055)) {
+      const blend = (t: number) => "#" + first.map((v,i) => {
+        const c = v*(1-t)+last[i]*t;
+        return Math.round(255*(c < .0031308 ? c*12.92 : 1.055*c**(1/2.4)-.055)).toString(16).padStart(2,"0");
+      }).join("");
+      colours = [a,blend(.35),blend(.7),b];
+    }
+  }
+  const saturation = p.preset === "theme" ? 1 : p.saturation;
+  const exposure = p.preset === "theme" ? 1 : p.exposure;
+  return new Float32Array(colours.flatMap(hex => {
+    const [r,g,b] = linear(hex);
+    const l = .2126*r + .7152*g + .0722*b;
+    return [r,g,b].map(v => Math.max(0,l+(v-l)*saturation)*exposure);
+  }));
+}
+
+// Four linear-light stops sampled analytically in both shader stages.
+export const gradientShader = `
+uniform vec3 uStops[4];
+uniform float uMix;
+vec3 auroraColour(float x) {
+  x=clamp(x,0.,1.);
+  if(x<.36) return mix(uStops[0],uStops[1],x/.36);
+  if(x<.68) return mix(uStops[1],uStops[2],(x-.36)/.32);
+  return mix(uStops[2],uStops[3],(x-.68)/.32);
+}`;
+export const gradientUniforms = ["uStops[0]", "uMix"];
+export class Gradient {
+  private current = new Float32Array(12);
+  private target = new Float32Array(12);
+  private remaining = 0;
+  private mix = 0;
+  private goal = 0;
+  constructor(options?: AuroraOptions) { this.update(options); this.advance(.45); }
+  update(options?: AuroraOptions) {
+    this.goal = options && (options.liquid || options.preset !== "theme") ? 1 : 0;
+    if (options && this.goal) {
+      this.target = paletteStops(options);
+      if (!this.mix) this.current.set(this.target);
+    }
+    this.remaining = .45;
+  }
+  advance(dt: number) {
+    if (!this.remaining) return;
+    const k = Math.min(1,dt/this.remaining);
+    for (let i=0;i<12;i++) this.current[i] += k*(this.target[i]-this.current[i]);
+    this.mix += (this.goal-this.mix)*k;
+    this.remaining = Math.max(0,this.remaining-dt);
+  }
+  bind(gl: GL, program: Program) {
+    if (!this.mix && !this.goal) { gl.uniform1f(program.uniforms.uMix,0); return; }
+    gl.uniform3fv(program.uniforms["uStops[0]"],this.current);
+    gl.uniform1f(program.uniforms.uMix,this.mix);
+  }
+}

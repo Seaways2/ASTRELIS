@@ -28,6 +28,7 @@ interface Surface {
   resting: boolean;
   /** The scene's failure was reported to the page (once per canvas). */
   failed?: boolean;
+  ready?: boolean;
   /** A rebuild for a structural change, held back while a slider is still moving. */
   rebuild?: ReturnType<typeof setTimeout>;
 }
@@ -58,9 +59,15 @@ const tick = (now: number) => {
     if (surface.scene && surface.layout && latest.frequency) {
       try {
         surface.scene.draw(now, audio);
+        if (surface.options?.aurora?.liquid && !surface.ready && !surface.scene.failure?.()) {
+          surface.ready = true;
+          scope.postMessage({ type: "ready", id });
+        }
       } catch (error) {
         // One canvas failing must not stop the shared worker's other canvases.
         console.error("[visualizer] scene failed:", error);
+        if (!surface.failed) scope.postMessage({ type: "failed", id, reason: String(error) });
+        surface.failed = true;
         surface.running = false;
       }
       reportFailure(surface, id);
@@ -189,6 +196,7 @@ scope.onmessage = ({ data }) => {
     case "detach":
       clearTimeout(surface.rebuild);
       surface.scene?.dispose?.();
+      surface.scene?.releaseContext?.();
       surface.lens?.close();
       surface.logo?.close();
       closeArt(surface.panelArt);

@@ -1,3 +1,4 @@
+import type { AuroraOptions } from "./auroraPalette";
 import { useEffect, useRef, useState } from "react";
 import type { VisualizerMode, VisualizerRenderSettings } from "../types/audio";
 import { acquireVisualizerHost, releaseVisualizerHost, type VisualizerHost } from "./visualizerHost";
@@ -6,6 +7,7 @@ import { DEFAULT_VISUALIZER_BUDGET, type VisualizerBudget, type VisualizerPointe
 export { PARTICLE_EFFECT_UNIT_CAP } from "./visualizerScene";
 
 interface VisualizerCanvasProps {
+  aurora?: AuroraOptions;
   mode: VisualizerMode;
   accent: string;
   settings: VisualizerRenderSettings;
@@ -38,6 +40,7 @@ const FALLBACK_MODE: VisualizerMode = "spectrum";
 
 /** The scene itself lives in visualizerScene.ts and normally draws in a worker (see VisualizerHost). */
 export function VisualizerCanvas({
+  aurora,
   mode,
   accent,
   settings,
@@ -69,6 +72,7 @@ export function VisualizerCanvas({
   // The user's choice is kept; picking the mode again (a new component) tries once more.
   const [failedMode, setFailedMode] = useState<VisualizerMode>();
   const shownMode = failedMode === mode ? FALLBACK_MODE : mode;
+  const liquid = Boolean(aurora?.liquid);
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const fallbackListener = useRef(onFallback);
@@ -79,24 +83,29 @@ export function VisualizerCanvas({
     if (!canvas) return;
     const current = acquireVisualizerHost(canvas);
     if (!current) {
+      if (liquid) { fallbackListener.current?.("mirror", "Canvas transfer failed"); return; }
       if (canvasGeneration < 3) setCanvasGeneration(canvasGeneration + 1);
       return;
     }
     current.onFps = fps => fpsListener.current?.(fps);
     current.onFailed = reason => {
       const failed = modeRef.current;
-      if (failed === FALLBACK_MODE) return;
-      setFailedMode(failed);
-      fallbackListener.current?.(failed, reason);
+      if (canvasGeneration >= 2) return;
+      if (failed === "mirror" && liquid) { fallbackListener.current?.(failed, reason); return; }
+      if (failed === "particleBloom" || failed === "liquidAurora") {
+        setFailedMode(failed);
+        fallbackListener.current?.(failed, reason);
+      }
       // The failed canvas may hold a webgl2 context: the spectrum needs a fresh element.
       setCanvasGeneration(generation => generation + 1);
     };
     host.current = current;
     return () => {
+      current.onFailed = undefined;
       host.current = undefined;
       releaseVisualizerHost(canvas);
     };
-  }, [canvasGeneration]);
+  }, [canvasGeneration, liquid]);
 
   // Only the fields the scene reads are sent. A change reaches the running
   // scene in place (VisualizerScene.update); only a new particle population
@@ -108,7 +117,7 @@ export function VisualizerCanvas({
     const current = host.current;
     if (!current || !visible) return;
     current.configure({
-      mode: shownMode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
+      aurora: shownMode === mode ? aurora : undefined, mode: shownMode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
         auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference },
       calm, playing,
@@ -117,7 +126,7 @@ export function VisualizerCanvas({
     if (interactive) current.pointer({ ...pointerState.current, pressed: false });
     return () => current.stop();
   }, [
-    shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
+    mode, aurora, shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
     auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference, calm, playing,
     maxBackingRatio, maxBackingPixels, particleScale, glintScale, canvasGeneration
@@ -190,5 +199,5 @@ export function VisualizerCanvas({
     };
   }, [interactive, visible, canvasGeneration]);
 
-  return <canvas ref={ref} key={canvasGeneration} className="visualizer-canvas" />;
+  return <canvas ref={ref} key={canvasGeneration} className="visualizer-canvas" data-aurora={shownMode === mode && aurora && (aurora.liquid || aurora.preset !== "theme") ? "true" : undefined} />;
 }

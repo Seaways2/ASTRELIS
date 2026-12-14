@@ -645,3 +645,7 @@
 .app-shell.theme-light:not(.has-custom-background):not(.obs-mode) .visual-area:not(.visual-mode-studioVu):not(.visual-mode-liquidAurora) .visualizer-canvas {
   filter: invert(1) hue-rotate(180deg) saturate(1.45) contrast(.86);
 }
+
+.app-shell.theme-light:not(.has-custom-background):not(.obs-mode) .visual-area .visualizer-canvas[data-aurora="true"] { filter: none; background-color: #030b18 !important; }
+
+.app-shell.gpu-effects-on .visual-area .visualizer-canvas[data-aurora="true"] { filter: none; }

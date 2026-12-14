@@ -1,3 +1,5 @@
+import { createLiquidMirrorScene } from "./scenes/liquidMirror";
+import type { AuroraOptions } from "./auroraPalette";
 import type { MeterSnapshot, VisualizerMode, VisualizerRenderSettings } from "../types/audio";
 import { frameIsDue, nextFrameDue } from "./framePacing";
 import { galaxyPalette, rgba, type Rgb } from "./galaxyPalette";
@@ -22,6 +24,7 @@ export type VisualizerSceneSettings = Pick<VisualizerRenderSettings,
   | "flashStrength" | "glintAmount" | "accentShare" | "pointerStrength"> & Partial<Pick<VisualizerRenderSettings, "vuReference">>;
 
 export interface VisualizerSceneOptions {
+  aurora?: AuroraOptions;
   mode: VisualizerMode;
   accent: string;
   settings: VisualizerSceneSettings;
@@ -166,6 +169,8 @@ export interface VisualizerScene {
   failure?(): string | undefined;
   /** Releases GPU resources; safe to call more than once. */
   dispose?(): void;
+  /** Only on final canvas detach. A scene rebuild reuses its context. */
+  releaseContext?(): void;
 }
 
 /** Modes drawn with WebGL2: they need GPU acceleration and are off in the global low-performance mode. */
@@ -189,7 +194,7 @@ const PARTICLE_MODES: readonly VisualizerMode[] = ["waveform", "particles", "pul
 export function visualizerSceneStructure(options: VisualizerSceneOptions) {
   const particles = PARTICLE_MODES.includes(options.mode);
   return [
-    options.mode,
+    options.mode, Boolean(options.aurora?.liquid),
     Boolean(options.settings.lowPerformance),
     particles ? Math.min(options.settings.barCount, PARTICLE_EFFECT_UNIT_CAP) : 0,
     particles ? particleScaleOf(options) : 1
@@ -365,6 +370,9 @@ export function createVisualizerScene(
   carried?: VisualizerSceneCarry
 ): VisualizerScene {
   // Scenes with their own drawing are picked before any context is taken from the canvas.
+  if (initialOptions.mode === "mirror" && initialOptions.aurora?.liquid) {
+    return createLiquidMirrorScene(canvas, initialOptions, { visualizerTargetFps, barSpectrumLevels }, onFps);
+  }
   if (initialOptions.mode === "studioVu") {
     return createStudioVuScene(canvas, initialOptions, { visualizerTargetFps, visualizerSceneStructure, parseAccent }, onFps);
   }

@@ -1,11 +1,13 @@
+import { gradientShader } from "../auroraPalette";
 export const AURORA_FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 outColor;
 uniform vec4 uFlow; // phase, stereo drift, curl, aspect
 uniform vec4 uAudio; // bass, mids, treble, beat
+${gradientShader}
 uniform vec3 uA, uB, uC;
-uniform float uGlow;
+uniform float uGlow,uSpan;
 uniform int uLayers;
 uniform bool uPaper;
 
@@ -84,15 +86,18 @@ void main() {
   float hue=clamp(x+.09+.13*n+.073*sin(a+t*.45)+.08*(y-.5),0.,1.);
   vec3 mainDye=mix(mix(uA,uB,smoothstep(.18,.64,hue)),uC,smoothstep(.62,1.,hue));
   vec3 lowDye=mix(uA,uB,smoothstep(.18,.8,hue));
+  hue=clamp(.5+(hue-.5)*uSpan,0.,1.);
+  mainDye=mix(mainDye,auroraColour(hue),uMix);
+  lowDye=mix(lowDye,auroraColour(hue),uMix);
   float sheen=.48+.52*bell((x-.36)*5.)+.62*bell((x-.71)*7.)+.5*high;
   vec3 col=silk(y-crest,max(.065,width),grain,sheen,mainDye);
-  col+=.47*silk(crest+width*.98+.055*n-y,width*.78,m,sheen*.65,mix(mainDye,uB,.38));
+  col+=.47*silk(crest+width*.98+.055*n-y,width*.78,m,sheen*.65,mix(mainDye,uB,.38*(1.-uMix)));
   col+=.61*silk(lower-y,.118+.035*sin(a+t),m,.74,lowDye);
   col+=.31*silk(y-lower+.123+.05*n,.16,grain,.26,mix(lowDye,mainDye,.48));
-  col+=.33*silk(y-crest-.115*sin(9.*x+t)-.08*n,.09,grain+m,.42,mix(mainDye,uA,.17));
+  col+=.33*silk(y-crest-.115*sin(9.*x+t)-.08*n,.09,grain+m,.42,mix(mainDye,uA,.17*(1.-uMix)));
   // Light grazing the back of the crest and a distant veil above the trough.
   float veil=.79+.106*sin(6.4*x+.57*t)+.041*m;
-  col+=silk(veil-y,.125,grain,.26,mix(uB,mainDye,.62))*.34*bell((x-.79)*5.);
+  col+=silk(veil-y,.125,grain,.26,mix(uB,mainDye,.62+.38*uMix))*.34*bell((x-.79)*5.);
   col+=silk(y-lower+.067+.025*sin(17.*x+.42*t),.12,grain,.43,lowDye)*.36;
   col+=mainDye*(.019+.032*uGlow)*bell((y-crest)*3.4)*(.73+n);
   float fade=smoothstep(0.,.14,vUv.y)*smoothstep(0.,.13,1.-vUv.y);

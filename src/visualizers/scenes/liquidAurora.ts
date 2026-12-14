@@ -1,3 +1,4 @@
+import { Gradient, gradientUniforms } from "../auroraPalette";
 import { oklchOfRgb, rgbOfOklch } from "../../utils/color";
 import { frameIsDue, nextFrameDue } from "../framePacing";
 import type { Rgb } from "../galaxyPalette";
@@ -64,6 +65,7 @@ export function createLiquidAuroraScene(canvas: VisualizerSurface, initial: Visu
   const music = new MusicDynamics(musicOptions);
   const drive = new AuroraMotion();
   const palette = (o: VisualizerSceneOptions) => auroraPalette(helpers.parseAccent(o.accent), o.settings.auroraSpan);
+  const gradient = new Gradient(initial.aurora);
   let target = palette(initial);
   const colours = target.slice();
   const left = colours.subarray(0,3), centre = colours.subarray(3,6), right = colours.subarray(6);
@@ -90,7 +92,7 @@ export function createLiquidAuroraScene(canvas: VisualizerSurface, initial: Visu
     if (!gl || disposed) return;
     try {
       program = createProgram(gl, FULLSCREEN_VERTEX, AURORA_FRAGMENT,
-        ["uFlow","uAudio","uA","uB","uC","uLayers","uGlow","uPaper"]);
+        [...gradientUniforms,"uFlow","uAudio","uA","uB","uC","uLayers","uSpan","uGlow","uPaper"]);
       error = undefined;
     } catch (e) { error = (e as Error).message || "Aurora setup failed"; }
   }
@@ -123,6 +125,7 @@ export function createLiquidAuroraScene(canvas: VisualizerSurface, initial: Visu
       if (helpers.visualizerSceneStructure(next) !== structure) return false;
       if (options.accent !== next.accent || options.settings.auroraSpan !== next.settings.auroraSpan) target = palette(next);
       const changed = options.budget?.particleScale !== next.budget?.particleScale;
+      gradient.update(next.aurora);
       options = next;
       musicOptions.sensitivity = next.settings.sensitivity;
       musicOptions.decaySpeed = next.settings.decaySpeed;
@@ -148,11 +151,14 @@ export function createLiquidAuroraScene(canvas: VisualizerSurface, initial: Visu
       const u = program.uniforms;
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.useProgram(program.program);
+      gradient.advance(dt);
+      gradient.bind(gl,program);
       gl.uniform4f(u.uFlow, drive.phase, drive.drift, settings.auroraCurl ?? 1, canvas.width / canvas.height);
       gl.uniform4f(u.uAudio, drive.bass, drive.mid, drive.high * (settings.glintAmount ?? 1), drive.beat * (settings.flashStrength ?? 1));
       gl.uniform3fv(u.uA,left);
       gl.uniform3fv(u.uB,centre);
       gl.uniform3fv(u.uC,right);
+      gl.uniform1f(u.uSpan,settings.auroraSpan ?? 1);
       gl.uniform1f(u.uGlow, options.glowStrength);
       gl.uniform1i(u.uLayers,layers);
       gl.uniform1i(u.uPaper, options.ink ? 1 : 0);
@@ -167,6 +173,7 @@ export function createLiquidAuroraScene(canvas: VisualizerSurface, initial: Visu
       elapsedPause = playing ? 0 : elapsedPause + dt;
       if (elapsedPause >= 3.5) resting = true;
     },
+    releaseContext() { gl?.getExtension("WEBGL_lose_context")?.loseContext(); },
     dispose() {
       if (disposed) return;
       disposed = true;

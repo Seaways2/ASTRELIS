@@ -3,6 +3,14 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.15 Aurora 配色与液态镜像试用版
+
+（只更新源码，未打安装包。）
+
+- 镜像频谱面板新增「经典 / 液态镜像」。默认沿用经典，液态使用 WebGL2 绘制频谱、光带和水纹倒影，支持调节柱数、倒影亮度和水纹强度。
+- 粒子星环、流体极光和液态镜像可同步或独立选择主题、极光、冰川、日落、翡翠与封面配色。保留已有主题跟色，封面不可用时回到最近的手动预设。
+- 全局 ECO、OBS、关闭 GPU 或液态初始化失败时回到经典镜像，保留选择。切回经典再选液态可重试。
+
 ## 2.20.14 按可视化模式调校
 
 （只更新源码，未打安装包。）

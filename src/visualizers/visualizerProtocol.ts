@@ -25,6 +25,7 @@ export type VisualizerWorkerRequest =
  * pause (and waking again), so the page stops and restarts its frame loop.
  */
 export type VisualizerWorkerEvent =
+  | { type: "ready"; id: number }
   | { type: "fps"; id: number; fps: number }
   | { type: "rest"; id: number; resting: boolean }
   /** The scene cannot draw on this canvas (a GL scene without a usable context); the page shows another mode on a new one. */

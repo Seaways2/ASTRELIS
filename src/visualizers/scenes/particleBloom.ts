@@ -2,7 +2,7 @@ import { Gradient, gradientShader, gradientUniforms } from "../auroraPalette";
 import { oklchOfRgb, rgbOfOklch } from "../../utils/color";
 import type { Rgb } from "../galaxyPalette";
 import { frameIsDue, nextFrameDue } from "../framePacing";
-import { FULLSCREEN_VERTEX, GlSetupError, createProgram, createTarget, deleteTarget, type GL, type Program, type RenderTarget } from "../gl/program";
+import { BLUR_FRAGMENT, FULLSCREEN_VERTEX, GlSetupError, createProgram, createTarget, deleteTarget, type GL, type Program, type RenderTarget } from "../gl/program";
 import { MusicDynamics } from "../musicDynamics";
 import type { VisualizerAudioSource, VisualizerLayout, VisualizerScene, VisualizerSceneOptions, VisualizerSurface } from "../visualizerScene";
 import { BLOOM_BANDS, bloomSettled, bloomWave, createBloomDrive, stepBloomDrive } from "./particleBloomDrive";
@@ -298,19 +298,6 @@ void main() {
   vec2 o = uTexel * .5;
   outColor = .25 * (texture(uSource, vUv + vec2(-o.x, -o.y)) + texture(uSource, vUv + vec2(o.x, -o.y))
     + texture(uSource, vUv + vec2(-o.x, o.y)) + texture(uSource, vUv + vec2(o.x, o.y)));
-}`;
-
-const BLUR_FRAGMENT = `#version 300 es
-precision mediump float;
-in vec2 vUv;
-uniform sampler2D uSource;
-uniform vec2 uStep;
-out vec4 outColor;
-void main() {
-  vec4 sum = texture(uSource, vUv) * .2270270270;
-  sum += (texture(uSource, vUv + uStep * 1.3846153846) + texture(uSource, vUv - uStep * 1.3846153846)) * .3162162162;
-  sum += (texture(uSource, vUv + uStep * 3.2307692308) + texture(uSource, vUv - uStep * 3.2307692308)) * .0702702703;
-  outColor = sum;
 }`;
 
 const COMPOSITE_FRAGMENT = `#version 300 es

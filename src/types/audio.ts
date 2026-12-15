@@ -10,7 +10,11 @@ export type VisualizerMode =
   | "radial"
   | "studioVu"
   | "particleBloom"
-  | "liquidAurora";
+  | "liquidAurora"
+  | "mechanicalSpectrum"
+  | "cymatics"
+  | "ferrofluid"
+  | "floatingFerrofluid";
 
 export type PageId = "nowPlaying" | "playlist" | "library" | "online" | "devices" | "plugins" | "appearance" | "settings";
 
@@ -58,6 +62,15 @@ export interface VisualizerSettings {
   linearSpectrum: boolean;
   /** Studio VU: the RMS level (dBFS) that reads 0 VU; -20, -18 or -14. */
   vuReference: number;
+  /** Each physical instrument owns its material controls. */
+  mechanicalDamping: number;
+  mechanicalStroke: number;
+  sandGather: number;
+  sandScatter: number;
+  fluidViscosity: number;
+  fluidSharpness: number;
+  floatViscosity: number;
+  floatStretch: number;
   /** Liquid Aurora controls are independent of the spectrum and particle settings. */
   auroraCurl: number;
   auroraSpeed: number;

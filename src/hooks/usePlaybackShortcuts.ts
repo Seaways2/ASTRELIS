@@ -14,7 +14,7 @@ export function usePlaybackShortcuts(options: {
   useEffect(() => {
     let held = "", started = 0, lastStep = 0, timer = 0;
     let target = 0, seekAt = -Infinity, seekMedia = "";
-    const editable = (el: EventTarget | null) => el instanceof Element && Boolean(el.closest('input:not([type="range"]),textarea,select,[contenteditable="true"],[role="dialog"],[role="menu"],[role="listbox"],.queue-list,.playlist-table'));
+    const editable = (el: EventTarget | null) => el instanceof Element && Boolean(el.closest('input:not([type="range"]),textarea,select,[aria-haspopup="menu"],[contenteditable="true"],[role="dialog"],[role="menu"],[role="listbox"],.queue-list,.playlist-table'));
     const act = (action: string, amount = 0) => {
       if (!latest.current.enabled) return;
       const state = usePlayerStore.getState();

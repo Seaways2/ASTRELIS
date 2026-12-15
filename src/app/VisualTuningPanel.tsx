@@ -22,6 +22,14 @@ const ranges = {
   decaySpeed: ["visual.decay", .05, 1, .05],
   peakHoldMs: ["visual.peakHold", 0, 2000, 50],
   auroraSpeed: ["visual.speed", .25, 3, .05],
+  mechanicalDamping: ["visual.mechanicalDamping", 0.55, 1.2, 0.01],
+  mechanicalStroke: ["visual.mechanicalStroke", 0.4, 1.6, 0.05],
+  sandGather: ["visual.sandGather", 0.5, 2, 0.05],
+  sandScatter: ["visual.sandScatter", 0, 1.5, 0.05],
+  fluidViscosity: ["visual.fluidViscosity", 0.5, 1.8, 0.05],
+  fluidSharpness: ["visual.fluidSharpness", 0.8, 2.5, 0.05],
+  floatViscosity: ["visual.floatViscosity", .55, 1.8, .05],
+  floatStretch: ["visual.floatStretch", .35, 1.6, .05],
   auroraCurl: ["visual.auroraCurl", 0, 1.6, .05],
   auroraSpan: ["visual.auroraSpan", 0, 1.4, .05]
 } as const;

@@ -287,7 +287,7 @@ test("wiring: the mode is listed, named in three languages and drawn by its own 
   }
   assert.match(i18n, /粒子星环/);
   const scene = read("src/visualizers/visualizerScene.ts");
-  assert.match(scene, /export const GL_VISUALIZER_MODES[^=]*= \["particleBloom", "liquidAurora"\]/);
+  assert.match(scene, /export const GL_VISUALIZER_MODES[^=]*= \["particleBloom", "liquidAurora", "cymatics", "ferrofluid", "floatingFerrofluid"\]/);
   assert.match(scene, /mode === "particleBloom"\) \{\s*return createParticleBloomScene\(canvas, initialOptions/);
   assert.ok(scene.indexOf("createParticleBloomScene(canvas") < scene.indexOf("getContext(\"2d\""), "picked before any 2D context");
 });
@@ -308,7 +308,10 @@ test("wiring: a GL failure reaches the page once and the bars stand in", () => {
   assert.match(app, /glVisualsAvailable = state\.uiSettings\.gpuAccelerationEnabled && !lowPerformanceMode && gpuCapabilities\.webgl2/);
   assert.match(app, /<VisualizerCanvas mode=\{displayedVisualizer\} onFallback=\{showGlFallbackNote\}/);
   assert.match(app, /visual-mode-\$\{displayedVisualizer\}/);
-  assert.match(app, /disabled=\{glOff && state\.visualizer !== mode\.id\}/);
+  const picker = read("src/app/VisualizerPicker.tsx");
+  assert.match(app, /<VisualizerPicker mode=\{displayedVisualizer\} glAvailable=\{glVisualsAvailable\}/);
+  assert.match(picker, /!glAvailable && GL_VISUALIZER_MODES\.includes\(id\)/);
+  assert.match(picker, /disabled=\{glOff\}/);
   assert.match(app, /modes\.filter\(mode => glVisualsAvailable \|\| !GL_VISUALIZER_MODES\.includes\(mode\.id\)\)/, "the wheel skips it too");
   assert.match(app, /t\("visual\.glFailed"\)/);
 });

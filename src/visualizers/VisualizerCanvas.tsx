@@ -1,3 +1,4 @@
+import { physicalModes } from "../utils/visualizerMode";
 import type { StudioLook } from "./scenes/studioGL";
 import type { StarDepth } from "./scenes/starfieldGL";
 import type { AuroraOptions } from "./auroraPalette";
@@ -10,6 +11,7 @@ import { DEFAULT_VISUALIZER_BUDGET, type VisualizerBudget, type VisualizerPointe
 export { PARTICLE_EFFECT_UNIT_CAP } from "./visualizerScene";
 
 interface VisualizerCanvasProps {
+  sourceKey?: string;
   studio?: StudioLook;
   gpuStars?: boolean;
   starDepth?: StarDepth;
@@ -48,7 +50,7 @@ const FALLBACK_MODE: VisualizerMode = "spectrum";
 
 /** The scene itself lives in visualizerScene.ts and normally draws in a worker (see VisualizerHost). */
 export function VisualizerCanvas({
-  studio,
+  sourceKey, studio,
   gpuStars = false,
   starDepth,
   onStarsReady,
@@ -115,7 +117,7 @@ export function VisualizerCanvas({
       if (enhanced) { backendFailure.current?.(reason); return; }
       if (attempt >= 2) return;
       if (failed === "mirror" && liquid) { fallbackListener.current?.(failed, reason); return; }
-      if (failed === "particleBloom" || failed === "liquidAurora") {
+      if (failed === "particleBloom" || failed === "liquidAurora" || physicalModes.includes(failed)) {
         setFailedMode(failed);
         fallbackListener.current?.(failed, reason);
       }
@@ -136,14 +138,16 @@ export function VisualizerCanvas({
   // scene in place (VisualizerScene.update); only a new particle population
   // builds a new one, so pausing, sliders and colour changes never restart it.
   const { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
+    mechanicalDamping, mechanicalStroke, sandGather, sandScatter, fluidViscosity, fluidSharpness, floatViscosity, floatStretch,
     auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference } = settings;
   const { maxBackingRatio, maxBackingPixels, particleScale, glintScale } = budget;
   useEffect(() => {
     const current = host.current;
     if (!current || !visible) return;
     current.configure({
-      studio, gpuStars, starDepth, aurora: shownMode === mode ? aurora : undefined, mode: shownMode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
+      sourceKey, studio, gpuStars, starDepth, aurora: shownMode === mode ? aurora : undefined, mode: shownMode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
+        mechanicalDamping, mechanicalStroke, sandGather, sandScatter, fluidViscosity, fluidSharpness, floatViscosity, floatStretch,
         auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference },
       calm, playing,
       budget: { maxBackingRatio, maxBackingPixels, particleScale, glintScale }
@@ -152,8 +156,9 @@ export function VisualizerCanvas({
     if (interactive && shownMode !== "waveform") current.pointer({ ...pointerState.current, pressed: false });
     return () => current.stop();
   }, [
-    mode, studio, gpuStars, starDepth, aurora, shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
+    sourceKey, mode, studio, gpuStars, starDepth, aurora, shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
+    mechanicalDamping, mechanicalStroke, sandGather, sandScatter, fluidViscosity, fluidSharpness, floatViscosity, floatStretch,
     auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference, calm, playing,
     maxBackingRatio, maxBackingPixels, particleScale, glintScale, canvasGeneration
   ]);
@@ -228,5 +233,5 @@ export function VisualizerCanvas({
 
   return <canvas ref={ref} key={canvasGeneration} className="visualizer-canvas"
     style={{ "--visual-accent": accent } as React.CSSProperties}
-    data-aurora={studio || (shownMode === mode && aurora && (aurora.liquid || aurora.preset !== "theme")) ? "true" : undefined} />;
+    data-aurora={physicalModes.includes(shownMode) || studio || (shownMode === mode && aurora && (aurora.liquid || aurora.preset !== "theme")) ? "true" : undefined} />;
 }

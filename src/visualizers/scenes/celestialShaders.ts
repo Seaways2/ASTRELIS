@@ -70,22 +70,41 @@ vec2 diskPoint(vec2 p){
   p.y/=tiltCos;
   return p/max(.55,1.-p.y*perspectiveFactor*sqrt(1.-tiltCos*tiltCos));
 }
-float dustDepth(vec2 disk,float rotation){
+const float dustSpan=2.28;
+`;
+
+// Dust co-rotates with the disk, so its density can be softened once in
+// disk space and sampled by both the sky and the individual stars.
+export const galaxyDustFragment = `#version 300 es
+precision highp float;
+uniform sampler2D field;
+in vec2 vUv;
+out vec4 result;
+${spiral}
+void main(){
+  vec2 disk=(vUv-.5)*dustSpan;
   float r=length(disk);
   float edge=smoothstep(.13,.31,r)*(1.-smoothstep(.75,1.12,r));
-  if(edge<=0.) return 0.;
-  float a=rotation-winding(r)*.83;
+  float a=-winding(r)*.83;
   vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*disk;
   vec2 warp=textureLod(field,(q*6.+.5)/512.,0.).gb-.5;
   q+=.044*warp;
   float drift=textureLod(field,(q*8.+.5)/512.,0.).r;
   float lace=textureLod(field,(q*26.+.5)/512.,0.).g;
   float grain=textureLod(field,(q*94.+.5)/512.,0.).b;
-  return edge*smoothstep(.43,.78,.59*drift+.27*lace+.14*grain);
+  result=vec4(edge*smoothstep(.43,.78,.59*drift+.27*lace+.14*grain));
 }
 `;
 
-export const galaxyFragment = common+spiral+`
+const dustLookup = `
+uniform highp sampler2D dustMap;
+float dustDepth(vec2 disk,float rotation){
+  float c=cos(rotation),s=sin(rotation);
+  return textureLod(dustMap,.5+mat2(c,s,-s,c)*disk/dustSpan,0.).r;
+}
+`;
+
+export const galaxyFragment = common+spiral+dustLookup+`
 void main(){
   vec2 p=space();
   vec2 body=diskPoint(rot(-roll)*p/(look.y*zoom));
@@ -286,6 +305,7 @@ uniform vec4 waves[4];
 uniform vec3 accent;
 uniform float finish, heat;
 ${spiral}
+${dustLookup}
 out vec3 colour;
 out float flare;
 out float halo;

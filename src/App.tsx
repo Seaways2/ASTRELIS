@@ -1,3 +1,4 @@
+import { physicalModes } from "./utils/visualizerMode";
 import { useStudio } from "./app/StudioControls";
 import { useStarfieldBackend } from "./app/StarfieldBackend";
 import { useAurora } from "./app/AuroraControls";
@@ -6,6 +7,7 @@ import { usePlaybackShortcuts } from "./hooks/usePlaybackShortcuts";
 import { nativeStatusReady } from "./utils/nativeStatusReady";
 import { useAtmosphereStore } from "./stores/atmosphereStore";
 import { VideoView } from "./components/VideoView";
+import { VisualizerPicker } from "./app/VisualizerPicker";
 import { VisualTuningPanel } from "./app/VisualTuningPanel";
 import { isVideoTrack } from "./utils/videoTrack";
 import type { VideoState } from "../electron/videoPlayer";
@@ -305,24 +307,7 @@ export default function App() {
   // The WebGL2 modes (Particle Bloom) need GPU acceleration and are off in the global low-performance mode;
   // unlike the page effects they also run in OBS output. Unavailable, they show the bar spectrum.
   const glVisualsAvailable = state.uiSettings.gpuAccelerationEnabled && !lowPerformanceMode && gpuCapabilities.webgl2;
-  const modeTabs = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const tabs = modeTabs.current;
-    const active = tabs?.querySelector<HTMLButtonElement>("button.active");
-    if (!tabs || !active) return;
-    const reveal = () => {
-      if (!tabs.clientWidth || tabs.scrollWidth <= tabs.clientWidth) return;
-      const strip = tabs.getBoundingClientRect();
-      const button = active.getBoundingClientRect();
-      if (button.left < strip.left) tabs.scrollLeft -= strip.left - button.left;
-      else if (button.right > strip.right) tabs.scrollLeft += button.right - strip.right;
-    };
-    reveal();
-    const observer = new ResizeObserver(reveal);
-    observer.observe(tabs);
-    observer.observe(active);
-    return () => observer.disconnect();
-  }, [state.visualizer, renderedPage, videoActive]);
+  const [visualSeek,setVisualSeek] = useState(0);
   const displayedVisualizer: VisualizerMode = GL_VISUALIZER_MODES.includes(state.visualizer) && !glVisualsAvailable ? "spectrum" : state.visualizer;
   const stars = useStarfieldBackend(displayedVisualizer === "particles", glVisualsAvailable, state.obsMode);
   const [mirrorFailed, setMirrorFailed] = useState(false);
@@ -369,7 +354,7 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the list names the changes that should re-run this; it reads the latest store state when it runs, and depending on the whole store would re-run it on every update
   }, [state.setVisualizer, motionEnabled, state.uiSettings.visualTransition, state.visualizer, visualSwitchPhase]);
   const handleVisualizerWheel = useCallback((event: ReactWheelEvent<HTMLElement>) => {
-    if (event.ctrlKey || event.metaKey || (event.target as Element).closest(".visual-settings-panel")) return;
+    if (event.ctrlKey || event.metaKey || (event.target as Element).closest(".visual-settings-panel, .visualizer-menu")) return;
     const rawDelta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
     if (Math.abs(rawDelta) < .5) return;
     event.preventDefault();
@@ -1373,7 +1358,10 @@ export default function App() {
       void window.desktop?.nativeAudio.command({ type: "seek", position: 0 });
     } else audioEngine.stop();
   };
-  const seek = (time: number) => videoActive && !onlineSession ? void window.desktop?.video.control("seek", time) : onlineSession ? void onlineAction("seek", time) : nativePlayback ? void window.desktop?.nativeAudio.command({ type: "seek", position: time }) : audioEngine.seek(time);
+  const seek = (time: number) => {
+    if (physicalModes.includes(displayedVisualizer)) setVisualSeek(value => value + 1);
+    return videoActive && !onlineSession ? void window.desktop?.video.control("seek", time) : onlineSession ? void onlineAction("seek", time) : nativePlayback ? void window.desktop?.nativeAudio.command({ type: "seek", position: time }) : audioEngine.seek(time);
+  };
   usePlaybackShortcuts({
     enabled: Boolean(current) && !onlineSession && state.activePage === "nowPlaying" && !(videoActive && videoState?.standalone),
     video: videoActive, direct: videoActive ? videoDirect : hdmiDirect,
@@ -1490,7 +1478,7 @@ export default function App() {
       if (!(target instanceof Element)) return;
       // A press on the bare titlebar may be the first half of a double-click.
       if (event.button === 0 && target.closest(".titlebar") && !target.closest(TITLEBAR_CONTROLS)) holdTitlebarForDoubleClick();
-      if (visualSettingsOpen && !target.closest(".visual-settings-panel") && !target.closest(".visual-settings-trigger, .mode-tabs")) {
+      if (visualSettingsOpen && !target.closest(".visual-settings-panel") && !target.closest(".visual-settings-trigger")) {
         setVisualSettingsOpen(false);
       }
       if (queueOpen && !target.closest(".queue-drawer") && !target.closest(".playback-queue-button") && !target.closest(".video-queue-trigger")) {
@@ -1808,7 +1796,7 @@ export default function App() {
         <div className="visual-head">
           <div><span className="eyebrow">{videoActive ? "VIDEO PLAYBACK" : "REALTIME ANALYSIS"}</span><b>{t(videoActive ? "video.title" : "visual.title")}</b></div>
           <div className="visual-head-actions" >
-            <div className="mode-tabs" ref={modeTabs} style={videoActive ? {display:"none"} : undefined}>{modes.map((mode) => { const glOff = !glVisualsAvailable && GL_VISUALIZER_MODES.includes(mode.id); return <button className={`${state.visualizer === mode.id ? "active" : ""} ${glOff ? "mode-unavailable" : ""}`} disabled={glOff && state.visualizer !== mode.id} aria-disabled={glOff || undefined} title={glOff ? t("visual.glUnavailable") : undefined} onClick={() => { if (!glOff) switchVisualizer(mode.id); }} key={mode.id}>{t(mode.key)}</button>; })}</div>
+            {!videoActive && <VisualizerPicker mode={displayedVisualizer} glAvailable={glVisualsAvailable} onSelect={switchVisualizer} />}
             <LyricsToggle hidden={videoActive} />
             <button style={videoActive ? {display:"none"} : undefined} className={`visual-tune-toggle visual-settings-trigger ${visualSettingsOpen ? "active" : ""}`} title={t("visual.tune")} onClick={() => { if (!visualSettingsOpen) setQueueOpen(false); setVisualSettingsOpen(!visualSettingsOpen); }}><SlidersHorizontal /></button>
             <button className="visual-tune-toggle" title={`${t(videoActive ? "video.fullscreen" : "visual.immersive")}（F11）`} onClick={() => { setVisualSettingsOpen(false); if (videoActive) void detachVideo(); else setImmersiveMode(true); }}><Expand /></button>
@@ -1816,7 +1804,7 @@ export default function App() {
         </div>
         <div className={`visual-area visual-mode-${displayedVisualizer} visual-transition-${state.uiSettings.visualTransition} ${visualStopped ? "visual-stopped" : ""} ${visualSwitchPhase === "idle" ? "" : `visual-switch-${visualSwitchPhase}`}`}>
           {videoLanding ? <div className="video-empty-mode"><Film /><h2>{t("video.title")}</h2><p>{t("video.empty")}</p><div><button className="import-button" onClick={() => fileRef.current?.click()}><Import />{t("common.importFiles")}</button><button onClick={() => { setVideoLanding(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("nowPlaying"); }}>{t("video.return")}</button></div></div> : videoActive ? <VideoView preparing={videoPreparing} onFullscreen={()=>void detachVideo()} windowBusy={videoWindowBusy} onBack={() => { if (current) setLastVideoId(current.id); state.setPlaying(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("library"); }} state={videoState} direct={videoDirect} setDirect={setVideoDirect} rackEnabled={videoRackEnabled} setRackEnabled={setVideoRack} visible={pageVisible && !windowBackgrounded && !channelStripOpen && !dragging && !compactMode} /> : <div className="visualizer-transition-layer" key={`${displayedVisualizer}-${immersiveMode}`}>
-            <VisualizerCanvas mode={displayedVisualizer} onFallback={showGlFallbackNote} accent={visualizerAccent} gpuStars={stars.enabled} starDepth={stars.enabled ? stars.depth : undefined} onStarsReady={stars.onReady} studio={studio.options} onBackendFailure={stars.enabled ? stars.fail : studio.fail} key={aurora.options?.liquid ? "liquid" : "standard"} aurora={aurora.options} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive && customBackground.url ? customBackground.url : undefined} backgroundFocusX={customBackground.position.x} backgroundFocusY={customBackground.position.y} backgroundBrightness={1} backgroundOpacity={state.uiSettings.backgroundOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
+            <VisualizerCanvas mode={displayedVisualizer} onFallback={showGlFallbackNote} accent={visualizerAccent} sourceKey={physicalModes.includes(displayedVisualizer) ? `${onlineSession ? state.onlineMedia?.trackId : current?.id}:${onlineSession}:${nativePlayback}:${state.localPlayRequest}:${visualSeek}` : undefined} gpuStars={stars.enabled} starDepth={stars.enabled ? stars.depth : undefined} onStarsReady={stars.onReady} studio={studio.options} onBackendFailure={stars.enabled ? stars.fail : studio.fail} key={aurora.options?.liquid ? "liquid" : "standard"} aurora={aurora.options} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive && customBackground.url ? customBackground.url : undefined} backgroundFocusX={customBackground.position.x} backgroundFocusY={customBackground.position.y} backgroundBrightness={1} backgroundOpacity={state.uiSettings.backgroundOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
           </div>}
           {!videoActive && glFallbackNote === displayedVisualizer && (glFallbackNote !== "mirror" || mirrorFailed) && <div className="visual-gl-note" role="status">{mirrorFailed ? t("aurora.fallback") : t("visual.glFailed")}</div>}
           {!videoActive && visualSettingsOpen && <VisualTuningPanel studio={studio} stars={stars} aurora={aurora} key={displayedVisualizer} mode={displayedVisualizer} onClose={() => setVisualSettingsOpen(false)} />}

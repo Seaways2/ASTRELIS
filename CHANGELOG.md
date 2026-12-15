@@ -3,6 +3,14 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.26 可视化分类与物理装置
+
+（只更新源码，未打安装包。）
+
+- 实时分析区将 13 种效果分为星空、频谱、光效和物理四组。菜单标记当前效果，小窗口自动精简，支持键盘选择和滚轮切换。
+- 新增机械频谱、共振沙盘、磁流体和悬浮磁流体，提供独立调节。两种磁流体分别保留尖峰与悬浮液团的动态，统一暖金背光和冰蓝侧光。
+- 柔化银河暗尘的边缘，保留旋臂和恒星细节。
+
 ## 2.20.25 星律推荐配色与可视化精修
 
 （只更新源码，未打安装包。）

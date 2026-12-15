@@ -30,6 +30,10 @@ const modeControls = {
   radial: ["lineWidth", ...bars],
   studioVu: ["vuReference", "decaySpeed", "peakHoldMs"],
   particleBloom: ["lineWidth", "animationSpeed", "decaySpeed", "flashStrength", "glintAmount"],
+  mechanicalSpectrum: ["animationSpeed", "mechanicalDamping", "mechanicalStroke"],
+  cymatics: ["animationSpeed", "sandGather", "sandScatter"],
+  ferrofluid: ["animationSpeed", "fluidViscosity", "fluidSharpness"],
+  floatingFerrofluid: ["animationSpeed", "floatViscosity", "floatStretch"],
   liquidAurora: ["auroraSpeed", "auroraCurl", "auroraSpan"]
 } as const satisfies Record<VisualizerMode, readonly (keyof VisualizerSettings)[]>;
 

@@ -6,7 +6,8 @@ const { AuroraMotion, auroraSize, auroraPalette } = liquidAurora;
 
 test("Liquid Aurora is the ninth mode, persisted with its own validated controls", () => {
   const { VISUALIZER_MODES, normalizeVisualizerMode } = load("src/utils/visualizerMode.ts");
-  assert.equal(new Set(VISUALIZER_MODES).size, 9);
+  assert.equal(VISUALIZER_MODES[8], "liquidAurora");
+  assert.equal(new Set(VISUALIZER_MODES).size, VISUALIZER_MODES.length);
   for (const mode of VISUALIZER_MODES) assert.equal(normalizeVisualizerMode(mode), mode);
   assert.equal(normalizeVisualizerMode("unknown"), "waveform");
   const { store } = loadPlayerStore({ initialStorage: [

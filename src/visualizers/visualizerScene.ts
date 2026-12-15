@@ -1,3 +1,4 @@
+import { createPhysicalScene } from "./physical/scene";
 import { createStudioGL, type StudioLook } from "./scenes/studioGL";
 import { createStarfieldGL, type StarDepth } from "./scenes/starfieldGL";
 import { createLiquidMirrorScene } from "./scenes/liquidMirror";
@@ -24,9 +25,10 @@ type Glint = { x: number; y: number; size: number; strength: number; color: stri
 export type VisualizerSceneSettings = Pick<VisualizerRenderSettings,
   "smoothing" | "sensitivity" | "barCount" | "barOpacity" | "lineWidth" | "animationSpeed" | "decaySpeed" | "peakHoldMs" | "lowPerformance"
   | "auroraCurl" | "auroraSpeed" | "auroraSpan" | "linearSpectrum"
-  | "flashStrength" | "glintAmount" | "accentShare" | "pointerStrength"> & Partial<Pick<VisualizerRenderSettings, "vuReference">>;
+  | "flashStrength" | "glintAmount" | "accentShare" | "pointerStrength"> & Partial<Pick<VisualizerRenderSettings, "vuReference" | "mechanicalDamping" | "mechanicalStroke" | "sandGather" | "sandScatter" | "fluidViscosity" | "fluidSharpness" | "floatViscosity" | "floatStretch">>;
 
 export interface VisualizerSceneOptions {
+  sourceKey?: string;
   aurora?: AuroraOptions;
   studio?: StudioLook;
   gpuStars?: boolean;
@@ -135,7 +137,7 @@ export interface VisualizerAudioSource {
 
 export type VisualizerSurface = HTMLCanvasElement | OffscreenCanvas;
 
-/** Studio VU's painted panel (src/assets/studio-vu-panel*.webp) and pivot cap. */
+/** Pre-rendered instrument body and optional moving parts atlas. */
 export interface VisualizerPanelArt {
   panel: ImageBitmap;
   cap?: ImageBitmap;
@@ -148,7 +150,7 @@ export interface VisualizerScene {
   setLensFocus(x: number, y: number): void;
   /** The ASTRELIS lockup mask, for scenes that show it (Studio VU); the others ignore it. */
   setLogo?(image: ImageBitmap | undefined): void;
-  /** The painted Studio VU panel and pivot cap; the other scenes ignore it. */
+  /** Instrument artwork owned by the host or worker. */
   setPanelArt?(art: VisualizerPanelArt | undefined): void;
   draw(now: number, audio: VisualizerAudioSource): void;
   pointer(state: VisualizerPointer): void;
@@ -179,7 +181,7 @@ export interface VisualizerScene {
 }
 
 /** Modes drawn with WebGL2: they need GPU acceleration and are off in the global low-performance mode. */
-export const GL_VISUALIZER_MODES: readonly VisualizerMode[] = ["particleBloom", "liquidAurora"];
+export const GL_VISUALIZER_MODES: readonly VisualizerMode[] = ["particleBloom", "liquidAurora", "cymatics", "ferrofluid", "floatingFerrofluid"];
 
 /** State a rebuilt scene continues from, so a rebuild does not restart the motion or the beat learning. */
 export interface VisualizerSceneCarry {
@@ -380,6 +382,7 @@ export function createVisualizerScene(
   carried?: VisualizerSceneCarry
 ): VisualizerScene {
   // Scenes with their own drawing are picked before any context is taken from the canvas.
+  if (initialOptions.mode === "mechanicalSpectrum" || initialOptions.mode === "cymatics" || initialOptions.mode === "ferrofluid" || initialOptions.mode === "floatingFerrofluid") return createPhysicalScene(canvas, initialOptions, onFps);
   if (initialOptions.mode === "mirror" && initialOptions.aurora?.liquid) {
     return createLiquidMirrorScene(canvas, initialOptions, { visualizerTargetFps, barSpectrumLevels }, onFps);
   }

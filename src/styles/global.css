@@ -244,10 +244,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .visual-head { display: flex; align-items: flex-start; justify-content: space-between; }
 .visual-head b { display: block; font-size: 11px; margin-top: 2px; }
 .visual-head-actions { min-width: 0; max-width: 76%; display: flex; align-items: center; gap: 7px; }
-.mode-tabs { min-width: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
-.mode-tabs::-webkit-scrollbar { display: none; }
-.mode-tabs button { padding: 6px 9px; border-radius: 2px; background: transparent; color: #9aadb3; font-size: 11px; }
-.mode-tabs button { flex: 0 0 auto; }
+.mode-tabs { min-width: 0; }
 .mode-tabs button:hover, .mode-tabs button.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .visual-tune-toggle { flex: 0 0 29px; width: 29px; height: 27px; display: grid; place-items: center; color: #718287; background: rgba(255,255,255,.025); border: 1px solid rgba(126,169,176,.12); }
 .visual-tune-toggle:hover, .visual-tune-toggle.active { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 38%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
@@ -2229,7 +2226,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 /* 2.1.7: keep the original six analysis visualizers as the only center-stage
    content and let their overview consume every remaining vertical pixel. */
 .center-stage {
-  /* Keep the header and canvas inside the player. Only the mode strip scrolls. */
+  /* Keep the header and canvas inside the player. The effect picker opens over the canvas. */
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 60px minmax(0, 1fr);
   gap: 0;

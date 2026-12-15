@@ -50,6 +50,11 @@ modules["./scenes/liquidAurora"] = load("src/visualizers/scenes/liquidAurora.ts"
   "../auroraPalette": gradient, "../../utils/color": color, "../framePacing": modules["./framePacing"], "../gl/program": glProgram,
   "../musicDynamics": modules["./musicDynamics"], "./auroraShader": load("src/visualizers/scenes/auroraShader.ts", name => glModules[name])
 })[name]);
+const physical = { "../gl/program": glProgram, "../framePacing": modules["./framePacing"], "../musicDynamics": modules["./musicDynamics"] };
+for (const file of ["motion","materials","device","vessel","sand","fluid","suspension","floating","mechanical","scene"]) {
+  physical["./" + file] = load("src/visualizers/physical/" + file + ".ts", name => physical[name]);
+}
+modules["./physical/scene"] = physical["./scene"];
 const { createVisualizerScene, visualizerTargetFps } = load("src/visualizers/visualizerScene.ts", name => modules[name]);
 const { smoothFrequencyFrame } = load("src/utils/frequencySmoothing.ts");
 const { MusicDynamics } = modules["./musicDynamics"];

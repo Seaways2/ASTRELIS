@@ -8,6 +8,8 @@ function surface(fail=false) {
   const events={}, log={draws:0, buffers:0, deleted:0, count:0};
   const gl=new Proxy({
     drawArrays:(_type,_first,count)=>{ (log.passes ??= []).push(count); },
+    uniform2f:(name,x,y)=>{if(name==="uStep") (log.blurSteps??=[]).push([x,y]);},
+    uniform1i:(name,value)=>{if(name==="dustMap") (log.dustBindings??=[]).push(value);},
     ONE:1, ONE_MINUS_SRC_ALPHA:771,
     blendFunc:(src,dst)=>{log.blend=[src,dst];},
     texSubImage2D:(...args)=>{ log.levels=Array.from(args.at(-1)); },
@@ -182,7 +184,7 @@ for (const mode of ["waveform","pulse","spectrum","radial"]) {
     scene.resize(layout);
     scene.draw(1000,audio);
     assert.equal(scene.failure(),undefined);
-    assert.deepEqual(canvas.log.passes,mode==='pulse'?[3,1200]:mode==='waveform'?[3,2880,11520]:[3]);
+    assert.deepEqual(canvas.log.passes,mode==='pulse'?[3,1200]:mode==='waveform'?[3,3,3,3,2880,11520]:[3]);
     if(mode==="waveform") {
       assert.deepEqual(canvas.log.blend,[1,771],"galaxy must not accumulate highlights additively");
       assert.equal(canvas.log.density,1/3);
@@ -211,7 +213,7 @@ test("galaxy streams react to individual bands, carry click waves and keep a cor
   const source={...audio,getFrequencyData:()=>bins};
   scene.resize(layout);
   scene.draw(1000,source);
-  assert.deepEqual(canvas.log.passes,[3,960,3840]);
+  assert.deepEqual(canvas.log.passes,[3,3,3,3,960,3840]);
   const start=canvas.log.flow[0];
   bins.fill(230,4,22);
   scene.pointer({x:.7,y:.4,inside:true,pressed:true,press:true});
@@ -253,7 +255,12 @@ test("galaxy core follows sustained bass while treble lights stars independently
   bins.fill(0);
   advance(120);
   assert.ok(canvas.log.motion[3]<sustained*.4);
-  assert.ok(canvas.log.passes.filter((_,i)=>i%3===2).every(n=>n===11520));
+  // Only the initial dust map is blurred. Sky and stars share it on later frames.
+  assert.deepEqual(canvas.log.blurSteps,[[1/512,0],[0,1/512]]);
+  const frames=canvas.log.passes.slice(3);
+  assert.equal(canvas.log.dustBindings.length,2*frames.length/3);
+  assert.ok(canvas.log.dustBindings.every(unit=>unit===1));
+  assert.ok(frames.filter((_,i)=>i%3===2).every(n=>n===11520));
   scene.dispose();
 });
 

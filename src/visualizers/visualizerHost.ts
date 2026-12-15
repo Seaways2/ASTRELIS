@@ -2,6 +2,11 @@ import { audioEngine } from "../audio/AudioEngine";
 import lockupMaskUrl from "../assets/astrelis-lockup-mask.png";
 import panelArtUrl from "../assets/studio-vu-panel.webp";
 import panelArtLargeUrl from "../assets/studio-vu-panel@2x.webp";
+import mechanicalArt from "../assets/physical-mechanical.webp";
+import machineParts from "../assets/physical-parts.webp";
+import floatingArt from "../assets/physical-floating.webp";
+import vesselArt from "../assets/physical-fluid.webp";
+import plateArt from "../assets/physical-sand.webp";
 import capArtUrl from "../assets/studio-vu-cap.webp";
 import { frameIsDue, nextFrameDue } from "./framePacing";
 import type { VisualizerWorkerEvent, VisualizerWorkerRequest } from "./visualizerProtocol";
@@ -190,6 +195,10 @@ export class VisualizerHost {
     if (showsLogo(options)) this.requestLogo();
     this.syncLayout();
     if (showsLogo(options)) this.requestPanelArt();
+    else if (options.mode === "mechanicalSpectrum") this.requestPanelArt(mechanicalArt, machineParts);
+    else if (options.mode === "floatingFerrofluid") this.requestPanelArt(floatingArt);
+    else if (options.mode === "ferrofluid") this.requestPanelArt(vesselArt);
+    else if (options.mode === "cymatics") this.requestPanelArt(plateArt);
     // CSS grid and media-query layout can settle a frame or two after mount.
     this.scheduleLayout();
     this.nextDue = 0;
@@ -274,13 +283,14 @@ export class VisualizerHost {
     this.onFailed?.(reason);
   }
 
-  private requestPanelArt() {
+  private requestPanelArt(surfaceUrl?: string, partsUrl?: string) {
     if (this.panelArtRequested) return;
     this.panelArtRequested = true;
     // The canvas may not be laid out yet; then the screen's width decides.
     const dpr = window.devicePixelRatio || 1;
     const canvasPixels = this.layout?.width || (this.canvas.clientWidth || window.screen?.width || 0) * dpr;
-    void Promise.all([loadPicture(panelArtUrlFor(canvasPixels)), loadPicture(capArtUrl)])
+    const secondary = surfaceUrl ? partsUrl : capArtUrl;
+    void Promise.all([loadPicture(surfaceUrl ?? panelArtUrlFor(canvasPixels)), secondary ? loadPicture(secondary) : undefined])
       .then(([panel, cap]) => Promise.all([
         panel ? createImageBitmap(panel) : undefined,
         cap ? createImageBitmap(cap) : undefined
@@ -351,6 +361,8 @@ export class VisualizerHost {
     }
     if (!this.worker) {
       this.scene?.draw(now, audioEngine);
+      const reason = this.scene?.failure?.();
+      if (reason) { this.pauseTick(); this.fail(reason); return; }
       // Paused and still: no more frames until new options, the pointer or a resize wake the scene.
       if (this.scene?.resting()) this.pauseTick();
       return;

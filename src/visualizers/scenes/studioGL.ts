@@ -1,9 +1,9 @@
 import { createBloomDrive, stepBloomDrive, bloomWave, type BloomSignals } from "./particleBloomDrive";
 import { Gradient, gradientUniforms } from "../auroraPalette";
-import { createProgram, FULLSCREEN_VERTEX, type GL, type Program } from "../gl/program";
+import { BLUR_FRAGMENT, createProgram, createTarget, deleteTarget, FULLSCREEN_VERTEX, type RenderTarget, type GL, type Program } from "../gl/program";
 import type { Rgb } from "../galaxyPalette";
 import type { VisualizerLayout, VisualizerSceneOptions, VisualizerSurface } from "../visualizerScene";
-import { galaxyFragment, horizonFragment, orbitVertex, orbitFragment } from "./celestialShaders";
+import { galaxyDustFragment, galaxyFragment, horizonFragment, orbitVertex, orbitFragment } from "./celestialShaders";
 import { spectrumFragment } from "./auroraSpectrum";
 
 export interface StudioLook { intensity:number; extent:number; detail:number }
@@ -39,6 +39,44 @@ function noiseBytes() {
   return data;
 }
 
+/** Soften only the density map. No star pixels pass through this filter. */
+function bakeGalaxyDust(gl:GL,field:WebGLTexture) {
+  const size=512;
+  const mask=createTarget(gl,size,size,false);
+  let temp:RenderTarget|undefined, dust:Program|undefined, blur:Program|undefined;
+  try {
+    temp=createTarget(gl,size,size,false);
+    dust=createProgram(gl,FULLSCREEN_VERTEX,galaxyDustFragment,["field"]);
+    blur=createProgram(gl,FULLSCREEN_VERTEX,BLUR_FRAGMENT,["uSource","uStep"]);
+    gl.viewport(0,0,size,size);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,mask.framebuffer);
+    gl.useProgram(dust.program);
+    gl.bindTexture(gl.TEXTURE_2D,field);
+    gl.uniform1i(dust.uniforms.field,0);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.useProgram(blur.program);
+    gl.uniform1i(blur.uniforms.uSource,0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,temp.framebuffer);
+    gl.bindTexture(gl.TEXTURE_2D,mask.texture);
+    gl.uniform2f(blur.uniforms.uStep,1/size,0);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,mask.framebuffer);
+    gl.bindTexture(gl.TEXTURE_2D,temp.texture);
+    gl.uniform2f(blur.uniforms.uStep,0,1/size);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    return mask;
+  } catch(e) {
+    deleteTarget(gl,mask);
+    throw e;
+  } finally {
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    deleteTarget(gl,temp);
+    if(dust) gl.deleteProgram(dust.program);
+    if(blur) gl.deleteProgram(blur.program);
+  }
+}
+
 /** The worker owns the textures. Layout, audio, gestures and decay belong to the scene. */
 export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneOptions) {
   const mode=initial.mode;
@@ -58,6 +96,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
   let count=0;
   let gl:GL|null=null, program:Program|undefined, sparks:Program|undefined;
   let orbit:Program|undefined;
+  let dustMap:RenderTarget|undefined;
   let field:WebGLTexture|null=null, wallpaper:WebGLTexture|null=null;
   let buffer:WebGLBuffer|null=null, vao:WebGLVertexArrayObject|null=null;
   let error:string|undefined, disposed=false, first=true;
@@ -68,8 +107,8 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
     if(!gl || gl.isContextLost()) throw Error("WebGL2 unavailable");
     events.addEventListener?.("webglcontextlost",lost);
     program=createProgram(gl,FULLSCREEN_VERTEX,spectrum ? spectrumFragment : mode==="pulse" ? horizonFragment : galaxyFragment,
-      ["view","look","stars","field","audio","point","motion","accent","waves[0]","wallpaper","wall","crop","radial","finish","heat",...gradientUniforms]);
-    if(!spectrum) orbit=createProgram(gl,orbitVertex,orbitFragment,["view","look","light","optics","hole","density","diffusion","bands[0]","flow","waves[0]","accent","finish","heat","field"]);
+      ["view","look","stars","field","audio","point","motion","accent","waves[0]","wallpaper","wall","crop","radial","finish","heat","dustMap",...gradientUniforms]);
+    if(!spectrum) orbit=createProgram(gl,orbitVertex,orbitFragment,["view","look","light","optics","hole","density","diffusion","bands[0]","flow","waves[0]","accent","finish","heat","field","dustMap"]);
     field=gl.createTexture();
     if(!field) throw Error("Texture unavailable");
     gl.bindTexture(gl.TEXTURE_2D,field);
@@ -77,6 +116,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
     else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,noiseBytes());
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,spectrum?gl.NEAREST:gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,spectrum?gl.NEAREST:gl.LINEAR);
+    if(flow) dustMap=bakeGalaxyDust(gl,field);
     if(mode==="pulse"){
       sparks=createProgram(gl,sparkVertex,sparkFragment,["size","accent"]);
       buffer=gl.createBuffer();
@@ -152,6 +192,12 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
         gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,160,1,gl.RG,gl.FLOAT,levels);
         gl.uniform1i(u.radial,mode==="radial"?1:0);
       }
+      if(dustMap){
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D,dustMap.texture);
+        gl.uniform1i(u.dustMap,1);
+        gl.activeTexture(gl.TEXTURE0);
+      }
       if(wallpaper){
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D,wallpaper);
@@ -203,6 +249,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
         gl.uniform3f(o.accent,rgb[0]/255,rgb[1]/255,rgb[2]/255);
         if(flow && armBands){
           gl.uniform1i(o.field,0);
+          gl.uniform1i(o.dustMap,1);
           gl.uniform4fv(o["bands[0]"],armBands);
           gl.uniform4fv(o["waves[0]"],waves);
           gl.uniform4f(o.flow,travel,flow.waveAge,bloomWave(flow)*Math.min(1,flow.waveAge/.075),opts.calm ? .32 : 1);
@@ -250,6 +297,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
       if(sparks) gl.deleteProgram(sparks.program);
       if(buffer) gl.deleteBuffer(buffer);
       gl.deleteVertexArray(vao);
+      deleteTarget(gl,dustMap);
       gl.deleteTexture(field);
       gl.deleteTexture(wallpaper);
     },

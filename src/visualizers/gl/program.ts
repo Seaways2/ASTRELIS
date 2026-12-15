@@ -28,7 +28,7 @@ export interface Program {
 }
 
 /** Compiles and links a program and looks up the named uniforms once. */
-export function createProgram(gl: GL, vertex: string, fragment: string, uniformNames: readonly string[], attributes: Record<string, number> = {}): Program {
+export function createProgram(gl: GL, vertex: string, fragment: string, uniformNames: readonly string[], attributes: Record<string, number> = {}, feedback?: string[]): Program {
   const vs = compile(gl, gl.VERTEX_SHADER, vertex);
   let fs: WebGLShader;
   try { fs = compile(gl, gl.FRAGMENT_SHADER, fragment); }
@@ -38,6 +38,7 @@ export function createProgram(gl: GL, vertex: string, fragment: string, uniformN
   gl.attachShader(program, vs);
   gl.attachShader(program, fs);
   for (const [name, location] of Object.entries(attributes)) gl.bindAttribLocation(program, location, name);
+  if (feedback) gl.transformFeedbackVaryings(program, feedback, gl.INTERLEAVED_ATTRIBS);
   gl.linkProgram(program);
   gl.deleteShader(vs);
   gl.deleteShader(fs);
@@ -58,6 +59,20 @@ void main() {
   vec2 corner = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
   vUv = corner;
   gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+/** Separable nine-tap Gaussian using paired linear texture samples. */
+export const BLUR_FRAGMENT = `#version 300 es
+precision mediump float;
+in vec2 vUv;
+uniform sampler2D uSource;
+uniform vec2 uStep;
+out vec4 outColor;
+void main() {
+  vec4 sum = texture(uSource, vUv) * .2270270270;
+  sum += (texture(uSource, vUv + uStep * 1.3846153846) + texture(uSource, vUv - uStep * 1.3846153846)) * .3162162162;
+  sum += (texture(uSource, vUv + uStep * 3.2307692308) + texture(uSource, vUv - uStep * 3.2307692308)) * .0702702703;
+  outColor = sum;
 }`;
 
 export interface RenderTarget {

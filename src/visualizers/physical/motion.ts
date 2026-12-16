@@ -20,17 +20,20 @@ export class Pistons {
   readonly position: Float32Array;
   readonly velocity: Float32Array;
   readonly target: Float32Array;
+  private readonly local: Float32Array;
   private readonly power = new Float32Array(256);
   constructor(readonly count: number) {
+    this.local = new Float32Array(count);
     this.position = new Float32Array(count);
     this.velocity = new Float32Array(count);
     this.target = new Float32Array(count);
     for (let i = 0; i < 256; i++) this.power[i] = 10 ** ((i - 255) * 8 / 255);
   }
-  measure(data: Uint8Array, rate: number, gain: number) {
+  measure(data: Uint8Array, rate: number, gain: number, dt = 0, calm = false, prime = false) {
     const hz = (rate || 48000) / (2 * data.length);
     const end = Math.min(data.length, 20000 / hz);
     const width = Math.log1p(end / 3) / this.count;
+    const follow = 1 - Math.exp(-dt / .42);
     let a = 0;
     for (let i = 0; i < this.count; i++) {
       const b = 3 * Math.expm1((i + 1) * width);
@@ -39,7 +42,13 @@ export class Pistons {
         sum += this.power[data[k]] * (Math.min(k + 1, b) - Math.max(k, a));
       }
       // Convert weighted power back to display loudness, rejecting the floor.
-      this.target[i] = clamp((1 + Math.log10(Math.max(1e-8, sum / (b - a))) / 8 - .11) * gain * 1.28);
+      const level = Math.max(0, .89 + Math.log10(Math.max(1e-8, sum / (b - a))) / 8);
+      // Each rod has its own moving reference. Do not let a bass drum
+      // displace unrelated rods, or a mastered chorus pin them to the stop.
+      this.local[i] += (level - this.local[i]) * (prime ? 1 : follow);
+      const detail = dt ? Math.tanh((level - this.local[i]) * 8) * (calm ? .055 : .225) : 0;
+      const travel = level < .45 ? level * 1.16 : .522 + (level - .45) * .73;
+      this.target[i] = clamp((travel + detail) * gain);
       a = b;
     }
     let previous = this.target[0];
@@ -49,7 +58,7 @@ export class Pistons {
       previous = here;
     }
   }
-  step(dt: number, damping: number, stroke: number, hit: number) {
+  step(dt: number, damping: number, stroke: number, hit: number, maxFallSpeed = Infinity) {
     const steps = Math.ceil(dt * 120);
     const h = dt / steps;
     for (let i = 0; i < this.count; i++) {
@@ -57,8 +66,11 @@ export class Pistons {
       const y = clamp(this.target[i] * stroke);
       if (y > x) v += hit * (y - x) * 5;
       for (let j = 0; j < steps; j++) {
-        const w = y > x ? 42 : 18;
+        const w = y > x ? 42 : 21;
         v += (w * w * (y - x) - 2 * damping * w * v) * h;
+        // Limit the return stroke only. Keep the spring's attack and braking
+        // near the target, without storing excess downward momentum.
+        v = Math.max(v, -maxFallSpeed);
         x = clamp(x + v * h);
         if ((x === 0 && v < 0) || (x === 1 && v > 0)) v = 0;
       }
@@ -83,6 +95,14 @@ export class PhysicalMotion {
   private silent = new Uint8Array(256);
   time = 0;
   dt = 0;
+  audioDt = 0;
+  accent = 0;
+  phrase = 0;
+  syllable = 0;
+  sandWave = 0;
+  surface = 0;
+  private flank = 0;
+  private eventAge = 10;
   bass = 0; mid = 0; high = 0; energy = 0; balance = 0;
   impulse = 0; kick = 0; burst = 0; age = 1; launch = 0;
   fluidHeight = 0; fluidPulse = 0; fluidOuter = 0;
@@ -90,11 +110,16 @@ export class PhysicalMotion {
   private pulseDrive = 0;
   from = 2; to = 2; mix = 1; vibration = 0;
   constructor(tier: number) { this.pistons = new Pistons(sizes[tier].rods); }
-  advance(input: Uint8Array, m: MeterSnapshot, options: VisualizerSceneOptions, elapsed: number) {
+  advance(input: Uint8Array, m: MeterSnapshot, options: VisualizerSceneOptions, elapsed: number, frame?: number) {
     const s = options.settings;
     const dt = Math.max(0, Math.min(.05, elapsed));
-    this.dt = dt * Math.min(2, Math.max(.25, s.animationSpeed ?? 1)) * (options.calm ? .55 : 1);
+    const speed = Math.min(2, Math.max(.25, s.animationSpeed ?? 1)) * (options.calm ? .55 : 1);
+    this.dt = dt * speed;
     this.time += this.dt;
+    this.audioDt = dt;
+    const music = this.music;
+    const playing = Boolean(options.playing ?? options.playbackActive);
+    input = music.sample(input, dt, frame, options.sourceKey, playing);
     const rate = m.sampleRate || 48000;
     let peak = 0, dominant = 0, sum = 0, moment = 0, bass = 0;
     for (let i = 0; i < input.length; i++) {
@@ -104,43 +129,52 @@ export class PhysicalMotion {
       const weight = Math.max(0, x - 38) ** 3;
       sum += weight; moment += i * weight;
     }
-    this.open = Boolean(options.playing ?? options.playbackActive) && peak > (this.open ? 22 : 34);
+    this.open = playing && peak > (this.open ? 22 : 34);
     if (input.length !== this.silent.length) this.silent = new Uint8Array(input.length);
     const data = this.open ? input : this.silent;
-    const music = this.music;
     this.params.sensitivity = s.sensitivity;
     this.params.decaySpeed = s.decaySpeed;
     music.calm = !!options.calm;
     this.audioTime += dt;
-    music.update(data, rate, this.audioTime, dt);
+    music.update(data, rate, this.audioTime, dt, false);
     const level = this.open ? clamp((peak - 22) / 225 * s.sensitivity) : 0;
     const low = this.open ? clamp((bass - 26) / 212 * s.sensitivity) : 0;
     const strength = options.calm ? .32 : 1;
     this.cooldown -= dt;
-    this.impulse = this.open && this.cooldown <= 0 && bass > 84 &&
+    this.impulse = this.open && music.fresh && !music.priming && this.cooldown <= 0 && bass > 84 &&
       (music.beatHit || low - this.lastBass > .28) ? Math.max(low, music.beatStrength) * strength : 0;
     this.lastBass = low;
     if (this.impulse > 0) this.cooldown = .18;
-    this.kick = Math.max(this.impulse, this.kick * Math.exp(-this.dt / .155), this.open ? music.beat * .5 * strength : 0);
+    this.kick = Math.max(this.impulse, this.kick * Math.exp(-dt / .155), this.open ? music.beat * .5 * strength : 0);
+    this.eventAge += dt;
     this.age += this.dt;
+    this.phrase = this.open ? music.phrase : 0;
+    // Leave the poles some separation during a quiet sustained vowel.
+    this.syllable = this.open ? music.body.envelope * (1 - low) * strength : 0;
+    this.accent = Math.max(this.kick, this.open ? music.accent * .62 : 0);
     const fluid = options.mode === "ferrofluid";
     // Reserve droplets for a strong accent once a pool has formed.
     const splash = fluid
-      ? this.impulse >= .88 && this.fluidHeight > .36 && this.age > 2.4
-      : this.impulse > .42 && this.age > .55;
+      ? this.impulse >= .88 && this.fluidHeight > .36 && this.eventAge > 2.4
+      : this.impulse > .42 && this.eventAge > .55;
     this.burst = splash ? this.impulse : 0;
-    if (this.burst) { this.age = 0; this.launch = this.burst; }
-    this.energy = smooth(this.energy, level * (.74 + .26 * music.level), this.dt, .09);
+    if (this.burst) { this.eventAge = this.age = 0; this.launch = this.burst; }
+    // Quiet headroom remains available even with one permanently hot bin.
+    const base = this.open ? .44 * Math.sqrt(level) + .23 * music.level + .15 * music.mid + .06 * music.high : 0;
+    this.energy = smooth(this.energy, base, dt, base > this.energy ? .065 : .145);
     if (options.mode === "mechanicalSpectrum") {
-      if (this.open) this.pistons.measure(data, rate, s.sensitivity * 1.14);
+      if (this.open) this.pistons.measure(data, rate, s.sensitivity, dt, !!options.calm, music.priming);
       else this.pistons.target.fill(0);
-      this.pistons.step(this.dt, s.mechanicalDamping ?? .82, (s.mechanicalStroke ?? 1) * (options.calm ? .75 : 1), this.impulse);
+      // The slider measures full strokes per real second, independent of
+      // animation speed. Let paused rods settle before the scene sleeps.
+      const fall = playing ? (s.mechanicalDecaySpeed ?? 2.5) / speed : Infinity;
+      this.pistons.step(this.dt, s.mechanicalDamping ?? .82, (s.mechanicalStroke ?? 1) * (options.calm ? .75 : 1), this.impulse, fall);
       return;
     }
     const viscosity = fluid ? s.fluidViscosity ?? 1 : 1;
-    this.bass = smooth(this.bass, low * (.55 + .45 * music.low), this.dt, (low > this.bass ? .058 : .145) * viscosity);
-    this.mid = smooth(this.mid, this.open ? music.mid : 0, this.dt, .11);
-    this.high = smooth(this.high, this.open ? music.high : 0, this.dt, .075);
+    this.bass = smooth(this.bass, low * (.55 + .45 * music.low), dt, (low > this.bass ? .058 : .145) * viscosity);
+    this.mid = smooth(this.mid, this.open ? clamp(.78 * music.mid + .24 * this.phrase) : 0, dt, .065);
+    this.high = smooth(this.high, this.open ? clamp(.82 * music.high + .18 * music.treble.change) : 0, dt, .065);
     const l = m.leftRms ?? m.left, r = m.rightRms ?? m.right;
     this.balance = smooth(this.balance, this.open && l + r > .0001 ? (r - l) / (r + l) : 0, this.dt, .32);
     if (fluid) {
@@ -153,15 +187,21 @@ export class PhysicalMotion {
       // end value for the whole interval makes low frame rates jump ahead.
       const pressure = this.pressure, pulse = this.pulseDrive;
       const outerTarget = this.fluidHeight + .18 * this.fluidPulse;
-      this.pressure = smooth(this.pressure, target, this.dt, .064 * drag);
-      this.fluidHeight = smooth(this.fluidHeight, (pressure + this.pressure) * .5, this.dt, .095 * drag);
-      this.pulseDrive = smooth(this.pulseDrive, this.kick, this.dt, .043 * drag);
-      this.fluidPulse = smooth(this.fluidPulse, (pulse + this.pulseDrive) * .5, this.dt, .055 * drag);
-      this.fluidOuter = smooth(this.fluidOuter, (outerTarget + this.fluidHeight + .18 * this.fluidPulse) * .5, this.dt, .105 * drag);
+      this.pressure = smooth(this.pressure, target, dt, .064 * drag);
+      this.fluidHeight = smooth(this.fluidHeight, (pressure + this.pressure) * .5, dt, .095 * drag);
+      this.pulseDrive = smooth(this.pulseDrive, this.kick, dt, .043 * drag);
+      this.fluidPulse = smooth(this.fluidPulse, (pulse + this.pulseDrive) * .5, dt, .055 * drag);
+      this.flank = smooth(this.flank, (outerTarget + this.fluidHeight + .18 * this.fluidPulse) * .5, dt, .105 * drag);
+      // A shallow capillary response above the delayed body of liquid.
+      // Limit its excursion separately so the resting surface never jumps.
+      const detail = this.open ? .235 * this.phrase + .115 * music.accent + .13 * this.kick : 0;
+      this.surface = smooth(this.surface, detail, dt, .034 * drag);
+      this.fluidOuter = clamp(.78 * this.flank + this.surface * Math.min(1, 2 * this.energy));
       return;
     }
     if (options.mode !== "cymatics") return;
-    this.held += this.dt;
+    this.held += dt;
+    this.sandWave = Math.max(this.impulse, this.sandWave * Math.exp(-dt / .083));
     this.mix = clamp(this.mix + this.dt / .86);
     if (!this.open) { this.duration = 0; this.vibration = 0; return; }
     const hz = (.57 * dominant + .43 * moment / Math.max(sum, 1)) * rate / (2 * data.length);
@@ -171,6 +211,8 @@ export class PhysicalMotion {
     if (this.duration >= .4 && this.held >= 1.5 && choice !== this.to) {
       this.from = this.to; this.to = choice; this.mix = this.held = 0;
     }
-    this.vibration = this.energy * (.22 + .78 * Math.exp(-this.duration * 1.7)) * strength;
+    const settling = this.energy * (.4 + .2 * Math.exp(-this.duration * 1.7));
+    this.vibration = clamp(settling * strength + .26 * this.phrase + .22 * music.accent
+      + .12 * music.treble.attack + .24 * this.sandWave);
   }
 }

@@ -95,7 +95,7 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
       const dt = last ? Math.min(.05, Math.max(0, (now - last) * .001)) : 1 / 60;
       last = now;
       try {
-        motion.advance(audio.getFrequencyData(), audio.meters(), options, dt);
+        motion.advance(audio.getFrequencyData(), audio.meters(), options, dt, audio.frameId?.());
         render(motion);
         if (gl && !checked) {
           checked = true;

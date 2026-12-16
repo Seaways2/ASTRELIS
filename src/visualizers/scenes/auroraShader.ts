@@ -69,9 +69,9 @@ void main() {
   float curl=uFlow.z;
   vec2 p=vUv;
   p.x+=uFlow.y*.035;
-  p=whirl(p,vec2(.265+.04*sin(t*.59),.50+.042*sin(t*.8)),curl*(2.48+.46*sin(t*.9)+.17*bass),26.);
+  p=whirl(p,vec2(.265+.04*sin(t*.59),.50+.042*sin(t*.8)+.026*mid),curl*(2.48+.46*sin(t*.9)+.17*bass),26.);
   p=whirl(p,vec2(.74+.05*cos(t*.47),.68+.035*cos(t)),curl*(-2.65+.45*sin(t*.62)-.14*beat),39.);
-  p=whirl(p,vec2(.79+.034*sin(t*.73),.27+.03*cos(t*.8)),curl*(2.7+.52*cos(t*.7)),56.);
+  p=whirl(p,vec2(.79+.034*sin(t*.73),.27+.03*cos(t*.8)),curl*(2.7+.52*cos(t*.7)+.10*mid),56.);
   vec2 q=p*vec2(uFlow.w,1.);
   vec2 drift=vec2(-.19*t,.09*t);
   float n=noise(q*2.7+drift);

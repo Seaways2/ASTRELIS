@@ -22,6 +22,7 @@ const ranges = {
   decaySpeed: ["visual.decay", .05, 1, .05],
   peakHoldMs: ["visual.peakHold", 0, 2000, 50],
   auroraSpeed: ["visual.speed", .25, 3, .05],
+  mechanicalDecaySpeed: ["visual.decay", .05, 5, .05],
   mechanicalDamping: ["visual.mechanicalDamping", 0.55, 1.2, 0.01],
   mechanicalStroke: ["visual.mechanicalStroke", 0.4, 1.6, 0.05],
   sandGather: ["visual.sandGather", 0.5, 2, 0.05],
@@ -40,6 +41,7 @@ function format(key: keyof typeof ranges, value: number) {
     case "barOpacity": return Math.round(value * 100) + "%";
     case "smoothing": return value.toFixed(2);
     case "lineWidth": return value.toFixed(1);
+    case "mechanicalDecaySpeed":
     case "decaySpeed": return value.toFixed(2) + "/s";
     case "peakHoldMs": return value + " ms";
     default: return value.toFixed(2) + "×";
@@ -49,7 +51,7 @@ function format(key: keyof typeof ranges, value: number) {
 export function VisualTuningPanel({ mode, aurora, stars, studio, onClose }: { mode: VisualizerMode; studio: ReturnType<typeof useStudio>; stars: ReturnType<typeof useStarfieldBackend>; aurora: AuroraState; onClose: () => void }) {
   const { t } = useI18n();
   const liquid = aurora.options?.liquid;
-  const primaryCount = liquid ? 1 : stars.enabled || studio.options ? 2 : 5;
+  const primaryCount = liquid ? 1 : stars.enabled || studio.options ? 2 : mode === "mechanicalSpectrum" ? 6 : 5;
   const keys = liquid ? (["sensitivity","smoothing","barOpacity","decaySpeed"] as const) : visualControlsFor(mode);
   const visualSettings = usePlayerStore(store => store.visualSettings);
   const setVisualSetting = usePlayerStore(store => store.setVisualSetting);
@@ -104,6 +106,11 @@ export function VisualTuningPanel({ mode, aurora, stars, studio, onClose }: { mo
           {[64,128,256].map(n => <option key={n}>{n}</option>)}
         </select>
       </label>
+      <label><span>{t("studio.contour")} <b>{Math.round(aurora.prefs.contour * 100)}%</b></span>
+        <input type="range" aria-label={t("studio.contour")} min="0" max="2" step=".05" value={aurora.prefs.contour}
+          onDoubleClick={() => aurora.save({ ...aurora.prefs, contour: 1 })}
+          onChange={e => aurora.save({ ...aurora.prefs, contour: Number(e.target.value) })} />
+      </label>
       {(["reflection","ripple"] as const).map(key => <label key={key}>
         <span>{t("aurora."+key)} <b>{aurora.prefs[key].toFixed(2)}×</b></span>
         <input type="range" min="0" max={key === "ripple" ? 2 : 1} step=".05" value={aurora.prefs[key]}
@@ -120,7 +127,7 @@ export function VisualTuningPanel({ mode, aurora, stars, studio, onClose }: { mo
       resetVisualSettings(keys);
       if (stars.enabled) stars.resetDepth();
       if (studio.options) studio.reset();
-      if (liquid) aurora.save({ ...aurora.prefs, bands:128, ripple:1, reflection:.8 });
+      if (liquid) aurora.save({ ...aurora.prefs, bands:128, contour:1, ripple:1, reflection:.8 });
     }}>{t("visual.resetPanel")}</button>
   </div>;
 }

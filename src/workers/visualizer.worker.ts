@@ -38,8 +38,9 @@ const REBUILD_DELAY_MS = 150;
 
 const surfaces = new Map<number, Surface>();
 const silentMeters: MeterSnapshot = { left: 0, right: 0, peak: 0, rms: 0, low: 0, mid: 0, high: 0, sampleRate: 48000 };
-const latest: { frequency?: Uint8Array; meters: MeterSnapshot } = { meters: silentMeters };
+const latest: { frameId: number; frequency?: Uint8Array; meters: MeterSnapshot } = { frameId: 0, meters: silentMeters };
 const audio: VisualizerAudioSource = {
+  frameId: () => latest.frameId,
   getFrequencyData: () => latest.frequency!,
   meters: () => latest.meters
 };
@@ -131,6 +132,7 @@ const buildScene = (surface: Surface, id: number, previousStars?: number) => {
 scope.onmessage = ({ data }) => {
   if (data.type === "audio") {
     latest.frequency = data.frequency;
+    latest.frameId = data.frameId;
     latest.meters = data.meters;
     return;
   }

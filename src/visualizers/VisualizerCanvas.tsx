@@ -138,7 +138,7 @@ export function VisualizerCanvas({
   // scene in place (VisualizerScene.update); only a new particle population
   // builds a new one, so pausing, sliders and colour changes never restart it.
   const { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-    mechanicalDamping, mechanicalStroke, sandGather, sandScatter, fluidViscosity, fluidSharpness, floatViscosity, floatStretch,
+    mechanicalDecaySpeed, mechanicalDamping, mechanicalStroke, sandGather, sandScatter, fluidViscosity, fluidSharpness, floatViscosity, floatStretch,
     auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference } = settings;
   const { maxBackingRatio, maxBackingPixels, particleScale, glintScale } = budget;
   useEffect(() => {
@@ -147,7 +147,7 @@ export function VisualizerCanvas({
     current.configure({
       sourceKey, studio, gpuStars, starDepth, aurora: shownMode === mode ? aurora : undefined, mode: shownMode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-        mechanicalDamping, mechanicalStroke, sandGather, sandScatter, fluidViscosity, fluidSharpness, floatViscosity, floatStretch,
+        mechanicalDecaySpeed, mechanicalDamping, mechanicalStroke, sandGather, sandScatter, fluidViscosity, fluidSharpness, floatViscosity, floatStretch,
         auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference },
       calm, playing,
       budget: { maxBackingRatio, maxBackingPixels, particleScale, glintScale }
@@ -158,7 +158,7 @@ export function VisualizerCanvas({
   }, [
     sourceKey, mode, studio, gpuStars, starDepth, aurora, shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
-    mechanicalDamping, mechanicalStroke, sandGather, sandScatter, fluidViscosity, fluidSharpness, floatViscosity, floatStretch,
+    mechanicalDecaySpeed, mechanicalDamping, mechanicalStroke, sandGather, sandScatter, fluidViscosity, fluidSharpness, floatViscosity, floatStretch,
     auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference, calm, playing,
     maxBackingRatio, maxBackingPixels, particleScale, glintScale, canvasGeneration
   ]);

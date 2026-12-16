@@ -75,7 +75,74 @@ class RelativeLevel {
   }
 }
 
+// Signed motion about a local phrase, independent of the slower song level.
+// All inputs are analyser bytes, never linear RMS or a playback gain.
+class PhraseBand {
+  private fast = 0;
+  private mean = 0;
+  private deviation = 0;
+  private previous = 0;
+  get envelope() { return clamp01((this.fast - 9) / 46); }
+  change = 0;
+  attack = 0;
+
+  advance(value: number, dt: number, fresh: boolean, prime: boolean, gain: number) {
+    const x = Math.max(0, value - 22);
+    if (prime) {
+      this.previous = this.mean = this.fast = x;
+      this.deviation = this.attack = 0;
+    }
+    const delta = fresh ? x - this.previous : 0;
+    if (fresh) this.previous = x;
+    this.fast = ease(this.fast, x, dt, x > this.fast ? .022 : .094);
+    this.mean = ease(this.mean, this.fast, dt, .42);
+    const diff = this.fast - this.mean;
+    this.deviation = ease(this.deviation, Math.abs(diff), dt, .64);
+    const gate = clamp01(Math.max(x, this.fast) / 28);
+    const scale = Math.max(9, 1.65 * this.deviation);
+    this.change = Math.tanh(diff / scale) * gate * gain;
+    this.attack = Math.max(this.attack * Math.exp(-dt / .092),
+      clamp01((delta - 4) / Math.max(32, scale * 2)) * gate * gain);
+  }
+}
+
 export class MusicDynamics {
+  readonly body = new PhraseBand();
+  readonly presence = new PhraseBand();
+  readonly treble = new PhraseBand();
+  readonly bottom = new PhraseBand();
+  private hzPerBin = 0;
+  private lastFrame?: number;
+  private heldSeconds = 0;
+  private silentFrame = new Uint8Array(0);
+  private source?: string;
+  private running = false;
+  fresh = true;
+  priming = false;
+  phrase = 0;
+  accent = 0;
+
+  /** Called once per draw. The worker can redraw one spectrum many times.
+   * Let envelopes evolve between packets, but never replay their attacks. */
+  sample(data: Uint8Array, dt: number, frame: number | undefined, source: string | undefined, playing: boolean) {
+    if (source !== this.source) {
+      const calm = this.calm;
+      Object.assign(this, new MusicDynamics(this.settings));
+      this.calm = calm;
+      this.source = source;
+    }
+    this.fresh = frame === undefined || this.lastFrame !== frame;
+    this.lastFrame = frame;
+    this.heldSeconds = this.fresh ? 0 : this.heldSeconds + dt;
+    const active = playing && this.heldSeconds < .18;
+    this.priming = active && !this.running && (frame !== undefined || source !== undefined);
+    this.running = active;
+    if (active) return data;
+    this.fresh = false;
+    if (this.silentFrame.length !== data.length) this.silentFrame = new Uint8Array(data.length);
+    return this.silentFrame;
+  }
+
   /** Beat envelope: jumps on a kick, back to near zero before the next one. */
   beat = 0;
   /** True only on the frame a beat is detected. */
@@ -123,9 +190,32 @@ export class MusicDynamics {
     this.settings = settings;
   }
 
-  update(data: Uint8Array, sampleRate: number, now: number, dt: number) {
+  update(data: Uint8Array, sampleRate: number, now: number, dt: number, trackBins = true) {
+    if (this.priming) {
+      this.attackUntil = this.lastBeatAt = -10;
+      this.beatTarget = this.beat = this.previousOnset = 0;
+    }
     const sensitivity = this.settings.sensitivity / 255;
     const hzPerBin = (sampleRate || 48000) / Math.max(2, data.length * 2);
+    this.hzPerBin = hzPerBin;
+    const end = (hz: number) => Math.min(data.length, Math.max(1, Math.ceil(hz / hzPerBin)));
+    // A small peak contribution keeps sparse harmonics audible to the drive.
+    const band = (a: number, b: number) => {
+      let sum = 0, peak = 0;
+      for (let i = a; i < b; i++) {
+        const v = data[i];
+        sum += v; peak = Math.max(peak, v);
+      }
+      return .72 * sum / Math.max(1, b - a) + .28 * peak;
+    };
+    const gain = Math.min(1.3, Math.max(0, this.settings.sensitivity)) * (this.calm ? .35 : 1);
+    const body = end(180), presence = end(800), treble = end(3500);
+    this.bottom.advance(band(0, body), dt, this.fresh, this.priming, gain);
+    this.body.advance(band(body, presence), dt, this.fresh, this.priming, gain);
+    this.presence.advance(band(presence, treble), dt, this.fresh, this.priming, gain);
+    this.treble.advance(band(treble, end(10000)), dt, this.fresh, this.priming, gain);
+    this.phrase = .58 * this.body.change + .42 * this.presence.change;
+    this.accent = Math.max(this.body.attack, this.presence.attack);
     const average = (fromHz: number, toHz: number) => {
       const start = Math.max(0, Math.min(data.length - 1, Math.floor(fromHz / hzPerBin)));
       const end = Math.max(start + 1, Math.min(data.length, Math.ceil(toHz / hzPerBin)));
@@ -138,7 +228,9 @@ export class MusicDynamics {
     this.mid = this.midLevel.update(average(180, 2000), dt);
     this.high = this.highLevel.update(average(2000, 8000), dt);
     this.level = this.loudness.update(average(40, 8000), dt);
-    const tracked = Math.min(TRACKED_BINS, data.length);
+    // Only the particle renderers sample individual stars. Avoid 128 extra
+    // envelope followers on instruments, bars and procedural surfaces.
+    const tracked = trackBins ? Math.min(TRACKED_BINS, data.length) : 0;
     while (this.binLevels.length < tracked) this.binLevels.push(new RelativeLevel(3.2, 2.5, 5));
     for (let index = 0; index < tracked; index++) {
       // A star brightens quickly with its band and fades out gently, rather
@@ -154,7 +246,7 @@ export class MusicDynamics {
     let before = 0;
     for (let index = 0; index < kickBins; index++) {
       const value = Math.min(1, data[index] * sensitivity);
-      const baseline = this.kickBaselines[index] ?? 0;
+      const baseline = this.priming ? value : this.kickBaselines[index] ?? 0;
       const weight = kickBins === 1 ? 1 : index === 0 ? .7 : .3 / (kickBins - 1);
       onset += Math.max(0, value - baseline) * weight;
       before += baseline * weight;
@@ -165,6 +257,20 @@ export class MusicDynamics {
     // Sound rising out of silence is the song starting, not a kick; counting
     // it opened every song with a full-strength flash.
     this.detectBeat(before > SILENCE ? onset : 0, kick, now, dt);
+  }
+
+  /** Use actual bin centres, including interpolated bass and log-scaled treble.
+   * Crossfade through the band edges so adjacent cells stay connected. */
+  detailAt(hz: number) {
+    const a = clamp01((hz - 140) / 80);
+    const b = clamp01((hz - 640) / 320);
+    const c = clamp01((hz - 2800) / 1400);
+    return (1 - a) * this.bottom.change + (a - b) * this.body.change
+      + (b - c) * this.presence.change + c * this.treble.change;
+  }
+
+  binDetail(index: number) {
+    return this.detailAt(index * this.hzPerBin);
   }
 
   /** A star's own frequency band against its recent level (0–1). */
@@ -182,7 +288,7 @@ export class MusicDynamics {
     const statsWeight = 1 - Math.exp(-dt / ONSET_STATS_SECONDS);
     this.onsetMean += (onset - this.onsetMean) * statsWeight;
     this.onsetDeviation += (Math.abs(onset - this.onsetMean) - this.onsetDeviation) * statsWeight;
-    if (onset > threshold && onset > this.previousOnset && kick > AUDIBLE * .6
+    if (this.fresh && !this.priming && onset > threshold && onset > this.previousOnset && kick > AUDIBLE * .6
       && now - this.lastBeatAt > MIN_BEAT_GAP_SECONDS) {
       this.beatHit = true;
       this.lastBeatAt = now;

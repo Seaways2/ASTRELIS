@@ -220,11 +220,11 @@ void main(){
   float plane=h+.009;
   float blend=.18;
   float back=min(arc,plane)-.25*blend*sq(max(0.,1.-abs(arc-plane)/blend));
-  back+=.006*turbulence;
+  back+=(.004+.004*audio.y)*turbulence;
   vec2 orbital=vec2(cos(a-t),sin(a-t));
   float layer=fractal(orbital*4.+r*6.);
   float fine=strands(vec2(x*7.-t*1.7,back*109.+layer*2.));
-  float rim=exp(-abs(back)*31./look.z)*smoothstep(-.055,.055,h);
+  float rim=exp(-abs(back)*31./(look.z*(.93+.14*audio.x)))*smoothstep(-.055,.055,h);
   float stream=rim*exp(4.1*layer+3.4*fine)*(.35+.9*smoothstep(-.28,.4,x));
   stream+=.11*gauss((edge-.071)*11.)*exp(2.8*layer+fine);
   float farSide=gauss((edge-.045)*35.)*smoothstep(.0,.22,-h);
@@ -235,7 +235,7 @@ void main(){
   c+=fire(ring*power*(1.+.35*sin(a)),R);
   float arcLight=pow(max(0.,cos(a+t*1.7)),6.);
   c+=mix(plasma(),vec3(1.),.24)*arcLight*exp(-abs(edge)*53.)*power*motion.z;
-  c+=accent*gauss((edge-.012)*670.)*arcLight*shade;
+  c+=accent*gauss((edge-.012)*670.)*arcLight*shade*(.78+.4*audio.z);
   vec3 distant=sparkles(sky,10.,.25*stars.x,.041);
   c+=mix(distant,skyTint*max(distant.r,max(distant.g,distant.b)),heat)*shade*(1.-rim)*2.1;
   // The near side crosses the lower part of the shadow. Its radial

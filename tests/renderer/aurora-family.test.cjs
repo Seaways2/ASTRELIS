@@ -11,6 +11,33 @@ test("legacy profiles use classic mirror and theme colours, corrupt values are b
   assert.deepEqual([p.liquid,p.bands,p.ripple,p.shared.preset,p.shared.exposure],[false,128,2,"theme",.5]);
 });
 
+test("liquid mirror ribbon intensity survives reload, allows zero and updates the active shader", () => {
+  const style = value => parsePreferences(JSON.stringify({liquid:true, contour:value}));
+  assert.equal(style().contour, 1);
+  assert.equal(style(4).contour, 2);
+  assert.equal(style(-1).contour, 0);
+  const sent = [];
+  const gl = new Proxy({
+    getUniformLocation: (_, key) => key,
+    uniform1f(key, value) { if (key === "uContour") sent.push(value); },
+    isContextLost: () => false, FRAMEBUFFER_COMPLETE: 1, checkFramebufferStatus: () => 1
+  }, {get:(o,k)=>o[k]??(()=>true)});
+  const options = contour => {
+    const p = style(contour);
+    return {mode:"mirror", playing:true, playbackActive:true, settings:defaultSettings, glowStrength:1,
+      aurora:{...p.shared, theme:"#9988ff", liquid:true, bands:p.bands, reflection:p.reflection, ripple:p.ripple, contour:p.contour}};
+  };
+  const scene = createVisualizerScene({getContext:()=>gl}, options());
+  scene.resize({width:640,height:400,cssWidth:640,cssHeight:400});
+  assert.equal(scene.failure(), undefined);
+  for (const value of [1,0,.5,2]) {
+    assert.equal(scene.update(options(value)), true);
+    scene.draw(100 + sent.length * 50, {getFrequencyData:()=>new Uint8Array(256).fill(155), meters:()=>({sampleRate:48000})});
+  }
+  assert.deepEqual(sent, [1,0,.5,2]);
+  scene.dispose();
+});
+
 test("unlinked mirror keeps its sunset while shared glacier survives restart", () => {
   let prefs = parsePreferences(null);
   prefs.shared.preset = "glacier";

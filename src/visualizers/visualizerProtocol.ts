@@ -18,7 +18,7 @@ export type VisualizerWorkerRequest =
   | { type: "stop"; id: number }
   | { type: "pointer"; id: number; pointer: VisualizerPointer }
   | { type: "detach"; id: number }
-  | { type: "audio"; frequency: Uint8Array; meters: MeterSnapshot };
+  | { type: "audio"; frameId: number; frequency: Uint8Array; meters: MeterSnapshot };
 
 /**
  * Visualizer worker → page. `rest` reports a scene coming to rest after a

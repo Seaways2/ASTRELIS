@@ -592,13 +592,13 @@ export function createParticleBloomScene(
     }
 
     const playing = playingOf();
-    const data = audio.getFrequencyData();
+    const data = music.sample(audio.getFrequencyData(), dt, audio.frameId?.(), options.sourceKey, playing);
     const meters = audio.meters();
     music.calm = Boolean(options.calm);
-    music.update(data, meters.sampleRate, now / 1000, dt);
+    music.update(data, meters.sampleRate, now / 1000, dt, false);
     const speed = Math.max(0, options.settings.animationSpeed ?? 1) * (options.calm ? .5 : 1);
     stepBloomDrive(drive, data, meters.sampleRate, {
-      low: music.low, mid: music.mid, high: music.high, level: music.level,
+      low: music.low, mid: music.mid, high: music.high, level: music.level, detail: music,
       beatHit: music.beatHit, beatStrength: music.beatStrength,
       leftRms: meters.leftRms, rightRms: meters.rightRms, playing
     }, dt, options.settings.sensitivity, speed);
@@ -651,6 +651,7 @@ export function createParticleBloomScene(
     update(next) {
       if (helpers.visualizerSceneStructure(next) !== structure) return false;
       const glowChanged = (next.budget?.particleScale ?? 1) < .8 !== (options.budget?.particleScale ?? 1) < .8;
+      if (next.sourceKey !== options.sourceKey) Object.assign(drive, createBloomDrive(BLOOM_BANDS));
       gradient.update(next.aurora);
       options = next;
       musicSettings.sensitivity = next.settings.sensitivity;

@@ -17,6 +17,7 @@ import { studioSpectrumLevels, type StudioSpectrumState } from "./studioVuSpectr
  * Every rate uses dt, so 30 and 60 FPS look alike.
  */
 export interface BloomSignals {
+  detail?: { detailAt(hz: number): number };
   /** MusicDynamics, relative to the song's recent level (0–1). */
   low: number;
   mid: number;
@@ -82,7 +83,9 @@ export function stepBloomDrive(drive: BloomDrive, data: ArrayLike<number>, sampl
   if (!Number.isFinite(dt) || dt < 0) dt = 0;
   const levels = studioSpectrumLevels(data, drive.bands.length, sampleRate, drive.spectrum, dt, sensitivity);
   for (let i = 0; i < drive.bands.length; i++) {
-    drive.bands[i] = approach(drive.bands[i], playing ? finite(levels[i]) : 0, dt, BAND_RISE, BAND_FALL);
+    const detail = signals.detail?.detailAt(drive.spectrum.hz![i]) ?? 0;
+    const amplitude = Math.min(1, finite(levels[i]) * (1 + .34 * detail));
+    drive.bands[i] = approach(drive.bands[i], playing ? amplitude : 0, dt, BAND_RISE, BAND_FALL);
   }
   drive.loud = approach(drive.loud, playing ? finite(signals.level) : 0, dt, LOUD_RISE, LOUD_FALL);
   drive.bass = approach(drive.bass, playing ? finite(signals.low) : 0, dt, BASS_RISE, BASS_FALL);

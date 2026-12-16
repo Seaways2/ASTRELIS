@@ -382,7 +382,7 @@ export class VisualizerHost {
     if (now === lastAudioPost) return;
     lastAudioPost = now;
     const frequency = audioEngine.getFrequencyData().slice();
-    this.post({ type: "audio", frequency, meters: audioEngine.meters() }, [frequency.buffer]);
+    this.post({ type: "audio", frequency, frameId: audioEngine.frameId(), meters: audioEngine.meters() }, [frequency.buffer]);
   };
 
   private scheduleLayout = () => {

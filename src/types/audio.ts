@@ -63,6 +63,7 @@ export interface VisualizerSettings {
   /** Studio VU: the RMS level (dBFS) that reads 0 VU; -20, -18 or -14. */
   vuReference: number;
   /** Each physical instrument owns its material controls. */
+  mechanicalDecaySpeed: number;
   mechanicalDamping: number;
   mechanicalStroke: number;
   sandGather: number;

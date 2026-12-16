@@ -352,6 +352,9 @@ class AudioEngine {
     this.frequency = new Uint8Array(this.analyser!.frequencyBinCount);
   }
 
+  /** Monotonic timestamp of the last new analyser buffer, shared by both visual paths. */
+  frameId() { return this.frequencySmoothedAt; }
+
   getFrequencyData() {
     this.ensureGraph();
     if (this.analysisStopped) {

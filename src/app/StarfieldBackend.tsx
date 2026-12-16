@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { starDefaults, type StarDepth } from "../visualizers/scenes/starfieldGL";
 import { useI18n } from "../i18n";
+import { VisualStyleSelect } from "./VisualStyleSelect";
 
 const key = "astrelis.experimental.webglStarfield";
 
@@ -43,10 +44,7 @@ export function StarfieldBackend({ backend }: { backend: ReturnType<typeof useSt
   const { t } = useI18n();
   const { requested, enabled, supported, failure, ready, choose } = backend;
   return <>
-    <label className="visual-settings-toggle">
-      <span>{t("stars.gpu")}</span>
-      <input type="checkbox" checked={requested} onChange={e => choose(e.target.checked)} />
-    </label>
+    <VisualStyleSelect enhanced={requested} effectName={t("stars.gpu")} onChange={choose} />
     {requested && <p role="status" className="visual-calm-note" title={failure || undefined}>
       {enabled ? (ready ? "WebGL2" : t("stars.starting")) : failure ? t("stars.failed") : t("stars.off")}
     </p>}

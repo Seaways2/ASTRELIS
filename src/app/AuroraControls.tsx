@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { VisualizerMode } from "../types/audio";
 import { useI18n } from "../i18n";
+import { VisualStyleSelect } from "./VisualStyleSelect";
 import { useCoverPalette } from "./useCoverPalette";
 import { family, groupMember, paletteFor, patchPalette, toggleRecommendation, paletteAccent, parsePreferences, presets, syncPalette, type Member, type Palette, type Preferences } from "../visualizers/auroraPalette";
 
@@ -14,8 +15,8 @@ export function useAurora(mode: VisualizerMode, theme: string, artwork: string |
   const cover = useCoverPalette(artwork, Boolean(member && palette.preset === "cover"));
   const options = useMemo(() => member ? {
     ...palette, refined, theme, cover: cover ?? undefined, liquid,
-    bands: prefs.bands, ripple: prefs.ripple, reflection: prefs.reflection
-  } : undefined, [member, palette, refined, theme, cover, liquid, prefs.bands, prefs.ripple, prefs.reflection]);
+    bands: prefs.bands, contour: prefs.contour, ripple: prefs.ripple, reflection: prefs.reflection
+  } : undefined, [member, palette, refined, theme, cover, liquid, prefs.bands, prefs.contour, prefs.ripple, prefs.reflection]);
   function save(next: Preferences) {
     localStorage.setItem(storageKey, JSON.stringify(next));
     setPrefs(next);
@@ -34,15 +35,13 @@ export function AuroraControls({ state, id }: { state: AuroraState; id: Member }
     save(patchPalette(prefs,id,values));
   }
   return <>
+    {id === "mirror" && <VisualStyleSelect enhanced={prefs.liquid} effectName={t("aurora.liquid")}
+      onChange={liquid => save({ ...prefs, liquid })} />}
     <button type="button" className="visual-recommend" aria-pressed={Boolean(trial)}
       onClick={() => save(toggleRecommendation(prefs))}>
       {t(trial ? "aurora.restore" : "aurora.recommend")}
     </button>
     {trial && <p className="visual-calm-note">{t("aurora.trial")}</p>}
-    {id === "mirror" && <label><span>{t("aurora.style")}</span>
-      <select value={prefs.liquid ? "liquid" : "classic"} onChange={e => save({ ...prefs, liquid: e.target.value === "liquid" })}>
-        <option value="classic">{t("aurora.classic")}</option><option value="liquid">{t("aurora.liquid")}</option>
-      </select></label>}
     {id === "mirror" && prefs.liquid && !enabled && <p className="visual-calm-note">{t("aurora.fallback")}</p>}
     {state.options && <details>
       <summary>{t("aurora.palette")} · {t("aurora."+palette.preset)}</summary>

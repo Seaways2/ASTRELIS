@@ -12,6 +12,7 @@ uniform float uFinish;
 uniform highp sampler2D uBands;
 uniform vec4 uView;
 uniform vec4 uLight;
+uniform float uContour;
 ${gradientShader}
 float readBand(int i,int layer) {
   return texelFetch(uBands,ivec2(clamp(i,0,int(uView.z)-1),layer),0).r;
@@ -40,7 +41,7 @@ void main(){
     float d=abs(y-(v*.78+.011*l+wave)*smoothstep(0.,.09,v));
     float energy=smoothstep(.005,.18,v);
     vec3 silk=mix(dye,vec3(1.),.32/l);
-    col+=silk*energy*(1.-uFinish*step(1.5,l)*.39)*(exp(-d/(px*1.12))*.91+uLight.x*.21*exp(-d*47.))/sqrt(l);
+    col+=silk*uContour*energy*(1.-uFinish*step(1.5,l)*.39)*(exp(-d/(px*1.12))*.91+uLight.x*.21*exp(-d*47.))/sqrt(l);
   }
   float seed=fract(sin(float(i)*12.33)*3453.);
   float pulse=pow(max(0.,sin(seed*45.+uLight.y*6.)),22.);
@@ -128,7 +129,7 @@ export function createLiquidMirrorScene(canvas: VisualizerSurface, initial: Visu
   try {
     if (!gl) throw Error("WebGL2 unavailable");
     events.addEventListener?.("webglcontextlost",lost);
-    source=createProgram(gl,FULLSCREEN_VERTEX,upper,["uFinish","uBands","uView","uLight",...gradientUniforms]);
+    source=createProgram(gl,FULLSCREEN_VERTEX,upper,["uFinish","uBands","uView","uLight","uContour",...gradientUniforms]);
     composite=createProgram(gl,FULLSCREEN_VERTEX,water,["uFinish","uImage","uWater","uPixel","uWaves[0]"]);
     texture=gl.createTexture();
     if (!texture) throw Error("Liquid Mirror texture allocation failed");
@@ -154,6 +155,7 @@ export function createLiquidMirrorScene(canvas: VisualizerSurface, initial: Visu
     },
     update(next) {
       if (next.mode!=="mirror" || !next.aurora?.liquid) return false;
+      if (next.sourceKey!==options.sourceKey) { rows.fill(0); spectrum.fresh=true; Object.assign(waves,new Ripples()); }
       gradient.update(next.aurora);
       options=next;
       dynamics.sensitivity=next.settings.sensitivity;
@@ -174,16 +176,16 @@ export function createLiquidMirrorScene(canvas: VisualizerSurface, initial: Visu
       const style=options.aurora!;
       pause=playing ? 0 : pause+dt;
       clock+=dt*(calm ? .45 : 1)*Math.exp(-pause*3);
-      const data=audio.getFrequencyData(), meters=audio.meters();
+      const data=music.sample(audio.getFrequencyData(),dt,audio.frameId?.(),options.sourceKey,playing), meters=audio.meters();
       music.calm=calm;
-      music.update(data,meters.sampleRate,now/1000,dt);
+      music.update(data,meters.sampleRate,now/1000, dt, false);
       const n=Math.max(12,Math.min(style.bands,Math.floor(image.width/4)));
       if (count!==n) { rows.fill(0); count=n; }
       const levels=helpers.barSpectrumLevels(data,n,meters.sampleRate,spectrum,dt,dynamics.sensitivity);
       const rise=spectrumRise(dt,calm);
       let peak=0;
       for (let i=0;i<n;i++) {
-        const v=playing ? levels[i] : 0;
+        const v=playing ? Math.min(1,levels[i]*(1+.21*music.binDetail((spectrum.from![i]+spectrum.to![i]-1)*.5))) : 0;
         rows[i]=v>rows[i] ? rows[i]+(v-rows[i])*rise : Math.max(v,rows[i]-dt*(playing ? dynamics.decaySpeed : 1.4));
         if (i<n*.33 && v>levels[peak]) peak=i;
       }
@@ -197,7 +199,9 @@ export function createLiquidMirrorScene(canvas: VisualizerSurface, initial: Visu
           rows[index]+=(sum/(2*k+1)-rows[index])*gain;
         }
       }
-      waves.step(dt,playing && music.beatHit && music.low>.1,music.beatStrength,(peak+.5)/n,calm);
+      const kick=music.beatHit && music.low>.1;
+      waves.step(dt,playing && (kick || music.accent>.55),kick ? music.beatStrength : music.accent*.53,
+        kick ? (peak+.5)/n : music.body.attack>music.presence.attack ? .43 : .65,calm);
       gradient.advance(dt);
       gl.bindFramebuffer(gl.FRAMEBUFFER,image.framebuffer);
       gl.viewport(0,0,image.width,image.height);
@@ -206,6 +210,7 @@ export function createLiquidMirrorScene(canvas: VisualizerSurface, initial: Visu
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,6,gl.RED,gl.FLOAT,rows);
       gradient.bind(gl,source);
       gl.uniform1f(source.uniforms.uFinish,style.refined ? 1 : 0);
+      gl.uniform1f(source.uniforms.uContour,style.contour ?? 1);
       gl.uniform1i(source.uniforms.uBands,0);
       gl.uniform4f(source.uniforms.uView,image.width,image.height,n,layers);
       gl.uniform4f(source.uniforms.uLight,Math.min(1.5,options.glowStrength),clock,low||calm ? 0 : music.high,options.settings.barOpacity);

@@ -87,6 +87,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
   const gradient=new Gradient(spectrum || initial.aurora?.preset==="amber" ? initial.aurora : undefined);
   const flow=mode==='waveform' ? createBloomDrive() : undefined;
   const armBands=flow && new Float32Array(flow.bands.length);
+  let sourceKey=initial.sourceKey;
   let coreBreath=0;
   let travel=0;
   let heat=initial.aurora?.preset==="amber" ? 1 : 0;
@@ -140,6 +141,12 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
   return {
     failure:()=>error,
     update(next:VisualizerSceneOptions){
+      if(sourceKey!==next.sourceKey){
+        sourceKey=next.sourceKey;
+        coreBreath=0;
+        armBands?.fill(0);
+        if(flow) Object.assign(flow,createBloomDrive());
+      }
       if(spectrum || next.aurora?.preset==="amber") gradient.update(next.aurora);
     },
     focus(x:number,y:number){focusX=x;focusY=y;},

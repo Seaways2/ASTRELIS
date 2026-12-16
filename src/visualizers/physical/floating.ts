@@ -42,42 +42,43 @@ float beam(float x,float width) {
   float a=x/max(width,pixel*.72);
   return exp(-a*a);
 }
-// A narrow key inside a larger softbox. Broaden subpixel highlights on
-// small surfaces without increasing the energy they reflect.
-float strip(float x,float w) {
-  float spread=sqrt(w*w+pixel*pixel*24.);
-  return (w/spread)*exp(-abs(x)/spread);
-}
-vec3 lacquer(vec3 surface, vec3 n) {
-  // Short capillary waves disturb reflections more than the silhouette.
+// Broad studio reflections on an absorbing liquid. Keep the light sources
+// finite in both directions so folds never turn into long white stripes.
+vec3 ferrofluid(vec3 surface, vec3 n) {
   vec3 local=surface-lobes[2].xyz;
   vec3 waves=sin(local.yzx*34.+ripple.x)*cos(local.zxy*23.-ripple.x*.75);
-  n=normalize(n+waves*ripple.y*.097);
+  n=normalize(n+waves*ripple.y*.075);
   vec3 r=reflect(vec3(0.,0.,-1.),n);
-  float front=smoothstep(-.24,.5,r.z);
-  float grazing=pow(1.-clamp(n.z,0.,1.),3.);
-  float ambient=smoothstep(-.06,.24,surface.z);
-  vec3 cold=mix(ice,tint,.23);
-  vec3 color=vec3(.011,.014,.021)+cold*(.026+.055*max(n.y,0.))*ambient;
-  float x=r.x+.116*r.y-.11*r.z, y=r.y+.13*r.x;
-  float key=beam(y-.32,.55)*front;
-  float fill=beam(y-.18,.52)*front;
-  // The champagne rail, cool strip and ceiling are reflected by the
-  // moving normal. Backlighting remains visible at grazing incidence.
-  color+=key*(amber*(.56*strip(x+.68,.18)+.51*strip(x+.59,.03))
-              +ivory*1.53*strip(x+.67,.032));
-  color+=fill*(cold*(.65*strip(x-.67,.19)+.51*strip(x-.49,.019))
-               +vec3(.8,.93,1.)*1.26*strip(x-.61,.037));
-  color+=front*ivory*beam(r.x+.15,.47)*(.26*strip(y-.86,.18)+1.17*strip(y-.82,.037));
-  color+=front*cold*.21*spot((r.xy-vec2(-.21,.51))/vec2(.55,.23));
-  float rim=y-.19-.11*r.x*r.x;
-  color+=(1.-front)*(amber*(.44*strip(rim,.21)+.83*strip(rim,.058))
-                    +ivory*.98*strip(rim,.028)+cold*.63*strip(y-.72,.042));
-  color+=amber*.52*strip(y+.72,.064)*beam(x+.28,.34)*smoothstep(.0,.55,-r.z);
-  color+=ivory*.35*strip(y+.69,.025)*beam(x+.20,.31)*front;
-  color+=grazing*mix(amber,cold,smoothstep(-.41,.45,n.x))*(.52+.37*max(n.y,0.));
-  color*=.73+.27*ambient;
-  return color*(.92+.12*light.x)/(1.+.23*max(color-.5,vec3(0.)));
+  float front=smoothstep(-.25,.58,r.z);
+  float depth=smoothstep(-.05,.23,surface.z);
+  float edge=1.-clamp(n.z,0.,1.);
+  float grazing=edge*edge*edge*edge;
+  vec3 warm=mix(ivory,amber,.5);
+  vec3 cool=mix(vec3(.78,.85,.95),mix(ice,tint,.22),.48);
+
+  // A dim overhead fill reveals curvature in the black body of the drop.
+  vec3 body=vec3(.016,.019,.025)+vec3(.061,.069,.082)*max(0.,n.y+.12)*depth;
+  vec2 uv=vec2(r.x+.15*r.y-.09*r.z,r.y+.12*r.x);
+  vec2 key=uv-vec2(-.64,.35);
+  vec2 fill=uv-vec2(.64,.18);
+  vec3 reflection=warm*(.30*spot(key/vec2(.32,.54))+.38*spot(key/vec2(.09,.31)));
+  reflection+=cool*(.23*spot(fill/vec2(.31,.64))+.26*spot(fill/vec2(.075,.40)));
+  reflection+=vec3(.92,.92,.90)*.34*spot((uv-vec2(-.12,.82))/vec2(.60,.15));
+  reflection+=ivory*.24*spot((uv-vec2(-.16,.83))/vec2(.35,.052));
+  // A small, low-energy catchlight moves with the surface. Angular
+  // filtering keeps it stable as the droplet shrinks or divides.
+  float width=sqrt(.035*.035+pixel*pixel*12.);
+  reflection+=ivory*.24*(.035/width)*spot((key-vec2(.02,.035))/vec2(width,.20));
+  reflection+=cool*.15*(.035/width)*spot((fill-vec2(-.02,.04))/vec2(width,.23));
+  reflection*=front;
+
+  // The grazing edge catches the diffuser, with a softer return below.
+  vec3 rim=mix(warm,cool,smoothstep(-.48,.53,n.x));
+  float back=uv.y-.26-.12*r.x*r.x;
+  reflection+=rim*((1.-front)*(.30*beam(back,.34)+.36*beam(back,.073)+.17*beam(uv.y+.62,.16))
+                    +grazing*(.53+.36*max(n.y,0.)));
+  reflection*=(.85+.15*light.x)*(.84+.16*depth);
+  return body+reflection/(1.+.52*max(reflection.r,max(reflection.g,reflection.b)));
 }
 
 // Curved cover glass catches fixed studio reflections, separate from the
@@ -127,7 +128,7 @@ void main() {
     }
     vec3 n=normalAt(q);
     float coverage=1.-smoothstep(-pixel*.84,pixel*.84,sd);
-    color=mix(milk,lacquer(q,n),coverage);
+    color=mix(milk,ferrofluid(q,n),coverage);
   }
   color+=cover(p,radius);
   float mask=1.-smoothstep(1.-.6*pixel,1.+.6*pixel,radius);

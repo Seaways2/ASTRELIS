@@ -36,15 +36,19 @@ export class Suspension {
   private direction = 1;
   private lastSplit = -3;
   private lastTurn = -1;
+  private clock = 0;
 
   advance(m: PhysicalMotion, options: VisualizerSceneOptions) {
-    const { dt, bass, mid, high, kick, energy, time } = m;
+    const { dt, bass, mid, high, kick, energy } = m;
+    const audioDt = m.audioDt ?? dt;
+    this.clock += audioDt;
+    const time = this.clock;
     const viscosity = options.settings.floatViscosity ?? 1;
     const strength = options.settings.floatStretch ?? 1;
     const drag = Math.sqrt(viscosity);
     const h = dt / drag;
     const calm = options.calm ? .55 : 1;
-    const activity = unit(energy * 2.35) * calm;
+    const activity = (1 - Math.exp(-2.45 * energy)) * calm;
     this.phase += h * (.5 + mid * 3.6 + bass * 1.7) * activity;
     const phase = this.phase;
     this.ripple = activity * (.22 + .6 * mid + .54 * high);
@@ -60,12 +64,13 @@ export class Suspension {
     this.angle += this.spin.move(activity * torque, h, 12, .92) * h;
     const a = this.angle, c = Math.cos(a), s = Math.sin(a);
     // Sustained vowels pull the poles apart even without a bass transient.
-    const pull = .20 * bass + .8 * mid + .51 * kick + .19 * Math.sin(phase * 2.1);
-    const force = unit((.125 + pull) * activity * strength + .68 * separate);
-    const length = unit(this.stretch.move(force, h, 18, .67));
-    const curve = this.bend.move(activity * (.13 * Math.sin(phase * 2.37) + .17 * (mid - bass)), h, 12, .73);
+    const pull = .15 * bass + .58 * mid + .285 * (m.phrase ?? 0)
+      + .25 * (m.accent ?? kick) + .052 * Math.sin(phase * 2.1);
+    const force = unit((.205 + pull + .125 * (m.syllable ?? 0)) * activity * strength + .68 * separate);
+    const length = unit(this.stretch.move(force, audioDt / drag, 23, .76));
+    const curve = this.bend.move(activity * (.074 * Math.sin(phase * 2.37) + .17 * (mid - bass) + .082 * (m.phrase ?? 0)), h, 12, .73);
     const fork = unit(this.side.move(activity * strength * (.65 * mid + 1.05 * high +
-      .44 * Math.sin(phase * 2.82 - .9) + .3 * kick), h, 16, .74));
+      .21 * Math.sin(phase * 2.82 - .9) + .3 * kick), h, 16, .74));
     const x = this.drift.move(activity * (.094 * Math.sin(phase) + m.balance * .1), h, 10, .84);
     const y = this.lift.move(-.22 + activity * (.17 + .2 * kick + .09 * Math.sin(phase * 1.56)), h, 11, .8);
     const distance = .015 + .456 * length;

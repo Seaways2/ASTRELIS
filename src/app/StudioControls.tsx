@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useI18n } from "../i18n";
+import { VisualStyleSelect } from "./VisualStyleSelect";
 import type { VisualizerMode } from "../types/audio";
 import type { StudioLook } from "../visualizers/scenes/studioGL";
 
@@ -62,10 +63,7 @@ export function StudioControls({ state }: { state: ReturnType<typeof useStudio> 
   if (!id || !style) return null;
   const [title, extent, detail] = controls[id];
   return <>
-    <label className="visual-settings-toggle">
-      <span>{t("studio."+title)} · WebGL2</span>
-      <input type="checkbox" checked={style.enabled} onChange={event=>state.choose(event.target.checked)} />
-    </label>
+    <VisualStyleSelect enhanced={style.enabled} effectName={t("studio."+title)} onChange={state.choose} />
     {style.enabled && !options && <p role="status" className="visual-calm-note" title={failure || undefined}>
       {t(failure ? "stars.failed" : "stars.off")}
     </p>}

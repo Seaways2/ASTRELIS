@@ -9,7 +9,7 @@ export const presets = {
   jade: ["00b777","17ebb3","3adbec","a3dcff"]
 };
 export type Palette = { preset: keyof typeof presets | "theme" | "cover"; manual: keyof typeof presets; saturation: number; exposure: number };
-export type AuroraOptions = Palette & { refined?: boolean; cover?: readonly string[]; theme: string; liquid: boolean; bands: number; reflection: number; ripple: number };
+export type AuroraOptions = Palette & { refined?: boolean; cover?: readonly string[]; theme: string; liquid: boolean; bands: number; reflection: number; ripple: number; contour?: number };
 export const family = ["waveform","particles","pulse","spectrum","mirror","radial","studioVu","particleBloom","liquidAurora"] as const;
 export type Member = typeof family[number];
 export type Preferences = {
@@ -21,6 +21,7 @@ export type Preferences = {
   bands: number;
   reflection: number;
   ripple: number;
+  contour: number;
 };
 const limit = (v: unknown, min: number, max: number, fallback = 1) =>
   typeof v === "number" && Number.isFinite(v) ? Math.max(min, Math.min(v,max)) : fallback;
@@ -41,7 +42,7 @@ export function parsePreferences(raw: string | null): Preferences {
   }
   return { shared: validate(p.shared), local, ...(trial && { trial }), liquid: p.liquid === true,
     bands: p.bands === 64 || p.bands === 256 ? p.bands : 128,
-    reflection: limit(p.reflection,0,1,.8), ripple: limit(p.ripple,0,2) };
+    reflection: limit(p.reflection,0,1,.8), ripple: limit(p.ripple,0,2), contour: limit(p.contour,0,2) };
 }
 
 const recommended: Partial<Record<Member, Palette["manual"]>> = {

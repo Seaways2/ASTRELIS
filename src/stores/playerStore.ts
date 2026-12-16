@@ -51,7 +51,7 @@ export const defaultVisualizerSettings: VisualizerSettings = {
   accentShare: .65,
   pointerStrength: 1,
   linearSpectrum: false,
-  mechanicalDamping: .82, mechanicalStroke: 1, sandGather: 1, sandScatter: 1, fluidViscosity: 1, fluidSharpness: 1.6,
+  mechanicalDecaySpeed: 2.5, mechanicalDamping: .82, mechanicalStroke: 1, sandGather: 1, sandScatter: 1, fluidViscosity: 1, fluidSharpness: 1.6,
   floatViscosity: 1, floatStretch: 1,
   auroraCurl: 1, auroraSpeed: 1, auroraSpan: 1,
   vuReference: DEFAULT_VU_REFERENCE_DBFS
@@ -59,7 +59,7 @@ export const defaultVisualizerSettings: VisualizerSettings = {
 
 /** Ranges of the tuning sliders; a stored value outside them falls back to the default. */
 export const VISUAL_TUNING_RANGES = {
-  mechanicalDamping: [0.55, 1.2], mechanicalStroke: [0.4, 1.6], sandGather: [0.5, 2], sandScatter: [0, 1.5], fluidViscosity: [0.5, 1.8], fluidSharpness: [0.8, 2.5],
+  mechanicalDecaySpeed: [.05, 5], mechanicalDamping: [0.55, 1.2], mechanicalStroke: [0.4, 1.6], sandGather: [0.5, 2], sandScatter: [0, 1.5], fluidViscosity: [0.5, 1.8], fluidSharpness: [0.8, 2.5],
   floatViscosity: [.55, 1.8], floatStretch: [.35, 1.6],
   auroraCurl: [0, 1.6], auroraSpeed: [.25, 3], auroraSpan: [0, 1.4],
   flashStrength: [0, 2], glintAmount: [0, 2], accentShare: [.3, .95], pointerStrength: [.25, 2]

@@ -21,10 +21,47 @@ test("physical presets retain old profiles, validate tuning and only reset their
     assert.equal(state.visualizer,mode);
     assert.deepEqual([state.visualSettings.mechanicalDamping,state.visualSettings.sandScatter,state.visualSettings.fluidSharpness],[1.2,0,1.6]);
     const keys=visualControlsFor(mode);
-    assert.equal(keys.length,5);
+    assert.equal(keys.length, mode === "mechanicalSpectrum" ? 6 : 5);
+    assert.equal(keys.includes("mechanicalDecaySpeed"), mode === "mechanicalSpectrum");
     state.resetVisualSettings(keys);
     assert.equal(store.getState().visualSettings.lineWidth,3);
     assert.equal(store.getState().visualSettings.sandScatter,mode==="cymatics"?1:0);
+  }
+});
+
+test("mechanical decay persists and resets independently of the ordinary bars", () => {
+  const { visualControlsFor } = load("src/utils/visualizerSettings.ts");
+  const { store, persisted } = loadPlayerStore();
+  const state = store.getState();
+  assert.equal(state.visualSettings.mechanicalDecaySpeed, 2.5);
+  state.setVisualSetting("decaySpeed", .55);
+  state.setVisualSetting("mechanicalDecaySpeed", .25);
+  const restored = loadPlayerStore({initialStorage:[...persisted]}).store;
+  assert.equal(restored.getState().visualSettings.mechanicalDecaySpeed, .25);
+  restored.getState().resetVisualSettings(visualControlsFor("mechanicalSpectrum"));
+  assert.equal(restored.getState().visualSettings.mechanicalDecaySpeed, 2.5);
+  assert.equal(restored.getState().visualSettings.decaySpeed, .55);
+});
+
+test("mechanical rods attack freely, decay by travel per second and settle on pause", () => {
+  for (const fps of [30, 60]) for (const speed of [.65, 1, 2]) {
+    const m = new PhysicalMotion(1);
+    const o = {...options("mechanicalSpectrum"), settings:{...defaultSettings, animationSpeed:speed, mechanicalDecaySpeed:.25}};
+    const step = (signal, frames) => {
+      for (let i=0; i<frames; i++) m.advance(signal, meters, o, 1/fps);
+      return Math.max(...m.pistons.position);
+    };
+    const high = step(bins(1), fps);
+    assert.ok(high>.55);
+    const low = step(bins(-1), fps/5);
+    assert.ok(Math.abs(high-low-.05)<.002);
+    o.settings.mechanicalDecaySpeed = 1;
+    const fast = step(bins(-1), fps/5);
+    assert.ok(Math.abs(low-fast-.2)<.003);
+    assert.ok(step(bins(1),fps/5)>fast+.1);
+    o.settings.mechanicalDecaySpeed = .05;
+    o.playing = false;
+    assert.ok(step(bins(-1),fps)<.001);
   }
 });
 

@@ -125,6 +125,7 @@ export function createLiquidAuroraScene(canvas: VisualizerSurface, initial: Visu
       if (helpers.visualizerSceneStructure(next) !== structure) return false;
       if (options.accent !== next.accent || options.settings.auroraSpan !== next.settings.auroraSpan) target = palette(next);
       const changed = options.budget?.particleScale !== next.budget?.particleScale;
+      if (next.sourceKey !== options.sourceKey) Object.assign(drive, new AuroraMotion());
       gradient.update(next.aurora);
       options = next;
       musicOptions.sensitivity = next.settings.sensitivity;
@@ -145,7 +146,8 @@ export function createLiquidAuroraScene(canvas: VisualizerSurface, initial: Visu
       const meters = audio.meters();
       const settings = options.settings;
       music.calm = Boolean(options.calm);
-      music.update(audio.getFrequencyData(), meters.sampleRate, now/1000, dt);
+      const data = music.sample(audio.getFrequencyData(), dt, audio.frameId?.(), options.sourceKey, playing);
+      music.update(data, meters.sampleRate, now/1000, dt, false);
       drive.step(dt, playing, (settings.auroraSpeed ?? 1) * (options.calm ? .5 : 1), music, meters.leftRms, meters.rightRms);
       for (let i=0; i<9; i++) colours[i] = smooth(colours[i], target[i], dt, .34);
       const u = program.uniforms;
@@ -154,7 +156,7 @@ export function createLiquidAuroraScene(canvas: VisualizerSurface, initial: Visu
       gradient.advance(dt);
       gradient.bind(gl,program);
       gl.uniform4f(u.uFlow, drive.phase, drive.drift, settings.auroraCurl ?? 1, canvas.width / canvas.height);
-      gl.uniform4f(u.uAudio, drive.bass, drive.mid, drive.high * (settings.glintAmount ?? 1), drive.beat * (settings.flashStrength ?? 1));
+      gl.uniform4f(u.uAudio, drive.bass, Math.max(0, drive.mid + .2 * music.phrase), drive.high * (settings.glintAmount ?? 1), drive.beat * (settings.flashStrength ?? 1));
       gl.uniform3fv(u.uA,left);
       gl.uniform3fv(u.uB,centre);
       gl.uniform3fv(u.uC,right);

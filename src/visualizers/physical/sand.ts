@@ -97,6 +97,10 @@ void main(){
     v+=vec2(cos(theta),sin(theta))*force.y*(.32+.53*seed);
     lift.y=jump*(.32+.68*seed);
   }
+  // A short travelling pressure front on every kick. No ballistic lift here.
+  vec2 radial=p-vec2(.5);
+  float front=force.w*exp(-80.*pow(abs(length(radial)-.5*(1.-force.w)),2.));
+  vec2 wave=radial/max(.025,length(radial))*front*(3.+6.*seed);
   // Bound integration at slower display rates. Keep a few free grains.
   int steps=max(1,int(ceil(dt*90.)));
   float h=dt/float(steps);
@@ -105,7 +109,7 @@ void main(){
     float distanceToNode=f.x-offset*min(17.,length(f.yz));
     vec2 nodal=-2.*distanceToNode*f.yz/(1.+dot(f.yz,f.yz)*.014);
     float t=clock.y*(3.+seed*3.)+id;
-    vec2 agitation=vec2(cos(t),sin(t*1.27))*force.z*(.12+seed*1.1);
+    vec2 agitation=vec2(cos(t),sin(t*1.27))*force.z*(.26+seed*2.6)+wave;
     // Allow a fraction of the sand to cross old node intersections as
     // the resonant mode changes. Stable notes lose this extra agitation.
     agitation+=vec2(sin(id+t*.41),cos(id*1.78+t*.47))*migrating*clock.w*(1.+seed*5.);
@@ -218,7 +222,7 @@ export function sand(d: Device, get: () => VisualizerSceneOptions, art?: Visuali
     g.uniform3fv(u.prior, shapes[m.from]); g.uniform3fv(u.nextShape, shapes[m.to]);
     g.uniform4f(u.clock, m.dt, m.time, m.mix * m.mix * (3 - 2 * m.mix), Math.min(1, 2 * m.energy));
     const burst = m.burst * (s.sandScatter ?? 1);
-    g.uniform4f(u.force, s.sandGather ?? 1, burst, m.vibration * Math.min(1, 3 * m.energy), 0);
+    g.uniform4f(u.force, s.sandGather ?? 1, burst, m.vibration * Math.min(1, 3 * m.energy), m.sandWave);
     g.uniform1f(u.jump, Math.min(272, burst * (160 + 140 * m.bass)));
     g.bindVertexArray(pair[index].vao); index = 1 - index;
     g.bindTransformFeedback(g.TRANSFORM_FEEDBACK, feedback);

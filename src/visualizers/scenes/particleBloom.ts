@@ -182,8 +182,9 @@ void main() {
   bool mote = false;
   float ridge = 0.0, tint = 0.0;
   if (layer < 2.5) {
-    ridge = sin(theta*5.0 + uRipple)*(.029 + uMid*.054)
-    + sin(theta*3.0 - uRipple*.6)*.038 + .016*sin(13.0*theta + uRipple);
+    // Kept small: the ring reads as one clean tilted orbit, not a cloud.
+    ridge = sin(theta*5.0 + uRipple)*(.012 + uMid*.03)
+    + sin(theta*3.0 - uRipple*.6)*.016 + .006*sin(13.0*theta + uRipple);
     tint = aPoint.x/TAU*4.0 + .12*sin(theta*7.0 + uRipple*.5);
   }
   if (layer < .5) {
@@ -197,33 +198,38 @@ void main() {
     // Keep the middle lanes tight and fan out only the edges of the ridge.
     float side = 2.0*lane - 1.0;
     float shoulder = core ? side*side : 0.0;
-    float spread = core ? .038 + .064*shoulder : .43;
-    float offset = (lane - .5)*spread + (core ? .0 : .042*sin(flow + 12.0*lane));
-    float scatter = (seed - .5)*(core ? .015 + .021*shoulder : .014);
-    float r = breath + offset + scatter + .032*sin(flow) + offset*fold*.48;
+    // The outer sheet is a band of crossing spiral lanes round the ridge, not a
+    // billowing cloud: narrow, and folded only a little above and below.
+    float spread = core ? .038 + .064*shoulder : .25;
+    float offset = (lane - .5)*spread + (core ? .0 : .02*sin(flow + 12.0*lane));
+    float scatter = (seed - .5)*(core ? .015 + .021*shoulder : .012);
+    float r = breath + offset + scatter + .014*sin(flow) + offset*fold*.22;
     float delta = (r - front)/.085;
     float wave = uWave*exp(-delta*delta);
     r += wave*.026;
-    float y = ridge + scatter + offset*(.59 + .51*level)*fold
-      + (core ? .009 + .021*shoulder : .068)*sin(11.0*t + lane*4.0 - uRipple);
+    float y = ridge + scatter + offset*(.26 + .3*level)*fold
+      + (core ? .007 + .014*shoulder : .03)*sin(11.0*t + lane*4.0 - uRipple);
     p = vec3(cos(t)*r, y, sin(t)*r);
     float glint = pow(seed, 6.0)*twinkle*uTwinkle;
     float light = .4 + .75*uLoud + .8*level + wave + glint*(1.0 + uHigh);
     bright = light*(core ? 1.05 : .74 + .55*fold*fold);
     size *= (core ? 1.08 : 1.09) + .52*glint;
-    hue = tint + (core ? .05*lane + .09*side*shoulder : .32*lane + .17);
+    // Neighbouring streams take turns through the three palette shades, so
+    // the colours interleave along the ring rather than sweep across it.
+    float turn = mod(floor(lane*float(${STRANDS_PER_FAMILY}) + .5), 3.0)*.2;
+    hue = tint + turn + (core ? .05*lane + .09*side*shoulder : .32*lane + .17);
     white = core ? .045 + .15*glint : .05*glint;
   } else if (layer < 1.5) {
-    // Fan the stacks out from the ridge. Far stacks rise above it,
-    // near stacks reach towards the viewer and leave the centre dark.
+    // Stacks stand upright on the ridge. Far and side stacks rise tall;
+    // near stacks stay short so the centre of the ring stays dark.
     float h = aPoint.y;
     float burst = smoothstep(.1, .79, level*(1.0 + 1.2*f));
     float cluster = .8 + .2*sin(9.0*theta + uRipple*.5);
     float reach = clamp(cluster*burst*burst*aPoint.z*aPoint.z*1.15, 0.0, 1.0);
     float shown = smoothstep(h-.045,h+.025,reach)*smoothstep(.025,.085,reach);
     float tip = smoothstep(reach - .17, reach, h);
-    float r = breath + h*(.31 - .05*sin(theta));
-    float lift = mix(.34, -.045, smoothstep(-.1,.5,sin(theta)));
+    float r = breath + h*.025;
+    float lift = mix(.46, .1, smoothstep(.05,.75,sin(theta)));
     p = vec3(cos(theta)*r, ridge + h*lift, sin(theta)*r);
     bright = shown*(2.55 + .9*uLoud + 1.5*tip)*(.9 + .25*twinkle*uTwinkle);
     size *= shown*(1.3 + .22*tip);
@@ -231,10 +237,11 @@ void main() {
     white = .065 + tip*.12;
   } else if (layer < 2.5) {
     float edge = aPoint.y - 1.3;
-    float r = (aPoint.y + .085*sin(5.0*theta + uRipple + edge*11.0))*breath;
+    // Two calm concentric ripples: they echo the ring, not wander through the dust.
+    float r = (aPoint.y + .035*sin(5.0*theta + uRipple + edge*11.0))*breath;
     float delta = (r - front)/.09;
     float wave = uWave*exp(-delta*delta);
-    float y = ridge + .13*sin(theta*3.0 + uRipple + edge*13.0) + .035*sin(theta*19.0-uRipple);
+    float y = ridge + .045*sin(theta*3.0 + uRipple + edge*13.0) + .012*sin(theta*19.0-uRipple);
     p = vec3(cos(theta)*r, y + (seed-.5)*.026, sin(theta)*r);
     bright = (.16 + .33*uLoud + level*.35 + wave*1.5)*(.18 + seed*seed*2.4);
     size *= .65 + seed*.55;
@@ -264,7 +271,10 @@ void main() {
     near = clamp((p.z + 1.2) / 2.4, 0.0, 1.0);
   }
   gl_Position = vec4(p.x * perspective * uView.y / uView.x, p.y * perspective * uView.y + .025, 0.0, 1.0);
-  vec3 pigment = mix(palette(hue),auroraColour(.5+.5*cos(theta)),uMix);
+  // A palette preset weaves its colours through the lanes (each stream its own
+  // shade, drifting slowly round the ring) instead of one left-to-right sweep.
+  float weave = .5 + .5*(.25*cos(theta) + .75*sin(hue*TAU));
+  vec3 pigment = mix(palette(hue),auroraColour(weave),uMix);
   vec3 colour = mix(pigment, vec3(1.0), clamp(white, 0.0, .6));
   // Compress the bright folds locally, preserving fine grains on the near edge.
   float foldLight=smoothstep(.76,.99,abs(cos(theta)));

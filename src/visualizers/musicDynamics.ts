@@ -32,7 +32,20 @@ const TYPICAL_ONSET_FLOOR = .05;
 const ONSET_DEVIATIONS = 1.5;
 const ONSET_STATS_SECONDS = 1.5;
 
+/** Section loudness: where `energy` starts, how far it spans, and its easing. */
+const ENERGY_FLOOR = .06;
+const ENERGY_SPAN = .4;
+const ENERGY_RISE_SECONDS = .4;
+const ENERGY_FALL_SECONDS = 1.3;
+
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
+
+/** Motion rate for the slow scenes from `MusicDynamics.energy`: .6 when
+ * silent, 1.3 at a loud chorus. Calm visuals (calm < 1) keep less of the top. */
+export function sectionPace(energy: number, calm = 1) {
+  const e = clamp01(Number.isFinite(energy) ? energy : 0);
+  return .6 + .7 * e * (.5 + .5 * clamp01(calm));
+}
 const audible = (value: number) => clamp01((value - SILENCE) / (AUDIBLE - SILENCE));
 /** Exponential approach, the same at any frame rate. */
 const ease = (value: number, target: number, dt: number, seconds: number) =>
@@ -156,6 +169,11 @@ export class MusicDynamics {
   mid = 0;
   high = 0;
   level = 0;
+  /** Absolute loudness of the section (0–1), eased: rises over ~.4 s, falls
+   * over ~1.3 s. Unlike `level` it does not adapt to the song, so a quiet verse
+   * stays calmer than the chorus. Used for brightness and motion speed only,
+   * never for a flash. */
+  energy = 0;
   /** Calm visuals: the beat envelope swells in and fades out over about twice as long. */
   calm = false;
   private readonly bins = new Float32Array(TRACKED_BINS);
@@ -227,7 +245,12 @@ export class MusicDynamics {
     this.low = this.lowLevel.update(kick, dt);
     this.mid = this.midLevel.update(average(180, 2000), dt);
     this.high = this.highLevel.update(average(2000, 8000), dt);
-    this.level = this.loudness.update(average(40, 8000), dt);
+    const broad = average(40, 8000);
+    this.level = this.loudness.update(broad, dt);
+    // 40 Hz–8 kHz averages ~.05 in a quiet orchestral passage and ~.5 in a
+    // loud pop chorus (analyser bytes / 255, tuning captures).
+    const energy = clamp01((broad - ENERGY_FLOOR) / ENERGY_SPAN);
+    this.energy = ease(this.energy, energy, dt, energy > this.energy ? ENERGY_RISE_SECONDS : ENERGY_FALL_SECONDS);
     // Only the particle renderers sample individual stars. Avoid 128 extra
     // envelope followers on instruments, bars and procedural surfaces.
     const tracked = trackBins ? Math.min(TRACKED_BINS, data.length) : 0;

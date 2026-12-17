@@ -15,7 +15,7 @@ const load = relative => {
   Function("exports", "require", output)(exports, () => ({}));
   return exports;
 };
-const { MusicDynamics } = load("src/visualizers/musicDynamics.ts");
+const { MusicDynamics, sectionPace } = load("src/visualizers/musicDynamics.ts");
 const { smoothFrequencyFrame } = load("src/utils/frequencySmoothing.ts");
 
 const clamp = value => Math.max(0, Math.min(255, Math.round(value)));
@@ -143,4 +143,33 @@ test("no band reads fully lit in the first moments of a song", () => {
   const opening = frames.filter(f => f.t < .6);
   assert.ok(Math.max(...opening.map(f => f.mid)) < .85, `mid reached ${Math.max(...opening.map(f => f.mid)).toFixed(2)}`);
   assert.ok(Math.max(...opening.map(f => f.level)) < .85, `level reached ${Math.max(...opening.map(f => f.level)).toFixed(2)}`);
+});
+
+// 2.20.27: the slow scenes read section loudness, which does not adapt to the song.
+test("energy keeps a quiet verse calmer than the chorus, and eases without jumps", () => {
+  const verse = (bins, t) => addPad(bins, t, 70);
+  const chorus = (bins, t) => { addPad(bins, t, 190); addKick(bins, t); addBassLine(bins, t); };
+  const music = new MusicDynamics({ sensitivity: 1, decaySpeed: 1 });
+  const series = [];
+  let smoothed;
+  for (let frame = 0; frame < 24 * 60; frame++) {
+    const t = frame / 60, bins = new Uint8Array(256);
+    (t < 8 || t >= 16 ? verse : chorus)(bins, t);
+    smoothed = smoothFrequencyFrame(bins, smoothed, .76, smoothed ? 1000 / 60 : 0);
+    music.update(smoothed, 48000, t, 1 / 60);
+    series.push(music.energy);
+  }
+  const at = seconds => series[Math.round(seconds * 60) - 1];
+  assert.ok(at(8) < .35, `verse ${at(8)}`);
+  assert.ok(at(16) > at(8) + .35, `chorus ${at(16)} vs verse ${at(8)}`, );
+  // Seconds into the chorus the level has not adapted back down.
+  assert.ok(Math.abs(at(16) - at(11)) < .08, `chorus holds: ${at(11)} → ${at(16)}`);
+  // Rises over a fraction of a second, falls more slowly.
+  assert.ok(at(8.25) < at(16) * .8, "eases in");
+  assert.ok(at(17) > at(8) + (at(16) - at(8)) * .3, "eases out");
+  for (let i = 1; i < series.length; i++) assert.ok(Math.abs(series[i] - series[i - 1]) < .05, `frame ${i} jumps`);
+  assert.equal(sectionPace(0), .6);
+  assert.ok(Math.abs(sectionPace(1) - 1.3) < 1e-9);
+  assert.ok(sectionPace(1, .32) < sectionPace(1) && sectionPace(1, .32) > 1);
+  assert.equal(sectionPace(Number.NaN), .6);
 });

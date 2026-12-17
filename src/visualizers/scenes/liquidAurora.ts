@@ -44,8 +44,9 @@ export class AuroraMotion {
   mid = 0;
   high = 0;
   beat = 0;
+  energy = 0;
   motion = 1;
-  step(dt: number, playing: boolean, speed: number, music: Pick<MusicDynamics, "low" | "mid" | "high" | "beat">, left = 0, right = 0) {
+  step(dt: number, playing: boolean, speed: number, music: Pick<MusicDynamics, "low" | "mid" | "high" | "beat"> & { energy?: number }, left = 0, right = 0) {
     const balance = left >= 0 && right >= 0 && left + right > .0001 ? (right - left) / (right + left) : 0;
     this.drift = smooth(this.drift, playing ? balance : 0, dt, .85);
     this.motion = smooth(this.motion, playing ? 1 : 0, dt, .38);
@@ -53,7 +54,9 @@ export class AuroraMotion {
     this.mid = smooth(this.mid, playing ? music.mid : 0, dt, .23);
     this.high = smooth(this.high, playing ? music.high : 0, dt, .09);
     this.beat = smooth(this.beat, playing ? music.beat : 0, dt, .09);
-    this.phase += dt * speed * this.motion * (.34 + .26*this.bass + .12*this.mid + .09*this.drift);
+    this.energy = smooth(this.energy, playing ? music.energy ?? 0 : 0, dt, .3);
+    // A quiet verse drifts; a loud chorus flows about 1.7 times as fast.
+    this.phase += dt * speed * this.motion * (.34 + .26*this.bass + .12*this.mid + .09*this.drift) * (.62 + .72*this.energy);
   }
 }
 
@@ -92,7 +95,7 @@ export function createLiquidAuroraScene(canvas: VisualizerSurface, initial: Visu
     if (!gl || disposed) return;
     try {
       program = createProgram(gl, FULLSCREEN_VERTEX, AURORA_FRAGMENT,
-        [...gradientUniforms,"uFlow","uAudio","uA","uB","uC","uLayers","uSpan","uGlow","uPaper"]);
+        [...gradientUniforms,"uFlow","uAudio","uA","uB","uC","uLayers","uSpan","uGlow","uPaper","uEnergy"]);
       error = undefined;
     } catch (e) { error = (e as Error).message || "Aurora setup failed"; }
   }
@@ -162,6 +165,7 @@ export function createLiquidAuroraScene(canvas: VisualizerSurface, initial: Visu
       gl.uniform3fv(u.uC,right);
       gl.uniform1f(u.uSpan,settings.auroraSpan ?? 1);
       gl.uniform1f(u.uGlow, options.glowStrength);
+      gl.uniform1f(u.uEnergy, drive.energy);
       gl.uniform1i(u.uLayers,layers);
       gl.uniform1i(u.uPaper, options.ink ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES,0,3);

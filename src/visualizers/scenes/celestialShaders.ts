@@ -59,7 +59,8 @@ const spiral = `
 const float arms=4.;
 const float roll=.395;
 const float tiltCos=1./2.04;
-const float zoom=1.015;
+// Leaves a margin round the outer arms on a 16:9 stage (1.015 clipped them).
+const float zoom=.88;
 const float perspectiveFactor=.1;
 float winding(float r){return 2.44-2.91*r-.83*log(1.+6.*r);}
 // In disk coordinates the two main arms continue into the stellar bar.
@@ -147,10 +148,12 @@ void main(){
     c=(c+edge*bulge)*(1.-edge*extinction*.62);
   }
   // Diffraction stays in screen space as the bar rotates behind it.
+  // Short and soft: the horizontal arm sinks into the bar, so a long cross
+  // read as a lone vertical scratch through the core.
   vec2 star=abs(rot(-.22)*p);
   float center=length(p*vec2(1.,1.13))/(look.y*(1.+.11*audio.x));
-  float spike=exp(-min(star.x,star.y)*850.-center*(22./.70));
-  c+=vec3(1.,.92,.82)*spike*stars.z*2.5*(1.+audio.w*.75);
+  float spike=exp(-min(star.x,star.y)*520.-center*(58./.70));
+  c+=vec3(1.,.92,.82)*spike*stars.z*1.5*(1.+audio.w*.75);
   // Absorb distant light first. A faint brown veil leaves the window
   // visible even through the denser clouds.
   float cover=dustDepth(body,view.w);
@@ -165,6 +168,7 @@ uniform sampler2D wallpaper;
 uniform vec3 uStops[4];
 uniform vec4 crop;
 uniform float wall;
+uniform float energy; // section loudness, eased (MusicDynamics.energy)
 float strands(vec2 p){
   float a=0.;
   for(int i=0;i<5;i++){
@@ -210,7 +214,8 @@ void main(){
     vec2 uv=.5+sky*min(view.x,view.y)/view.xy;
     c+=texture(wallpaper,crop.xy+vec2(uv.x,1.-uv.y)*crop.zw).rgb*wall*lens;
   }
-  float power=(.95+.27*audio.x+.28*audio.w+motion.y*.72)*(.76+.24*motion.z);
+  // The disk burns brighter through a loud section and settles in a quiet one.
+  float power=(.95+.27*audio.x+.28*audio.w+motion.y*.72)*(.76+.24*motion.z)*(.72+.48*energy);
   float h=q.y;
   float x=q.x;
   float turbulence=strands(vec2(x*3.+t,h*33.));

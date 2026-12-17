@@ -1,10 +1,11 @@
 import { gradientShader } from "../auroraPalette";
 
-export const uniformNames = ["size","audio","clock","drive","tune","raster","gain","themeTint","uStops[0]","uMix"];
+export const uniformNames = ["size","audio","clock","drive","tune","raster","gain","themeTint","uStops[0]","uMix","energy"];
 export const common = `#version 300 es
 precision highp float;
 uniform vec2 size;
 uniform vec4 audio; // bass, mid, high, phrase
+uniform float energy; // section loudness, eased (MusicDynamics.energy)
 uniform vec4 clock; // elapsed time, travel, spin, event age
 uniform vec4 drive; // impulse, accent, calmness factor, quality
 uniform vec4 tune;  // two user controls, history offset, particle count
@@ -94,7 +95,8 @@ vec3 bladePoint(int b, float t, float w) {
   float wave=sin(t*3.141593), curl=smoothstep(.66,1.,t);
   float beat=(audio.x-.33)*tune.x*drive.z;
   float breath=sin(time*.73+id*.89)*.014+audio.w*.023;
-  float opening=beat*.077+breath;
+  // Louder sections open the flower a little further; it closes again slowly.
+  float opening=beat*.077+breath+(energy-.45)*.05*drive.z;
   float flex=sin(id*3.32+time*.63+t*1.63)*(.011+.029*audio.y*drive.z);
   vec3 root=vec3(.009*tip.x,-.072+.006*tip.y,0.);
   vec3 p=mix(root,tip,t);
@@ -252,7 +254,7 @@ void main(){
   float depth=project(p);
   vec3 dye=pigment(p.x);
   if(blade==8)dye=mix(dye,vec3(1.,.29,.73),.54);
-  vColor=mix(dye,vec3(1.),white)*glow*1.18;
+  vColor=mix(dye,vec3(1.),white)*glow*1.18*(.66+.5*energy);
   gl_PointSize=clamp(diameter*depth*min(size.x/1050.,size.y/550.),1.35,48.);
 }`;
 export const tunnel = coloured + `

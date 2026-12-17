@@ -8,6 +8,10 @@ import { bindGalaxyClick } from "./galaxyClick";
 import { acquireVisualizerHost, releaseVisualizerHost, type VisualizerHost } from "./visualizerHost";
 import { FIELD_MODES, GL_VISUALIZER_MODES, DEFAULT_VISUALIZER_BUDGET, type VisualizerBudget, type VisualizerPointer } from "./visualizerScene";
 
+// Light theme: like the field scenes, these keep their light on the dark stage.
+// Inverted into ink, the particle ring's overlapping glow turned to grey smudges.
+const LIT_GL_MODES: readonly string[] = ["particleBloom", "liquidAurora"];
+
 export { PARTICLE_EFFECT_UNIT_CAP } from "./visualizerScene";
 
 interface VisualizerCanvasProps {
@@ -239,5 +243,5 @@ export function VisualizerCanvas({
 
   return <canvas ref={ref} key={canvasGeneration} className="visualizer-canvas"
     style={{ "--visual-accent": accent } as React.CSSProperties}
-    data-aurora={physicalModes.includes(shownMode) || FIELD_MODES.includes(shownMode) || studio || (shownMode === mode && aurora && (aurora.liquid || aurora.preset !== "theme")) ? "true" : undefined} />;
+    data-aurora={physicalModes.includes(shownMode) || FIELD_MODES.includes(shownMode) || LIT_GL_MODES.includes(shownMode) || studio || (shownMode === mode && aurora && (aurora.liquid || aurora.preset !== "theme")) ? "true" : undefined} />;
 }

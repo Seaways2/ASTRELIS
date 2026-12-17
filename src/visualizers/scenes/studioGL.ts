@@ -90,6 +90,8 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
   let sourceKey=initial.sourceKey;
   let coreBreath=0;
   let travel=0;
+  // Section loudness (MusicDynamics.energy); only the black hole reads it.
+  let sectionEnergy=.6;
   let heat=initial.aurora?.preset==="amber" ? 1 : 0;
   const levels=new Float32Array(160*2);
   const waves=new Float32Array(16);
@@ -108,7 +110,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
     if(!gl || gl.isContextLost()) throw Error("WebGL2 unavailable");
     events.addEventListener?.("webglcontextlost",lost);
     program=createProgram(gl,FULLSCREEN_VERTEX,spectrum ? spectrumFragment : mode==="pulse" ? horizonFragment : galaxyFragment,
-      ["view","look","stars","field","audio","point","motion","accent","waves[0]","wallpaper","wall","crop","radial","finish","heat","dustMap",...gradientUniforms]);
+      ["view","look","stars","field","audio","point","motion","accent","waves[0]","wallpaper","wall","crop","radial","finish","heat","dustMap","energy",...gradientUniforms]);
     if(!spectrum) orbit=createProgram(gl,orbitVertex,orbitFragment,["view","look","light","optics","hole","density","diffusion","bands[0]","flow","waves[0]","accent","finish","heat","field","dustMap"]);
     field=gl.createTexture();
     if(!field) throw Error("Texture unavailable");
@@ -150,6 +152,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
       if(spectrum || next.aurora?.preset==="amber") gradient.update(next.aurora);
     },
     focus(x:number,y:number){focusX=x;focusY=y;},
+    energy(value:number){sectionEnergy=Number.isFinite(value) ? Math.max(0,Math.min(1,value)) : 0;},
     background(next?:ImageBitmap) {
       if(!gl || !wallpaper || image===next || disposed || error) return;
       image=next;
@@ -227,6 +230,7 @@ export function createStudioGL(canvas:VisualizerSurface,initial:VisualizerSceneO
       }
       gl.uniform1f(u.finish,finish);
       gl.uniform1f(u.heat,heat);
+      gl.uniform1f(u.energy,sectionEnergy);
       gl.uniform4f(u.view,w,h,time,rotation);
       gl.uniform4f(u.audio,bass,mid,high,flash);
       gl.uniform4f(u.look,studio.intensity,studio.extent,studio.detail,settings.barOpacity);

@@ -7,7 +7,7 @@ import type { AuroraOptions } from "./auroraPalette";
 import type { MeterSnapshot, VisualizerMode, VisualizerRenderSettings } from "../types/audio";
 import { frameIsDue, nextFrameDue, spectrumRise } from "./framePacing";
 import { galaxyPalette, rgba, type Rgb } from "./galaxyPalette";
-import { MusicDynamics } from "./musicDynamics";
+import { MusicDynamics, sectionPace } from "./musicDynamics";
 import { createLiquidAuroraScene } from "./scenes/liquidAurora";
 import { createParticleBloomScene } from "./scenes/particleBloom";
 import { createFieldScene } from "./scenes/fieldScene";
@@ -698,6 +698,8 @@ export function createVisualizerScene(
   const pulseInfall: Array<{ radius: number; angle: number; speed: number; size: number; x: number; y: number; drawn: boolean }> = [];
   /** Accretion flare from swallowed matter, on top of the music's own. */
   let pulseFeed = 0;
+  // The GPU black hole's disk clock: its orbit speed follows section loudness.
+  let pulseDiskClock = -1;
   /**
    * The black hole's pointer lens trails the pointer on a damped spring (in
    * canvas fractions): it lags a little, swings slightly past and settles,
@@ -1810,7 +1812,11 @@ export function createVisualizerScene(
       }
 
       if (studio) {
-        studio.draw(options,layout,deltaSeconds,time,0,palette.accent,low,Math.max(0,pulseMidLevel+.22*music.phrase),pulseHighLevel,pulseSceneFlash,
+        // A quiet verse lets the disk drift (.6×); a loud chorus spins it up (1.3×).
+        if (pulseDiskClock < 0) pulseDiskClock = time;
+        pulseDiskClock += deltaSeconds * settings.animationSpeed * sectionPace(music.energy, calm ? .32 : 1);
+        studio.energy(music.energy);
+        studio.draw(options,layout,deltaSeconds,pulseDiskClock,0,palette.accent,low,Math.max(0,pulseMidLevel+.22*music.phrase),pulseHighLevel,pulseSceneFlash,
           pulseLens.x,pulseLens.y,pointerPresence*pointerGain,pointerHold,shadowMotion,pulseFeed);
       } else {
       // Accretion glow and disk are rendered before the dark core so the

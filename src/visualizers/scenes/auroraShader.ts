@@ -7,7 +7,7 @@ uniform vec4 uFlow; // phase, stereo drift, curl, aspect
 uniform vec4 uAudio; // bass, mids, treble, beat
 ${gradientShader}
 uniform vec3 uA, uB, uC;
-uniform float uGlow,uSpan;
+uniform float uGlow,uSpan,uEnergy;
 uniform int uLayers;
 uniform bool uPaper;
 
@@ -56,7 +56,9 @@ vec3 silk(float d,float width,float grain,float sheen,vec3 dye) {
   float glint=bell((warp-.13+fibre*.11)*11.)*(.42+tilt);
   float silkNoise=noise(vec2(warp*19.,grain*2.));
   float thread=bell((warp-.32)*22.)+.54*bell((warp-.83)*34.);
-  float folds=.42+.29*sin(warp*7.+grain*6.)+.64*fibre+.22*silkNoise+.31*streak;
+  // Broad folds carry the sheet; fibres and streaks only texture it, so it
+  // reads as silk rather than marbled ink.
+  float folds=.5+.38*sin(warp*5.+grain*4.)+.4*fibre+.09*silkNoise+.12*streak;
   folds=max(.025,folds);
   float halo=exp(-edge*2.5)*uGlow;
   vec3 light=dye*(body*(folds+.28*thread)+.075*halo);
@@ -101,7 +103,14 @@ void main() {
   col+=silk(y-lower+.067+.025*sin(17.*x+.42*t),.12,grain,.43,lowDye)*.36;
   col+=mainDye*(.019+.032*uGlow)*bell((y-crest)*3.4)*(.73+n);
   float fade=smoothstep(0.,.14,vUv.y)*smoothstep(0.,.13,1.-vUv.y);
-  col*=fade*(1.2+.58*grain+.28*mid);
+  // Let the corners fall to dark so the sheet floats in the frame.
+  vec2 v=(vUv-.5)*vec2(1.18,1.5);
+  float vignette=1.-.86*smoothstep(.22,.8,length(v));
+  vignette*=smoothstep(0.,.1,vUv.x)*smoothstep(0.,.1,1.-vUv.x)*.35+.65;
+  col*=fade*vignette*(1.12+.3*grain+.28*mid)*(.74+.42*uEnergy);
+  // A soft black point: the faint fill between sheets drops to the
+  // background, leaving dark space between the folds.
+  col=max(vec3(0.),col-.045*(1.-.5*vignette))*1.08;
   vec3 rgb=pow(1.-exp(-max(col,vec3(0.))*1.75),vec3(.68));
   rgb=clamp(rgb+(hash(gl_FragCoord.xy)-.5)/255.,0.,1.);
   float alpha=max(rgb.r,max(rgb.g,rgb.b));

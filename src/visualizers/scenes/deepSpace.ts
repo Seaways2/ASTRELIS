@@ -84,7 +84,7 @@ void main(){
   float back=slope-.31+streak+.16*sin(c.x*7.+.5);
   float backEdge=bank(back,29.)*.66+bank(back,162.)*.83;
   float edge=smoothstep(-.115,.029,rim);
-  float driveLight=.94+.18*audio.y+.13*drive.y+shock;
+  float driveLight=.68+.42*energy+.18*audio.y+.13*drive.y+shock;
   float flux=(ambient+diffuse+fronts*(.34+bright)+bright*.31)*cloud*driveLight;
   vec3 light=hue*flux*(.25+.75*edge);
   light+=hot*(sparks*.72+fronts*.32+core*.49)*(.38+bright)*cloud*driveLight;
@@ -212,7 +212,7 @@ void main(){
     float strength=exp(-a*a*1.63)*(.43+streak*1.14)+exp(-abs(a)*25.);
     strength+=.44*exp(-sq(abs(a)-.92)*210.)+.23*gain*exp(-a*a*.19);
     float pole=length(vec2(x,d.y));
-    float emission=(1.+.28*drive.y+.36*smoothstep(0.,.052,clock.w)*exp(-clock.w*5.)*drive.x)*tune.y;
+    float emission=(.7+.48*energy+.28*drive.y+.36*smoothstep(0.,.052,clock.w)*exp(-clock.w*5.)*drive.x)*tune.y;
     float light=cone*strength*(1.-face)+exp(-pole*23.)*3.6;
     c+=(col*light+vec3(.72,.96,1.)*(exp(-pole*45.)*6.+.27*pow(light,2.)))*visible*emission;
     if(nearPole>0.&&drive.z>.5){

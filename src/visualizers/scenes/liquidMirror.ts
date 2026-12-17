@@ -66,8 +66,10 @@ void main(){
   vec3 c;
   if(y>=0.) c=texture(uImage,vec2(x,d)).rgb;
   else {
-    float warp=sin(13.*x+time*.84)+.6*sin(49.*d-time);
-    float wave=sin(d*98.+time*2.+sin(x*26.+time)+warp)*.004+sin(d*191.-time*2.7+x*19.+warp)*.002;
+    // Long, slow swells: fine ripples shifted each bar into a zigzag that
+    // read as interference, not water.
+    float warp=sin(5.*x+time*.6)+.4*sin(17.*d-time*.8);
+    float wave=sin(d*36.+time*1.4+sin(x*7.+time*.5)+warp)*.0055+sin(d*63.-time*1.8+x*6.+warp)*.0022;
     wave*=.64+.64*uWater.w;
     for(int i=0;i<4;i++){
       vec4 w=uWaves[i];
@@ -79,8 +81,8 @@ void main(){
     vec2 uv=vec2(x+offset,d+offset*.46);
     vec2 blur=vec2(uPixel.x*3.,uPixel.y*1.5)*max(0.,d-.065*uFinish);
     c=texture(uImage,uv).rgb*.5+.25*(texture(uImage,uv+blur).rgb+texture(uImage,uv-blur).rgb);
-    float stripe=.07*(1.-.84*uFinish*smoothstep(.06,.35,d));
-    c*=uWater.z*exp(-d*(2.35-.55*uFinish))*(1.-stripe+stripe*cos(d*236.+offset*150.));
+    float stripe=.045*(1.-.84*uFinish*smoothstep(.06,.35,d));
+    c*=uWater.z*exp(-d*(2.35-.55*uFinish))*(1.-stripe+stripe*cos(d*120.+offset*90.));
   }
   vec3 base=texture(uImage,vec2(x,0.)).rgb;
   c+=mix(base,vec3(1.),.36)*exp(-d/max(uPixel.y,.0001))*.8;

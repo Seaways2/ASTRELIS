@@ -2,7 +2,7 @@ import { createParticleLight, POINT_FRAGMENT } from "../gl/particleLight";
 import { Gradient } from "../auroraPalette";
 import { createProgram, FULLSCREEN_VERTEX, type Program } from "../gl/program";
 import { frameIsDue, nextFrameDue } from "../framePacing";
-import { MusicDynamics } from "../musicDynamics";
+import { MusicDynamics, sectionPace } from "../musicDynamics";
 import type { VisualizerScene, VisualizerSurface, VisualizerSceneOptions, VisualizerLayout } from "../visualizerScene";
 import { blossom, veilVertex, veilFragment, tunnel, sprite, ridgeVertex, ridgeFragment, uniformNames } from "./lightFields";
 import { pulsar, clouds, cloudStarVertex, cloudStarFragment, magnetVertex, magnetFragment } from "./deepSpace";
@@ -183,12 +183,14 @@ export function createFieldScene(canvas: VisualizerSurface, initial: VisualizerS
       response.step(music, dt, nebula);
       palette.advance(dt);
       if (playing) {
-        elapsed += dt;
+        // The slow scenes take their pace from the section's loudness: a quiet
+        // verse drifts, the chorus flows about 1.7 times as fast.
+        elapsed += dt * (nebula || star || flower ? sectionPace(music.energy, calm) : 1);
         age += dt;
         if (music.beatHit && age > (flower ? 1.25 : 1.75)) {
           age = 0; hit = music.beatStrength * calm;
         }
-        phase += dt * .62831853 * (star ? s.spinRate ?? 1 : 1) * (.94 + .12 * music.level) * (star ? 1 : calm);
+        phase += dt * .62831853 * (star ? s.spinRate ?? 1 : 1) * (star ? sectionPace(music.energy, calm) : (.94 + .12 * music.level) * calm);
         travel += dt * (s.tunnelSpeed ?? 1) * (.74 + .25 * music.level + .17 * response.phrase.value) * (.55 + .45 * calm);
         if (history) dirty = history.sample(delta, data, rate, s.sensitivity, music.fresh) || dirty;
       } else {
@@ -207,6 +209,7 @@ export function createFieldScene(canvas: VisualizerSurface, initial: VisualizerS
         g.uniform4f(u.drive, hit, response.accent.value, calm, reduced ? 0 : 1);
         g.uniform4f(u.audio, response.low.value, response.mid.value, response.high.value, response.phrase.value);
         g.uniform1f(u.gain, Math.min(2, options.glowStrength ?? 1));
+        g.uniform1f(u.energy, playing ? music.energy : 0);
         if (!star && !nebula) {
           g.uniform3fv(u.themeTint, themeTint);
           palette.bind(g, pass);

@@ -8,6 +8,12 @@ export type VisualizerMode =
   | "spectrum"
   | "mirror"
   | "radial"
+  | "auroraMountains"
+  | "luminousBloom"
+  | "particleTunnel"
+  | "nebulaStorm"
+  | "pulsar"
+  | "musicBox"
   | "studioVu"
   | "particleBloom"
   | "liquidAurora"
@@ -72,6 +78,18 @@ export interface VisualizerSettings {
   fluidSharpness: number;
   floatViscosity: number;
   floatStretch: number;
+  historySeconds: number;
+  ridgeHeight: number;
+  petalOpening: number;
+  pollenGain: number;
+  tunnelSpeed: number;
+  tunnelTwist: number;
+  cloudMotion: number;
+  cloudDust: number;
+  spinRate: number;
+  beamGain: number;
+  reedSeconds: number;
+  reedGain: number;
   /** Liquid Aurora controls are independent of the spectrum and particle settings. */
   auroraCurl: number;
   auroraSpeed: number;

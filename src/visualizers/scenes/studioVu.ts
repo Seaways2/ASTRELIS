@@ -204,7 +204,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
   const brushedTile = () => {
     const tileWidth = 1024, tileHeight = 256;
     const tile = createLayer(tileWidth, tileHeight);
-    const tileContext = tile.getContext("2d") as unknown as Context2D | null;
+    const tileContext = tile.getContext("2d", { willReadFrequently: true }) as unknown as Context2D | null;
     if (!tileContext) return undefined;
     const image = tileContext.createImageData(tileWidth, tileHeight);
     const random = seeded(31);
@@ -611,7 +611,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
       const h = stripH, w = h * logo.width / logo.height;
       logoWidth = w;
       const tinted = createLayer(Math.ceil(w), Math.ceil(h));
-      const tint = tinted.getContext("2d") as unknown as Context2D | null;
+      const tint = tinted.getContext("2d", { willReadFrequently: true }) as unknown as Context2D | null;
       if (tint) {
         const engrave = (colour: string, dy: number) => {
           tint.globalCompositeOperation = "source-over";
@@ -753,7 +753,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     const litHeight = grid.bottom - grid.top + litGlow * 2;
     if (litWidth < 1 || litHeight < 1) { lit = undefined; return; }
     lit = lit && lit.width === litWidth && lit.height === litHeight ? lit : createLayer(litWidth, litHeight);
-    const litContext = lit.getContext("2d") as unknown as Context2D | null;
+    const litContext = lit.getContext("2d", { willReadFrequently: true }) as unknown as Context2D | null;
     if (!litContext) { lit = undefined; return; }
     litOrigin = { x: grid.x0, y: grid.top - litGlow };
     litContext.clearRect(0, 0, litWidth, litHeight);
@@ -775,6 +775,9 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     peakHalo = `rgba(${look.accent.join(",")},.14)`;
   };
 
+  // Rasterize static layers on the CPU once. In Chromium the large clipped
+  // paths and gradients otherwise stall the GPU when first composited.
+  // The animated destination keeps its accelerated 2D context.
   const rebuild = () => {
     stale = false;
     if (width < 2 || height < 2) return;
@@ -782,8 +785,8 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     spectrumLayout(bandCount);
     base = base && base.width === width && base.height === height ? base : createLayer(width, height);
     glass = glass && glass.width === width && glass.height === height ? glass : createLayer(width, height);
-    const baseContext = base.getContext("2d") as unknown as Context2D | null;
-    const glassContext = glass.getContext("2d") as unknown as Context2D | null;
+    const baseContext = base.getContext("2d", { willReadFrequently: true }) as unknown as Context2D | null;
+    const glassContext = glass.getContext("2d", { willReadFrequently: true }) as unknown as Context2D | null;
     if (!baseContext || !glassContext) return;
     baseContext.clearRect(0, 0, width, height);
     glassContext.clearRect(0, 0, width, height);
@@ -795,6 +798,18 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     } else {
       paintPanel(baseContext);
       meters.forEach(meter => paintMeterFace(baseContext, meter));
+    }
+    // A narrow brass lip follows the calibrated aperture, outside the needle clip.
+    for (const meter of meters) {
+      const lip = baseContext.createLinearGradient(meter.x, meter.y, meter.x, meter.y + meter.h);
+      lip.addColorStop(0, "#e9b467");
+      lip.addColorStop(.16, "#654025");
+      lip.addColorStop(.75, "#956032");
+      lip.addColorStop(1, "#f7d29a");
+      roundRect(baseContext, meter, meterRadius(meter));
+      baseContext.strokeStyle = lip;
+      baseContext.lineWidth = Math.max(1, meter.h * .009);
+      baseContext.stroke();
     }
     paintLogoStrip(baseContext);
     paintSpectrumWindow(baseContext);

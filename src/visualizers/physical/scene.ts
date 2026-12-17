@@ -4,6 +4,7 @@ import { fluid } from "./fluid";
 import type { VisualizerLayout, VisualizerPanelArt, VisualizerScene, VisualizerSceneOptions, VisualizerSurface } from "../visualizerScene";
 import { frameIsDue, nextFrameDue } from "../framePacing";
 import { Device, type Render } from "./device";
+import { musicBox } from "./musicBox";
 import { mechanical } from "./mechanical";
 import { PhysicalMotion, quality, sizes } from "./motion";
 import { sand } from "./sand";
@@ -11,6 +12,7 @@ import { sand } from "./sand";
 export function createPhysicalScene(canvas: VisualizerSurface, initial: VisualizerSceneOptions, onFps?: (fps: number) => void): VisualizerScene {
   let options = initial, tier = quality(options), motion = new PhysicalMotion(tier);
   let suspension: Suspension | undefined;
+  let logo: ImageBitmap | undefined;
   let art: VisualizerPanelArt | undefined;
   let size: VisualizerLayout | undefined, device: Device | undefined, render: Render | undefined;
   let gl: WebGL2RenderingContext | null = null, error: string | undefined;
@@ -26,8 +28,9 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
     try {
       // Resolve narrow highlights at subpixel precision. Limit the cost on large displays.
       const fluidAA = (options.mode === "ferrofluid" || options.mode === "floatingFerrofluid") && tier > 0;
-      const maxScale = fluidAA ? (tier === 2 ? 2 : 1.6) : 1;
-      const budget = fluidAA ? (tier === 2 ? 5000000 : 3400000) : sizes[tier].pixels;
+      const maxScale = fluidAA ? (tier === 2 ? 2 : 1.6) : tier > 0 ? 2 : 1;
+      const fineDetail = fluidAA || (options.mode === "musicBox" && tier > 0);
+      const budget = fineDetail ? (tier === 2 ? 5000000 : 3400000) : sizes[tier].pixels;
       const scale = Math.min(maxScale, Math.sqrt(budget / (size.width * size.height)));
       const w = Math.max(1, Math.floor(size.width * scale)), h = Math.max(1, Math.floor(size.height * scale));
       if (canvas.width !== w) canvas.width = w;
@@ -35,8 +38,10 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
       if (resizing && device) { device.resize(); return; }
       device?.dispose(); device = undefined;
       const color = /^#[0-9a-f]{6}$/i.test(options.accent) ? options.accent : "#70baff";
-      if (options.mode === "mechanicalSpectrum") {
-        render = mechanical(canvas, sizes[tier].rods, color, size.cssWidth < 540, art);
+      if (options.mode === "musicBox") {
+        render = musicBox(canvas, () => options, logo);
+      } else if (options.mode === "mechanicalSpectrum") {
+        render = mechanical(canvas, motion.pistons.target.length, color, size.cssWidth < 540, art, logo);
       } else {
         if (!gl) {
           gl = canvas.getContext("webgl2", { alpha: true, depth: true, premultipliedAlpha: true, antialias: options.mode === "ferrofluid" }) as WebGL2RenderingContext | null;
@@ -44,10 +49,10 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
           events.addEventListener?.("webglcontextlost", onLost);
           events.addEventListener?.("webglcontextrestored", onRestore);
         }
-        device = new Device(gl, tier, color, options.mode === "floatingFerrofluid" ? 660 : 1200);
+        device = new Device(gl, quality(options), color, 1200, logo);
         if (options.mode === "floatingFerrofluid") {
           suspension ??= new Suspension();
-          render = floating(device, () => options, suspension, art);
+          render = floating(device, () => options, suspension);
         } else {
           render = (options.mode === "ferrofluid" ? fluid : sand)(device, () => options, art);
         }
@@ -61,6 +66,9 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
     if (changed) build(true);
     wake();
   }
+  // Under load, adapt the render buffer only. Changing bands or recreating
+  // the transform feedback buffers here would restart the simulation.
+  let recoverySeconds = 12;
   function setTier(next: number) {
     tier = next;
     if (options.mode === "mechanicalSpectrum") motion = new PhysicalMotion(tier);
@@ -68,6 +76,15 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
   }
   return {
     resize, wake, setLensImage() { }, setLensFocus() { }, pointer() { }, carry: () => undefined,
+    setLogo(next) {
+      if (disposed || logo === next) return;
+      logo = next;
+      try {
+        if (device) device.setLogo(logo);
+        else build();
+      } catch (e) { fail(e); }
+      wake();
+    },
     setPanelArt(next) {
       if (disposed || art === next) return;
       art = next;
@@ -80,8 +97,8 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
       const rebuild = quality(next) !== quality(options), color = next.accent !== options.accent;
       const reset = next.sourceKey !== options.sourceKey;
       options = next;
-      if (reset) { motion = new PhysicalMotion(tier); suspension = undefined; }
-      if (rebuild) { slow = false; pressure = 0; setTier(quality(next)); }
+      if (reset) { motion = new PhysicalMotion(quality(next)); suspension = undefined; }
+      if (rebuild) { slow = false; pressure = 0; recoverySeconds = 12; setTier(quality(next)); }
       else if (color || reset) build();
       wake(); return true;
     },
@@ -104,7 +121,7 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
         }
       } catch (e) { fail(e); return; }
       if (!playing) {
-        paused += motion.dt;
+        paused += options.mode === "musicBox" ? dt : motion.dt;
         if (paused > 1.65) rest = true;
         return;
       }
@@ -119,10 +136,11 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
         else if (ratio > .95) pressure = Math.max(0, pressure) + 1;
         else pressure = 0;
         if (pressure <= -3) {
-          if (tier > 0) setTier(tier - 1); else slow = true;
+          if (tier > 0) { tier--; build(true); } else slow = true;
+          recoverySeconds = Math.min(96, recoverySeconds * 2);
           pressure = 0;
-        } else if (pressure >= 12) {
-          if (slow) slow = false; else if (tier < quality(options)) setTier(tier + 1);
+        } else if (pressure >= recoverySeconds) {
+          if (slow) slow = false; else if (tier < quality(options)) { tier++; build(true); }
           pressure = 0;
         }
       }

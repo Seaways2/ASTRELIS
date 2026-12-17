@@ -1,6 +1,6 @@
-import { stage, trim, glint, label, box, glow, grad, grain, brass, pin, foot, type Paint } from "./materials";
+import { stage, trim, glint, nameplate, box, glow, grad, grain, brass, pin, foot, type Paint } from "./materials";
 
-export function vessel(c: Paint, accent: string, panel?: ImageBitmap) {
+export function vessel(c: Paint, accent: string, panel?: ImageBitmap, logo?: ImageBitmap) {
   stage(c,accent,612);
   if (panel) {
     c.drawImage(panel, 0, 488, 1200, 140);
@@ -18,7 +18,7 @@ export function vessel(c: Paint, accent: string, panel?: ImageBitmap) {
       pin(c,x,568,12);
       glint(c,x-5,562,21,.75);
     }
-    label(c,600,573,"ASTRELIS     /     FF–01");
+    nameplate(c,"FF-01",568,logo,932);
     glow(c, 668, 541, 180, 5, "#ffd090a1 #fcd07630 #0000");
   }
   box(c, 82, 28, 1036, 501, 106, grad(c, 0, 28, 0, 501, "#050911 #111926 #342c2c #614536 #0d0d10"), "#201b17", 3);

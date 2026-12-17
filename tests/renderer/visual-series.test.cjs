@@ -1,0 +1,191 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { load, createVisualizerScene, defaultSettings } = require("../../scripts/lib/sceneHarness.cjs");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
+const { normalizeVisualizerMode, visualizerGroups, VISUALIZER_MODES } = load("src/utils/visualizerMode.ts");
+const { visualControlsFor } = load("src/utils/visualizerSettings.ts");
+const { appearanceVisualizerMessages } = load("src/i18n/appearance/visualizer.ts");
+const { RidgeHistory, FieldResponse, fieldResolution } = load("src/visualizers/scenes/fieldScene.ts");
+const { projectPlate } = load("src/visualizers/physical/sand.ts",()=>({sizes:[]}));
+const gpu = ["auroraMountains","luminousBloom","particleTunnel","nebulaStorm","pulsar"];
+
+test("all 18 menu destinations, group order, wheel keys and retired alias",()=>{
+  const expected="waveform,particles,pulse,nebulaStorm,pulsar,spectrum,mirror,radial,particleBloom,liquidAurora,auroraMountains,luminousBloom,particleTunnel,floatingFerrofluid,cymatics,mechanicalSpectrum,studioVu,musicBox".split(",");
+  assert.deepEqual(VISUALIZER_MODES,expected);
+  assert.deepEqual(visualizerGroups.map(g=>g.modes.length),[5,3,5,5]);
+  assert.equal(new Set(expected).size,18);
+  assert.equal(normalizeVisualizerMode("pulse"),"pulse");
+  assert.equal(normalizeVisualizerMode("pulsar"),"pulsar");
+  assert.equal(normalizeVisualizerMode("ferrofluid"),"floatingFerrofluid");
+  for(const bad of [null,{},1,"supernova","PW-05"])assert.equal(normalizeVisualizerMode(bad),"waveform");
+  for(const id of [...gpu,"musicBox"]){
+    const keys=visualControlsFor(id);
+    assert.equal(keys.length,4);
+    for(const pack of Object.values(appearanceVisualizerMessages)){
+      assert.ok(pack["mode."+id]);
+      for(const key of keys.slice(2))assert.ok(pack["visual."+key]);
+    }
+  }
+});
+test("an old saved tank opens the suspended model without leaking its viscosity or invalid input",()=>{
+  const {store,persisted}=loadPlayerStore({initialStorage:[
+    ["auralis.visualizer.layout-v2","1"],["auralis.visualizer","ferrofluid"],
+    ["auralis.visual.settings",JSON.stringify({fluidViscosity:1.3,floatViscosity:.89,floatStretch:.74,historySeconds:100,reedSeconds:-2,beamGain:"bad"})]
+  ]});
+  const s=store.getState(), v=s.visualSettings;
+  assert.equal(s.visualizer,"floatingFerrofluid");
+  assert.deepEqual([v.fluidViscosity,v.floatViscosity,v.floatStretch],[1.3,.89,.74]);
+  assert.deepEqual([v.historySeconds,v.reedSeconds,v.beamGain],[10,.15,1]);
+  s.setVisualizer("pulsar"); s.setVisualSetting("beamGain",.55);
+  const next=loadPlayerStore({initialStorage:[...persisted]}).store.getState();
+  assert.equal(next.visualizer,"pulsar");
+  assert.equal(next.visualSettings.beamGain,.55);
+});
+test("plate plane and GPU projection agree at the corners and centre in CSS pixels",()=>{
+  for(const dpr of [1,1.25,1.5,2])for(const [w,h]of [[681,425],[1920,1080],[3840,2160]]){
+    const k=Math.min(w/1200,h/660);
+    const fitX=Math.fround(1200*k/w),fitY=Math.fround(660*k/h);
+    for(const [u,v] of [[0,0],[1,0],[0,1],[1,1],[.5,.5]]){
+      const [x,y]=projectPlate(u,v);
+      const gpuX=Math.fround((u-.5)*(858+154*v)/600)*fitX*w/2;
+      const gpuY=Math.fround((153+285*v)/330-1)*fitY*h/2;
+      assert.ok(Math.hypot(gpuX-k*(x-600),gpuY-k*(y-330))/dpr<.01);
+    }
+  }
+});
+for (const fps of [30,60])test("one 20 Hz drum packet leaves one peak and expires at 10 seconds at "+fps+" fps",()=>{
+  const h=new RidgeHistory(),input=new Uint8Array(256);
+  let last=-1;
+  for(let i=0;i<=fps*11;i++){
+    const id=Math.floor(i*20/fps);
+    input[5]=id===0?232:0;
+    h.sample(i?1/fps:0,input,48000,1,id!==last);last=id;
+    const rows=new Set();
+    h.pixels.forEach((v,j)=>{if(v)rows.add(Math.floor(j/128));});
+    assert.equal(rows.size,i<fps*10?1:0);
+  }
+  h.reset();assert.equal(h.head,0);
+});
+test("history moves with a sweep, never rewrites peaks on held frames or seek",()=>{
+  const h=new RidgeHistory();
+  const a=new Uint8Array(256);
+  a.fill(191,2,9);
+  h.sample(.1,a,48000,1,true);
+  const left=h.pixels.indexOf(Math.max(...h.pixels));
+  h.sample(.16,a,48000,1,false);
+  assert.equal(h.pixels.slice(128).some(Boolean),false);
+  a.fill(0);a.fill(191,99,131);
+  h.sample(.2,a,48000,1,true);
+  assert.ok(h.pixels.lastIndexOf(Math.max(...h.pixels))%128>left+55);
+  h.reset();assert.ok(!h.pixels.some(Boolean));
+});
+test("five new scenes use GL first, fail cleanly, and remove restoration listeners",()=>{
+  for(const mode of gpu){
+    const events=new Set();
+    const scene=createVisualizerScene({
+      getContext(type){assert.equal(type,"webgl2");return null;},
+      addEventListener(type){events.add(type);},removeEventListener(type){events.delete(type);}
+    },{mode,playing:true,settings:defaultSettings});
+    assert.match(scene.failure(),/unavailable/);
+    scene.dispose();scene.dispose();assert.equal(events.size,0);
+  }
+});
+
+test("ridge travel stays continuous between audio packets and across texture wraps",()=>{
+  for(const fps of [30,60,120]){
+    const h=new RidgeHistory(), input=new Uint8Array(256);
+    for(let i=1;i<=fps*21;i++){
+      const before=h.head+h.progress;
+      h.sample(1/fps,input,48000,1,false);
+      const distance=(h.head+h.progress-before+72)%72;
+      assert.ok(Math.abs(distance-7.2/fps)<1e-6);
+    }
+    h.reset();
+    assert.equal(h.progress,0);
+  }
+});
+
+test("held audio packets move geometry continuously at different frame rates",()=>{
+  const input={low:1,mid:.7,high:.3,phrase:.9,accent:.8};
+  const sample=(fps,cloud)=>{
+    const r=new FieldResponse();
+    for(let i=0;i<fps/5;i++){
+      const prev=r.low.value;
+      r.step(input,1/fps,cloud);
+      assert.ok(prev<r.low.value && r.low.value<1);
+      if(!i) assert.ok(r.low.value<.1);
+    }
+    return Object.keys(input).map(k=>r[k].value);
+  };
+  for(const cloud of [false,true]){
+    const expected=sample(30,cloud);
+    for(const fps of [60,120])
+      sample(fps,cloud).forEach((v,i)=>assert.ok(Math.abs(v-expected[i])<1e-8));
+  }
+  assert.ok(sample(60,true)[0]<sample(60,false)[0]);
+});
+
+test("fine detail gets more samples without forcing full 4K cloud passes",()=>{
+  for(const mode of gpu){
+    const pixels=3840*2160;
+    const [eco,standard,high]=[0,1,2].map(t=>fieldResolution(mode,pixels,t));
+    assert.ok(eco<standard && standard<high && high<1);
+    assert.ok(fieldResolution(mode,1920*1080,1)>=1);
+    assert.equal(fieldResolution(mode,640*360,0),1);
+    if(mode!=="nebulaStorm")assert.ok(fieldResolution(mode,864*540,2)>1);
+  }
+});
+
+test("automatic resolution changes preserve the running mechanism and band count",()=>{
+  const motion=load("src/visualizers/physical/motion.ts",()=>load("src/visualizers/musicDynamics.ts"));
+  const pacing=load("src/visualizers/framePacing.ts");
+  const frames=[], builds=[];
+  const modules={"./motion":motion,"../framePacing":pacing,
+    "./mechanical":{mechanical:(canvas,n)=>{builds.push(n);return m=>frames.push(m);}}};
+  const {createPhysicalScene}=load("src/visualizers/physical/scene.ts",name=>modules[name]);
+  const canvas={}, data=new Uint8Array(256).fill(160);
+  const scene=createPhysicalScene(canvas,{mode:"mechanicalSpectrum",playing:true,playbackActive:true,
+    accent:"#ccaa00",settings:defaultSettings,budget:{particleScale:1.5}});
+  scene.resize({width:1100,height:650,cssWidth:1100});
+  const width=canvas.width;
+  const audio={getFrequencyData:()=>data,meters:()=>({sampleRate:48000,left:.4,right:.4})};
+  for(let i=0;i<75;i++)scene.draw(100+i*50,audio);
+  assert.equal(scene.failure(),undefined);
+  assert.ok(canvas.width<width);
+  assert.deepEqual(builds,[64,64]);
+  assert.equal(new Set(frames).size,1);
+  scene.update({mode:"mechanicalSpectrum",playing:true,playbackActive:true,sourceKey:"next-track",
+    accent:"#ccaa00",settings:defaultSettings,budget:{particleScale:1.5}});
+  assert.deepEqual(builds,[64,64,64]);
+  scene.dispose();
+});
+
+test("VU waits only for its own art, never blocks other surfaces or a missing image",t=>{
+  const old=new Map(["onmessage","postMessage","requestAnimationFrame"].map(k=>[k,globalThis[k]]));
+  t.after(()=>{for(const [k,v] of old) {
+    if(v===undefined)delete globalThis[k];else globalThis[k]=v;
+  }});
+  const draws=[];
+  let tick;
+  globalThis.postMessage=()=>{};
+  globalThis.requestAnimationFrame=fn=>{tick=fn;return 1;};
+  load("src/workers/visualizer.worker.ts",()=>({
+    createVisualizerScene(canvas){
+      return {resize(){},setLensImage(){},wake(){},resting:()=>false,draw(){draws.push(canvas.id);}};
+    }
+  }));
+  const send=(type,id,payload={})=>globalThis.onmessage({data:{type,id,...payload}});
+  for(const id of [1,2,3]){
+    send("attach",id,{canvas:{id}});
+    send("configure",id,{options:{mode:id===3?"musicBox":"studioVu"}});
+    send("layout",id,{layout:{}});
+  }
+  send("audio",1,{frequency:new Uint8Array(256),meters:{sampleRate:48000}});
+  tick(1000);
+  assert.deepEqual(draws.splice(0),[3]);
+  send("panelArt",1,{panel:{close(){}}});
+  tick(1050);
+  assert.deepEqual(draws.splice(0),[1,3]);
+  tick(1150);
+  assert.deepEqual(draws,[1,2,3]);
+});

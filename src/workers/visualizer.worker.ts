@@ -22,6 +22,7 @@ interface Surface {
   logo?: ImageBitmap;
   /** Studio VU's painted panel and cap, kept across scene rebuilds. */
   panelArt?: VisualizerPanelArt;
+  panelWaitStart?: number;
   lensFocus?: { x: number; y: number };
   running: boolean;
   /** The scene has come to rest after a pause (VisualizerScene.resting); the page was told. */
@@ -59,6 +60,12 @@ const tick = (now: number) => {
     active = true;
     if (surface.scene && surface.layout && latest.frequency) {
       try {
+        // Give the actual artwork a short head start. Rasterizing the whole
+        // procedural fallback first stalls the shared worker during a mode switch.
+        if (surface.options?.mode === "studioVu" && !surface.panelArt) {
+          surface.panelWaitStart ??= now;
+          if (now - surface.panelWaitStart < 150) continue;
+        }
         surface.scene.draw(now, audio);
         if ((surface.options?.aurora?.liquid || surface.options?.gpuStars || surface.options?.studio) && !surface.ready && !surface.scene.failure?.()) {
           surface.ready = true;

@@ -73,7 +73,7 @@ test("the four values reach the scene: the canvas passes them on again when they
     assert.ok(configure[1].includes(key), `${key} is not passed to the scene`);
     assert.ok(effect.split(key).length >= 3, `${key} does not restart the scene`);
   }
-  assert.match(read("src/visualizers/visualizerScene.ts"), /\| "flashStrength" \| "glintAmount" \| "accentShare" \| "pointerStrength">( & Partial<Pick<VisualizerRenderSettings, "vuReference"( \| "\w+")*>>)?;/);
+  assert.match(read("src/visualizers/visualizerScene.ts"), /\| "flashStrength" \| "glintAmount" \| "accentShare" \| "pointerStrength">( & Partial<Pick<VisualizerRenderSettings, "vuReference"(\s+\| "\w+")*>>)?;/);
 });
 
 test("the tuning panel has the four sliders with copy in every language", () => {

@@ -19,7 +19,8 @@ test("Galaxy Spiral replaces the waveform renderer without changing its persiste
 
 test("galaxy, starfield and black hole lead the mode tabs, bar spectra follow", () => {
   const app = readAppSource();
-  assert.match(app, /\{ id: "waveform", key: "mode\.waveform" \}, \{ id: "particles", key: "mode\.particles" \}, \{ id: "pulse", key: "mode\.pulse" \},\s*\{ id: "spectrum", key: "mode\.spectrum" \}, \{ id: "mirror", key: "mode\.mirror" \}, \{ id: "radial", key: "mode\.radial" \}/);
+  const { VISUALIZER_MODES } = require("../../scripts/lib/sceneHarness.cjs").load("src/utils/visualizerMode.ts");
+  assert.deepEqual(VISUALIZER_MODES.slice(0,8),["waveform","particles","pulse","nebulaStorm","pulsar","spectrum","mirror","radial"]);
   assert.doesNotMatch(app, /"overview"|VisualizerOverview/);
   const types = read("src/utils/visualizerMode.ts");
   assert.match(types, /export const DEFAULT_VISUALIZER_MODE: VisualizerMode = "waveform";/);

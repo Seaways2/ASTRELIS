@@ -25,7 +25,7 @@ export class Device {
   readonly plate: Program;
   readonly fit = new Float32Array(2);
   scale = 1;
-  constructor(readonly gl: GL, readonly tier: number, readonly accent: string, private readonly designWidth = 1200) {
+  constructor(readonly gl: GL, readonly tier: number, readonly accent: string, private readonly designWidth = 1200, private logo?: ImageBitmap) {
     this.resize();
     this.plate = this.program(plane, surface, ["fit", "plate"]);
   }
@@ -45,19 +45,29 @@ export class Device {
   }
   buffer() { const g = this.gl; return this.keep(g.createBuffer(), b => g.deleteBuffer(b)); }
   vao() { const g = this.gl; return this.keep(g.createVertexArray(), v => g.deleteVertexArray(v)); }
-  layer(paint: (c: Paint) => void) {
+  private repaintCabinet?: (logo?: ImageBitmap) => void;
+  setLogo(logo?: ImageBitmap) {
+    this.logo = logo;
+    this.repaintCabinet?.(logo);
+  }
+  layer(paint: (c: Paint, logo?: ImageBitmap) => void, branded = false) {
     const g = this.gl;
-    const c = layer(this.tier === 0 ? 1 : this.tier === 1 ? 1.6 : 2);
-    paint(c);
     const tex = this.keep(g.createTexture(), t => g.deleteTexture(t));
-    g.bindTexture(g.TEXTURE_2D, tex);
-    g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, c.canvas);
-    g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    const upload = (logo?: ImageBitmap) => {
+      const c = layer(this.tier === 0 ? 1 : this.tier === 1 ? 1.6 : 2);
+      paint(c, logo);
+      g.bindTexture(g.TEXTURE_2D, tex);
+      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, c.canvas);
+      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      c.canvas.width = 1;
+    };
+    upload(this.logo);
+    // A late brand image should never restart transform feedback or rebuild geometry.
+    if (branded) this.repaintCabinet = upload;
     g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
     g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
     g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
-    c.canvas.width = 1;
     return () => {
       g.useProgram(this.plate.program);
       g.uniform2fv(this.plate.uniforms.fit, this.fit);
@@ -72,6 +82,7 @@ export class Device {
     g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
   }
   dispose() {
+    this.repaintCabinet = undefined;
     const g = this.gl;
     g.bindVertexArray(null); g.useProgram(null);
     for (const release of this.cleanup.splice(0)) release();

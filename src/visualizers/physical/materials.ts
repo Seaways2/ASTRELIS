@@ -83,8 +83,100 @@ export function trim(c: Paint,x:number,y:number,w:number,scale=1) {
   box(c,x,y,w,2.2*scale,scale,strip);
   box(c,x,y+3.4*scale,w,.45*scale,.2,"#ffffff6b");
 }
-export function label(c:Paint,x:number,y:number,id:string){
-  c.save();c.font="600 11px Consolas";c.textAlign="center";c.letterSpacing="3px";
-  c.fillStyle="#020306";c.fillText(id,x,y+1.2);
-  c.fillStyle="#e3c497";c.fillText(id,x,y);c.restore();
+// Engraved monoline numerals keep their shape on worker canvases without system fonts.
+const glyphs: Record<string, number[][]> = {
+  C: [[8,1,7,0,2,0,0,2,0,9,2,11,7,11,8,10]],
+  Y: [[0,0,4,6,8,0],[4,6,4,11]],
+  M: [[0,11,0,0,4,7,8,0,8,11]],
+  S: [[8,0,2,0,0,2,0,4,2,5.5,6,5.5,8,7,8,9,6,11,0,11]],
+  V: [[0,0,4,11,8,0]],
+  B: [[0,0,6,0,8,2,8,4,6,5.5,0,5.5,6,5.5,8,7,8,9,6,11,0,11,0,0]],
+  F: [[0,11,0,0,8,0],[0,5.5,6,5.5]],
+  "-": [[1.5,5.5,6.5,5.5]],
+  0: [[2,0,6,0,8,2,8,9,6,11,2,11,0,9,0,2,2,0]],
+  1: [[1,3,4,0,4,11],[1,11,7,11]],
+  2: [[0,2,2,0,6,0,8,2,8,4,0,11,8,11]],
+  3: [[0,0,8,0,3,5,6,5,8,7,8,9,6,11,0,11]],
+  4: [[6,11,6,0,0,8,8,8]],
+  5: [[8,0,0,0,0,5,6,5,8,7,8,9,6,11,0,11]]
+};
+export function nameplate(c: Paint, code: string, y: number, logo?: ImageBitmap, modelX = 1032) {
+  c.save();
+  c.translate(modelX - 30, y - 5.5);
+  c.beginPath();
+  for (let i = 0; i < code.length; i++) {
+    for (const path of glyphs[code[i]] ?? []) {
+      c.moveTo(i * 13 + path[0], path[1]);
+      for (let j = 2; j < path.length; j += 2) c.lineTo(i * 13 + path[j], path[j + 1]);
+    }
+  }
+  c.lineJoin = "round"; c.lineWidth = 1.35;
+  c.shadowColor = "#000"; c.shadowOffsetY = 1;
+  c.strokeStyle = grad(c,0,0,0,11,"#f2d6a4 #c9ac81 #a38864");
+  c.stroke();
+  c.restore();
+
+  // The VU meters already carry the lockup between the two dials.
+  if (!logo || code === "SV-04") return;
+  const w = 196, h = w * logo.height / logo.width;
+  const stamp = layer(4, w, h);
+  stamp.imageSmoothingQuality = "high";
+  stamp.drawImage(logo, 0, 0, w, h);
+  stamp.globalCompositeOperation = "source-in";
+  stamp.fillStyle = grad(stamp,0,0,0,h,"#ac7540 #ffe4ac #fff2cf #e4bd84 #926038");
+  stamp.fillRect(0, 0, w, h);
+  c.save();
+  c.shadowColor = "#000"; c.shadowOffsetY = 1.5;
+  c.drawImage(stamp.canvas, 600 - w / 2, y - h / 2, w, h);
+  c.restore();
+}
+
+// Cabinet coordinates are shared by the Canvas and GL compositors.
+// Paint once on resize. Leave the centre of the cover optically clear.
+export function cabinet(c: Paint, code: string, top: number, accent: string, lid = 104, logo?: ImageBitmap) {
+  stage(c, accent, 555);
+  for (const x of [152, 1048]) {
+    glow(c, x, 590, 96, 58, "#ffba602d #efae4a11 #0000");
+    foot(c, x, 542, 98);
+  }
+  if (code !== "CY-02") {
+    box(c, 48, lid, 1104, top - lid + 10, 85, grad(c, 0, lid, 0, top-lid, "#121721e8 #181719dc #16151af4"));
+    c.save(); c.clip();
+    glow(c, 594, top - 76, code === "FF-01" ? 348 : 620, top - lid - 45, "#ffcb87 #e7904390 #73432a30 #0000");
+    glow(c, 634, top - 70, 302, 112, "#ffd79973 #ed97482e #0000");
+    c.restore();
+  }
+  deck(c, 38, top - 42, 1124, 57, 42, grad(c,0,top-42,0,56,"#161416 #302419 #0e0d0e #030405"),"#211e1b");
+  box(c, 34, top, 1132, 548-top, 12, grad(c,34,0,1132,0,"#09090c #403b38 #16151a #242226 #332f2c #16171d #0c0c0e #1e1e23 #0c0b0e"), "#0a0806", 3);
+  grain(c, 34, top, 1132, 548-top, .069);
+  box(c, 35, top, 1130, 548-top, 11, grad(c,0,top,0,548-top,"#fff8ef15 #0000 #110c0e16 #0009"));
+  trim(c, 36, top, 1128, 1.65);
+  trim(c, 46, 544, 1108, .36);
+  const y = (Math.max(487,top) + 548) / 2;
+  for (const x of [85,1115]) pin(c,x,y,8);
+  nameplate(c, code, y, logo);
+}
+
+export function canopy(c: Paint, lid: number, base: number) {
+  const height = base - lid;
+  c.save(); c.beginPath(); c.roundRect(46,lid-2,1108,height+112,88); c.clip();
+  c.beginPath(); c.rect(38,lid-5,1124,height+5); c.clip();
+  const edge = grad(c,0,lid,0,height,"#dcac76 #accbff88 #ebfbff #5badfa9c #8396b26b #fec482");
+  for (const [inset, line, colour] of [
+    [0,2,edge],[3,3,"#ffedd33a"],[7,3,"#cee2ff4b"],[12,7,"#abd5ff14"],[19,2,"#fbdfb11c"]
+  ] as const) {
+    box(c,48+inset,lid+inset,1104-inset*2,height+112,88-inset*.45,"#0000",colour,line);
+  }
+  for (const side of [-1,1]) {
+    const x = 600 + 542*side;
+    glow(c,x,lid+107,22,97,"#bbecff93 #8abfff30 #0000");
+    glow(c,x,lid+109,4,68,"#fafdff #7ecaff85 #0000");
+    glow(c,x-side*25,lid+153,16,129,"#fff1da18 #ffedd408 #0000");
+    glow(c,x-side*204,lid+8,272,11,"#fff6ddc4 #ffb45765 #0000");
+    glow(c,x-side*179,lid+22,221,24,"#ffd08e29 #e88e4411 #0000");
+    glow(c,x,base-16,36,41,"#ffbf7755 #ffd79c13 #0000");
+  }
+  c.restore();
+  trim(c,39,base-1,1122,1.15);
+  for (const x of [108,280,930,1091]) glow(c,x,base,84,5,"#fff2d6b8 #ffbe6984 #0000");
 }

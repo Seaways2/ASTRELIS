@@ -26,6 +26,7 @@ const color = load("src/utils/color.ts");
 modules["../utils/color"] = color;
 const studioVu = load("src/visualizers/scenes/studioVu.ts", name => ({ "../vuBallistics": vuBallistics, "../../utils/color": color })[name]);
 modules["./scenes/studioVuScene"] = load("src/visualizers/scenes/studioVuScene.ts", name => ({
+  "../physical/materials": load("src/visualizers/physical/materials.ts"),
   "../framePacing": modules["./framePacing"], "../vuBallistics": vuBallistics, "./studioVu": studioVu,
   "./studioVuSpectrum": load("src/visualizers/scenes/studioVuSpectrum.ts")
 })[name]);
@@ -35,6 +36,10 @@ const bloomDrive = load("src/visualizers/scenes/particleBloomDrive.ts", name => 
 const glProgram = load("src/visualizers/gl/program.ts");
 const gradient = load("src/visualizers/auroraPalette.ts");
 const glModules = { "./particleBloomDrive": bloomDrive, "../auroraPalette": gradient, "../gl/program": glProgram, "../framePacing": modules["./framePacing"], "../musicDynamics": modules["./musicDynamics"] };
+glModules["../gl/particleLight"] = load("src/visualizers/gl/particleLight.ts", () => glProgram);
+glModules["./lightFields"] = load("src/visualizers/scenes/lightFields.ts", name=>glModules[name]);
+glModules["./deepSpace"] = load("src/visualizers/scenes/deepSpace.ts", name=>glModules[name]);
+modules["./scenes/fieldScene"] = load("src/visualizers/scenes/fieldScene.ts", name=>glModules[name]);
 const studioShaders = load("src/visualizers/scenes/celestialShaders.ts");
 const spectrumShader = load("src/visualizers/scenes/auroraSpectrum.ts", name => glModules[name]);
 modules["./scenes/studioGL"] = load("src/visualizers/scenes/studioGL.ts", name =>
@@ -44,14 +49,14 @@ modules["./scenes/starfieldGL"] = load("src/visualizers/scenes/starfieldGL.ts", 
 modules["./scenes/liquidMirror"] = load("src/visualizers/scenes/liquidMirror.ts", name => glModules[name]);
 modules["./scenes/particleBloom"] = load("src/visualizers/scenes/particleBloom.ts", name => ({
   "../auroraPalette": gradient, "../../utils/color": color, "../framePacing": modules["./framePacing"], "../gl/program": glProgram,
-  "../musicDynamics": modules["./musicDynamics"], "./particleBloomDrive": bloomDrive
+  "../musicDynamics": modules["./musicDynamics"], "./particleBloomDrive": bloomDrive, "../gl/particleLight": glModules["../gl/particleLight"]
 })[name]);
 modules["./scenes/liquidAurora"] = load("src/visualizers/scenes/liquidAurora.ts", name => ({
   "../auroraPalette": gradient, "../../utils/color": color, "../framePacing": modules["./framePacing"], "../gl/program": glProgram,
   "../musicDynamics": modules["./musicDynamics"], "./auroraShader": load("src/visualizers/scenes/auroraShader.ts", name => glModules[name])
 })[name]);
 const physical = { "../gl/program": glProgram, "../framePacing": modules["./framePacing"], "../musicDynamics": modules["./musicDynamics"] };
-for (const file of ["motion","materials","device","vessel","sand","fluid","suspension","floating","mechanical","scene"]) {
+for (const file of ["motion","materials","device","vessel","sand","fluid","suspension","floating","mechanical","musicBoxGears","musicBox","scene"]) {
   physical["./" + file] = load("src/visualizers/physical/" + file + ".ts", name => physical[name]);
 }
 modules["./physical/scene"] = physical["./scene"];

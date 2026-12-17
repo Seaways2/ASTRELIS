@@ -22,6 +22,12 @@ const bars = ["barCount", "barOpacity", "decaySpeed", "peakHoldMs", "linearSpect
 
 // All scenes consume the analyser. Keep the first five controls in the compact view.
 const modeControls = {
+  auroraMountains: ["historySeconds", "ridgeHeight"],
+  luminousBloom: ["petalOpening", "pollenGain"],
+  particleTunnel: ["tunnelSpeed", "tunnelTwist"],
+  nebulaStorm: ["cloudMotion", "cloudDust"],
+  pulsar: ["spinRate", "beamGain"],
+  musicBox: ["reedSeconds", "reedGain"],
   waveform: stars,
   particles: [...stars, "accentShare"],
   pulse: stars,

@@ -1,3 +1,4 @@
+import { POINT_FRAGMENT, DOWNSAMPLE_FRAGMENT, COMPOSITE_FRAGMENT, compositeParticles } from "../gl/particleLight";
 import { Gradient, gradientShader, gradientUniforms } from "../auroraPalette";
 import { oklchOfRgb, rgbOfOklch } from "../../utils/color";
 import type { Rgb } from "../galaxyPalette";
@@ -274,51 +275,6 @@ void main() {
   gl_PointSize = clamp(size * (mote ? 1.0 : pow(perspective, 1.4)) * uRatio, 1.0, uMaxPoint);
 }`;
 
-const POINT_FRAGMENT = `#version 300 es
-precision mediump float;
-in vec3 vColor;
-in float vMote;
-out vec4 outColor;
-void main() {
-  vec2 c = gl_PointCoord * 2.0 - 1.0;
-  float d = dot(c, c);
-  if (d > 1.0) discard;
-  // Points: a bright core with a soft edge. Motes: an out-of-focus disc with a slightly brighter rim.
-  float a = vMote > .5 ? (1.0 - smoothstep(.55, 1.0, d)) * (.7 + .3 * smoothstep(.5, 1.0, d)) : exp(-d * 5.0) + .35 * exp(-d * 1.6) * (1.0 - d);
-  outColor = vec4(vColor * a, 0.0);
-}`;
-
-const DOWNSAMPLE_FRAGMENT = `#version 300 es
-precision mediump float;
-in vec2 vUv;
-uniform sampler2D uSource;
-uniform vec2 uTexel;
-out vec4 outColor;
-void main() {
-  vec2 o = uTexel * .5;
-  outColor = .25 * (texture(uSource, vUv + vec2(-o.x, -o.y)) + texture(uSource, vUv + vec2(o.x, -o.y))
-    + texture(uSource, vUv + vec2(-o.x, o.y)) + texture(uSource, vUv + vec2(o.x, o.y)));
-}`;
-
-const COMPOSITE_FRAGMENT = `#version 300 es
-precision highp float;
-in vec2 vUv;
-uniform sampler2D uScene;
-uniform sampler2D uGlow;
-uniform float uGlowGain, uExposure;
-out vec4 outColor;
-void main() {
-  vec3 light = texture(uScene, vUv).rgb + texture(uGlow, vUv).rgb * uGlowGain;
-  vec3 c = vec3(1.0) - exp(-light * uExposure);
-  c = pow(c, vec3(.56));
-  // A little noise against banding in the dark falloff.
-  c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255.0;
-  c = clamp(c, 0.0, 1.0);
-  // Premultiplied light on a transparent canvas: OBS and the wallpaper show through, and the
-  // light theme inverts it into ink like the other modes (hue kept by the CSS hue-rotate).
-  outColor = vec4(c, max(max(c.r, c.g), c.b));
-}`;
-
 const POINT_UNIFORMS = [...gradientUniforms, "uFinish", "uBands", "uBandCount", "uView", "uRatio", "uSize", "uMaxPoint", "uGain", "uTime", "uSpin", "uRipple", "uLoud", "uBass", "uMid",
   "uHigh", "uWave", "uWaveAge", "uRoll", "uTilt", "uTwinkle", "uColorA", "uColorB", "uColorC"] as const;
 
@@ -542,35 +498,7 @@ export function createParticleBloomScene(
 
     // Glow: down to the glow size, then two widening separable blurs.
     context.bindVertexArray(r.emptyVao);
-    pass(r.downsample, r.glowA, r.glowA.width, r.glowA.height);
-    context.bindTexture(context.TEXTURE_2D, r.scene.texture);
-    context.uniform1i(r.downsample.uniforms.uSource, 0);
-    context.uniform2f(r.downsample.uniforms.uTexel, 1 / r.scene.width, 1 / r.scene.height);
-    context.drawArrays(context.TRIANGLES, 0, 3);
-    for (const spread of [1, 2.4]) {
-      pass(r.blur, r.glowB, r.glowB.width, r.glowB.height);
-      context.bindTexture(context.TEXTURE_2D, r.glowA.texture);
-      context.uniform1i(r.blur.uniforms.uSource, 0);
-      context.uniform2f(r.blur.uniforms.uStep, spread / r.glowA.width, 0);
-      context.drawArrays(context.TRIANGLES, 0, 3);
-      pass(r.blur, r.glowA, r.glowA.width, r.glowA.height);
-      context.bindTexture(context.TEXTURE_2D, r.glowB.texture);
-      context.uniform2f(r.blur.uniforms.uStep, 0, spread / r.glowB.height);
-      context.drawArrays(context.TRIANGLES, 0, 3);
-    }
-
-    pass(r.composite, undefined, size.width, size.height);
-    const c = r.composite.uniforms;
-    context.activeTexture(context.TEXTURE0);
-    context.bindTexture(context.TEXTURE_2D, r.scene.texture);
-    context.uniform1i(c.uScene, 0);
-    context.activeTexture(context.TEXTURE1);
-    context.bindTexture(context.TEXTURE_2D, r.glowA.texture);
-    context.uniform1i(c.uGlow, 1);
-    context.activeTexture(context.TEXTURE0);
-    context.uniform1f(c.uGlowGain, .3 * Math.max(0, Math.min(2, options.glowStrength ?? 1)));
-    context.uniform1f(c.uExposure, 2.65);
-    context.drawArrays(context.TRIANGLES, 0, 3);
+    compositeParticles(context, r, .3 * Math.max(0, Math.min(2, options.glowStrength ?? 1)), 2.65);
     context.bindVertexArray(null);
   };
 

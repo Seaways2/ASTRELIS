@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { VisualizerMode, VisualizerRenderSettings } from "../types/audio";
 import { bindGalaxyClick } from "./galaxyClick";
 import { acquireVisualizerHost, releaseVisualizerHost, type VisualizerHost } from "./visualizerHost";
-import { DEFAULT_VISUALIZER_BUDGET, type VisualizerBudget, type VisualizerPointer } from "./visualizerScene";
+import { FIELD_MODES, GL_VISUALIZER_MODES, DEFAULT_VISUALIZER_BUDGET, type VisualizerBudget, type VisualizerPointer } from "./visualizerScene";
 
 export { PARTICLE_EFFECT_UNIT_CAP } from "./visualizerScene";
 
@@ -117,7 +117,7 @@ export function VisualizerCanvas({
       if (enhanced) { backendFailure.current?.(reason); return; }
       if (attempt >= 2) return;
       if (failed === "mirror" && liquid) { fallbackListener.current?.(failed, reason); return; }
-      if (failed === "particleBloom" || failed === "liquidAurora" || physicalModes.includes(failed)) {
+      if (GL_VISUALIZER_MODES.includes(failed) || physicalModes.includes(failed)) {
         setFailedMode(failed);
         fallbackListener.current?.(failed, reason);
       }
@@ -138,6 +138,8 @@ export function VisualizerCanvas({
   // scene in place (VisualizerScene.update); only a new particle population
   // builds a new one, so pausing, sliders and colour changes never restart it.
   const { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
+    historySeconds, ridgeHeight, petalOpening, pollenGain, tunnelSpeed, tunnelTwist,
+    cloudMotion, cloudDust, spinRate, beamGain, reedSeconds, reedGain,
     mechanicalDecaySpeed, mechanicalDamping, mechanicalStroke, sandGather, sandScatter, fluidViscosity, fluidSharpness, floatViscosity, floatStretch,
     auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference } = settings;
   const { maxBackingRatio, maxBackingPixels, particleScale, glintScale } = budget;
@@ -147,6 +149,8 @@ export function VisualizerCanvas({
     current.configure({
       sourceKey, studio, gpuStars, starDepth, aurora: shownMode === mode ? aurora : undefined, mode: shownMode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
+        historySeconds, ridgeHeight, petalOpening, pollenGain, tunnelSpeed, tunnelTwist,
+        cloudMotion, cloudDust, spinRate, beamGain, reedSeconds, reedGain,
         mechanicalDecaySpeed, mechanicalDamping, mechanicalStroke, sandGather, sandScatter, fluidViscosity, fluidSharpness, floatViscosity, floatStretch,
         auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference },
       calm, playing,
@@ -158,6 +162,8 @@ export function VisualizerCanvas({
   }, [
     sourceKey, mode, studio, gpuStars, starDepth, aurora, shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
+    historySeconds, ridgeHeight, petalOpening, pollenGain, tunnelSpeed, tunnelTwist,
+    cloudMotion, cloudDust, spinRate, beamGain, reedSeconds, reedGain,
     mechanicalDecaySpeed, mechanicalDamping, mechanicalStroke, sandGather, sandScatter, fluidViscosity, fluidSharpness, floatViscosity, floatStretch,
     auroraCurl, auroraSpeed, auroraSpan, flashStrength, glintAmount, accentShare, pointerStrength, linearSpectrum, vuReference, calm, playing,
     maxBackingRatio, maxBackingPixels, particleScale, glintScale, canvasGeneration
@@ -233,5 +239,5 @@ export function VisualizerCanvas({
 
   return <canvas ref={ref} key={canvasGeneration} className="visualizer-canvas"
     style={{ "--visual-accent": accent } as React.CSSProperties}
-    data-aurora={physicalModes.includes(shownMode) || studio || (shownMode === mode && aurora && (aurora.liquid || aurora.preset !== "theme")) ? "true" : undefined} />;
+    data-aurora={physicalModes.includes(shownMode) || FIELD_MODES.includes(shownMode) || studio || (shownMode === mode && aurora && (aurora.liquid || aurora.preset !== "theme")) ? "true" : undefined} />;
 }

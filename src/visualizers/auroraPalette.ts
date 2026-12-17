@@ -10,7 +10,7 @@ export const presets = {
 };
 export type Palette = { preset: keyof typeof presets | "theme" | "cover"; manual: keyof typeof presets; saturation: number; exposure: number };
 export type AuroraOptions = Palette & { refined?: boolean; cover?: readonly string[]; theme: string; liquid: boolean; bands: number; reflection: number; ripple: number; contour?: number };
-export const family = ["waveform","particles","pulse","spectrum","mirror","radial","studioVu","particleBloom","liquidAurora"] as const;
+export const family = ["waveform","particles","pulse","spectrum","mirror","radial","studioVu","particleBloom","liquidAurora","auroraMountains", "luminousBloom", "particleTunnel"] as const;
 export type Member = typeof family[number];
 export type Preferences = {
   shared: Palette;
@@ -60,7 +60,8 @@ export function toggleRecommendation(p: Preferences): Preferences {
 }
 
 export function groupMember(p: Preferences, id: Member) {
-  return id === "particleBloom" || id === "liquidAurora" || (id === "mirror" && p.liquid);
+  return id === "particleBloom" || id === "liquidAurora" ||
+    id === "auroraMountains" || id === "particleTunnel" || id === "luminousBloom" || (id === "mirror" && p.liquid);
 }
 
 export function paletteFor(p: Preferences, id: Member): Palette {

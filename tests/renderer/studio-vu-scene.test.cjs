@@ -54,7 +54,10 @@ test("Studio VU is listed, named in three languages and keeps its own colours in
   const { VISUALIZER_MODES, normalizeVisualizerMode } = load("src/utils/visualizerMode.ts");
   assert.ok(VISUALIZER_MODES.includes("studioVu"));
   assert.equal(normalizeVisualizerMode("studioVu"), "studioVu");
-  assert.match(read("src/app/appShell.ts"), /\{ id: "studioVu", key: "mode\.studioVu" \}/);
+  const harness = require("../../scripts/lib/sceneHarness.cjs");
+  const registry = harness.load("src/utils/visualizerMode.ts");
+  const shell = harness.load("src/app/appShell.ts",()=>registry);
+  assert.deepEqual(shell.modes.find(m=>m.id==="studioVu"),{id:"studioVu",key:"mode.studioVu"});
   const { appearanceVisualizerMessages } = load("src/i18n/appearance/visualizer.ts");
   for (const language of ["zh-CN", "en-US", "ja-JP"]) {
     for (const key of ["mode.studioVu", "visual.vuReference", "visual.vuReferenceHint"]) assert.ok(appearanceVisualizerMessages[language][key], `${language} ${key}`);
@@ -104,6 +107,7 @@ test("the needles follow each channel's RMS at the chosen reference and fall whe
   const framePacing = load("src/visualizers/framePacing.ts");
   const painter = load("src/visualizers/scenes/studioVu.ts", name => ({ "../vuBallistics": ballistics, "../../utils/color": load("src/utils/color.ts") })[name]);
   const { createStudioVuScene } = load("src/visualizers/scenes/studioVuScene.ts", name => ({
+    "../physical/materials":load("src/visualizers/physical/materials.ts"),
     "../framePacing": framePacing, "../vuBallistics": spied, "./studioVu": painter, "./studioVuSpectrum": load("src/visualizers/scenes/studioVuSpectrum.ts")
   })[name]);
   const harness = load("src/visualizers/visualizerScene.ts", () => ({}));
@@ -140,7 +144,9 @@ test("the needles follow each channel's RMS at the chosen reference and fall whe
 test("the lockup mask is decoded on the page and owned by the worker", () => {
   const host = read("src/visualizers/visualizerHost.ts");
   assert.match(host, /import lockupMaskUrl from "\.\.\/assets\/astrelis-lockup-mask\.png";/);
-  assert.match(host, /const showsLogo = \(options: VisualizerSceneOptions\) => options\.mode === "studioVu";/);
+  assert.ok(host.includes("physicalModes.includes(options.mode)"));
+  assert.ok(host.includes('if (options.mode === "studioVu") this.requestPanelArt();'));
+  assert.ok(host.includes('else if (options.mode === "mechanicalSpectrum") this.requestPanelArt(machineParts);'));
   assert.match(host, /this\.post\(\{ type: "logo", id: this\.id, image: bitmap \}, \[bitmap\]\)/);
   const worker = read("src/workers/visualizer.worker.ts");
   assert.match(worker, /case "logo":\s*surface\.logo\?\.close\(\);/);

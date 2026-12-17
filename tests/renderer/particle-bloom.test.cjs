@@ -280,14 +280,18 @@ test("paused, the scene rests once the ring is still; dispose frees the GL objec
 test("wiring: the mode is listed, named in three languages and drawn by its own scene", () => {
   assert.match(read("src/types/audio.ts"), /"particleBloom"/);
   assert.match(read("src/utils/visualizerMode.ts"), /"particleBloom"/);
-  assert.match(read("src/app/appShell.ts"), /\{ id: "particleBloom", key: "mode\.particleBloom" \}/);
+  const harness = require("../../scripts/lib/sceneHarness.cjs");
+  const registry = harness.load("src/utils/visualizerMode.ts");
+  const shell = harness.load("src/app/appShell.ts",()=>registry);
+  assert.deepEqual(shell.modes.find(m=>m.id==="particleBloom"),{id:"particleBloom",key:"mode.particleBloom"});
   const i18n = read("src/i18n/appearance/visualizer.ts");
   for (const key of ["mode.particleBloom", "visual.glUnavailable", "visual.glFailed"]) {
     assert.equal(i18n.split(`"${key}"`).length - 1, 3, `${key} in zh, en and ja`);
   }
   assert.match(i18n, /粒子星环/);
   const scene = read("src/visualizers/visualizerScene.ts");
-  assert.match(scene, /export const GL_VISUALIZER_MODES[^=]*= \["particleBloom", "liquidAurora", "cymatics", "ferrofluid", "floatingFerrofluid"\]/);
+  const glModes = harness.load("src/visualizers/visualizerScene.ts").GL_VISUALIZER_MODES;
+  assert.deepEqual(glModes, ["particleBloom","liquidAurora","cymatics","ferrofluid","floatingFerrofluid","auroraMountains","luminousBloom","particleTunnel","nebulaStorm","pulsar"]);
   assert.match(scene, /mode === "particleBloom"\) \{\s*return createParticleBloomScene\(canvas, initialOptions/);
   assert.ok(scene.indexOf("createParticleBloomScene(canvas") < scene.indexOf("getContext(\"2d\""), "picked before any 2D context");
 });
@@ -314,4 +318,56 @@ test("wiring: a GL failure reaches the page once and the bars stand in", () => {
   assert.match(picker, /disabled=\{glOff\}/);
   assert.match(app, /modes\.filter\(mode => glVisualsAvailable \|\| !GL_VISUALIZER_MODES\.includes\(mode\.id\)\)/, "the wheel skips it too");
   assert.match(app, /t\("visual\.glFailed"\)/);
+});
+
+test("flower interleaves occlusion and particle layers, reuses bloom buffers and releases them", () => {
+  for (const hdr of [true,false]) {
+    const log=newLog(), order=[];
+    let allocated=0, released=0;
+    const gl=fakeGl(log,{
+      getError:()=>gl.NO_ERROR,
+      getExtension:()=>hdr?{}:null,
+      createFramebuffer:()=>({id:++allocated}),
+      deleteFramebuffer:()=>released++,
+      drawArraysInstanced:()=>order.push("veil"),
+      drawArrays:(kind,first,count)=>order.push(kind===gl.POINTS?count:"pass")
+    });
+    const canvas=glCanvas(log,gl);
+    const scene=createVisualizerScene(canvas,optionsOf({mode:"luminousBloom"}));
+    scene.resize(layoutOf(920,520));
+    frames(scene,1000,1);
+    assert.equal(scene.failure(),undefined);
+    const blade=["veil",10500];
+    assert.deepEqual(order,[10500,...Array(5).fill(blade).flat(),3600,
+      ...Array(3).fill(blade).flat(),1900,...Array(6).fill("pass")]);
+    frames(scene,1060,4);
+    assert.equal(allocated,3);
+    assert.equal(released,0);
+    scene.resize(layoutOf(1280,720));
+    frames(scene,1200,1);
+    assert.equal(released,3);
+    scene.dispose();scene.dispose();
+    assert.equal(allocated,6);
+    assert.equal(released,allocated);
+    assert.equal(log.deleted,5);
+  }
+});
+
+test("nebula draws near stars after the absorbing clouds, and restores both programs",()=>{
+  const log=newLog();
+  const gl=fakeGl(log,{getError:()=>gl.NO_ERROR});
+  const canvas=glCanvas(log,gl);
+  const scene=createVisualizerScene(canvas,optionsOf({mode:"nebulaStorm"}));
+  scene.resize(layoutOf(960,540));
+  frames(scene,1000,1);
+  assert.deepEqual(log.draws.map(d=>d.count),[7400,3,550]);
+  canvas.listeners.webglcontextlost({preventDefault(){}});
+  frames(scene,1200,2);
+  assert.equal(log.draws.length,3);
+  canvas.listeners.webglcontextrestored();
+  scene.update(optionsOf({mode:"nebulaStorm",settings:{...defaultSettings,lowPerformance:true}}));
+  frames(scene,1400,1);
+  assert.deepEqual(log.draws.slice(-3).map(d=>d.count),[2900,3,210]);
+  scene.dispose();
+  assert.equal(log.deleted,2);
 });

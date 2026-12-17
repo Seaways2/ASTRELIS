@@ -110,7 +110,7 @@ test("all nine effects share the theme and can detach their own palette", () => 
   assert.equal(paletteAccent({ ...prefs.shared, preset: "sunset" }), "#ff8339");
   const cover = { ...prefs.shared, preset: "cover", cover: ["#ff0000","#ff8800"] };
   assert.match(paletteAccent(cover), /^#ff[0-7][0-9a-f]00$/);
-  assert.equal(family.length, 9);
+  assert.equal(family.length, 12);
   for (const mode of family) {
     const detached = syncPalette(prefs, mode, false);
     detached.local[mode].preset = "jade";

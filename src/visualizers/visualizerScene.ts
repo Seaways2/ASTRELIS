@@ -10,6 +10,7 @@ import { galaxyPalette, rgba, type Rgb } from "./galaxyPalette";
 import { MusicDynamics } from "./musicDynamics";
 import { createLiquidAuroraScene } from "./scenes/liquidAurora";
 import { createParticleBloomScene } from "./scenes/particleBloom";
+import { createFieldScene } from "./scenes/fieldScene";
 import { createStudioVuScene } from "./scenes/studioVuScene";
 
 // Bar count above which particle effects stop growing (the default bar count).
@@ -25,7 +26,8 @@ type Glint = { x: number; y: number; size: number; strength: number; color: stri
 export type VisualizerSceneSettings = Pick<VisualizerRenderSettings,
   "smoothing" | "sensitivity" | "barCount" | "barOpacity" | "lineWidth" | "animationSpeed" | "decaySpeed" | "peakHoldMs" | "lowPerformance"
   | "auroraCurl" | "auroraSpeed" | "auroraSpan" | "linearSpectrum"
-  | "flashStrength" | "glintAmount" | "accentShare" | "pointerStrength"> & Partial<Pick<VisualizerRenderSettings, "vuReference" | "mechanicalDecaySpeed" | "mechanicalDamping" | "mechanicalStroke" | "sandGather" | "sandScatter" | "fluidViscosity" | "fluidSharpness" | "floatViscosity" | "floatStretch">>;
+  | "flashStrength" | "glintAmount" | "accentShare" | "pointerStrength"> & Partial<Pick<VisualizerRenderSettings, "vuReference" | "mechanicalDecaySpeed" | "mechanicalDamping" | "mechanicalStroke" | "sandGather" | "sandScatter" | "fluidViscosity" | "fluidSharpness" | "floatViscosity" | "floatStretch"
+  | "historySeconds" | "ridgeHeight" | "petalOpening" | "pollenGain" | "tunnelSpeed" | "tunnelTwist" | "cloudMotion" | "cloudDust" | "spinRate" | "beamGain" | "reedSeconds" | "reedGain">>;
 
 export interface VisualizerSceneOptions {
   sourceKey?: string;
@@ -182,7 +184,8 @@ export interface VisualizerScene {
 }
 
 /** Modes drawn with WebGL2: they need GPU acceleration and are off in the global low-performance mode. */
-export const GL_VISUALIZER_MODES: readonly VisualizerMode[] = ["particleBloom", "liquidAurora", "cymatics", "ferrofluid", "floatingFerrofluid"];
+export const FIELD_MODES: readonly VisualizerMode[] = ["auroraMountains", "luminousBloom", "particleTunnel", "nebulaStorm", "pulsar"];
+export const GL_VISUALIZER_MODES: readonly VisualizerMode[] = ["particleBloom", "liquidAurora", "cymatics", "ferrofluid", "floatingFerrofluid", ...FIELD_MODES];
 
 /** State a rebuilt scene continues from, so a rebuild does not restart the motion or the beat learning. */
 export interface VisualizerSceneCarry {
@@ -383,7 +386,9 @@ export function createVisualizerScene(
   carried?: VisualizerSceneCarry
 ): VisualizerScene {
   // Scenes with their own drawing are picked before any context is taken from the canvas.
-  if (initialOptions.mode === "mechanicalSpectrum" || initialOptions.mode === "cymatics" || initialOptions.mode === "ferrofluid" || initialOptions.mode === "floatingFerrofluid") return createPhysicalScene(canvas, initialOptions, onFps);
+  if (FIELD_MODES.includes(initialOptions.mode))
+    return createFieldScene(canvas,initialOptions,onFps);
+  if (initialOptions.mode === "musicBox" || initialOptions.mode === "mechanicalSpectrum" || initialOptions.mode === "cymatics" || initialOptions.mode === "ferrofluid" || initialOptions.mode === "floatingFerrofluid") return createPhysicalScene(canvas, initialOptions, onFps);
   if (initialOptions.mode === "mirror" && initialOptions.aurora?.liquid) {
     return createLiquidMirrorScene(canvas, initialOptions, { visualizerTargetFps, barSpectrumLevels }, onFps);
   }

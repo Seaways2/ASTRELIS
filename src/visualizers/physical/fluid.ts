@@ -144,7 +144,7 @@ void main(){
 
 export function fluid(d: Device, get: () => VisualizerSceneOptions, art?: VisualizerPanelArt) {
   const g = d.gl, w = sizes[d.tier].grid;
-  const back = d.layer(c => vessel(c, d.accent, art?.panel));
+  const back = d.layer((c, mark) => vessel(c, d.accent, art?.panel, mark), true);
   const glass=d.program(FULLSCREEN_VERTEX,glassFragment,["fit","scene","eco"]);
   const tex=d.keep(g.createTexture(),t=>g.deleteTexture(t));
   g.bindTexture(g.TEXTURE_2D,tex);

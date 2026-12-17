@@ -1,7 +1,7 @@
 import { FULLSCREEN_VERTEX } from "../gl/program";
-import type { VisualizerPanelArt, VisualizerSceneOptions } from "../visualizerScene";
+import type { VisualizerSceneOptions } from "../visualizerScene";
 import type { Device, Render } from "./device";
-import { glint, glow, oval, stage } from "./materials";
+import { cabinet, canopy, glow, grad, oval } from "./materials";
 import type { Suspension } from "./suspension";
 
 // Smooth union of six moving volumes. Projecting the same field onto the
@@ -78,48 +78,40 @@ vec3 ferrofluid(vec3 surface, vec3 n) {
   reflection+=rim*((1.-front)*(.30*beam(back,.34)+.36*beam(back,.073)+.17*beam(uv.y+.62,.16))
                     +grazing*(.53+.36*max(n.y,0.)));
   reflection*=(.85+.15*light.x)*(.84+.16*depth);
+  reflection+=rim*.42*pow(1.-max(0.,n.z),3.);
   return body+reflection/(1.+.52*max(reflection.r,max(reflection.g,reflection.b)));
 }
 
-// Curved cover glass catches fixed studio reflections, separate from the
-// moving highlights in the fluid. The centre stays optically clear.
-vec3 cover(vec2 p,float radius) {
-  float edge=1.-radius;
-  float sky=beam(p.y-.29,.31)*abs(p.x);
-  float foot=beam(p.y+.56,.23)*abs(p.x);
-  float crown=beam(p.x-.11,.29)*max(p.y,0.);
-  float base=beam(p.x+.08,.48)*max(-p.y,0.);
-  vec3 blue=mix(ice,tint,.22);
-  vec3 source=blue*sky+amber*(foot+crown+.58*base);
-  vec3 shine=source*(.54*beam(edge-.022,.012)+.32*beam(edge-.068,.022));
-  shine+=source*.30*beam(edge-.065,.13)*light.x;
-  shine+=vec3(.86,.94,1.)*sky*beam(edge-.077-.027*p.y,.009);
-  shine+=ivory*(foot+.94*crown+.61*base)*beam(edge-.036+.009*p.x,.008);
-  shine+=blue*.10*spot((p-vec2(-.48,.62))/vec2(.42,.17));
-  shine+=ivory*.27*spot((p-vec2(.12,.947))/vec2(.12,.027));
-  return shine;
-}
+uniform vec2 separation;
+uniform float radius;
 void main() {
-  vec2 p=((vUv-.5)*vec2(1200.,660.)/fit-vec2(0.,39.))/212.;
-  float radius=length(p);
-  if(radius>1.+pixel) discard;
+  vec2 xy=(vUv-.5)*vec2(1200.,660.)/fit;
+  vec2 p=(xy-vec2(0.,52.))/radius;
+  if(abs(xy.y+118.)<25. && abs(xy.x)<144.) {
+    float lift=clamp(.5+lobes[2].y,0.,1.);
+    float shadow=spot((xy-vec2(lobes[2].x*86.,-118.))/vec2(63.+lift*22.,6.+lift*5.));
+    result=vec4(0,0,0,shadow*(.93-lift*.32));
+    return;
+  }
+  if (abs(xy.x)>324. || abs(xy.y-52.)>163.) discard;
   float sd=field(vec3(p,0.),0.);
-  float shadow=field(vec3(p-vec2(-.045,-.066),0.),0.);
-  // Recessed opal diffuser with the same amber key and blue fill as FF-01.
-  float edge=1.-radius;
-  float lamp=spot((p-vec2(-.032,-.11))/vec2(.72,.64));
-  vec3 blue=mix(ice,tint,.28);
-  vec3 milk=vec3(.016,.025,.042)+blue*.089*beam(radius-.79,.21);
-  milk+=vec3(.96,.59,.28)*lamp*(.91+.19*light.y);
-  milk+=ivory*.54*lamp*lamp;
-  milk+=blue*.24*spot((p-vec2(.66,.28))/vec2(.42,.71));
-  milk+=amber*.21*spot((p-vec2(-.6,-.49))/vec2(.4,.46));
-  milk*=smoothstep(.0,.19,edge)*.64+.36;
-  float penumbra=max(0.,shadow+.085);
-  milk*=1.-.30*exp(-52.*penumbra*penumbra)-.13*exp(-max(0.,sd)*16.);
-  vec3 color=milk;
-  if(sd < pixel) {
-    vec3 q=vec3(p,.45);
+  if(sd>=pixel) {
+    if(separation.x<=0.) discard;
+    for(int i=0;i<5;++i) {
+      float a=float(i)*2.4+.21;
+      vec2 offset=vec2((i%2==0?1.:-1.)*(1.03+.69*abs(sin(a))),.66*cos(a+separation.y));
+      float r=(.047+.066*fract(4.43*a))*smoothstep(.0,.4,separation.x);
+      vec2 q=(p-mix(lobes[2].xy,offset*161./radius,separation.x))/max(.001,r);
+      float z=1.-dot(q,q);
+      if(z>0.){
+        float coverage=smoothstep(0.,pixel*2./max(.001,r),z);
+        result=vec4(ferrofluid(vec3(p,0.),vec3(q,sqrt(z)))*coverage,coverage);
+        return;
+      }
+    }
+    discard;
+  }
+  vec3 q=vec3(p,.45);
     float dist=.45;
     for(int i=0;i<STEPS;i++) {
       dist=field(q,1.);
@@ -128,44 +120,26 @@ void main() {
     }
     vec3 n=normalAt(q);
     float coverage=1.-smoothstep(-pixel*.84,pixel*.84,sd);
-    color=mix(milk,ferrofluid(q,n),coverage);
-  }
-  color+=cover(p,radius);
-  float mask=1.-smoothstep(1.-.6*pixel,1.+.6*pixel,radius);
-  result=vec4(color*mask,mask);
+    result=vec4(ferrofluid(q,n)*coverage,coverage);
 }`;
 
-export function floating(d: Device, get: () => VisualizerSceneOptions, drop: Suspension, art?: VisualizerPanelArt): Render {
+export function floating(d: Device, get: () => VisualizerSceneOptions, drop: Suspension): Render {
   const g = d.gl;
-  const panel = d.layer(c => {
-    // Fit the shared stage lighting to the narrower round enclosure.
-    c.save();
-    c.translate(600, 0);
-    c.scale(.62, 1);
-    c.translate(-600, 0);
-    stage(c, d.accent, 623);
-    c.restore();
-    glow(c, 600, 628, 347, 28, "#000e #0007 #0000");
-    glow(c, 399, 630, 144, 24, "#ffb44b56 #c78a421f #0000");
-    glow(c, 782, 627, 134, 27, d.accent+"39 "+d.accent+"16 #0000");
-    if (art) c.drawImage(art.panel, 300, 0, 600, 660);
-    else {
-      glow(c, 600, 291, 278, 278, "#fff #eee #adb1b8");
-      oval(c, 600, 291, 222, 222, "#bf995c");
+  const panel = d.layer((c, mark) => {
+    cabinet(c,"FF-01",475,d.accent,104,mark);
+    glow(c,600,450,219,18,"#f4b45281 #ffa32e16 #0000");
+    const metal=grad(c,458,450,284,0,"#241209 #ffca64 #724119 #ffd68c #4b260e #ffca62 #47220d");
+    for (let i=0;i<3;i++) {
+      const w=142-i*14, y=460-i*6;
+      oval(c,600,y,w,12,metal);
+      oval(c,600,y-2,w-1,10,"#472d17");
+      oval(c,600,y-3,w-3,10,metal);
     }
-    // Opaque gasket behind the feathered glass edge prevents the white
-    // diffuser in the baked panel from bleeding through at fractional sizes.
-    oval(c, 600, 291, 213.7, 213.7, "#251913");
-    c.globalCompositeOperation = "screen";
-    glow(c, 365, 395, 121, 140, "#ffa45b45 #f5964717 #0000");
-    glow(c, 833, 165, 104, 160, d.accent+"55 "+d.accent+"17 #0000");
-    glow(c, 630, 78, 123, 58, "#ffd18970 #ffb5441c #0000");
-    glint(c, 630, 74, 54, .82);
-    glint(c, 756, 446, 29, .61);
-    glow(c, 494, 570, 98, 16, "#ffd89265 #ff99330b #0000");
-  });
+  }, true);
+  const glass=d.layer(c=>canopy(c,104,475));
+  let age=2, radius=201;
   const steps = [18, 28, 38][d.tier];
-  const program = d.program(FULLSCREEN_VERTEX, fragment.replace("STEPS", String(steps)), ["fit", "lobes[0]", "pixel", "tint", "ripple", "light"]);
+  const program = d.program(FULLSCREEN_VERTEX, fragment.replace("STEPS", String(steps)), ["fit", "lobes[0]", "pixel", "tint", "ripple", "light", "separation", "radius"]);
   const u = program.uniforms;
   const rgb = parseInt(d.accent.slice(1), 16);
   return motion => {
@@ -178,8 +152,18 @@ export function floating(d: Device, get: () => VisualizerSceneOptions, drop: Sus
     g.uniform4fv(u["lobes[0]"], drop.lobes);
     g.uniform2f(u.light, Math.min(2, options.glowStrength ?? 1), options.calm ? .25 : motion.energy);
     g.uniform2f(u.ripple, motion.time*3.3, drop.ripple);
-    g.uniform1f(u.pixel, 1 / (212 * d.scale));
+    let extent=.55;
+    for(let i=0;i<24;i+=4) extent=Math.max(extent,Math.abs(drop.lobes[i+1])+drop.lobes[i+3]);
+    // Leave room to rotate without zooming in and out on every beat.
+    const safe = 145 / (extent + .062);
+    radius = Math.min(safe, radius + (201 - radius) * (1 - Math.exp(-motion.audioDt / .42)));
+    g.uniform1f(u.radius,radius);
+    g.uniform1f(u.pixel, 1 / (radius*d.scale));
     g.uniform3f(u.tint, (rgb >> 16)/255, ((rgb >> 8)&255)/255, (rgb&255)/255);
+    age+=motion.audioDt;
+    if (age>1.2 && motion.impulse>.56 && !options.calm && (options.playing ?? options.playbackActive)) age=0;
+    g.uniform2f(u.separation,age>=1.12 ? 0 : Math.sin(age/1.12*Math.PI)**2,motion.time*.48);
     g.drawArrays(g.TRIANGLES, 0, 3);
+    glass();
   };
 }

@@ -10,7 +10,7 @@ const bins = n => { const a = new Uint8Array(256); a[n] = 214; return a; };
 
 test("physical presets retain old profiles, validate tuning and only reset their own controls", () => {
   const { visualControlsFor }=load("src/utils/visualizerSettings.ts");
-  assert.equal(new Set(VISUALIZER_MODES).size,13);
+  assert.equal(new Set(VISUALIZER_MODES).size,18);
   for(const mode of physicalModes){
     assert.equal(normalizeVisualizerMode(mode),mode);
     const { store }=loadPlayerStore({initialStorage:[
@@ -21,7 +21,7 @@ test("physical presets retain old profiles, validate tuning and only reset their
     assert.equal(state.visualizer,mode);
     assert.deepEqual([state.visualSettings.mechanicalDamping,state.visualSettings.sandScatter,state.visualSettings.fluidSharpness],[1.2,0,1.6]);
     const keys=visualControlsFor(mode);
-    assert.equal(keys.length, mode === "mechanicalSpectrum" ? 6 : 5);
+    assert.equal(keys.length, mode === "mechanicalSpectrum" ? 6 : mode === "musicBox" ? 4 : 5);
     assert.equal(keys.includes("mechanicalDecaySpeed"), mode === "mechanicalSpectrum");
     state.resetVisualSettings(keys);
     assert.equal(store.getState().visualSettings.lineWidth,3);
@@ -307,10 +307,67 @@ test("a sustained midrange voice stretches the drop without kick events and resp
 
 test("the four visualizer groups list every wheel destination exactly once in switching order", () => {
   const { visualizerGroups } = load("src/utils/visualizerMode.ts");
-  const { modes } = load("src/app/appShell.ts", () => ({}));
+  const { modes } = load("src/app/appShell.ts", () => ({ VISUALIZER_MODES }));
   assert.deepEqual(visualizerGroups.map(g => g.id), ["space", "analysis", "light", "physical"]);
   const listed = visualizerGroups.flatMap(g => g.modes);
   assert.equal(listed.length, new Set(listed).size);
   assert.deepEqual(listed, modes.map(mode => mode.id));
   assert.deepEqual(visualizerGroups.at(-1).modes, physicalModes);
+});
+
+test("music box gears mesh at their pitch circles and rotate without stretching", () => {
+  const { train, gearTrain } = load("src/visualizers/physical/musicBoxGears.ts", () => ({
+    layer: () => brush, glow() {}, grad() {}, oval() {}
+  }));
+  assert.equal(train.length, 3);
+  const [first, middle, last] = train;
+  assert.ok(Math.hypot(last.x - first.x, last.y - first.y) > last.tip + first.tip);
+  for (const [a,b] of [[first,middle], [middle,last]]) {
+    const direction = Math.atan2(b.y - a.y, b.x - a.x);
+    assert.ok(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - a.pitch - b.pitch) < 1e-8);
+    assert.ok(Math.abs(a.rate * a.teeth + b.rate * b.teeth) < 1e-8);
+    for (const t of [0, .42, 3, 19, 530]) {
+      const p = (direction - a.offset - a.rate * t) * a.teeth;
+      const q = (direction + Math.PI - b.offset - b.rate * t) * b.teeth;
+      assert.ok(Math.abs(Math.cos(p + q) + 1) < 1e-8, "tooth meets gap");
+    }
+  }
+
+  const brush = new Proxy({}, {get: () => () => {}});
+  const paint = gearTrain(brush);
+  let draws = 0;
+  const ctx = {
+    save() {}, restore() {}, translate() {}, rotate() {},
+    drawImage(_sprite, _x, _y, w, h) { assert.equal(w, h); draws++; }
+  };
+  for (const phase of [0, .77, 3]) paint(ctx, phase);
+  assert.ok(draws >= 9);
+});
+
+test("physical cabinets reuse the full brand mask without stretching or applying text fonts", t => {
+  const { nameplate } = load("src/visualizers/physical/materials.ts");
+  const mark = {width:1511,height:216};
+  const calls = [];
+  const context = new Proxy({
+    drawImage(...args) { calls.push(args); },
+    createLinearGradient() { return {addColorStop() {}}; },
+    fillText() { assert.fail("Nameplates must be independent of worker fonts"); }
+  }, {get: (object,key) => object[key] ?? (()=>{})});
+  const original = globalThis.OffscreenCanvas;
+  t.after(() => {
+    if (original === undefined) delete globalThis.OffscreenCanvas;
+    else globalThis.OffscreenCanvas = original;
+  });
+  globalThis.OffscreenCanvas = class { getContext() { return context; } };
+  for (const code of ["FF-01","CY-02","MS-03","MB-05"]) {
+    calls.length = 0;
+    nameplate(context, code, 517, mark);
+    assert.equal(calls[0][0], mark);
+    const [,x,,w,h] = calls[1];
+    assert.equal(x + w/2, 600);
+    assert.ok(Math.abs(w/h - mark.width/mark.height) < 1e-8);
+  }
+  calls.length = 0;
+  nameplate(context, "SV-04", 517, mark);
+  assert.equal(calls.length, 0, "VU already shows its mask between the meters");
 });

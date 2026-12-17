@@ -1,3 +1,4 @@
+import { cabinet, canopy, type Paint } from "../physical/materials";
 import type { Rgb } from "../galaxyPalette";
 import { frameIsDue, nextFrameDue, spectrumRise } from "../framePacing";
 import type { VisualizerAudioSource, VisualizerLayout, VisualizerScene, VisualizerSceneOptions, VisualizerSurface } from "../visualizerScene";
@@ -40,6 +41,7 @@ export function createStudioVuScene(
     layer.height = Math.max(1, height);
     return layer;
   };
+  let shell: VisualizerSurface | undefined, dx=0, dy=0;
   const painter = createStudioVuPainter(createLayer);
   const structure = helpers.visualizerSceneStructure(options);
   let accent = options.accent;
@@ -124,7 +126,10 @@ export function createStudioVuScene(
     }
 
     context.clearRect(0, 0, size.width, size.height);
+    if(shell) context.drawImage(shell as CanvasImageSource,0,0);
+    context.save(); context.translate(dx,dy);
     painter.paint(context, { left: left.position, right: right.position, available, bars: shown, peaks });
+    context.restore();
 
     // Paused and settled: rest until playback or new options wake the scene.
     if (playing) {
@@ -142,7 +147,19 @@ export function createStudioVuScene(
     size = { width: layout.width, height: layout.height };
     if (canvas.width !== layout.width) canvas.width = layout.width;
     if (canvas.height !== layout.height) canvas.height = layout.height;
-    painter.resize(layout.width, layout.height, layout.ratio);
+    const k=Math.min(layout.width/1410,layout.height/850);
+    dx=Math.round((layout.width-1140*k)/2);
+    dy=Math.round((layout.height-595*k)/2-30*k);
+    if (!shell || shell.width !== layout.width || shell.height !== layout.height) {
+      shell=createLayer(layout.width,layout.height);
+      const c = shell.getContext("2d", { willReadFrequently: true }) as Paint;
+      if (c) {
+        c.setTransform(k,0,0,k,layout.width/2-600*k,layout.height/2-237*k);
+        cabinet(c,"SV-04",485,"#75bfff",-116);
+        canopy(c,-116,485);
+      }
+    }
+    painter.resize(Math.round(1140*k),Math.round(595*k),layout.ratio);
     bands = studioSpectrumBands(layout.cssWidth, layout.cssHeight);
   };
 

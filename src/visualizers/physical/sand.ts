@@ -1,37 +1,26 @@
-import { stage, glint, label, trim, brass, box, deck, glow, grad, grain, oval, walnut, type Paint } from "./materials";
+import { cabinet, glint, brass, box, deck, glow, grad, oval, type Paint } from "./materials";
 import { shapes, sizes, type PhysicalMotion } from "./motion";
 import type { Device } from "./device";
-import type { VisualizerPanelArt, VisualizerSceneOptions } from "../visualizerScene";
+import type { VisualizerSceneOptions } from "../visualizerScene";
 
-function board(c: Paint, accent: string) {
-  stage(c,accent,608);
-  glow(c, 600, 590, 595, 60, "#000f #000a #0000");
-  deck(c, 62, 143, 1076, 468, 132, grad(c, 0, 553, 0, 56, walnut), "#130907", 25);
-  grain(c, 62, 540, 1076, 75);
-  deck(c, 62, 106, 1076, 457, 132, grad(c, 62, 0, 1076, 0, walnut), "#542d20", 25);
-  grain(c, 62, 105, 1076, 460);
-  box(c,66,560,1068,49,13,grad(c,66,0,1068,0,"#0c0907 #372114 #211510 #121318 #0d0d0f #402617 #100b07"));
-  grain(c,66,560,1068,49,.054);
-  trim(c,78,560,1044,.8);
-  trim(c,82,598,1036,.6);
-  box(c,95,566,1010,27,5,grad(c,95,0,1010,0,"#151419 #39312b #121317 #08090b #202128 #101116 #302825 #0b0b0d"),"#18100a");
-  grain(c,95,566,1010,27,.043);
-  label(c,600,584,"ASTRELIS    /    CY–02");
-  for(const x of [121,1079]) {
-    oval(c,x,579,6,6,"#0c0807");
-    oval(c,x,579,4.3,4.3,grad(c,x-5,575,10,9,"#432203 #ffe8b3 #2c1507 #fcc57a"));
+// All plate geometry and the GPU use the same front and rear edges.
+const plate = { rear: 858, front: 1012, y: 153, depth: 285 };
+export function projectPlate(u:number,v:number) {
+  return [600+(u-.5)*(plate.rear+(plate.front-plate.rear)*v),plate.y+v*plate.depth];
+}
+function board(c: Paint, accent: string, logo?: ImageBitmap) {
+  cabinet(c,"CY-02",482,accent,104,logo);
+  deck(c,37,194,1126,288,96,grad(c,0,194,0,288,"#222125 #15161b #030306"),"#473d30");
+  glow(c,600,460,557,18,"#000 #000e #0000");
+  for(const u of [.02,.98]){
+    const [x,y]=projectPlate(u,1);
+    box(c,x-17,y,34,37,5,grad(c,x-17,y,34,0,brass));
+    oval(c,x,y+35,21,4,"#000a");
   }
-  glow(c,400,550,385,24,"#fea53555 #fab55824 #0000");
-  glow(c,914,553,192,13,accent+"36 "+accent+"0f #0000");
-  deck(c, 85, 116, 1030, 421, 118, grad(c, 0, 400, 0, 140, "#100e0c #020204 #130c0a"), "#2e160d");
-  for (const x of [117, 1083]) {
-    box(c, x - 18, 482, 36, 55, 9, grad(c, x - 18, 0, 36, 0, brass));
-    oval(c, x, 530, 19, 5, "#1209047a");
-  }
-  glow(c,593,520,488,20,"#ffc166b3 #ffac483c #0000");
-  trim(c,151,509,898,.59);
-  deck(c, 89, 78, 1022, 426, 117, grad(c, 0, 484, 0, 20, "#36211a #f8b964 #43250c"), "#301508");
-  deck(c, 89, 68, 1022, 424, 117, grad(c, 200, 68, 180, 460, "#0a0e14 #14151b #0b1017 #050a10"), "#ce955e");
+  const [left,end]=projectPlate(0,1);
+  const inset=(plate.front-plate.rear)*.5;
+  deck(c,left,end-plate.depth+10,plate.front,plate.depth,inset,"#0a090b","#3a332a");
+  deck(c,left,plate.y,plate.front,plate.depth,inset,grad(c,200,140,180,312,"#1e1d20 #121317 #1b1a1a #111015"),"#a38e6f");
   c.save(); c.clip();
   glow(c, 412, 204, 495, 380, "#ffd4a41d #ffcb8709 #0000");
   glow(c, 1004, 248, 172, 330, accent + "20 " + accent + "09 #0000");
@@ -40,17 +29,11 @@ function board(c: Paint, accent: string) {
   for (let j = 0; j < 60000; j++) {
     c.fillStyle = j % 2 ? "#fff1bb0b" : "#0003"; c.fillRect(90 + rand() * 1022, 68 + rand() * 425, 1, 1);
   }
-  for(let i=0;i<=100;i++){
-    const x=137+i*9.25;
-    box(c,x,487-(i%10?0:3),.8,i%10?3:6,0,"#ffc77b96");
-  }
   c.restore();
-  deck(c,93,71,1014,417,116,"#0000",grad(c,93,0,1014,0,"#d7954d #512a0a #a57742 #4a2811 #553919 #dba053"));
-  glint(c,372,492,82,.87);glint(c,810,71,52,.67);
-  glow(c, 600, 492, 494, 3, "#ffefc8 #fbc8867a #0000");
 }
 function posts(c: Paint) {
-  for (const [x, y, r] of [[217, 73, 15], [983, 73, 15], [115, 480, 19], [1085, 480, 19]]) {
+  for(const u of [.02,.98]) for(const v of [.016,.984]) {
+    const [x,y]=projectPlate(u,v), r=v<.5?15:19;
     glow(c, x + 10, y + 4, r * 2, r, "#000e #0007 #0000");
     box(c, x - r, y - 23, r * 2, 27, 6, grad(c, x - r, 0, r * 2, 0, brass), "#2c1808");
     for(const dy of [0,4,14]){
@@ -94,7 +77,7 @@ void main(){
   float migrating=4.*clock.z*(1.-clock.z);
   if(force.y>0. && hash(id*.0727+clock.y)<clamp(.19*force.y,.10,.25)){
     float theta=hash(id+clock.y)*6.283;
-    v+=vec2(cos(theta),sin(theta))*force.y*(.32+.53*seed);
+    v+=vec2(cos(theta),sin(theta))*force.y*(.23+.38*seed);
     lift.y=jump*(.32+.68*seed);
   }
   // A short travelling pressure front on every kick. No ballistic lift here.
@@ -117,8 +100,8 @@ void main(){
     v*=exp(-h*(lift.x>0.?6.:14.));
     p+=h*v;
     if(p.x<.009||p.x>.991)v.x*=-.52;
-    if(p.y<.009||p.y>.991)v.y*=-.52;
-    p=clamp(p,.009,.991);
+    if(p.y<.034||p.y>.987)v.y*=-.52;
+    p=clamp(p,vec2(.009,.034),vec2(.991,.987));
     lift.y-=h*760.;
     lift.x+=lift.y*h;
     if(lift.x<=0.) lift=vec2(0.);
@@ -138,7 +121,7 @@ void main(){
   float id=float(gl_VertexID);
   float seed=fract(id*.618034), size=fract(id*.376183);
   float depth=state.y;
-  vec2 p=vec2(600.+(state.x-.5)*mix(780.,1012.,depth),71.+419.*depth);
+  vec2 p=vec2(600.+(state.x-.5)*mix(${plate.rear}.,${plate.front}.,depth),${plate.y}.+${plate.depth}.*depth);
   float hill=sin(11.*state.x+3.*state.y)*.5+.5;
   float height=flight.x+seed*seed*(3.+4.*hill);
   float light=.7+.3*hill;
@@ -176,26 +159,10 @@ void main(){
   result=vec4(shade*a+vec3(1.,.92,.68)*ray,a);
 }`;
 
-export function sand(d: Device, get: () => VisualizerSceneOptions, art?: VisualizerPanelArt) {
+export function sand(d: Device, get: () => VisualizerSceneOptions) {
   const g = d.gl, count = sizes[d.tier].grains;
-  const back = d.layer(c => {
-    if (!art) return board(c, d.accent);
-    stage(c, d.accent, 610);
-    c.drawImage(art.panel, 0, 0, 1200, 660);
-  });
-  // Repeat the raised fasteners over the moving grains.
-  const front = d.layer(c => {
-    if (!art) return posts(c);
-    const scale = art.panel.width / 1200;
-    for (const [x, y, r] of [[116, 481, 20], [1084, 481, 20], [217, 82, 17], [983, 82, 17]]) {
-      c.save();
-      c.beginPath();
-      c.roundRect(x-r, y-32, 2*r, 39, 10);
-      c.clip();
-      c.drawImage(art.panel, (x-r)*scale, (y-32)*scale, 2*r*scale, 39*scale, x-r, y-32, 2*r, 39);
-      c.restore();
-    }
-  });
+  const back = d.layer((c, mark) => board(c, d.accent, mark), true);
+  const front = d.layer(posts);
   const sim = d.program(evolve, "#version 300 es\nvoid main(){}", ["prior", "nextShape", "clock", "force", "jump"], ["moved", "lift"]);
   const points = d.program(grainVertex, grainFragment, ["fit", "view"]);
   const data = new Float32Array(count * 6);
@@ -223,7 +190,7 @@ export function sand(d: Device, get: () => VisualizerSceneOptions, art?: Visuali
     g.uniform4f(u.clock, m.dt, m.time, m.mix * m.mix * (3 - 2 * m.mix), Math.min(1, 2 * m.energy));
     const burst = m.burst * (s.sandScatter ?? 1);
     g.uniform4f(u.force, s.sandGather ?? 1, burst, m.vibration * Math.min(1, 3 * m.energy), m.sandWave);
-    g.uniform1f(u.jump, Math.min(272, burst * (160 + 140 * m.bass)));
+    g.uniform1f(u.jump, Math.min(192, burst * (125 + 94 * m.bass)));
     g.bindVertexArray(pair[index].vao); index = 1 - index;
     g.bindTransformFeedback(g.TRANSFORM_FEEDBACK, feedback);
     g.bindBufferBase(g.TRANSFORM_FEEDBACK_BUFFER, 0, pair[index].buffer);

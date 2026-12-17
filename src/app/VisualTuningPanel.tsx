@@ -30,6 +30,18 @@ const ranges = {
   fluidViscosity: ["visual.fluidViscosity", 0.5, 1.8, 0.05],
   fluidSharpness: ["visual.fluidSharpness", 0.8, 2.5, 0.05],
   floatViscosity: ["visual.floatViscosity", .55, 1.8, .05],
+  historySeconds: ["visual.historySeconds", 3, 10, 1],
+  ridgeHeight: ["visual.ridgeHeight", 0.4, 1.6, 0.05],
+  petalOpening: ["visual.petalOpening", 0.25, 1.6, 0.05],
+  pollenGain: ["visual.pollenGain", 0, 2, 0.05],
+  tunnelSpeed: ["visual.tunnelSpeed", 0.25, 2, 0.05],
+  tunnelTwist: ["visual.tunnelTwist", 0, 2, 0.05],
+  cloudMotion: ["visual.cloudMotion", 0.25, 2, 0.05],
+  cloudDust: ["visual.cloudDust", 0, 2, 0.05],
+  spinRate: ["visual.spinRate", 0.4, 2, 0.05],
+  beamGain: ["visual.beamGain", 0.2, 1.6, 0.05],
+  reedSeconds: ["visual.reedSeconds", 0.15, 1.5, 0.05],
+  reedGain: ["visual.reedGain", 0.4, 2, 0.05],
   floatStretch: ["visual.floatStretch", .35, 1.6, .05],
   auroraCurl: ["visual.auroraCurl", 0, 1.6, .05],
   auroraSpan: ["visual.auroraSpan", 0, 1.4, .05]
@@ -37,6 +49,8 @@ const ranges = {
 
 function format(key: keyof typeof ranges, value: number) {
   switch (key) {
+    case "historySeconds":
+    case "reedSeconds": return value + " s";
     case "barCount": return value;
     case "barOpacity": return Math.round(value * 100) + "%";
     case "smoothing": return value.toFixed(2);

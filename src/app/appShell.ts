@@ -1,3 +1,4 @@
+import { VISUALIZER_MODES } from "../utils/visualizerMode";
 import { Blocks, Globe2, Library, ListMusic, MonitorSpeaker, Music2, Palette, Settings } from "lucide-react";
 import type { usePlayerStore } from "../stores/playerStore";
 import type { VisualizerMode } from "../types/audio";
@@ -6,17 +7,8 @@ export const nav = [
   [Music2, "nowPlaying", "nav.nowPlaying"], [ListMusic, "playlist", "nav.playlist"], [Library, "library", "nav.library"], [Globe2, "online", "nav.online"],
   [Blocks, "plugins", "nav.plugins"], [MonitorSpeaker, "devices", "nav.devices"], [Palette, "appearance", "nav.appearance"], [Settings, "settings", "nav.settings"]
 ] as const;
-// Galaxy, starfield and black hole first; the bar-based spectra after them, then Studio VU.
-export const modes: { id: VisualizerMode; key: `mode.${VisualizerMode}` }[] = [
-  { id: "waveform", key: "mode.waveform" }, { id: "particles", key: "mode.particles" }, { id: "pulse", key: "mode.pulse" },
-  { id: "spectrum", key: "mode.spectrum" }, { id: "mirror", key: "mode.mirror" }, { id: "radial", key: "mode.radial" },
-  { id: "studioVu", key: "mode.studioVu" }, { id: "particleBloom", key: "mode.particleBloom" },
-  { id: "liquidAurora", key: "mode.liquidAurora" },
-  { id: "mechanicalSpectrum", key: "mode.mechanicalSpectrum" },
-  { id: "cymatics", key: "mode.cymatics" },
-  { id: "ferrofluid", key: "mode.ferrofluid" },
-  { id: "floatingFerrofluid", key: "mode.floatingFerrofluid" }
-];
+export const modes: { id: VisualizerMode; key: `mode.${VisualizerMode}` }[] =
+  VISUALIZER_MODES.map(id => ({ id, key: `mode.${id}` }));
 export const visualTransitionTimings = {
   dissolve: { out: 180, in: 280 },
   fade: { out: 140, in: 220 },

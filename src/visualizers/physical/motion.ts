@@ -81,7 +81,44 @@ export class Pistons {
 }
 
 export const shapes = [[2, 3, 1], [3, 5, -1], [3, 7, 1], [3, 5, 1], [4, 7, 1], [4, 7, -1], [6, 9, -1], [7, 10, 1]];
+// A live analyser cannot predict a note. Pins appear under the comb at
+// contact, then leave it on the same rotating cylinder as the earlier pins.
+export class Reeds {
+  readonly bands = new Pistons(40);
+  private previous = new Float32Array(40);
+  readonly age = new Float32Array(40).fill(12);
+  readonly strikes = new Float32Array(40);
+  readonly pins = new Float32Array(40*18).fill(-10);
+  private slot = new Uint32Array(40);
+  phase = 0;
+  advance(data: Uint8Array, rate: number, options: VisualizerSceneOptions, dt: number, fresh: boolean, prime: boolean) {
+    for (let i=0;i<40;i++) this.age[i]+=dt;
+    if (!(options.playing ?? options.playbackActive)) return;
+    this.phase+=dt*.71;
+    if(!fresh)return;
+    const s=options.settings;
+    this.bands.measure(data, rate, 1);
+    const levels=this.bands.target;
+    let capacity=5;
+    for(let i=0;i<40;i++)if(this.age[i]<.115)capacity--;
+    for(let n=0;!prime && n<Math.min(3,capacity);n++){
+      let best=-1, score=.027;
+      for(let i=0;i<40;i++){
+        const level=levels[i], rise=(level-this.previous[i])*(s.reedGain??1)*s.sensitivity;
+        if(this.age[i]<.18 || level<.072 || level<(levels[i-1]??0) || level<(levels[i+1]??0))continue;
+        if(rise>score){score=rise;best=i;}
+      }
+      if(best<0)break;
+      this.age[best]=0;
+      this.strikes[best]=Math.min(1,.34+score*3);
+      this.pins[best*18+(this.slot[best]++%18)]=this.phase;
+    }
+    this.previous.set(levels);
+  }
+}
+
 export class PhysicalMotion {
+  reeds?: Reeds;
   readonly pistons: Pistons;
   private readonly params = { sensitivity: 1, decaySpeed: 1 };
   private readonly music = new MusicDynamics(this.params);
@@ -137,6 +174,11 @@ export class PhysicalMotion {
     music.calm = !!options.calm;
     this.audioTime += dt;
     music.update(data, rate, this.audioTime, dt, false);
+    if (options.mode==="musicBox") {
+      this.reeds??=new Reeds();
+      this.reeds.advance(data, rate, options, dt, music.fresh, music.priming);
+      return;
+    }
     const level = this.open ? clamp((peak - 22) / 225 * s.sensitivity) : 0;
     const low = this.open ? clamp((bass - 26) / 212 * s.sensitivity) : 0;
     const strength = options.calm ? .32 : 1;

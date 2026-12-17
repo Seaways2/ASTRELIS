@@ -1,12 +1,10 @@
 import { audioEngine } from "../audio/AudioEngine";
+import { physicalModes } from "../utils/visualizerMode";
 import lockupMaskUrl from "../assets/astrelis-lockup-mask.png";
 import panelArtUrl from "../assets/studio-vu-panel.webp";
 import panelArtLargeUrl from "../assets/studio-vu-panel@2x.webp";
-import mechanicalArt from "../assets/physical-mechanical.webp";
 import machineParts from "../assets/physical-parts.webp";
-import floatingArt from "../assets/physical-floating.webp";
 import vesselArt from "../assets/physical-fluid.webp";
-import plateArt from "../assets/physical-sand.webp";
 import capArtUrl from "../assets/studio-vu-cap.webp";
 import { frameIsDue, nextFrameDue } from "./framePacing";
 import type { VisualizerWorkerEvent, VisualizerWorkerRequest } from "./visualizerProtocol";
@@ -85,7 +83,7 @@ const loadLockupMask = () => loadPicture(lockupMaskUrl);
  */
 const panelArtUrlFor = (canvasPixels: number) => canvasPixels > 1600 ? panelArtLargeUrl : panelArtUrl;
 /** Scenes that show the lockup. */
-const showsLogo = (options: VisualizerSceneOptions) => options.mode === "studioVu";
+const showsLogo = (options: VisualizerSceneOptions) => physicalModes.includes(options.mode) || options.mode === "ferrofluid";
 
 function visualizerWorker() {
   if (sharedWorker !== undefined) return sharedWorker;
@@ -194,11 +192,9 @@ export class VisualizerHost {
     }
     if (showsLogo(options)) this.requestLogo();
     this.syncLayout();
-    if (showsLogo(options)) this.requestPanelArt();
-    else if (options.mode === "mechanicalSpectrum") this.requestPanelArt(mechanicalArt, machineParts);
-    else if (options.mode === "floatingFerrofluid") this.requestPanelArt(floatingArt);
+    if (options.mode === "studioVu") this.requestPanelArt();
+    else if (options.mode === "mechanicalSpectrum") this.requestPanelArt(machineParts);
     else if (options.mode === "ferrofluid") this.requestPanelArt(vesselArt);
-    else if (options.mode === "cymatics") this.requestPanelArt(plateArt);
     // CSS grid and media-query layout can settle a frame or two after mount.
     this.scheduleLayout();
     this.nextDue = 0;

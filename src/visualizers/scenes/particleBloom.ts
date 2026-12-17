@@ -182,9 +182,8 @@ void main() {
   bool mote = false;
   float ridge = 0.0, tint = 0.0;
   if (layer < 2.5) {
-    // Kept small: the ring reads as one clean tilted orbit, not a cloud.
-    ridge = sin(theta*5.0 + uRipple)*(.012 + uMid*.03)
-    + sin(theta*3.0 - uRipple*.6)*.016 + .006*sin(13.0*theta + uRipple);
+    ridge = sin(theta*5.0 + uRipple)*(.029 + uMid*.054)
+    + sin(theta*3.0 - uRipple*.6)*.038 + .016*sin(13.0*theta + uRipple);
     tint = aPoint.x/TAU*4.0 + .12*sin(theta*7.0 + uRipple*.5);
   }
   if (layer < .5) {
@@ -198,17 +197,15 @@ void main() {
     // Keep the middle lanes tight and fan out only the edges of the ridge.
     float side = 2.0*lane - 1.0;
     float shoulder = core ? side*side : 0.0;
-    // The outer sheet is a band of crossing spiral lanes round the ridge, not a
-    // billowing cloud: narrow, and folded only a little above and below.
-    float spread = core ? .038 + .064*shoulder : .25;
-    float offset = (lane - .5)*spread + (core ? .0 : .02*sin(flow + 12.0*lane));
-    float scatter = (seed - .5)*(core ? .015 + .021*shoulder : .012);
-    float r = breath + offset + scatter + .014*sin(flow) + offset*fold*.22;
+    float spread = core ? .038 + .064*shoulder : .43;
+    float offset = (lane - .5)*spread + (core ? .0 : .042*sin(flow + 12.0*lane));
+    float scatter = (seed - .5)*(core ? .015 + .021*shoulder : .014);
+    float r = breath + offset + scatter + .032*sin(flow) + offset*fold*.48;
     float delta = (r - front)/.085;
     float wave = uWave*exp(-delta*delta);
     r += wave*.026;
-    float y = ridge + scatter + offset*(.26 + .3*level)*fold
-      + (core ? .007 + .014*shoulder : .03)*sin(11.0*t + lane*4.0 - uRipple);
+    float y = ridge + scatter + offset*(.59 + .51*level)*fold
+      + (core ? .009 + .021*shoulder : .068)*sin(11.0*t + lane*4.0 - uRipple);
     p = vec3(cos(t)*r, y, sin(t)*r);
     float glint = pow(seed, 6.0)*twinkle*uTwinkle;
     float light = .4 + .75*uLoud + .8*level + wave + glint*(1.0 + uHigh);
@@ -237,11 +234,10 @@ void main() {
     white = .065 + tip*.12;
   } else if (layer < 2.5) {
     float edge = aPoint.y - 1.3;
-    // Two calm concentric ripples: they echo the ring, not wander through the dust.
-    float r = (aPoint.y + .035*sin(5.0*theta + uRipple + edge*11.0))*breath;
+    float r = (aPoint.y + .085*sin(5.0*theta + uRipple + edge*11.0))*breath;
     float delta = (r - front)/.09;
     float wave = uWave*exp(-delta*delta);
-    float y = ridge + .045*sin(theta*3.0 + uRipple + edge*13.0) + .012*sin(theta*19.0-uRipple);
+    float y = ridge + .13*sin(theta*3.0 + uRipple + edge*13.0) + .035*sin(theta*19.0-uRipple);
     p = vec3(cos(theta)*r, y + (seed-.5)*.026, sin(theta)*r);
     bright = (.16 + .33*uLoud + level*.35 + wave*1.5)*(.18 + seed*seed*2.4);
     size *= .65 + seed*.55;

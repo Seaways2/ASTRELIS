@@ -3,6 +3,12 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.28 粒子星环恢复散开的环形
+
+（只更新源码，未打安装包。）
+
+- 用户在源码版看了 2.20.27 的粒子星环，说更喜欢之前比较散开的感觉。环的上下起伏、外层流线的宽度和折叠、两圈点状波纹恢复成 2.20.26 的数值；保留 2.20.27 的竖直点柱和流线间交错配色。
+
 ## 2.20.27 可视化跟随段落响度、粒子星环和流光极光贴近参考图
 
 （只更新源码，未打安装包。）

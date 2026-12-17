@@ -211,22 +211,19 @@ void main() {
     float light = .4 + .75*uLoud + .8*level + wave + glint*(1.0 + uHigh);
     bright = light*(core ? 1.05 : .74 + .55*fold*fold);
     size *= (core ? 1.08 : 1.09) + .52*glint;
-    // Neighbouring streams take turns through the three palette shades, so
-    // the colours interleave along the ring rather than sweep across it.
-    float turn = mod(floor(lane*float(${STRANDS_PER_FAMILY}) + .5), 3.0)*.2;
-    hue = tint + turn + (core ? .05*lane + .09*side*shoulder : .32*lane + .17);
+    hue = tint + (core ? .05*lane + .09*side*shoulder : .32*lane + .17);
     white = core ? .045 + .15*glint : .05*glint;
   } else if (layer < 1.5) {
-    // Stacks stand upright on the ridge. Far and side stacks rise tall;
-    // near stacks stay short so the centre of the ring stays dark.
+    // Fan the stacks out from the ridge. Far stacks rise above it,
+    // near stacks reach towards the viewer and leave the centre dark.
     float h = aPoint.y;
     float burst = smoothstep(.1, .79, level*(1.0 + 1.2*f));
     float cluster = .8 + .2*sin(9.0*theta + uRipple*.5);
     float reach = clamp(cluster*burst*burst*aPoint.z*aPoint.z*1.15, 0.0, 1.0);
     float shown = smoothstep(h-.045,h+.025,reach)*smoothstep(.025,.085,reach);
     float tip = smoothstep(reach - .17, reach, h);
-    float r = breath + h*.025;
-    float lift = mix(.46, .1, smoothstep(.05,.75,sin(theta)));
+    float r = breath + h*(.31 - .05*sin(theta));
+    float lift = mix(.34, -.045, smoothstep(-.1,.5,sin(theta)));
     p = vec3(cos(theta)*r, ridge + h*lift, sin(theta)*r);
     bright = shown*(2.55 + .9*uLoud + 1.5*tip)*(.9 + .25*twinkle*uTwinkle);
     size *= shown*(1.3 + .22*tip);
@@ -267,10 +264,7 @@ void main() {
     near = clamp((p.z + 1.2) / 2.4, 0.0, 1.0);
   }
   gl_Position = vec4(p.x * perspective * uView.y / uView.x, p.y * perspective * uView.y + .025, 0.0, 1.0);
-  // A palette preset weaves its colours through the lanes (each stream its own
-  // shade, drifting slowly round the ring) instead of one left-to-right sweep.
-  float weave = .5 + .5*(.25*cos(theta) + .75*sin(hue*TAU));
-  vec3 pigment = mix(palette(hue),auroraColour(weave),uMix);
+  vec3 pigment = mix(palette(hue),auroraColour(.5+.5*cos(theta)),uMix);
   vec3 colour = mix(pigment, vec3(1.0), clamp(white, 0.0, .6));
   // Compress the bright folds locally, preserving fine grains on the near edge.
   float foldLight=smoothstep(.76,.99,abs(cos(theta)));

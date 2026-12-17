@@ -3,6 +3,12 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.29 粒子星环回滚到 2.20.26
+
+（只更新源码，未打安装包。）
+
+- 用户要粒子星环回到最开始的样子：`scenes/particleBloom.ts` 整个恢复成提交 `1ee1d48` 的版本（2.20.27 和 2.20.28 对它的改动全部撤掉，包括竖直点柱和交错配色）。浅色主题下粒子星环放深色舞台（`VisualizerCanvas.tsx`）没动。
+
 ## 2.20.28 粒子星环恢复散开的环形
 
 （只更新源码，未打安装包。）

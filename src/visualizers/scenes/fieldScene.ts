@@ -77,9 +77,10 @@ export function fieldResolution(mode: VisualizerSceneOptions["mode"], pixels: nu
   const cheap = tier === 0;
   const high = tier === 2;
   const cloud = mode === "nebulaStorm";
-  const budget = cheap ? 960000 : cloud ? (high ? 3200000 : 2100000)
+  const star = mode === "pulsar";
+  const budget = cheap ? 960000 : cloud || star ? (high ? 3200000 : 2100000)
     : high ? 5120000 : 2880000;
-  const oversample = cheap || cloud ? 1 : high ? 1.6 : 1.25;
+  const oversample = cheap || cloud ? 1 : star ? (high ? 1.2 : 1) : high ? 1.6 : 1.25;
   return Math.min(oversample, Math.sqrt(budget / Math.max(1, pixels)));
 }
 
@@ -88,15 +89,8 @@ const flowerOrder = [10,0,1,2,3,4,8,5,6,7,9];
 export function createFieldScene(canvas: VisualizerSurface, initial: VisualizerSceneOptions, fps?: (n: number) => void): VisualizerScene {
   const mode = initial.mode, mountains = mode === "auroraMountains", flower = mode === "luminousBloom";
   const nebula = mode === "nebulaStorm", star = mode === "pulsar";
-  const palette = new Gradient(initial.aurora);
+  const palette = new Gradient(initial.aurora, initial.accent);
   const history = mountains ? new RidgeHistory() : undefined;
-  const themeTint = new Float32Array(3);
-  function syncTint(next: VisualizerSceneOptions) {
-    const value = next.aurora?.theme ?? next.accent;
-    const rgb = /^#[0-9a-f]{6}$/i.test(value) ? parseInt(value.slice(1), 16) : 0xffffff;
-    themeTint.set([(rgb >> 16) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255]);
-  }
-  syncTint(initial);
   const params = { sensitivity: 1, decaySpeed: 1 };
   let music = new MusicDynamics(params);
   let response = new FieldResponse();
@@ -119,7 +113,23 @@ export function createFieldScene(canvas: VisualizerSurface, initial: VisualizerS
         light = createParticleLight(g);
       }
       if (nebula) overlay = createProgram(g, cloudStarVertex, cloudStarFragment, uniformNames);
-      if (star) overlay = createProgram(g, magnetVertex, magnetFragment, ["size", "clock", "gain"]);
+      if (star) {
+        overlay = createProgram(g, magnetVertex, magnetFragment, uniformNames);
+        // Seed one small seamless 3D noise volume. Trilinear filtering and
+        // mipmaps keep the rotating crust stable at the limb and on resize.
+        texture = g.createTexture();
+        if (!texture) throw Error("Plasma texture allocation failed");
+        const cells = new Uint8Array(64 ** 3);
+        let seed = 21977;
+        for (let i=0; i<cells.length; i++) {
+          seed = (Math.imul(seed,1664525)+1013904223)>>>0;
+          cells[i] = seed >>> 24;
+        }
+        g.bindTexture(g.TEXTURE_3D, texture);
+        g.texParameteri(g.TEXTURE_3D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
+        g.texImage3D(g.TEXTURE_3D, 0, g.R8, 64, 64, 64, 0, g.RED, g.UNSIGNED_BYTE, cells);
+        g.generateMipmap(g.TEXTURE_3D);
+      }
       if (history) {
         texture = g.createTexture();
         if (!texture) throw Error("History allocation failed");
@@ -160,8 +170,7 @@ export function createFieldScene(canvas: VisualizerSurface, initial: VisualizerS
       const previousTier = tier();
       options = next;
       if (layout && previousTier !== tier()) resize(layout);
-      syncTint(next);
-      palette.update(next.aurora);
+      palette.update(next.aurora, next.accent);
       wake(); return true;
     },
     draw(now, source) {
@@ -210,10 +219,7 @@ export function createFieldScene(canvas: VisualizerSurface, initial: VisualizerS
         g.uniform4f(u.audio, response.low.value, response.mid.value, response.high.value, response.phrase.value);
         g.uniform1f(u.gain, Math.min(2, options.glowStrength ?? 1));
         g.uniform1f(u.energy, playing ? music.energy : 0);
-        if (!star && !nebula) {
-          g.uniform3fv(u.themeTint, themeTint);
-          palette.bind(g, pass);
-        }
+        palette.bind(g, pass);
       };
       bind(program);
       const u = program.uniforms;
@@ -245,13 +251,9 @@ export function createFieldScene(canvas: VisualizerSurface, initial: VisualizerS
         g.uniform4f(u.tune, 1, s.beamGain ?? 1, 0, 0);
         g.drawArrays(g.TRIANGLES, 0, 3);
         if (overlay) {
-          const uniforms = overlay.uniforms;
-          g.useProgram(overlay.program);
-          g.uniform2f(uniforms.size, canvas.width, canvas.height);
-          g.uniform4f(uniforms.clock, elapsed, travel, phase, age);
-          g.uniform1f(uniforms.gain, Math.min(2, options.glowStrength ?? 1));
+          bind(overlay);
           g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE);
-          g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 386, 18);
+          g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 386, 14);
         }
       } else if (light && veil) {
         const grains = reduced ? 5400 : tier() === 2 ? 13600 : 10500;

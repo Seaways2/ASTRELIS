@@ -1,7 +1,7 @@
 import { FULLSCREEN_VERTEX } from "../gl/program";
 import type { VisualizerSceneOptions } from "../visualizerScene";
 import type { Device, Render } from "./device";
-import { cabinet, canopy, glow, grad, oval } from "./materials";
+import { texture, cabinet, canopy, glow, grad, oval, type Paint } from "./materials";
 import type { Suspension } from "./suspension";
 
 // Smooth union of six moving volumes. Projecting the same field onto the
@@ -47,38 +47,46 @@ float beam(float x,float width) {
 vec3 ferrofluid(vec3 surface, vec3 n) {
   vec3 local=surface-lobes[2].xyz;
   vec3 waves=sin(local.yzx*34.+ripple.x)*cos(local.zxy*23.-ripple.x*.75);
-  n=normalize(n+waves*ripple.y*.075);
+  n=normalize(n+waves*ripple.y*.044);
   vec3 r=reflect(vec3(0.,0.,-1.),n);
   float front=smoothstep(-.25,.58,r.z);
   float depth=smoothstep(-.05,.23,surface.z);
   float edge=1.-clamp(n.z,0.,1.);
   float grazing=edge*edge*edge*edge;
-  vec3 warm=mix(ivory,amber,.5);
+  vec3 warm=mix(ivory,amber,.63);
   vec3 cool=mix(vec3(.78,.85,.95),mix(ice,tint,.22),.48);
 
   // A dim overhead fill reveals curvature in the black body of the drop.
-  vec3 body=vec3(.016,.019,.025)+vec3(.061,.069,.082)*max(0.,n.y+.12)*depth;
+  vec3 body=vec3(.009,.011,.016)+vec3(.036,.042,.051)*max(0.,n.y+.12)*depth;
   vec2 uv=vec2(r.x+.15*r.y-.09*r.z,r.y+.12*r.x);
   vec2 key=uv-vec2(-.64,.35);
   vec2 fill=uv-vec2(.64,.18);
-  vec3 reflection=warm*(.30*spot(key/vec2(.32,.54))+.38*spot(key/vec2(.09,.31)));
-  reflection+=cool*(.23*spot(fill/vec2(.31,.64))+.26*spot(fill/vec2(.075,.40)));
-  reflection+=vec3(.92,.92,.90)*.34*spot((uv-vec2(-.12,.82))/vec2(.60,.15));
-  reflection+=ivory*.24*spot((uv-vec2(-.16,.83))/vec2(.35,.052));
+  vec3 reflection=warm*(.16*spot(key/vec2(.37,.56))+.32*spot(key/vec2(.09,.31)));
+  reflection+=cool*(.13*spot(fill/vec2(.31,.64))+.29*spot(fill/vec2(.085,.40)));
+  reflection+=vec3(.92,.92,.90)*.24*spot((uv-vec2(-.12,.82))/vec2(.60,.15));
+  reflection+=ivory*.32*spot((uv-vec2(-.16,.83))/vec2(.35,.047));
   // A small, low-energy catchlight moves with the surface. Angular
   // filtering keeps it stable as the droplet shrinks or divides.
   float width=sqrt(.035*.035+pixel*pixel*12.);
   reflection+=ivory*.24*(.035/width)*spot((key-vec2(.02,.035))/vec2(width,.20));
   reflection+=cool*.15*(.035/width)*spot((fill-vec2(-.02,.04))/vec2(width,.23));
+  // The plinth reflects as a narrow, curved return on the lower surface.
+  // Let the black body absorb the room between it and the softbox above.
+  float bounce=spot((uv-vec2(-.44,-.73))/vec2(.35,.145));
+  reflection+=mix(amber,ivory,.25)*bounce*.175;
+  // Thin highlights belong to the curved edge, keeping the centre dark.
+  float strip=beam(uv.y-.63+.12*uv.x,.052)*beam(uv.x+.55,.24);
+  reflection+=ivory*.33*strip;
+  reflection+=cool*.095*spot((uv-vec2(.48,-.70))/vec2(.32,.12));
   reflection*=front;
 
   // The grazing edge catches the diffuser, with a softer return below.
   vec3 rim=mix(warm,cool,smoothstep(-.48,.53,n.x));
   float back=uv.y-.26-.12*r.x*r.x;
-  reflection+=rim*((1.-front)*(.30*beam(back,.34)+.36*beam(back,.073)+.17*beam(uv.y+.62,.16))
+  reflection+=rim*((1.-front)*(.23*beam(back,.27)+.71*beam(back,.061)+.14*beam(uv.y+.62,.16))
                     +grazing*(.53+.36*max(n.y,0.)));
   reflection*=(.85+.15*light.x)*(.84+.16*depth);
-  reflection+=rim*.42*pow(1.-max(0.,n.z),3.);
+  reflection+=rim*.43*grazing;
   return body+reflection/(1.+.52*max(reflection.r,max(reflection.g,reflection.b)));
 }
 
@@ -87,10 +95,22 @@ uniform float radius;
 void main() {
   vec2 xy=(vUv-.5)*vec2(1200.,660.)/fit;
   vec2 p=(xy-vec2(0.,52.))/radius;
-  if(abs(xy.y+118.)<25. && abs(xy.x)<144.) {
-    float lift=clamp(.5+lobes[2].y,0.,1.);
-    float shadow=spot((xy-vec2(lobes[2].x*86.,-118.))/vec2(63.+lift*22.,6.+lift*5.));
-    result=vec4(0,0,0,shadow*(.93-lift*.32));
+  // Map the six live lobes to the same ellipse as the stage insert.
+  // A higher drop has a broader, fainter penumbra. Fade before the bevel.
+  vec2 deck=(xy-vec2(0.,-120.))/vec2(150.,13.5);
+  float edge=dot(deck,deck);
+  if(edge<1.) {
+    float shadow=0.;
+    for(int i=0;i<6;i++) {
+      vec4 b=lobes[i];
+      float lift=clamp(.48+.68*b.y,0.,1.);
+      vec2 centre=vec2(b.x*radius/150.,b.z*.8);
+      float blur=.12+lift*.24;
+      vec2 spread=vec2(b.w*radius/150.,b.w)+blur;
+      float weight=b.w/(b.w+blur);
+      shadow=max(shadow,spot((deck-centre)/spread)*weight);
+    }
+    result=vec4(0.,0.,0.,shadow*(1.-smoothstep(.52,1.,edge))*.91);
     return;
   }
   if (abs(xy.x)>324. || abs(xy.y-52.)>163.) discard;
@@ -111,8 +131,8 @@ void main() {
     }
     discard;
   }
-  vec3 q=vec3(p,.45);
-    float dist=.45;
+  vec3 q=vec3(p,.54);
+    float dist=.54;
     for(int i=0;i<STEPS;i++) {
       dist=field(q,1.);
       if(dist<.0006 || q.z<-.09) break;
@@ -123,21 +143,39 @@ void main() {
     result=vec4(ferrofluid(q,n)*coverage,coverage);
 }`;
 
+// A single turned bearing inset into the wood, seen at a shallow elevation.
+// The concentric inlays share a plane and therefore one foreshortening ratio.
+function magneticBase(c: Paint, finishes?: ImageBitmap) {
+  glow(c,600,456,237,20,"#030202f3 #090604c8 #0000");
+  const side = grad(c,441,0,318,0,"#291a0a #a37940 #ffebbe #896132 #26190f #73563a #f6da9d #5f4124 #27180a");
+  oval(c,600,457,159,14.31,"#080705");
+  oval(c,600,456,159,14.31,side);
+  oval(c,600,454,159,14.31,"#191718");
+  oval(c,600,452,159,14.31,side);
+  texture(c,finishes,"champagne",441,437,318,30,.24);
+  const disc = (r: number, stops: string) => oval(c,600,450,r,r*.09,grad(c,600-r,0,2*r,0,stops));
+  disc(159,"#774419 #f6dc9d #ae875c #ffe9b7 #653e20");
+  disc(156,"#282521 #120e0e #4d3b29 #241e18 #070709");
+  disc(152,"#71492a #ffcb78 #fff0c3 #ffcb78 #71492a");
+  disc(150,"#231911 #735938 #ac8958 #735938 #231911");
+  texture(c,finishes,"graphite",450,436,300,28,.66);
+  disc(131,"#805a2a #efd195 #624222 #f4d592 #805a2a");
+  disc(128,"#271b0d #ad7c3d #634728 #ad7c3d #271b0d");
+  texture(c,finishes,"champagne",472,438,256,24,.39);
+  glow(c,600,451,147,13,"#ffe8b959 #e79d442b #0000");
+  glow(c,516,462,72,2.6,"#fff4ca90 #f7a9462d #0000");
+  glow(c,695,462,50,1.8,"#fff4ca6d #f7a94622 #0000");
+}
+
 export function floating(d: Device, get: () => VisualizerSceneOptions, drop: Suspension): Render {
   const g = d.gl;
-  const panel = d.layer((c, mark) => {
-    cabinet(c,"FF-01",475,d.accent,104,mark);
-    glow(c,600,450,219,18,"#f4b45281 #ffa32e16 #0000");
-    const metal=grad(c,458,450,284,0,"#241209 #ffca64 #724119 #ffd68c #4b260e #ffca62 #47220d");
-    for (let i=0;i<3;i++) {
-      const w=142-i*14, y=460-i*6;
-      oval(c,600,y,w,12,metal);
-      oval(c,600,y-2,w-1,10,"#472d17");
-      oval(c,600,y-3,w-3,10,metal);
-    }
+  const panel = d.layer((c, mark, finishes) => {
+    cabinet(c,"FF-01",475,d.accent,104,mark,finishes);
+    magneticBase(c, finishes);
   }, true);
   const glass=d.layer(c=>canopy(c,104,475));
-  let age=2, radius=201;
+  const restingRadius=221;
+  let age=2, radius=restingRadius;
   const steps = [18, 28, 38][d.tier];
   const program = d.program(FULLSCREEN_VERTEX, fragment.replace("STEPS", String(steps)), ["fit", "lobes[0]", "pixel", "tint", "ripple", "light", "separation", "radius"]);
   const u = program.uniforms;
@@ -156,7 +194,7 @@ export function floating(d: Device, get: () => VisualizerSceneOptions, drop: Sus
     for(let i=0;i<24;i+=4) extent=Math.max(extent,Math.abs(drop.lobes[i+1])+drop.lobes[i+3]);
     // Leave room to rotate without zooming in and out on every beat.
     const safe = 145 / (extent + .062);
-    radius = Math.min(safe, radius + (201 - radius) * (1 - Math.exp(-motion.audioDt / .42)));
+    radius = Math.min(safe, radius + (restingRadius - radius) * (1 - Math.exp(-motion.audioDt / .42)));
     g.uniform1f(u.radius,radius);
     g.uniform1f(u.pixel, 1 / (radius*d.scale));
     g.uniform3f(u.tint, (rgb >> 16)/255, ((rgb >> 8)&255)/255, (rgb&255)/255);

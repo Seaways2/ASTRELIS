@@ -1,3 +1,4 @@
+import { useSkin } from "../stores/skinStore";
 import { RotateCcw, SlidersHorizontal } from "lucide-react";
 import { defaultUiSettings, usePlayerStore } from "../stores/playerStore";
 import { useAtmosphereStore } from "../stores/atmosphereStore";
@@ -9,6 +10,7 @@ import { useI18n } from "../i18n";
 
 /** Puts the look back to the shipped defaults; never the audio route, the startup page or the background images. */
 export function resetAppearanceDefaults() {
+  useSkin.getState().reset();
   const store = usePlayerStore.getState();
   const patch = appearanceUiPatch(store.uiSettings, defaultUiSettings);
   for (const key of Object.keys(patch) as Array<keyof typeof patch>) store.setUiSetting(key, defaultUiSettings[key]);

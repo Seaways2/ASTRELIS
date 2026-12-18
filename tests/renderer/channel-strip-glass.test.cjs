@@ -9,7 +9,7 @@ test("Channel Strip portal receives the same surface inputs as in-page panels", 
   const app = readAppSource();
   const channel = read("src/components/ChannelStripPopover.tsx");
 
-  assert.match(app, /windowOpacity=\{lowPerformanceMode \? 1 : state\.uiSettings\.windowOpacity\}/);
+  assert.match(app, /windowOpacity=\{fixedShell \|\| lowPerformanceMode \? 1 : state\.uiSettings\.windowOpacity\}/);
   assert.match(app, /lightSurface=\{lightSurface\}/);
   assert.match(channel, /"--window-opacity": windowOpacity/);
   assert.match(channel, /"--light-surface": lightSurface/);

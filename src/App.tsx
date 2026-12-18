@@ -1,3 +1,9 @@
+import { createPortal } from "react-dom";
+import { usePawBand } from "./app/usePawBand";
+import { CafeSilhouette } from "./components/CafeSilhouette";
+import { useSkin } from "./stores/skinStore";
+import { skinCaption } from "./components/SkinChooser";
+import { resolveSkin } from "./utils/skin";
 import { useStudio } from "./app/StudioControls";
 import { useStarfieldBackend } from "./app/StarfieldBackend";
 import { useAurora } from "./app/AuroraControls";
@@ -55,6 +61,7 @@ import { clearNativeOutputFormat, reportNativeOutputFormat } from "./stores/outp
 import { ScrollingTitle } from "./components/ScrollingTitle";
 import { CompactCoverTint } from "./components/CompactCoverTint";
 import { OnlineRackDemoOffer } from "./features/onlineRackDemo/OnlineRackDemoOffer"; // ONLINE-RACK-DEMO
+import { VisualizerTransition } from "./visualizers/VisualizerTransition";
 import { VisualizerCanvas } from "./visualizers/VisualizerCanvas";
 import { GL_VISUALIZER_MODES } from "./visualizers/visualizerScene";
 import { visualizerCalm } from "./visualizers/visualizerCalm";
@@ -272,9 +279,6 @@ export default function App() {
   const [channelStripOpen, setChannelStripOpen] = useState(false);
   const atmosphere = useAtmosphereStore(store => store.settings);
   const [visualStopped, setVisualStopped] = useState(false);
-  const [visualSwitchPhase, setVisualSwitchPhase] = useState<"idle" | "out" | "in">("idle");
-  const visualSwitchTimer = useRef<number | undefined>(undefined);
-  const visualSwitchGeneration = useRef(0);
   const visualWheelDelta = useRef(0);
   const visualWheelResetTimer = useRef<number | undefined>(undefined);
   const visualWheelLockedUntil = useRef(0);
@@ -288,6 +292,12 @@ export default function App() {
   const pageSwitchTimer = useRef<number | undefined>(undefined);
   const pageSwitchGeneration = useRef(0);
   const [compactMode, setCompactMode] = useState(false);
+  const skin = useSkin(s=>s.active);
+  const artReady = useSkin(s=>s.artReady);
+  const shell = immersiveMode || state.obsMode ? null : resolveSkin(skin);
+  const shellLight = shell?.light ?? lightTheme;
+  const chromeAccent = shell?.accent ?? interfaceAccent;
+  const fixedShell = !!shell;
   useEffect(() => {
     if (!videoActive || renderedPage !== "nowPlaying" || compactMode) setVideoVolumeOpen(false);
   }, [videoActive, renderedPage, compactMode]);
@@ -313,7 +323,8 @@ export default function App() {
   const workerGL = glVisualsAvailable && !state.obsMode && typeof Worker !== "undefined" &&
     typeof HTMLCanvasElement.prototype.transferControlToOffscreen === "function";
   const studio = useStudio(displayedVisualizer,workerGL);
-  const aurora = useAurora(displayedVisualizer, accentTarget, displayCover, workerGL && !mirrorFailed);
+  const visualTheme = shell?.visual ?? accentTarget;
+  const aurora = useAurora(displayedVisualizer, visualTheme, displayCover, workerGL && !mirrorFailed);
   const visualizerAccent = aurora.accent;
   useEffect(() => {
     if (!aurora.prefs.liquid || displayedVisualizer !== "mirror") setMirrorFailed(false);
@@ -328,30 +339,7 @@ export default function App() {
   }, []);
   useEffect(() => () => window.clearTimeout(glFallbackTimer.current), []);
   const gpuEffectsQuality: GpuVisualQuality = state.uiSettings.gpuQuality;
-  const switchVisualizer = useCallback((mode: VisualizerMode) => {
-    const generation = ++visualSwitchGeneration.current;
-    window.clearTimeout(visualSwitchTimer.current);
-
-    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    if (!motionEnabled || reducedMotion) {
-      setVisualSwitchPhase("idle");
-      state.setVisualizer(mode);
-      return;
-    }
-    if (mode === state.visualizer && visualSwitchPhase === "idle") return;
-
-    const timing = visualTransitionTimings[state.uiSettings.visualTransition];
-    setVisualSwitchPhase("out");
-    visualSwitchTimer.current = window.setTimeout(() => {
-      if (visualSwitchGeneration.current !== generation) return;
-      state.setVisualizer(mode);
-      setVisualSwitchPhase("in");
-      visualSwitchTimer.current = window.setTimeout(() => {
-        if (visualSwitchGeneration.current === generation) setVisualSwitchPhase("idle");
-      }, timing.in);
-    }, timing.out);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the list names the changes that should re-run this; it reads the latest store state when it runs, and depending on the whole store would re-run it on every update
-  }, [state.setVisualizer, motionEnabled, state.uiSettings.visualTransition, state.visualizer, visualSwitchPhase]);
+  const switchVisualizer = state.setVisualizer;
   const handleVisualizerWheel = useCallback((event: ReactWheelEvent<HTMLElement>) => {
     if (event.ctrlKey || event.metaKey || (event.target as Element).closest(".visual-settings-panel, .visualizer-menu")) return;
     const rawDelta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
@@ -380,19 +368,7 @@ export default function App() {
     visualWheelLockedUntil.current = now + timing.out + timing.in + 180;
     switchVisualizer(choices[nextIndex].id);
   }, [state.uiSettings.visualTransition, state.visualizer, switchVisualizer, glVisualsAvailable]);
-  useEffect(() => {
-    if (!motionEnabled) {
-      visualSwitchGeneration.current++;
-      window.clearTimeout(visualSwitchTimer.current);
-      setVisualSwitchPhase("idle");
-    }
-    return () => {
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- a generation counter, not a DOM node: cleanup must bump its latest value
-      visualSwitchGeneration.current++;
-      window.clearTimeout(visualSwitchTimer.current);
-      window.clearTimeout(visualWheelResetTimer.current);
-    };
-  }, [motionEnabled]);
+  useEffect(() => () => window.clearTimeout(visualWheelResetTimer.current), []);
   useEffect(() => {
     const target = state.activePage;
     const generation = ++pageSwitchGeneration.current;
@@ -1418,14 +1394,15 @@ export default function App() {
     // Wallpaper already has an opaque backing. A second DWM material is
     // invisible inside the page but can show through its transparent corners.
     window.desktop?.setWindowGlass(
-      state.obsMode || lowPerformanceMode || customBackgroundActive ? "none" : state.uiSettings.glassMaterial
+      fixedShell || state.obsMode || lowPerformanceMode || customBackgroundActive ? "none" : state.uiSettings.glassMaterial
     );
-  }, [state.obsMode, lowPerformanceMode, customBackgroundActive, state.uiSettings.glassMaterial]);
+  }, [fixedShell, state.obsMode, lowPerformanceMode, customBackgroundActive, state.uiSettings.glassMaterial]);
   useEffect(() => {
     // The native plugin windows draw their title bar in the player's theme (open ones repaint).
-    window.desktop?.setPluginWindowAppearance?.(pluginWindowAppearanceOf(lightTheme, accentTarget, interfaceAccent));
-  }, [lightTheme, accentTarget, interfaceAccent]);
+    window.desktop?.setPluginWindowAppearance?.(pluginWindowAppearanceOf(shellLight, shell?.accent ?? accentTarget, chromeAccent));
+  }, [shellLight, shell?.accent, accentTarget, chromeAccent]);
   useEffect(() => {
+    // Keep matchMedia on the original source, including system mode. The shell sets its own color-scheme.
     window.desktop?.setColorTheme(state.uiSettings.colorMode);
     document.documentElement.style.colorScheme = lightTheme ? "light" : "dark";
   }, [state.uiSettings.colorMode, lightTheme]);
@@ -1655,18 +1632,34 @@ export default function App() {
   const titlebarHoldsForDoubleClick = titlebarGrace || transientPopoverOpen;
   // The light theme shows the visualizers as ink (workspace-modules.css); the
   // scene paints what must stay dark to match. Not over a custom background or in OBS.
-  const visualizerInk = lightTheme && aurora.palette.preset === "theme" && !studio.options && !customBackgroundActive && !state.obsMode;
+  const ears = fixedShell && skin.themeFamily==="pawCafe" && skin.pawEars && artReady;
+  const band = usePawBand(ears && !maximized,compactMode);
+  // The original light Aurora shader bakes in a navy background. Themed
+  // windows have their own backing, so keep its normal alpha output.
+  const visualizerInk = shellLight && aurora.palette.preset === "theme" && !studio.options
+    && (fixedShell ? displayedVisualizer !== "liquidAurora" : !customBackgroundActive) && !state.obsMode;
   return <main
     ref={shellRef}
-    className={`app-shell ${videoSidebarMode ? `video-layout ${queueOpen ? "video-queue-open" : ""} ${videoVolumeOpen ? "video-volume-open" : ""}` : ""} ${visualsVisible ? "" : "visuals-suspended"} ${lightTheme ? "theme-light" : "theme-dark"} ${maximized ? "maximized" : ""} ${titlebarHoldsForDoubleClick ? "popover-open" : ""} ${dragging ? "dragging" : ""} ${state.obsMode ? "obs-mode" : ""} ${!state.obsMode && !lowPerformanceMode && state.uiSettings.glassMaterial !== "none" ? (!customBackgroundActive ? "native-glass" : "css-glass") : "glass-off"} ${immersiveMode ? "immersive-mode" : ""} ${immersiveMode && immersiveFullscreen ? "immersive-fullscreen" : ""} ${immersiveCursorHidden ? "immersive-cursor-hidden" : ""} ${compactMode ? "compact-mode" : ""} ${customBackgroundActive ? "has-custom-background" : ""} ${motionEnabled ? "" : "animations-off"} ${lowPerformanceMode ? "low-performance-mode" : ""} ${gpuEffectsActive ? `gpu-effects-on gpu-effects-${gpuEffectsQuality}` : ""}`}
+    data-theme-family={shell ? skin.themeFamily : "classic"}
+    data-gold-finish={shell && skin.themeFamily === "reference" ? skin.goldFinish : undefined}
+    data-paw-palette={skin.pawPalette}
+    data-ear-mode={ears ? (band ? "raised" : "inline") : undefined}
+    data-decor={shell && artReady ? "on" : undefined}
+    data-skin-motion={motionEnabled && !lowPerformanceMode && !reducedMotion && pageVisible && !windowBackgrounded ? "on" : undefined}
+    data-skin-playing={playbackActive ? "on" : undefined}
+    className={`app-shell ${videoSidebarMode ? `video-layout ${queueOpen ? "video-queue-open" : ""} ${videoVolumeOpen ? "video-volume-open" : ""}` : ""} ${visualsVisible ? "" : "visuals-suspended"} ${shellLight ? "theme-light" : "theme-dark"} ${shellLight ? "visual-light" : ""} ${maximized ? "maximized" : ""} ${titlebarHoldsForDoubleClick ? "popover-open" : ""} ${dragging ? "dragging" : ""} ${state.obsMode ? "obs-mode" : ""} ${!fixedShell && !state.obsMode && !lowPerformanceMode && state.uiSettings.glassMaterial !== "none" ? (!customBackgroundActive ? "native-glass" : "css-glass") : "glass-off"} ${immersiveMode ? "immersive-mode" : ""} ${immersiveMode && immersiveFullscreen ? "immersive-fullscreen" : ""} ${immersiveCursorHidden ? "immersive-cursor-hidden" : ""} ${compactMode ? "compact-mode" : ""} ${!fixedShell && customBackgroundActive ? "has-custom-background" : ""} ${motionEnabled ? "" : "animations-off"} ${lowPerformanceMode ? "low-performance-mode" : ""} ${gpuEffectsActive ? `gpu-effects-on gpu-effects-${gpuEffectsQuality}` : ""}`}
     style={{
-      "--window-opacity": lowPerformanceMode ? 1 : state.uiSettings.windowOpacity,
+      ...(shell && {
+        "--ear-band":band * 100 + "vh", "--skin-base":shell.base, "--skin-panel":shell.panel, "--skin-text":shell.text, "--skin-muted":shell.muted,
+        "--skin-accent":shell.accent, "--skin-button":shell.button, "--skin-wave":shell.wave
+      }),
+      "--window-opacity": fixedShell || lowPerformanceMode ? 1 : state.uiSettings.windowOpacity,
       "--custom-background-brightness": 1,
       "--custom-background-opacity": state.uiSettings.backgroundOpacity,
       "--light-surface": lightSurface,
       // blurStrength now blurs the custom background itself (prepared once per
       // picture); the window's own backdrop blur keeps the 18px it always had.
-      "--window-blur": lowPerformanceMode || state.uiSettings.glassMaterial === "none" ? "0px" : "18px",
+      "--window-blur": fixedShell || lowPerformanceMode || state.uiSettings.glassMaterial === "none" ? "0px" : "18px",
       "--glow-strength": effectiveGlowStrength,
       "--corner-radius": "0px"
     } as React.CSSProperties}
@@ -1715,15 +1708,22 @@ export default function App() {
       <button className="background-menu-item" role="menuitem" autoFocus style={{left:backgroundMenu.x,top:backgroundMenu.y}} onKeyDown={e=>{if(e.key==="Escape")setBackgroundMenu(null);}} onClick={nextBackground}>{t("background.next")}</button>
     </div>}
     <AtmosphereLayer accent={accentTarget} cover={displayCover} trackKey={`${onlineSession ? displayName : current?.id || ""}|${displayCover || ""}`}
-      playing={playbackActive} disabled={videoActive || lowPerformanceMode || state.obsMode || compactMode || immersiveMode}
+      playing={playbackActive} disabled={fixedShell || videoActive || lowPerformanceMode || state.obsMode || compactMode || immersiveMode}
       motion={motionEnabled} visible={visualsVisible} />
 
+    {ears && band > 0 && createPortal(<div className="paw-band" aria-hidden="true" style={{height:band * 100 + "vh"}}
+      data-paw-palette={skin.pawPalette} data-playing={playbackActive}
+      data-motion={motionEnabled && !lowPerformanceMode && !reducedMotion && pageVisible && !windowBackgrounded}>
+      <i/><i/>
+    </div>,document.body)}
     <header className="titlebar"
       onDoubleClick={event => { if (titlebarGrace && !(event.target as Element).closest(TITLEBAR_CONTROLS)) { releaseTitlebar(); toggleMaximize(); } }}>
       <div className="brand">
         <div className="brand-lockup" role="img" aria-label="ASTRELIS" />
       </div>
-      <div className="now-status"><i /><div className="now-status-copy"><span>NOW PLAYING</span>{compactMode ? <ScrollingTitle text={displayName || t("common.waitingAudio")} /> : <b>{displayName || t("common.waitingAudio")}</b>}</div></div>
+      <div className="now-status"><i /><div className="now-status-copy"><span>{shell ? skinCaption(skin.themeFamily, resolvedLanguage) : "NOW PLAYING"}</span>{compactMode ? <ScrollingTitle text={displayName || t("common.waitingAudio")} /> : <b>{displayName || t("common.waitingAudio")}</b>}</div>
+        {ears && !band && !maximized && <div className="skin-ears" aria-hidden="true"><i/><i/></div>}
+      </div>
       <div
         className={`titlebar-vst-mode ${vstControlActive ? "active" : ""} ${vstControlPending ? "pending" : ""} ${vstControlLocked ? "locked" : ""} ${vstControlNativeRequired ? "native-required" : ""}`}
         title={vstControlDetail}
@@ -1746,7 +1746,10 @@ export default function App() {
       className="immersive-drag-zone"
       title={t("visual.dragMaxRestore")}
     />}
-    {immersiveMode && !maximized && !immersiveFullscreen && ["n", "ne", "e", "se", "s", "sw", "w", "nw"].map(edge => <div
+    {/* Keep the upper grips mounted if the ears fold during a drag. */}
+    {!maximized && !immersiveFullscreen && (immersiveMode
+      ? ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
+      : ears && !compactMode ? ["n", "ne", "nw"] : []).map(edge => <div
       key={edge}
       className={`immersive-resize-handle resize-${edge}`}
       onPointerDown={event => {
@@ -1775,6 +1778,9 @@ export default function App() {
           if (id === "plugins" && !state.requestNativeOutputForVst()) return;
           state.setActivePage(id as PageId);
         }} key={id} title={t(key)} aria-current={state.activePage === id ? "page" : undefined}><Icon /><span>{t(key)}</span></button>)}</nav>
+        {shell && artReady && <div aria-hidden="true" className="skin-figure">
+          {skin.themeFamily === "pawCafe" ? <><span className="cafe-crate" /><CafeSilhouette /></> : <i />}
+        </div>}
         <div className="sidebar-bottom">
           <button className="import-button resume-video-button" title={t("video.title")} onClick={() => {
             state.switchQueue("video");
@@ -1801,10 +1807,10 @@ export default function App() {
             <button className="visual-tune-toggle" title={`${t(videoActive ? "video.fullscreen" : "visual.immersive")}（F11）`} onClick={() => { setVisualSettingsOpen(false); if (videoActive) void detachVideo(); else setImmersiveMode(true); }}><Expand /></button>
           </div>
         </div>
-        <div className={`visual-area visual-mode-${displayedVisualizer} visual-transition-${state.uiSettings.visualTransition} ${visualStopped ? "visual-stopped" : ""} ${visualSwitchPhase === "idle" ? "" : `visual-switch-${visualSwitchPhase}`}`}>
-          {videoLanding ? <div className="video-empty-mode"><Film /><h2>{t("video.title")}</h2><p>{t("video.empty")}</p><div><button className="import-button" onClick={() => fileRef.current?.click()}><Import />{t("common.importFiles")}</button><button onClick={() => { setVideoLanding(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("nowPlaying"); }}>{t("video.return")}</button></div></div> : videoActive ? <VideoView preparing={videoPreparing} onFullscreen={()=>void detachVideo()} windowBusy={videoWindowBusy} onBack={() => { if (current) setLastVideoId(current.id); state.setPlaying(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("library"); }} state={videoState} direct={videoDirect} setDirect={setVideoDirect} rackEnabled={videoRackEnabled} setRackEnabled={setVideoRack} visible={pageVisible && !windowBackgrounded && !channelStripOpen && !dragging && !compactMode} /> : <div className="visualizer-transition-layer" key={`${displayedVisualizer}-${immersiveMode}`}>
+        <div className={`visual-area visual-mode-${displayedVisualizer} visual-transition-${state.uiSettings.visualTransition} ${visualStopped ? "visual-stopped" : ""}`}>
+          {videoLanding ? <div className="video-empty-mode"><Film /><h2>{t("video.title")}</h2><p>{t("video.empty")}</p><div><button className="import-button" onClick={() => fileRef.current?.click()}><Import />{t("common.importFiles")}</button><button onClick={() => { setVideoLanding(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("nowPlaying"); }}>{t("video.return")}</button></div></div> : videoActive ? <VideoView preparing={videoPreparing} onFullscreen={()=>void detachVideo()} windowBusy={videoWindowBusy} onBack={() => { if (current) setLastVideoId(current.id); state.setPlaying(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("library"); }} state={videoState} direct={videoDirect} setDirect={setVideoDirect} rackEnabled={videoRackEnabled} setRackEnabled={setVideoRack} visible={pageVisible && !windowBackgrounded && !channelStripOpen && !dragging && !compactMode} /> : <VisualizerTransition id={`${displayedVisualizer}-${immersiveMode}`} duration={motionEnabled && !reducedMotion ? visualTransitionTimings[state.uiSettings.visualTransition].in : 0}>
             <VisualizerCanvas mode={displayedVisualizer} onFallback={showGlFallbackNote} accent={visualizerAccent} sourceKey={`${onlineSession ? state.onlineMedia?.trackId : current?.id}:${onlineSession}:${nativePlayback}:${state.localPlayRequest}:${visualSeek}`} gpuStars={stars.enabled} starDepth={stars.enabled ? stars.depth : undefined} onStarsReady={stars.onReady} studio={studio.options} onBackendFailure={stars.enabled ? stars.fail : studio.fail} key={aurora.options?.liquid ? "liquid" : "standard"} aurora={aurora.options} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive && customBackground.url ? customBackground.url : undefined} backgroundFocusX={customBackground.position.x} backgroundFocusY={customBackground.position.y} backgroundBrightness={1} backgroundOpacity={state.uiSettings.backgroundOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
-          </div>}
+          </VisualizerTransition>}
           {!videoActive && glFallbackNote === displayedVisualizer && (glFallbackNote !== "mirror" || mirrorFailed) && <div className="visual-gl-note" role="status">{mirrorFailed ? t("aurora.fallback") : t("visual.glFailed")}</div>}
           {!videoActive && visualSettingsOpen && <VisualTuningPanel studio={studio} stars={stars} aurora={aurora} key={displayedVisualizer} mode={displayedVisualizer} onClose={() => setVisualSettingsOpen(false)} />}
           {/* Synced lyrics of the current queue entry (not for videos, the YouTube web player or OBS output). */}
@@ -1887,7 +1893,7 @@ export default function App() {
     </div>
 
     <footer className="transport">
-      {compactMode && <CompactCoverTint cover={displayCover} accent={interfaceAccent} />}
+      {compactMode && !shell && <CompactCoverTint cover={displayCover} accent={interfaceAccent} />}
       <div className="transport-track">
         <div className="transport-art">{displayCover ? <img src={displayCover} alt="" /> : <Disc3 />}</div>
         <div className="transport-track-copy"><span>{onlineSession ? "STREAM" : current?.format || "CURRENT TRACK"}</span><b title={displayName || ""}>{displayName || t("common.waitingAudio")}</b><small title={`${displayArtist || ""} · ${displayAlbum || ""}`}>{displayName ? `${displayArtist} · ${displayAlbum}` : t("common.dropOrLibrary")}</small></div>
@@ -1906,14 +1912,14 @@ export default function App() {
         <div className="transport-progress">
           <WithDisplayTime online={onlineSession}>{displayTime => <>
           <time>{formatTime(displayTime)}</time>
-          <div className="timeline transport-timeline"><WaveformTimeline videoHandle={videoActive && !onlineSession} url={onlineSession || videoActive ? undefined : current?.url} sourcePath={onlineSession || videoActive ? undefined : current?.sourcePath || current?.nativePath} liveKey={onlineSession ? state.onlineMedia?.trackId || undefined : undefined} readOnly={onlineSession} livePlaying={onlinePlaying} currentTime={displayTime} duration={displayDuration} accent={interfaceAccent} lowPerformance={lowPerformanceMode} onSeek={seek} /></div>
+          <div className="timeline transport-timeline"><WaveformTimeline videoHandle={videoActive && !onlineSession} url={onlineSession || videoActive ? undefined : current?.url} sourcePath={onlineSession || videoActive ? undefined : current?.sourcePath || current?.nativePath} liveKey={onlineSession ? state.onlineMedia?.trackId || undefined : undefined} readOnly={onlineSession} livePlaying={onlinePlaying} currentTime={displayTime} duration={displayDuration} accent={shell?.wave ?? interfaceAccent} lowPerformance={lowPerformanceMode} onSeek={seek} /></div>
           </>}</WithDisplayTime>
           <time>{onlineSession && displayDuration <= 0 ? "--:--" : formatTime(displayDuration)}</time>
           {videoSidebarMode || videoActive ? null : (compactMode && !hdmiDirect) ? <WithStoreVolume>{(volume, muted) => <label className="compact-volume" title={`${t("channel.mainVolume")} ${muted ? 0 : Math.round(volume * 100)}%`}>
             <button type="button" disabled={videoActive && videoDirect} aria-label={t(muted ? "common.unmute" : "common.mute")} onClick={() => state.setMuted(!muted)}>
               <VolumeLevelIcon volume={volume} muted={muted} />
             </button>
-            <input disabled={videoActive && videoDirect} aria-label={t("channel.mainVolume")} type="range" min="0" max="1" step="0.01" value={muted ? 0 : volume} onChange={event => {
+            <input style={{ "--volume-fill": (muted ? 0 : volume * 100) + "%" } as React.CSSProperties} disabled={videoActive && videoDirect} aria-label={t("channel.mainVolume")} type="range" min="0" max="1" step="0.01" value={muted ? 0 : volume} onChange={event => {
               const nextVolume = Number(event.target.value);
               state.setVolume(nextVolume);
               state.setMuted(nextVolume <= .001);
@@ -1927,12 +1933,12 @@ export default function App() {
             volume={volume}
             muted={muted}
             restoreVolume={lastAudibleVolume.current}
-            accent={interfaceAccent}
+            accent={chromeAccent}
             glowStrength={effectiveGlowStrength}
-            windowOpacity={lowPerformanceMode ? 1 : state.uiSettings.windowOpacity}
+            windowOpacity={fixedShell || lowPerformanceMode ? 1 : state.uiSettings.windowOpacity}
             lightSurface={lightSurface}
             lowPerformance={lowPerformanceMode}
-            light={lightTheme}
+            light={shellLight}
             vstModeActive={vstControlActive}
             vstModePending={vstControlPending}
             vstModeLocked={vstControlLocked}

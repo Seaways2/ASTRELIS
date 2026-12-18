@@ -16,7 +16,7 @@ test("DWM owns the rounded window contour; no aliased custom region", () => {
 test("emulated maximize and fullscreen switch the contour to square", () => {
   const outline = read("electron/nativeWindowOutline.ts");
   assert.match(outline, /const fillsScreen = window\.isMaximized\(\) \|\| window\.isFullScreen\(\);/);
-  assert.match(outline, /outline\.apply\(window\.getNativeWindowHandle\(\), fillsScreen \|\| coversDisplay\)/);
+  assert.match(outline, /outline\.apply\(window\.getNativeWindowHandle\(\), fillsScreen \|\| coversDisplay, raisedEars\)/);
   const main = read("electron/main.ts");
   for (const event of ["enter-full-screen", "leave-full-screen", "restore"])
     assert.match(main, new RegExp(`mainWindow\\.on\\("${event}", syncWindowOutline\\)`));
@@ -33,7 +33,7 @@ test("native glass keeps the renderer square so only one arc exists", () => {
 
 test("a window covering the display stays square during HTML fullscreen", () => {
   const main = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../electron/main.ts"), "utf8");
-  assert.match(main, /applyNativeWindowOutline\(mainWindow, fillsDisplay\(bounds, screen\.getDisplayMatching\(bounds\)\)\)/);
+  assert.match(main, /applyNativeWindowOutline\(mainWindow, fillsDisplay\(bounds, screen\.getDisplayMatching\(bounds\)\), ears\?\.raised\(\)\)/);
   assert.match(main, /const \{ filling, changed \} = windowState\.observe\(windowSnapshot\(mainWindow\)\);\s*if \(!changed\) return;\s*syncWindowOutline\(\);\s*refreshMaximizedAppearance\(filling\);/);
   const machine = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../electron/windowStateMachine.ts"), "utf8");
   assert.match(machine, /return window\.maximized \|\| window\.fullScreen \|\| fillsDisplay\(window\.bounds, window\.display\);/);

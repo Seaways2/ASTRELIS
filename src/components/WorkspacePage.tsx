@@ -1,3 +1,5 @@
+import { useSkin } from "../stores/skinStore";
+import { SkinChooser } from "./SkinChooser";
 import { SectionHeading } from "./SectionHeading";
 import { Hint } from "./Hint";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -52,6 +54,8 @@ const nativeOutputModes: Array<{ backend: SelectableNativeBackend; name: string;
 export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, onImport }: Props) {
   const state = usePlayerStore();
   const { t } = useI18n();
+  const skinLocked = useSkin(s=>s.active.themeFamily!=="classic");
+  const lock = skinLocked ? { inert: "" } : {};
   const lowPerformanceMode = state.uiSettings.lowPerformanceMode;
   const gpuCapabilities = useMemo(probeGpuVisualCapabilities, []);
   const [backgroundBusy, setBackgroundBusy] = useState(false);
@@ -476,18 +480,20 @@ export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, 
 
   if (page === "appearance") return <Page title={t("page.appearance")} code="INTERFACE SYSTEM" icon={<Palette />}>
     <div className="appearance-layout">
+    <SkinChooser />
     <section className="appearance-section panel"><SectionHeading icon={Palette}>{t("appearance.group.theme")}</SectionHeading>
-    <div className="appearance-controls">      <label><span><span className="setting-title"><b>{t("appearance.colorMode")}</b><Hint>{t("appearance.colorModeHint")}</Hint></span></span><select value={state.uiSettings.colorMode} onChange={(event) => state.setUiSetting("colorMode", event.target.value as "dark" | "light" | "system")}><option value="dark">{t("appearance.dark")}</option><option value="light">{t("appearance.light")}</option><option value="system">{t("appearance.system")}</option></select></label></div>
+    <div className="appearance-controls" {...lock}>
+      <label><span><span className="setting-title"><b>{t("appearance.colorMode")}</b><Hint>{t("appearance.colorModeHint")}</Hint></span></span><select value={state.uiSettings.colorMode} onChange={(event) => state.setUiSetting("colorMode", event.target.value as "dark" | "light" | "system")}><option value="dark">{t("appearance.dark")}</option><option value="light">{t("appearance.light")}</option><option value="system">{t("appearance.system")}</option></select></label></div>
     <div className="appearance-controls"><UiScaleSetting /></div>
-    <div className="appearance-controls accent-source-controls"><AccentSourceSetting /></div>
-    <div className="theme-swatches">{themes.map(([name, color]) => <button aria-label={name} title={name} aria-pressed={state.accent === color} className={`theme-swatch ${state.accent === color ? "active" : ""}`} key={name} onClick={() => state.setAccent(color)}>
+    <div className="appearance-controls accent-source-controls" {...lock}><AccentSourceSetting /></div>
+    <div className="theme-swatches" {...lock}>{themes.map(([name, color]) => <button aria-label={name} title={name} aria-pressed={state.accent === color} className={`theme-swatch ${state.accent === color ? "active" : ""}`} key={name} onClick={() => state.setAccent(color)}>
       <span style={{ background: color }} /><b>{name}</b>{state.accent === color && <Check />}
     </button>)}
       <label className="theme-card custom-theme"><input type="color" value={state.accent} onChange={(event) => state.setAccent(event.target.value)} /><div><b>{t("appearance.customAccent")}</b><small>{state.accent.toUpperCase()}</small></div></label>
     </div>
       <button
         className={`theme-card custom-background-tile ${state.uiSettings.customBackgroundUrl ? "active" : ""}`}
-        disabled={backgroundBusy || !window.desktop?.appearance}
+        disabled={skinLocked || backgroundBusy || !window.desktop?.appearance}
         title={state.uiSettings.customBackgroundUrl ? t("appearance.clearBackgroundConfirm") : t("appearance.chooseBackground")}
         onClick={() => void handleCustomBackgroundClick()}
       >
@@ -502,8 +508,8 @@ export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, 
           : t("appearance.chooseBackground"))}</small>
         {state.uiSettings.customBackgroundUrl && <Check />}
       </button>
-      <BackgroundVisibilityNotice />
-      <div className="appearance-controls">
+      {!skinLocked && <BackgroundVisibilityNotice />}
+      <div className="appearance-controls" {...lock}>
         <label><span><span className="setting-title"><b>{t("background.folder")}</b><Hint>{t("background.folderHint")}</Hint></span>{state.uiSettings.backgroundFolder && <small>{`${t("background.count").replace("{count}", String(state.uiSettings.backgroundImages.length))} · ${state.uiSettings.backgroundFolder}`}</small>}</span><button disabled={backgroundBusy} onClick={()=>void chooseBackgroundFolder()}>{backgroundBusy ? t("background.importing") : t("background.addFolder")}</button></label>
         <label><span><span className="setting-title"><b>{t("background.auto")}</b><Hint>{t("background.autoHint")}</Hint></span></span><select disabled={state.uiSettings.backgroundImages.length<2} value={state.uiSettings.backgroundInterval} onChange={e=>state.setUiSetting("backgroundInterval",Number(e.target.value))}>{[[0,t("duration.off")],[15,t("duration.s15")],[30,t("duration.s30")],[60,t("duration.m1")],[300,t("duration.m5")],[600,t("duration.m10")],[1800,t("duration.m30")]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
         <BackgroundSettingsRows />
@@ -531,8 +537,8 @@ export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, 
     </section>
     <section className="appearance-section panel"><SectionHeading icon={Layers}>{t("appearance.group.glass")}</SectionHeading>
     <div className="appearance-controls">
-      <label><span><span className="setting-title"><b>{t("appearance.glass")}</b><Hint>{t("appearance.glassHint")}</Hint></span></span><select value={state.uiSettings.glassMaterial} onChange={(event) => state.setUiSetting("glassMaterial", event.target.value as "mica" | "acrylic" | "none")}><option value="mica">{t("appearance.mica")}</option><option value="acrylic">{t("appearance.acrylic")}</option><option value="none">{t("appearance.transparent")}</option></select></label>
-      <label><span><span className="setting-title"><b>{t("appearance.opacity")}</b><Hint>{t("appearance.opacityHint")}</Hint></span></span><input type="range" min=".20" max="1" step=".01" value={state.uiSettings.windowOpacity} onDoubleClick={() => state.setUiSetting("windowOpacity", .94)} onChange={(event) => state.setUiSetting("windowOpacity", Number(event.target.value))} /><em>{Math.round(state.uiSettings.windowOpacity * 100)}%</em></label>
+      <label {...lock}><span><span className="setting-title"><b>{t("appearance.glass")}</b><Hint>{t("appearance.glassHint")}</Hint></span></span><select value={state.uiSettings.glassMaterial} onChange={(event) => state.setUiSetting("glassMaterial", event.target.value as "mica" | "acrylic" | "none")}><option value="mica">{t("appearance.mica")}</option><option value="acrylic">{t("appearance.acrylic")}</option><option value="none">{t("appearance.transparent")}</option></select></label>
+      <label {...lock}><span><span className="setting-title"><b>{t("appearance.opacity")}</b><Hint>{t("appearance.opacityHint")}</Hint></span></span><input type="range" min=".20" max="1" step=".01" value={state.uiSettings.windowOpacity} onDoubleClick={() => state.setUiSetting("windowOpacity", .94)} onChange={(event) => state.setUiSetting("windowOpacity", Number(event.target.value))} /><em>{Math.round(state.uiSettings.windowOpacity * 100)}%</em></label>
       <label><span><span className="setting-title"><b>{t("appearance.glow")}</b><Hint>{t("appearance.glowHint")}</Hint></span></span><input type="range" min="0" max="3" step=".05" value={state.uiSettings.glowStrength} onDoubleClick={() => state.setUiSetting("glowStrength", 1)} onChange={(event) => state.setUiSetting("glowStrength", Number(event.target.value))} /><em>{state.uiSettings.glowStrength.toFixed(2)}×</em></label>
     </div>
     <AtmosphereSettings section="glass" lowPerformance={lowPerformanceMode} />

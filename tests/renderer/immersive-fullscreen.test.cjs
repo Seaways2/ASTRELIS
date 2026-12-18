@@ -80,7 +80,7 @@ test("the immersive toolbar has a fullscreen button; the tuning panel keeps ever
   assert.match(app, /onClick=\{\(\) => void toggleImmersiveFullscreen\(\)\}>\{immersiveFullscreen \? <Minimize \/> : <Maximize \/>\}<\/button>/);
   // In fullscreen the window cannot be dragged, resized or maximized.
   assert.match(app, /\{immersiveMode && !immersiveFullscreen && <div\s*className="immersive-drag-zone"/);
-  assert.match(app, /\{immersiveMode && !maximized && !immersiveFullscreen && \["n", "ne"/);
+  assert.match(app, /\{!maximized && !immersiveFullscreen && \(immersiveMode\s*\? \["n", "ne"/);
   assert.match(app, /\{!immersiveFullscreen && <button title=\{t\(maximized \? "visual\.restore" : "visual\.maximize"\)\}/);
   assert.match(app, /\$\{immersiveMode && immersiveFullscreen \? "immersive-fullscreen" : ""\} \$\{immersiveCursorHidden \? "immersive-cursor-hidden" : ""\}/);
   const dictionary = read("src/i18n/index.ts");

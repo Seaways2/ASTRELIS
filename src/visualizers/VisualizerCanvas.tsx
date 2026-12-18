@@ -14,7 +14,8 @@ const LIT_GL_MODES: readonly string[] = ["particleBloom", "liquidAurora"];
 
 export { PARTICLE_EFFECT_UNIT_CAP } from "./visualizerScene";
 
-interface VisualizerCanvasProps {
+export interface VisualizerCanvasProps {
+  onFirstFrame?: () => void;
   sourceKey?: string;
   studio?: StudioLook;
   gpuStars?: boolean;
@@ -57,7 +58,7 @@ export function VisualizerCanvas({
   sourceKey, studio,
   gpuStars = false,
   starDepth,
-  onStarsReady,
+  onStarsReady, onFirstFrame,
   onBackendFailure,
   aurora,
   mode,
@@ -137,6 +138,20 @@ export function VisualizerCanvas({
       releaseVisualizerHost(canvas);
     };
   }, [canvasGeneration, enhanced, liquid, gpuStars, attempt]);
+
+  // Let the compositor receive the worker bitmap before starting the fade.
+  useEffect(() => {
+    const current = host.current;
+    if (!current || !onFirstFrame || !visible) return;
+    let frame = 0;
+    const show = () => { frame = requestAnimationFrame(() => { frame = requestAnimationFrame(onFirstFrame); }); };
+    current.onFirstFrame = show;
+    if (current.hasFrame) show();
+    return () => {
+      current.onFirstFrame = undefined;
+      cancelAnimationFrame(frame);
+    };
+  }, [canvasGeneration, onFirstFrame, visible]);
 
   // Only the fields the scene reads are sent. A change reaches the running
   // scene in place (VisualizerScene.update); only a new particle population

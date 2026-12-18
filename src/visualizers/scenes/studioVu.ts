@@ -132,7 +132,7 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
   let compact = false, tiny = false;
 
   /** The layout of the panel art: its picture fitted into the canvas, the rest placed where the picture has it. */
-  const artLayout = () => {
+  const fitPanel = () => {
     const margin = Math.round(Math.min(width, height) * .02);
     const aspect = ART_SIZE.w / ART_SIZE.h;
     const w = Math.min(width - margin * 2, (height - margin * 2) * aspect);
@@ -141,6 +141,9 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
     const cssWidth = panel.w / ratio;
     compact = cssWidth < 620;
     tiny = cssWidth < 400;
+  };
+
+  const artLayout = () => {
     const place = ([x0, y0, x1, y1]: readonly [number, number, number, number]): Rect => ({
       x: panel.x + x0 / ART_SIZE.w * panel.w, y: panel.y + y0 / ART_SIZE.h * panel.h,
       w: (x1 - x0) / ART_SIZE.w * panel.w, h: (y1 - y0) / ART_SIZE.h * panel.h
@@ -155,15 +158,8 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
   };
 
   const layout = () => {
+    fitPanel();
     if (art) { artLayout(); return; }
-    const margin = Math.round(Math.min(width, height) * .035);
-    // A hardware unit, about 7:4, centred in the canvas.
-    const w = Math.min(width - margin * 2, (height - margin * 2) * 1.75);
-    const h = Math.min(height - margin * 2, w / 1.75);
-    panel = { x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), w: Math.round(w), h: Math.round(h) };
-    const cssWidth = panel.w / ratio;
-    compact = cssWidth < 620;
-    tiny = cssWidth < 400;
     const pad = panel.w * .055;
     const gap = panel.w * .035;
     // Upper part: the two meters; a strip for the logo; the lower part: the spectrum.
@@ -794,7 +790,21 @@ export function createStudioVuPainter(createLayer: (width: number, height: numbe
       baseContext.imageSmoothingEnabled = true;
       baseContext.imageSmoothingQuality = "high";
       baseContext.drawImage(art.panel as CanvasImageSource, panel.x, panel.y, panel.w, panel.h);
-      meters.forEach(meter => paintScale(baseContext, meter));
+      // A warm bounce under the hood, masked to the two printed faces.
+      for (const meter of meters) {
+        baseContext.save();
+        roundRect(baseContext,meter,meterRadius(meter));
+        baseContext.clip();
+        const wash = baseContext.createLinearGradient(0,meter.y,0,meter.y+meter.h);
+        wash.addColorStop(0,"#bd640e38");
+        wash.addColorStop(.4,"#fff4c90c");
+        wash.addColorStop(.86,"#fff4c900");
+        wash.addColorStop(1,"#ba65142b");
+        baseContext.fillStyle=wash;
+        baseContext.fillRect(meter.x,meter.y,meter.w,meter.h);
+        baseContext.restore();
+        paintScale(baseContext, meter);
+      }
     } else {
       paintPanel(baseContext);
       meters.forEach(meter => paintMeterFace(baseContext, meter));

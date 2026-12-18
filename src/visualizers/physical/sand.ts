@@ -1,50 +1,97 @@
-import { cabinet, glint, brass, box, deck, glow, grad, oval, type Paint } from "./materials";
+import { cabinet, fastener, texture, box, deck, glow, grad, oval, type Paint } from "./materials";
 import { shapes, sizes, type PhysicalMotion } from "./motion";
 import type { Device } from "./device";
 import type { VisualizerSceneOptions } from "../visualizerScene";
 
-// All plate geometry and the GPU use the same front and rear edges.
+// Rectified camera. The near and far edges determine the vanishing point.
+// Heights are in design units at the front edge; positive is above the tray.
 const plate = { rear: 858, front: 1012, y: 153, depth: 285 };
-export function projectPlate(u:number,v:number) {
-  return [600+(u-.5)*(plate.rear+(plate.front-plate.rear)*v),plate.y+v*plate.depth];
+const ratio = plate.front / plate.rear;
+const focal = 3100;
+// Interpolate camera-space height before dividing by depth. Using screen
+// height here would push the rear edge (and its grains) above the rim.
+const nearY = plate.y + plate.depth - 330;
+const fall = nearY - (plate.y - 330) * ratio;
+const pitch = Math.atan(fall / ((ratio - 1) * focal));
+const rise = Math.cos(pitch), tilt = Math.sin(pitch) / focal;
+export function projectPlate(u: number, v: number, h = 0) {
+  const z = 1 + (ratio - 1) * (1 - v) - h * tilt;
+  return [600 + (u - .5) * plate.front / z,
+    330 + (nearY - fall * (1 - v) - h * rise) / z];
 }
-function board(c: Paint, accent: string, logo?: ImageBitmap) {
-  cabinet(c,"CY-02",482,accent,104,logo);
-  deck(c,37,194,1126,288,96,grad(c,0,194,0,288,"#222125 #15161b #030306"),"#473d30");
-  glow(c,600,460,557,18,"#000 #000e #0000");
-  for(const u of [.02,.98]){
-    const [x,y]=projectPlate(u,1);
-    box(c,x-17,y,34,37,5,grad(c,x-17,y,34,0,brass));
-    oval(c,x,y+35,21,4,"#000a");
-  }
-  const [left,end]=projectPlate(0,1);
-  const inset=(plate.front-plate.rear)*.5;
-  deck(c,left,end-plate.depth+10,plate.front,plate.depth,inset,"#0a090b","#3a332a");
-  deck(c,left,plate.y,plate.front,plate.depth,inset,grad(c,200,140,180,312,"#1e1d20 #121317 #1b1a1a #111015"),"#a38e6f");
-  c.save(); c.clip();
-  glow(c, 412, 204, 495, 380, "#ffd4a41d #ffcb8709 #0000");
-  glow(c, 1004, 248, 172, 330, accent + "20 " + accent + "09 #0000");
-  let seed = 332;
-  const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
-  for (let j = 0; j < 60000; j++) {
-    c.fillStyle = j % 2 ? "#fff1bb0b" : "#0003"; c.fillRect(90 + rand() * 1022, 68 + rand() * 425, 1, 1);
-  }
+const mounts = [.079, .921].flatMap(v => [.032, .968].map(u => ({u, v})));
+const floorHeight = -49;
+const finish = "#2b211a #907044 #ffebbc #ad8753 #614628 #34291d #211c1a #665131 #d9ae70 #412f1b";
+
+// Draw the same physical circle at every height. Its tangent vectors include
+// the shear at the corners as well as depth foreshortening.
+function plane(c: Paint, u: number, v: number, h: number, paint: () => void) {
+  const [x,y] = projectPlate(u,v,h);
+  const scale = 1 / (1 + (ratio - 1) * (1-v) - h * tilt);
+  c.save();
+  c.transform(scale, 0, (x-600)*rise/focal*scale, (Math.sin(pitch)+(y-330)*rise/focal)*scale, x, y);
+  paint();
   c.restore();
 }
-function posts(c: Paint) {
-  for(const u of [.02,.98]) for(const v of [.016,.984]) {
-    const [x,y]=projectPlate(u,v), r=v<.5?15:19;
-    glow(c, x + 10, y + 4, r * 2, r, "#000e #0007 #0000");
-    box(c, x - r, y - 23, r * 2, 27, 6, grad(c, x - r, 0, r * 2, 0, brass), "#2c1808");
-    for(const dy of [0,4,14]){
-      oval(c,x,y-dy,r,2.8,"#150d0888");
-      box(c,x-r,y-dy-.7,r*2,1,.5,grad(c,x-r,y,r*2,0,brass));
-    }
-    glint(c,x-3,y-22,40,.8);
-    oval(c, x, y - 21, r, r * .53, "#ffeec9");
-    const g = c.createConicGradient(.12, x, y - 22);
-    ["#552d0b", "#ffe2a7", "#703e17", "#d99c4b", "#582d0e", "#fff1d1", "#925420", "#ffc36c", "#552d0b"].forEach((s, i) => g.addColorStop(i / 8, s));
-    oval(c, x, y - 22, r, r * .53, g);
+
+function pillar(c: Paint, u: number, v: number, base: number, top: number, radius: number,
+  atlas?: ImageBitmap, dark = false) {
+  const [x,y] = projectPlate(u,v,base), [tx,ty] = projectPlate(u,v,top);
+  const r = radius / (1 + (ratio - 1) * (1-v) - top * tilt);
+  const metal = grad(c,tx-r,ty,2*r,0,dark ? "#070606 #4c4844 #1f1e20 #070808 #464446 #0b0907" : finish);
+  plane(c,u,v,base,()=>oval(c,0,0,radius,radius,"#18120d"));
+  c.beginPath();
+  c.moveTo(tx-r,ty); c.lineTo(tx+r,ty); c.lineTo(x+r,y);
+  c.bezierCurveTo(x+r,y+r*.67,x-r,y+r*.67,x-r,y); c.closePath();
+  c.fillStyle=metal; c.fill();
+  texture(c,atlas,dark ? "graphite" : "champagne",tx-r-1,ty,r*2+2,y-ty+r,.21);
+  plane(c,u,v,top,()=>oval(c,0,0,radius,radius,dark ? "#29262a" : "#af8d5b"));
+}
+
+function board(c: Paint, accent: string, logo?: ImageBitmap, atlas?: ImageBitmap) {
+  cabinet(c,"CY-02",482,accent,104,logo,atlas);
+  const [left,bottom]=projectPlate(-.058,1,floorHeight);
+  const [rear,start]=projectPlate(-.058,0,floorHeight);
+  const width = 2*(600-left);
+  deck(c,left,start,width,bottom-start,rear-left,grad(c,0,start,0,bottom-start,"#31241f #201914 #110e0c"),"#8b7252");
+  texture(c,atlas,"walnut",left,start,width,bottom-start,.66);
+  c.save(); c.clip();
+  box(c,left,start,width,bottom-start,0,grad(c,left,0,width,0,"#05060a60 #07040399 #000b #1007049c #05060a56"));
+  glow(c,600,443,568,63,"#000 #030305fa #0000");
+  c.restore();
+  for (const {u,v} of mounts) {
+    plane(c,u,v,floorHeight,()=>glow(c,3,0,55,45,"#000 #000d #0000"));
+    pillar(c,u,v,floorHeight,-43,21,atlas,true);
+    pillar(c,u,v,-43,-40,19,atlas);
+    pillar(c,u,v,-40,-13,15,atlas,true);
+    pillar(c,u,v,-18,-8,19,atlas);
+  }
+
+  const [x,end]=projectPlate(0,1);
+  const inset = (plate.front-plate.rear)*.5;
+  const rim = grad(c,x,0,plate.front,0,finish);
+  deck(c,x,plate.y+11,plate.front,plate.depth,inset,"#110f0e","#33291e");
+  box(c,x+1,end-11,plate.front-2,21,9,grad(c,0,end-6,0,16,"#262224 #080809 #211d1b"));
+  texture(c,atlas,"graphite",x,end-10,plate.front,20,.33);
+  box(c,x+8,end+7,plate.front-16,1.1,.5,rim);
+  deck(c,x,plate.y,plate.front,plate.depth,inset,rim,"#ffe4b290");
+  deck(c,x+4,plate.y+2,plate.front-8,plate.depth-5,inset-1,"#121316","#251b12",10);
+  texture(c,atlas,"ceramic",x,plate.y,plate.front,plate.depth,.46);
+  c.save(); c.clip();
+  glow(c,350,206,540,302,"#f2ddbd1a #ffdfae08 #0000");
+  glow(c,995,233,396,268,accent+"13 "+accent+"05 #0000");
+  box(c,x,plate.y,plate.front,plate.depth,0,grad(c,0,plate.y,0,plate.depth,"#0009 #0001 #0002 #0005"));
+  c.restore();
+}
+
+function posts(c: Paint, _logo?: ImageBitmap, atlas?: ImageBitmap) {
+  for (const {u,v} of mounts) {
+    plane(c,u,v,0,()=>glow(c,6,2,44,38,"#000 #000e #0000"));
+    pillar(c,u,v,0,4,23,atlas,true);
+    pillar(c,u,v,4,7,21,atlas);
+    pillar(c,u,v,7,10,19,atlas,true);
+    pillar(c,u,v,10,19,20,atlas);
+    plane(c,u,v,19,()=>fastener(c,0,0,19,atlas));
   }
 }
 
@@ -100,8 +147,8 @@ void main(){
     v*=exp(-h*(lift.x>0.?6.:14.));
     p+=h*v;
     if(p.x<.009||p.x>.991)v.x*=-.52;
-    if(p.y<.034||p.y>.987)v.y*=-.52;
-    p=clamp(p,vec2(.009,.034),vec2(.991,.987));
+    if(p.y<.034||p.y>.978)v.y*=-.52;
+    p=clamp(p,vec2(.009,.034),vec2(.991,.978));
     lift.y-=h*760.;
     lift.x+=lift.y*h;
     if(lift.x<=0.) lift=vec2(0.);
@@ -121,16 +168,22 @@ void main(){
   float id=float(gl_VertexID);
   float seed=fract(id*.618034), size=fract(id*.376183);
   float depth=state.y;
-  vec2 p=vec2(600.+(state.x-.5)*mix(${plate.rear}.,${plate.front}.,depth),${plate.y}.+${plate.depth}.*depth);
   float hill=sin(11.*state.x+3.*state.y)*.5+.5;
   float height=flight.x+seed*seed*(3.+4.*hill);
+  // The clamped rim barely vibrates. Keep the energetic centre free to jump.
+  float edge=min(min(state.x,1.-state.x),min(depth,1.-depth));
+  height*=mix(.25,1.,smoothstep(.03,.12,edge));
   float light=.7+.3*hill;
-  p+=view.w>0.?vec2(2.+height*.44,2.):vec2(0.,-height);
+  float h=view.w>0.?0.:height;
+  float z=1.+${ratio-1}*(1.-depth)-h*${tilt};
+  vec2 p=vec2(600.,330.)+vec2((state.x-.5)*${plate.front}.,
+    ${nearY}.-${fall}*(1.-depth)-h*${rise})/z;
+  if(view.w>.5 && view.w<1.5)p+=vec2(1.5+height*.44,1.5)/z;
   gl_Position=vec4((p/vec2(600,330)-1.)*fit*vec2(1,-1),0,1);
   float sparkle=pow(max(0.,cos(id*1.54+view.y*(2.+size))),26.)*(.45+.75*view.z);
   float gleam=step(.97,fract(id*.354701))*sparkle;
   grainInfo=vec2(gleam,seed);
-  float point=1.77+size*size*2.38+.72*depth;
+  float point=(2.25+size*size*2.55)/z;
   if(view.w>1.5){
     gl_PointSize=max(3.,view.x*(point*4.5+10.*gleam));
     tint=vec3(.95,.47,.105)*(.14+.08*hill+.22*gleam);
@@ -161,8 +214,8 @@ void main(){
 
 export function sand(d: Device, get: () => VisualizerSceneOptions) {
   const g = d.gl, count = sizes[d.tier].grains;
-  const back = d.layer((c, mark) => board(c, d.accent, mark), true);
-  const front = d.layer(posts);
+  const back = d.layer((c, mark, atlas) => board(c, d.accent, mark, atlas), true);
+  const front = d.layer(posts, true);
   const sim = d.program(evolve, "#version 300 es\nvoid main(){}", ["prior", "nextShape", "clock", "force", "jump"], ["moved", "lift"]);
   const points = d.program(grainVertex, grainFragment, ["fit", "view"]);
   const data = new Float32Array(count * 6);

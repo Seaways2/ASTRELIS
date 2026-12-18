@@ -1,0 +1,65 @@
+import { useI18n } from "../i18n";
+import { useSkin } from "../stores/skinStore";
+import { families, goldFinishes, palettes, resolveSkin, type Skin } from "../utils/skin";
+
+const copy = {
+  "zh-CN": ["界面主题","原版","黑金典藏","猫爪物语","瑞雪","圣诞夜","午后猫咖","樱花猫咖","海盐猫咖","显示猫耳","应用主题","取消预览","切回原版后恢复明暗、取色、背景和玻璃设置。「跟随主题」使用专属配色，手动色板不变。","装饰载入失败，重试","预览中"],
+  "en-US": ["Interface theme","Original","Reference","Paw Café","First Snow","Christmas Eve","Cream","Sakura","Aqua","Cat ears","Apply theme","Cancel preview","Return to Original to restore colour, background and glass controls. Only visualizers set to follow the theme use its palette.","Artwork unavailable. Retry","Preview"],
+  "ja-JP": ["画面テーマ","オリジナル","ブラックゴールド","猫カフェ","初雪","聖夜","クリーム","桜","アクア","猫耳を表示","適用","プレビューを取消","配色、背景、ガラス設定はオリジナルに戻すと復元されます。テーマに追従する表示だけに専用色が適用されます。","装飾の再読み込み","プレビュー中"]
+};
+
+const finishCopy = {
+  "zh-CN": { title:"背景材质", brushed:"经典拉丝", titanium:"微砂黑钛", ebony:"乌木钢琴漆", marble:"金脉墨石", nappa:"细纹纳帕皮" },
+  "en-US": { title:"Background finish", brushed:"Brushed", titanium:"Satin titanium", ebony:"Piano ebony", marble:"Gold-vein marble", nappa:"Nappa leather" },
+  "ja-JP": { title:"背景の質感", brushed:"ヘアライン", titanium:"マットチタン", ebony:"黒檀仕上げ", marble:"金脈大理石", nappa:"ナッパレザー" }
+};
+
+export function skinCaption(family: Skin["themeFamily"], language: keyof typeof copy) {
+  if (family === "reference") return "REFERENCE";
+  if (family === "pawCafe") return "PAW CAFÉ";
+  return copy[language][families.indexOf(family) + 1];
+}
+
+export function SkinChooser() {
+  const {resolvedLanguage}=useI18n();
+  const labels=copy[resolvedLanguage];
+  const finishes=finishCopy[resolvedLanguage];
+  const {active,saved,preview,apply,cancel,pending,failed}=useSkin();
+  const current=pending ?? active;
+  const choose=(patch:Partial<Skin>)=>void preview({...current,...patch});
+  const dirty=active!==saved || !!pending;
+  return <section className="theme-chooser panel" aria-label={labels[0]} aria-busy={!!pending}>
+    <div className="skin-bar">
+      <strong>{labels[0]}</strong>
+      {dirty && <small role="status">{labels[14]}</small>}
+      <span />
+      {failed && <button onClick={()=>void preview(failed)}>{labels[13]}</button>}
+      <button onClick={cancel} disabled={!dirty && !failed}>{labels[11]}</button>
+      <button className="apply-skin" onClick={apply} disabled={!dirty || !!pending || !!failed}>{labels[10]}</button>
+    </div>
+    <div className="skin-options">
+      {families.map((themeFamily,i)=>{
+        const item=resolveSkin({...current,themeFamily});
+        return <button key={themeFamily} data-skin-choice={themeFamily} aria-pressed={current.themeFamily===themeFamily}
+          onClick={()=>choose({themeFamily})}>
+          <i aria-hidden="true" style={{background:item && `linear-gradient(115deg,${item.base},${item.panel} 56%,${item.accent} 57%,${item.button})` || undefined}}/>
+          {labels[i+1]}</button>;
+      })}
+    </div>
+    {current.themeFamily==="reference" && <div className="gold-finishes" role="group" aria-label={finishes.title}>
+      <span>{finishes.title}</span>
+      <div className="skin-options">
+        {goldFinishes.map(goldFinish=><button key={goldFinish} data-gold-finish={goldFinish}
+          aria-pressed={current.goldFinish===goldFinish} onClick={()=>choose({goldFinish})}>
+          <i aria-hidden="true"/>{finishes[goldFinish]}
+        </button>)}
+      </div>
+    </div>}
+    {current.themeFamily==="pawCafe" && <div className="skin-colours">
+      {palettes.map((pawPalette,i)=><button key={pawPalette} data-paw-choice={pawPalette}
+        aria-pressed={current.pawPalette===pawPalette} onClick={()=>choose({pawPalette})}>{labels[i+6]}</button>)}
+      <label><input type="checkbox" checked={current.pawEars} onChange={e=>choose({pawEars:e.target.checked})}/>{labels[9]}</label>
+    </div>}
+    {active.themeFamily!=="classic" && <small>{labels[12]}</small>}
+  </section>;
+}

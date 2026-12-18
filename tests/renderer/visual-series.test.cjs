@@ -45,12 +45,29 @@ test("plate plane and GPU projection agree at the corners and centre in CSS pixe
   for(const dpr of [1,1.25,1.5,2])for(const [w,h]of [[681,425],[1920,1080],[3840,2160]]){
     const k=Math.min(w/1200,h/660);
     const fitX=Math.fround(1200*k/w),fitY=Math.fround(660*k/h);
-    for(const [u,v] of [[0,0],[1,0],[0,1],[1,1],[.5,.5]]){
+    for(const [u,v] of [[0,0],[1,0],[0,1],[1,1],[.5,.5],[.032,.079],[.968,.921]]){
       const [x,y]=projectPlate(u,v);
-      const gpuX=Math.fround((u-.5)*(858+154*v)/600)*fitX*w/2;
-      const gpuY=Math.fround((153+285*v)/330-1)*fitY*h/2;
+      // Independent homography from the two measured widths. Check the
+      // physical rim as well as the GPU conversion to clip space.
+      const t = v*858 / (1012*(1-v)+858*v);
+      const gpuX=Math.fround((u-.5)*(858+154*t)/600)*fitX*w/2;
+      const gpuY=Math.fround((153+285*t)/330-1)*fitY*h/2;
       assert.ok(Math.hypot(gpuX-k*(x-600),gpuY-k*(y-330))/dpr<.01);
     }
+  }
+});
+test("sand tray standoffs share the plate projection and meet the plinth",()=>{
+  for(const v of [.079,.921]) {
+    const left = [-49,0,19].map(h=>projectPlate(.032,v,h));
+    const right = [-49,0,19].map(h=>projectPlate(.968,v,h));
+    for(let i=0;i<3;i++){
+      assert.ok(Math.abs(left[i][0]+right[i][0]-1200)<1e-6);
+      assert.equal(left[i][1],right[i][1]);
+    }
+    const [[bx,by],[x,y],[tx,ty]]=left;
+    assert.ok(ty<y && y<by && by<482);
+    assert.ok(Math.abs((bx-x)*(ty-y)-(tx-x)*(by-y))<1e-6, "no kink at the tray");
+    assert.ok(x>94 && y>153 && y<438);
   }
 });
 for (const fps of [30,60])test("one 20 Hz drum packet leaves one peak and expires at 10 seconds at "+fps+" fps",()=>{
@@ -136,6 +153,13 @@ test("fine detail gets more samples without forcing full 4K cloud passes",()=>{
   }
 });
 
+test("pulsar keeps native detail without oversampling the whole panel at 1.6x",()=>{
+  const panel = 1424*743;
+  assert.equal(fieldResolution("pulsar",panel,1),1);
+  assert.ok(fieldResolution("pulsar",panel,2)<=1.2);
+  assert.ok(fieldResolution("pulsar",3840*2160,2)**2*3840*2160<=3200001);
+});
+
 test("automatic resolution changes preserve the running mechanism and band count",()=>{
   const motion=load("src/visualizers/physical/motion.ts",()=>load("src/visualizers/musicDynamics.ts"));
   const pacing=load("src/visualizers/framePacing.ts");
@@ -165,9 +189,14 @@ test("VU waits only for its own art, never blocks other surfaces or a missing im
   t.after(()=>{for(const [k,v] of old) {
     if(v===undefined)delete globalThis[k];else globalThis[k]=v;
   }});
-  const draws=[];
+  const draws=[], ready=[];
   let tick;
-  globalThis.postMessage=()=>{};
+  globalThis.postMessage=event=>{
+    if(event.type==="ready"){
+      assert.ok(draws.includes(event.id),"reveal only after drawing this surface");
+      ready.push(event.id);
+    }
+  };
   globalThis.requestAnimationFrame=fn=>{tick=fn;return 1;};
   load("src/workers/visualizer.worker.ts",()=>({
     createVisualizerScene(canvas){
@@ -183,9 +212,12 @@ test("VU waits only for its own art, never blocks other surfaces or a missing im
   send("audio",1,{frequency:new Uint8Array(256),meters:{sampleRate:48000}});
   tick(1000);
   assert.deepEqual(draws.splice(0),[3]);
+  assert.deepEqual(ready,[3]);
   send("panelArt",1,{panel:{close(){}}});
   tick(1050);
   assert.deepEqual(draws.splice(0),[1,3]);
+  assert.deepEqual(ready,[3,1]);
   tick(1150);
   assert.deepEqual(draws,[1,2,3]);
+  assert.deepEqual(ready,[3,1,2],"one ready event per canvas even after the fallback timeout");
 });

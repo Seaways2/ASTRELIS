@@ -12,7 +12,7 @@ import { sand } from "./sand";
 export function createPhysicalScene(canvas: VisualizerSurface, initial: VisualizerSceneOptions, onFps?: (fps: number) => void): VisualizerScene {
   let options = initial, tier = quality(options), motion = new PhysicalMotion(tier);
   let suspension: Suspension | undefined;
-  let logo: ImageBitmap | undefined;
+  let logo: ImageBitmap | undefined, finishes: ImageBitmap | undefined;
   let art: VisualizerPanelArt | undefined;
   let size: VisualizerLayout | undefined, device: Device | undefined, render: Render | undefined;
   let gl: WebGL2RenderingContext | null = null, error: string | undefined;
@@ -29,7 +29,8 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
       // Resolve narrow highlights at subpixel precision. Limit the cost on large displays.
       const fluidAA = (options.mode === "ferrofluid" || options.mode === "floatingFerrofluid") && tier > 0;
       const maxScale = fluidAA ? (tier === 2 ? 2 : 1.6) : tier > 0 ? 2 : 1;
-      const fineDetail = fluidAA || (options.mode === "musicBox" && tier > 0);
+      const fineDetail = fluidAA || (options.mode === "musicBox" && tier > 0)
+        || (options.mode === "mechanicalSpectrum" && tier === 2);
       const budget = fineDetail ? (tier === 2 ? 5000000 : 3400000) : sizes[tier].pixels;
       const scale = Math.min(maxScale, Math.sqrt(budget / (size.width * size.height)));
       const w = Math.max(1, Math.floor(size.width * scale)), h = Math.max(1, Math.floor(size.height * scale));
@@ -39,9 +40,9 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
       device?.dispose(); device = undefined;
       const color = /^#[0-9a-f]{6}$/i.test(options.accent) ? options.accent : "#70baff";
       if (options.mode === "musicBox") {
-        render = musicBox(canvas, () => options, logo);
+        render = musicBox(canvas, () => options, logo, finishes, art?.panel, color);
       } else if (options.mode === "mechanicalSpectrum") {
-        render = mechanical(canvas, motion.pistons.target.length, color, size.cssWidth < 540, art, logo);
+        render = mechanical(canvas, motion.pistons.target.length, color, logo, finishes);
       } else {
         if (!gl) {
           gl = canvas.getContext("webgl2", { alpha: true, depth: true, premultipliedAlpha: true, antialias: options.mode === "ferrofluid" }) as WebGL2RenderingContext | null;
@@ -49,7 +50,7 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
           events.addEventListener?.("webglcontextlost", onLost);
           events.addEventListener?.("webglcontextrestored", onRestore);
         }
-        device = new Device(gl, quality(options), color, 1200, logo);
+        device = new Device(gl, quality(options), color, 1200, logo, finishes);
         if (options.mode === "floatingFerrofluid") {
           suspension ??= new Suspension();
           render = floating(device, () => options, suspension);
@@ -76,11 +77,11 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
   }
   return {
     resize, wake, setLensImage() { }, setLensFocus() { }, pointer() { }, carry: () => undefined,
-    setLogo(next) {
-      if (disposed || logo === next) return;
-      logo = next;
+    setLogo(next, textures) {
+      if (disposed || (logo === next && finishes === textures)) return;
+      logo = next; finishes = textures;
       try {
-        if (device) device.setLogo(logo);
+        if (device) device.setLogo(logo, finishes);
         else build();
       } catch (e) { fail(e); }
       wake();
@@ -99,7 +100,7 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
       options = next;
       if (reset) { motion = new PhysicalMotion(quality(next)); suspension = undefined; }
       if (rebuild) { slow = false; pressure = 0; recoverySeconds = 12; setTier(quality(next)); }
-      else if (color || reset) build();
+      else if (color || (reset && options.mode !== "musicBox")) build();
       wake(); return true;
     },
     draw(now, audio) {

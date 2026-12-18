@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 32">
+  <defs>
+    <g id="curl" stroke="#000" fill="none" stroke-width="1.5">
+      <path d="M0 5Q13 6 20 13C30 25 41 29 45 21C49 14 39 12 39 18C39 21 41 21 43 20M24 17C63-11 90 38 121 14"/>
+      <path d="M17 10Q15 1 10 2Q9 8 17 10M20 13Q20 3 26 3Q26 10 20 13" fill="#000"/>
+    </g>
+  </defs>
+  <use href="#curl"/><use href="#curl" transform="translate(256 0) scale(-1 1)"/>
+  <path d="M128 2L130 11 138 7 134 13 140 15 133 17 138 23 130 19 128 29 126 19 118 23 123 17 116 15 122 13 118 7 126 11Z"/>
+</svg>

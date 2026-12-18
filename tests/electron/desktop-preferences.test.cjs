@@ -251,6 +251,7 @@ function windowHarness(t, preferences = {}) {
     windowResize: { end() {} },
     fs, path, pathToFileURL, __dirname: path.resolve(__dirname, "../../dist-electron"),
     process: { env: {}, platform: "win32" }, desktopPreferences: { get: () => ({ ok: true, preferences: preferencesState }) },
+    earControllers: new WeakMap(),
     applyNativeWindowOutline() {},
     windowLog: [], writeLog: (level, message) => context.windowLog.push(`${level} ${message}`),
     sendToMainWindow: (channel, ...args) => context.mainWindow?.webContents.send(channel, ...args),

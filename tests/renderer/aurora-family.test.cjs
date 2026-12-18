@@ -103,14 +103,14 @@ test("liquid mirror claims WebGL2 before 2D and reports initialization failure",
   scene.dispose();
 });
 
-test("all nine effects share the theme and can detach their own palette", () => {
+test("palette-enabled effects share the theme and can detach their own palette", () => {
   const prefs = parsePreferences(null);
   const theme = "#90dcff";
   assert.equal(paletteAccent({ ...prefs.shared, theme }), theme);
   assert.equal(paletteAccent({ ...prefs.shared, preset: "sunset" }), "#ff8339");
   const cover = { ...prefs.shared, preset: "cover", cover: ["#ff0000","#ff8800"] };
   assert.match(paletteAccent(cover), /^#ff[0-7][0-9a-f]00$/);
-  assert.equal(family.length, 12);
+  assert.equal(family.length, 15);
   for (const mode of family) {
     const detached = syncPalette(prefs, mode, false);
     detached.local[mode].preset = "jade";
@@ -118,6 +118,33 @@ test("all nine effects share the theme and can detach their own palette", () => 
     assert.equal(paletteAccent(restored.local[mode]), "#17ebb3");
     assert.equal(restored.shared.preset, "theme");
     assert.deepEqual(syncPalette(restored, mode, true), prefs);
+  }
+});
+
+test("field scenes fade between theme hues and preserve explicit gradients and covers", () => {
+  const initial = { ...parsePreferences(null).shared, theme:"#308bff" };
+  const read = g => {
+    let ramp;
+    g.bind({uniform3fv:(_,v)=>{ramp=Array.from(v);},uniform1f(){}},{uniforms:{}});
+    return ramp;
+  };
+  const gradient = new Gradient(initial, initial.theme);
+  const blue = read(gradient);
+  assert.ok(blue[5] > blue[3] && blue[8] > blue[6]);
+  const warm = {...initial,theme:"#ffa632"};
+  gradient.update(warm,warm.theme);
+  assert.deepEqual(read(gradient),blue);
+  gradient.advance(.225);
+  const mid = read(gradient);
+  gradient.advance(.225);
+  const gold = read(gradient);
+  assert.ok(gold[3]>gold[5] && gold[6]>gold[8]);
+  assert.ok(mid.every((v,i)=>Math.abs(v-(blue[i]+gold[i])*.5)<1e-6));
+  for(const preset of ["jade","cover"]) {
+    const custom={...warm,preset,cover:["#3500ff","#00ff44"]};
+    gradient.update(custom,initial.theme);
+    gradient.advance(1);
+    assert.deepEqual(read(gradient),Array.from(paletteStops(custom)));
   }
 });
 

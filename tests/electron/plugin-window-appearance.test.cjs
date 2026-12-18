@@ -91,6 +91,8 @@ test("the native host draws the title bar from the appearance, not fixed colours
 
 test("the renderer reports dark/light, the theme accent and the readable accent as hex", () => {
   const app = read("src/App.tsx");
-  assert.match(app, /window\.desktop\?\.setPluginWindowAppearance\?\.\(pluginWindowAppearanceOf\(lightTheme, accentTarget, interfaceAccent\)\);\s*\}, \[lightTheme, accentTarget, interfaceAccent\]\);/);
+  assert.match(app, /const chromeAccent = shell\?\.accent \?\? interfaceAccent/);
+  assert.match(app, /const shellLight = shell\?\.light \?\? lightTheme/);
+  assert.match(app, /window\.desktop\?\.setPluginWindowAppearance\?\.\(pluginWindowAppearanceOf\(shellLight, shell\?\.accent \?\? accentTarget, chromeAccent\)\);\s*\}, \[shellLight, shell\?\.accent, accentTarget, chromeAccent\]\);/);
   assert.match(read("electron/preload.ts"), /setPluginWindowAppearance: \(appearance: [^)]*\) => ipcRenderer\.send\("window:plugin-appearance", appearance\)/);
 });

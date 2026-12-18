@@ -12,7 +12,7 @@ export type VisualizerWorkerRequest =
   | { type: "lens"; id: number; image?: ImageBitmap }
   | { type: "lensFocus"; id: number; x: number; y: number }
   /** The ASTRELIS lockup mask for scenes that show it (Studio VU); the worker owns and closes it. */
-  | { type: "logo"; id: number; image: ImageBitmap }
+  | { type: "logo"; id: number; image?: ImageBitmap; finishes?: ImageBitmap }
   /** Studio VU's painted panel and pivot cap; the worker owns and closes them. */
   | { type: "panelArt"; id: number; panel: ImageBitmap; cap?: ImageBitmap }
   | { type: "stop"; id: number }

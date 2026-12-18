@@ -36,7 +36,7 @@ test("the hidden conditions match when the app really hides the background", () 
 
 test("the notice sits under the background row and each fix changes only what it names", () => {
   const page = read("src/components/WorkspacePage.tsx");
-  assert.match(page, /\{state\.uiSettings\.customBackgroundUrl && <Check \/>\}\n\s*<\/button>\n\s*<BackgroundVisibilityNotice \/>/);
+  assert.match(page, /\{state\.uiSettings\.customBackgroundUrl && <Check \/>\}\n\s*<\/button>\n\s*\{!skinLocked && <BackgroundVisibilityNotice \/>\}/);
   const notice = read("src/components/BackgroundSettings.tsx");
   assert.match(notice, /issue === "glassOff" && <button type="button" onClick=\{\(\) => setUiSetting\("glassMaterial", "mica"\)\}>/);
   assert.match(notice, /issue === "faint" && <button type="button" onClick=\{\(\) => setUiSetting\("backgroundOpacity", \.6\)\}>/);

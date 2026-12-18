@@ -1,6 +1,6 @@
-import { common } from "./lightFields";
+import { common, coloured } from "./lightFields";
 
-const sky = common + `
+const sky = coloured + `
 in vec2 vUv;
 out vec4 result;
 float random2(vec2 p){
@@ -70,11 +70,8 @@ void main(){
   float lightning=smoothstep(.0,.09,clock.w)*exp(-clock.w*1.85)*drive.x;
   float shock=lightning*exp(-sq((length(p-vec2(.09,.11))-.22*clock.w)*14.));
   float hx=p.x+wind.x*.24;
-  vec3 hue=mix(vec3(.012,.69,1.),vec3(.19,.29,1.),smoothstep(-.63,-.09,hx));
-  hue=mix(hue,vec3(.77,.22,1.),smoothstep(-.16,.29,hx));
-  hue=mix(hue,vec3(1.,.047,.205),smoothstep(.29,.81,hx));
-  vec3 hot=mix(vec3(.39,.94,1.),vec3(1.,.44,.94),smoothstep(-.44,.35,hx));
-  hot=mix(hot,vec3(1.,.293,.154),smoothstep(.53,.86,hx));
+  vec3 hue=colour(.5+hx*.68);
+  vec3 hot=mix(colour(.58+hx*.58),vec3(1.),.47);
   float cloud=pow(max(0.,gas*.92+wisps*.84+fray*.28),2.25);
   float ambient=(.013+.078*farGas)*(.39+core+pink+blue);
   float diffuse=pow(max(0.,farGas*.73+roll*.69),3.8)*(.069+core*.56+pink*.5+.45*blue);
@@ -88,7 +85,7 @@ void main(){
   float flux=(ambient+diffuse+fronts*(.34+bright)+bright*.31)*cloud*driveLight;
   vec3 light=hue*flux*(.25+.75*edge);
   light+=hot*(sparks*.72+fronts*.32+core*.49)*(.38+bright)*cloud*driveLight;
-  light+=vec3(.89,.75,1.)*core*core*(.26+fronts+sparks)*gain;
+  light+=mix(hot,vec3(1.),.68)*core*core*(.26+fronts+sparks)*gain;
   light+=(hue*.72+hot*.82)*backEdge*(.11+bright)*cloud;
   float dark=bank(fork-.026,41.)*.86+bank(lane+.022,25.)*1.24;
   float fold=bank(lane,52.)+bank(fork,38.)*.65;
@@ -116,12 +113,15 @@ void main(){
   light*=.61+.85*filaments;
   light+=mix(hot,hue,.5)*bank(filaments-.56,139.)*(core+blue+pink)*.25*cloud;
   float trans=exp(-.84*tune.y*occlusion-.25*flux);
-  result=vec4(expose(light),max(.32,1.-trans));
+  // The window compositor expects premultiplied colour. Preserve the
+  // brightest channel even where the gas itself is nearly transparent.
+  vec3 rgb=expose(light);
+  result=vec4(rgb,max(max(.32,1.-trans),max(rgb.r,max(rgb.g,rgb.b))));
 }`;
 
 // Three depth populations. The back two are drawn behind the gas.
 // Persistent seeds keep the stars fixed to their own drifting planes.
-export const cloudStarVertex=common+`
+export const cloudStarVertex=coloured+`
 out vec3 intensity;
 out float rays;
 void main(){
@@ -135,7 +135,7 @@ void main(){
   float seed=hash(id+37.);
   float glint=pow(seed,130.);
   float flash=.84+.19*sin(clock.x*(.96+1.41*j)+63.*seed)+audio.z*.63;
-  vec3 dye=mix(vec3(.37,.64,1.),vec3(1.,.64,.36),smoothstep(.56,.89,j));
+  vec3 dye=colour(x);
   dye=mix(dye,vec3(1.),.35);
   float radius=(1.68+pow(seed,6.)*2.14)*(1.+.34*depth);
   rays=step(.44,glint);
@@ -155,110 +155,154 @@ void main(){
   result=vec4(c,max(max(c.r,c.g),c.b));
 }`;
 
-// The sphere and field lines share the same tilted rotation and orthographic camera.
-export const pulsar=sky+`
-void main(){
-  vec2 p=(vUv-.5)*2./fit();
-  float r=length(p), radius=.418;
-  float ca=.5735764, sa=.819152;
-  vec3 s=vec3(0.,sa,ca), u=vec3(0.,-ca,sa), v=vec3(1.,0.,0.);
+// Magnetic tilt stays below the viewing angle. The axis never collapses
+// into a point or flips through pi as the star rotates. Both passes use the
+// same orthonormal frame, with its third vector pointing at the north pole.
+const dipole = `
+const float radius=.39;
+mat3 poleFrame(){
+  const float a=.91651514, b=.4;
+  vec3 s=vec3(0.,a,b), u=vec3(0.,-b,a), v=vec3(1.,0.,0.);
   float phi=clock.z;
-  vec3 m=ca*s+sa*(u*cos(phi)+v*sin(phi));
-  m.xy=rot(-.31)*m.xy;
-  float projected=length(m.xy);
-  vec2 axis=projected<.0001?vec2(1.,0.):m.xy/projected;
-  vec2 d=vec2(dot(p,axis),dot(p,vec2(-axis.y,axis.x)));
-  float t=clock.x;
-  float face=smoothstep(.965,.9999,abs(m.z));
-  vec3 ice=vec3(.04,.66,1.),violet=vec3(.40,.16,1.);
-  vec3 c=vec3(.004,.007,.044)+dust(p*25.)*.58+dust(p*8.)*.55;
-  float haze=fbm(p*1.94+t*.025);
-  c+=mix(violet,ice,.5+.44*sin(p.x*3.+p.y))*pow(haze,4.)*.92;
-  float limb=abs(r-radius);
-  c+=vec3(.056,.25,1.)*(.21*exp(-limb*5.)+1.4*exp(-limb*62.))*gain;
-  float z=sqrt(max(.0,radius*radius-r*r));
-  if(r<radius) {
-    vec3 n=vec3(p,z)/radius;
-    vec3 local=vec3(rot(.31)*n.xy,n.z);
-    vec3 b=vec3(dot(local,v),dot(local,u),dot(local,s));
-    b.xy=rot(phi)*b.xy;
-    vec2 uv=vec2(atan(b.y,b.x)/tau+.5,acos(clamp(b.z,-1.,1.))/tau)*48.;
-    uv.x+=uv.y*.48;
-    vec2 cell=floor(uv),f=fract(uv);
-    cell.x=mod(cell.x,48.);
-    float tri=step(1.,f.x+f.y);
-    float h=random2(cell+tri*39.);
-    vec3 facet=normalize(n+vec3(h-.5,random2(cell-18.+tri)-.5,0.)*.49);
-    float l=abs(dot(facet,normalize(vec3(.62,.87,.41))));
-    float arc=pow(1.-n.z,2.);
-    float line=min(min(f.x,1.-f.x),min(f.y,1.-f.y));
-    float detail=smoothstep(.02,.21,length(b.xy));
-    c=vec3(.012,.041,.205)*(.42+h+1.7*l);
-    c+=vec3(.025,.33,1.)*(pow(l,7.)+pow(h,8.)*.56+arc*2.+.18*detail*exp(-line*52.));
-    c+=vec3(.71,.93,1.)*(pow(l,36.)*2.8+arc*arc+pow(h,42.)+.055*detail*exp(-line*29.))*gain;
-    c+=violet*pow(max(0.,dot(facet,normalize(vec3(-.8,.59,.1)))),9.)*2.;
-  }
-  for(int i=0;i<2;i++){
-    float signPole=i==0?1.:-1.;
-    vec3 col=i==0?ice:violet;
-    float nearPole=signPole*m.z;
-    float x=d.x*signPole-radius*projected;
-    float width=.014+.042*audio.x*.24+.16*max(0.,x)/max(.16,projected);
-    float a=d.y/width;
-    float reach=max(.0,x)/max(.045,projected);
-    float visible=mix(smoothstep(radius-.004,radius+.004,r),1.,smoothstep(-.08,.08,nearPole));
-    float cone=smoothstep(-.017,.016,x)*(1.-smoothstep(1.75,3.22,reach));
-    float streak=noise(vec2(a*29.,reach*1.7-t*2.));
-    float strength=exp(-a*a*1.63)*(.43+streak*1.14)+exp(-abs(a)*25.);
-    strength+=.44*exp(-sq(abs(a)-.92)*210.)+.23*gain*exp(-a*a*.19);
-    float pole=length(vec2(x,d.y));
-    float emission=(.7+.48*energy+.28*drive.y+.36*smoothstep(0.,.052,clock.w)*exp(-clock.w*5.)*drive.x)*tune.y;
-    float light=cone*strength*(1.-face)+exp(-pole*23.)*3.6;
-    c+=(col*light+vec3(.72,.96,1.)*(exp(-pole*45.)*6.+.27*pow(light,2.)))*visible*emission;
-    if(nearPole>0.&&drive.z>.5){
-      float lens=exp(-sq(pole/.19))+.54*exp(-abs(p.y)*107.-abs(p.x)*3.);
-      float sparks=pow(noise(vec2(atan(p.y,p.x)*87.,r*6.-t*6.)),12.)*exp(-r*3.);
-      c+=col*face*min(1.3,emission)*(lens+sparks*3.);
-    }
-  }
-  result=vec4(expose(c),.91);
-}`;
+  vec3 orbit=u*cos(phi)+v*sin(phi);
+  mat3 frame=mat3(v*cos(phi)-u*sin(phi),a*orbit-b*s,a*s+b*orbit);
+  for(int i=0;i<3;i++) frame[i].xy=rot(-.78)*frame[i].xy;
+  return frame;
+}
+`;
 
-// Sweep each meridian from +m to -m in its own plane. A ribbon is a
-// triangle strip in screen space, depth-tested against the analytic sphere.
-export const magnetVertex=common+`
-out float side,along,shine;
-out vec3 point;
-vec3 trace(float t, vec3 m, vec3 radial) {
-  return .418*((1.+.97*sin(t))*cos(t)*m+2.43*sq(sin(t))*radial);
+export const pulsar=sky+dipole+`
+uniform highp sampler3D plasma;
+float field(vec3 pos,float lod){
+  return textureLod(plasma,pos/64.,lod).r-.5;
+}
+// Continuous, object-space plasma. Filter the fine layers as the surface
+// turns away from the camera instead of snapping between longitude cells.
+float turbulence(vec3 p,float lod){
+  float f=field(p,lod);
+  f+=.52*field(p*2.09,lod+1.);
+  f+=.28*field(p*4.23,lod+2.);
+  f+=.15*field(p*8.61,lod+3.);
+  return f;
 }
 void main(){
-  float ca=.5735764,sa=.819152,phi=clock.z;
-  vec3 s=vec3(0.,sa,ca),u=vec3(0.,-ca,sa),v=vec3(1.,0.,0.);
-  vec3 orbit=u*cos(phi)+v*sin(phi);
-  vec3 m=ca*s+sa*orbit;
-  float angle=tau*float(gl_InstanceID)/18.;
-  vec3 radial=(ca*orbit-sa*s)*cos(angle)+(v*cos(phi)-u*sin(phi))*sin(angle);
-  m.xy=rot(-.31)*m.xy;
-  radial.xy=rot(-.31)*radial.xy;
+  vec2 p=(vUv-.5)*2./fit();
+  float px=2./min(size.x/1.72,size.y);
+  mat3 frame=poleFrame();
+  vec3 m=frame[2];
+  float projected=length(m.xy);
+  vec2 axis=m.xy/projected;
+  vec2 d=vec2(dot(p,axis),dot(p,vec2(-axis.y,axis.x)));
+  float t=clock.x, r=length(p), limb=r-radius;
+  vec3 north=colour(.03), south=colour(.98), body=colour(.49);
+  vec3 shade=mix(south,north,smoothstep(-.44,.44,d.x));
+  float pulse=smoothstep(0.,.085,clock.w)*exp(-clock.w*3.9)*drive.x;
+  float flux=.68+.24*energy+.16*audio.x+.14*drive.y+.29*pulse;
+  float mist=turbulence(vec3(p*2.36,t*.038),-3.);
+  float nebula=exp(-sq((d.y+mist*.65)*1.85));
+  vec3 c=vec3(.002,.004,.012)+dust(p*23.)*.67+dust(p*7.)*.74;
+  c+=shade*(.05+mist*.25+sq(mist)*.45)*nebula*.70;
+  float corona=field(vec3(axis,1.)+vec3(p*17.,t*.28),-1.);
+  float halo=.34*exp(-abs(limb)*7.5)+(.83+.58*corona)*exp(-abs(limb)*(41.+21.*corona));
+  c+=shade*halo*gain*flux;
+
+  if(limb<px){
+    vec3 n=vec3(p,sqrt(max(0.,radius*radius-r*r)))/radius;
+    vec3 local=n*frame;
+    float lod=log2(5.*px/(radius*max(.18,n.z)));
+    vec3 q=local*vec3(4.,4.,6.);
+    q.xy=rot(.6*local.z+.08*t)*q.xy;
+    float flow=turbulence(q+vec3(13.,.09*t,9.),lod);
+    float folds=turbulence(q*2.33+flow*1.68-vec3(0.,t*.115,0.),lod+1.);
+    float filament=exp(-abs(folds+.34*flow)*16.);
+    float grains=field(q*15.,lod+4.);
+    float fire=clamp(.43+.79*flow+.60*folds+.16*grains,0.,1.);
+    float view=clamp(n.z,0.,1.);
+    float fresnel=pow(1.-view,2.);
+    float caps=pow(abs(local.z),7.);
+    float light=.23+.77*smoothstep(-.6,.92,dot(n,vec3(-.43,.75,.43)));
+    vec3 crust=mix(body,shade,.66);
+    float hot=(.06+fire*fire*1.53+.76*filament*fire)*light;
+    vec3 surface=pow(crust,vec3(1.48))*(hot+.10+caps*.8+1.45*fresnel)*flux;
+    surface+=mix(crust,vec3(1.),.72)*(hot*hot*.85+fresnel*.93+caps*.23);
+    surface+=shade*(.33+fire)*gain*pow(1.-view,.86);
+    c=mix(surface,c,smoothstep(-px,px,limb));
+  }
+  c+=mix(shade,vec3(1.),.42)*exp(-abs(limb)*120.)*(.5+.6*gain);
+
+  // Two opposed outflows, with a bright spine, a turbulent boundary and
+  // diffuse light. All streaks advect outwards in continuous coordinates.
+  float signPole=d.x<0.?-1.:1.;
+  float x=abs(d.x)-radius*projected;
+  if(x>-.22){
+    vec3 dye=signPole>0.?north:south;
+    float reach=max(0.,x)/projected;
+    float pole=length(vec2(x,d.y));
+    float front=smoothstep(-.08,.08,m.z*signPole);
+    float visible=mix(smoothstep(-px,px,limb),1.,front);
+    float width=.026+.10*reach+.012*audio.x;
+    float a=d.y/width;
+    float emission=flux*tune.y*(.84+.42*front*m.z);
+    float bloom=exp(-pole*14.);
+    float packet=exp(-sq((reach-1.46*clock.w)*5.))*drive.x*smoothstep(.0,.13,clock.w);
+    vec3 beam=dye*bloom*2.15*gain+vec3(1.)*exp(-pole*47.)*3.6;
+    if(abs(a)<4. && x>-.04){
+      vec3 path=vec3(reach*3.8-t*1.67,a*3.6,signPole*8.+t*.093);
+      float warp=field(path,-1.);
+      float footprint=3.6*px/width;
+      float smoke=turbulence(path+warp*.91,log2(footprint));
+      float w=a+.14*warp+.07*smoke;
+      float blur=.085+.46*footprint;
+      float thread=(.072/blur)*exp(-abs(smoke+warp*.43)/blur-sq(w)*1.18);
+      float core=exp(-sq(w)*17.);
+      float strands=exp(-sq(w)*1.4)*max(.04,.64+smoke*1.46);
+      float fall=smoothstep(-.035,.018,x)*exp(-.83*reach);
+      beam+=fall*(1.+.46*packet)*(dye*(2.20*strands+1.05*thread+core+gain*.31*exp(-a*a*.36))
+        +mix(dye,vec3(1.),.74)*core*(1.47+smoke));
+    }
+    c+=beam*visible*emission;
+  }
+  vec3 rgb=expose(c);
+  result=vec4(rgb,max(1.-smoothstep(-px,px,limb),max(rgb.r,max(rgb.g,rgb.b))));
+}`;
+
+export const magnetVertex=coloured+dipole+`
+out float side,along,shine;
+out vec3 point,ink;
+vec3 trace(float t, vec3 m, vec3 radial,float span) {
+  float h=sin(t);
+  return radius*((1.+span*.86*h)*cos(t)*m+2.19*span*h*h*radial);
+}
+void main(){
+  mat3 frame=poleFrame();
+  float id=float(gl_InstanceID);
+  float angle=tau*(id+.22*hash(id+3.))/14.;
+  vec3 radial=frame[1]*cos(angle)+frame[0]*sin(angle);
+  float span=.71+.45*hash(id+48.);
   along=float(gl_VertexID/2)/192.;
   float t=along*tau*.5;
-  point=trace(t,m,radial);
-  vec2 tangent=(trace(t+.002,m,radial)-point).xy;
+  point=trace(t,frame[2],radial,span);
+  vec2 tangent=(trace(t+.002,frame[2],radial,span)-point).xy;
   vec2 normal=vec2(-tangent.y,tangent.x)/max(.000001,length(tangent));
   side=gl_VertexID%2==0?-1.:1.;
-  gl_Position=vec4(point.xy*fit()+normal*side*5./size,0.,1.);
-  shine=.34+.43*pow(.5+.5*cos(14.*t-clock.x*1.8+angle),4.);
+  float width=clamp(min(size.x/1.72,size.y)*.011,6.,22.);
+  gl_Position=vec4(point.xy*fit()+normal*side*width/size,0.,1.);
+  float wave=.5+.5*cos(8.*t-clock.x*2.+angle);
+  shine=(.15+.29*pow(wave,5.))*(.73+.33*audio.y+.28*audio.z);
+  ink=colour(along);
 }`;
-export const magnetFragment=common+`
+export const magnetFragment=common+dipole+`
 in float side,along,shine;
-in vec3 point;
+in vec3 point,ink;
 out vec4 result;
 void main(){
-  float d=dot(point.xy,point.xy);
-  if(d<.418*.418 && point.z<sqrt(.418*.418-d))discard;
-  vec3 hue=mix(vec3(.027,.51,1.),vec3(.52,.083,1.),along);
-  float intensity=shine*(exp(-side*side*54.)+.12*gain*exp(-side*side*3.));
-  intensity*=smoothstep(.0,.125,min(along,1.-along));
-  result=vec4(hue*intensity,intensity);
+  float d=length(point.xy);
+  float aa=max(.0001,fwidth(d));
+  float visibility=point.z>0.?1.:smoothstep(radius-aa,radius+aa,d);
+  float intensity=shine*(exp(-side*side*32.)+.21*gain*exp(-side*side*3.));
+  // Dim edge-on arcs over the disc so they do not read as solid seams.
+  intensity*=.12+.88*smoothstep(radius-.02,radius+.10,d);
+  intensity*=visibility*smoothstep(.015,.145,min(along,1.-along));
+  intensity*=.62+.38*smoothstep(-.45,.45,point.z);
+  result=vec4(ink*intensity,intensity);
 }`;

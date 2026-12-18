@@ -1,3 +1,4 @@
+import { useSkin } from "../stores/skinStore";
 import { useAtmosphereStore } from "../stores/atmosphereStore";
 import { atmosphereDefaults, type AtmosphereSettings as Settings } from "../utils/atmosphere";
 import { pulseDepth } from "../utils/reflectionPulse";
@@ -10,7 +11,8 @@ const keys: Record<Section, Array<keyof Omit<Settings, "intensity" | "response">
 export function AtmosphereSettings({ lowPerformance, section }: { lowPerformance: boolean; section: Section }) {
   const { settings, update } = useAtmosphereStore();
   const { t } = useI18n();
-  return <div className="appearance-effects">
+  const locked = useSkin(s => s.active.themeFamily !== "classic") && section !== "motion";
+  return <div className="appearance-effects" {...(locked ? { inert: "" } : {})}>
     {section === "music" && lowPerformance && <p role="status">{t("fx.eco")}</p>}
     {keys[section].map(key => <div key={key}>
       <label className="appearance-effect-row"><span className="setting-title"><b>{t(`fx.${key}`)}</b><Hint>{t(`fx.${key}Hint`)}</Hint></span>

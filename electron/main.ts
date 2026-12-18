@@ -1,3 +1,4 @@
+import { attachPawOutline } from "./pawOutline";
 import { centredDefaultBounds, fillsDisplay, fitWindowBounds, isCollapsedCornerBounds, restorableNormalBounds, scaledUiZoom } from "./windowFit";
 import { WindowStateMachine, maximizeToggleRestores, type WindowSnapshot } from "./windowStateMachine";
 import { CaptionDrag, readWindowsSnapEnabled, sameBounds, snapPreviewBounds, snapTargetAt } from "./windowDragSnap";
@@ -143,7 +144,8 @@ let externalOpenTimer: NodeJS.Timeout | undefined;
 let rendererAcceptsExternalFiles = false;
 const windowResize = new DipWindowResize(() => mainWindow, () => screen.getCursorScreenPoint(),
   () => Boolean(mainWindow && !mainWindow.isDestroyed() && !mainWindow.isMaximized()
-    && !mainWindow.isMinimized() && immersiveActive && !compactActive && !clickThrough));
+    && !mainWindow.isMinimized() && !windowInFullscreen && !compactActive && !clickThrough
+    && (immersiveActive || earControllers.has(mainWindow))));
 let onlineView: WebContentsView | null = null;
 /**
  * What the embedded YouTube view is for: the web player ("web"), or only the
@@ -1179,11 +1181,15 @@ function setClickThrough(enabled: boolean) {
   sendToMainWindow("window:click-through-state", enabled);
 }
 
+const earControllers = new WeakMap<BrowserWindow, ReturnType<typeof attachPawOutline>>();
 function refreshWindowOutline() {
   if (!mainWindow || mainWindow.isDestroyed() || process.platform !== "win32") return;
   mainWindow.setHasShadow(false);
   const bounds = mainWindow.getBounds();
-  applyNativeWindowOutline(mainWindow, fillsDisplay(bounds, screen.getDisplayMatching(bounds)));
+  const ears = earControllers.get(mainWindow);
+  applyNativeWindowOutline(mainWindow, fillsDisplay(bounds, screen.getDisplayMatching(bounds)), ears?.raised());
+  // The native outline resets SetWindowRgn on restore and material changes.
+  ears?.sync();
 }
 
 function setWindowGlass(material: "acrylic" | "mica" | "none") {
@@ -1829,7 +1835,11 @@ app.whenReady().then(async () => {
   const trustedWindowSender = (event: IpcMainEvent) => Boolean(mainWindow
     && event.sender === mainWindow.webContents && event.senderFrame === mainWindow.webContents.mainFrame);
   ipcMain.on("window:resize-start", (event, edge: string) => {
-    if (trustedWindowSender(event)) windowResize.begin(edge);
+    if (!trustedWindowSender(event) || !mainWindow) return;
+    // Only the top edge moves away from Windows’ native resize border.
+    if (immersiveActive || (earControllers.get(mainWindow)?.raised() && ["n", "ne", "nw"].includes(edge))) {
+      windowResize.begin(edge);
+    }
   });
   ipcMain.on("window:resize-move", event => {
     if (trustedWindowSender(event)) {
@@ -2227,6 +2237,17 @@ app.whenReady().then(async () => {
     return result;
   });
   ipcMain.handle("audio-route:status", () => ({ ok: true, route: audioRoutes.snapshot() }));
+  // Never accept arbitrary window regions from renderer content.
+  ipcMain.handle("window:paw-band",(event, fraction: number) => {
+    const win=mainWindow;
+    if (!win || win.isDestroyed() || win.webContents !== event.sender || event.senderFrame !== win.webContents.mainFrame) return false;
+    let controller=earControllers.get(win);
+    if (!controller) {
+      controller=attachPawOutline(win,refreshWindowOutline);
+      earControllers.set(win,controller);
+    }
+    return controller(currentWindowGlass==="none" && !immersiveActive && !windowInFullscreen ? fraction : 0);
+  });
   ipcMain.on("window:glass", (_, material: "acrylic" | "mica" | "none") => setWindowGlass(material));
   ipcMain.handle("dialog:confirm-plugin-removal", async (_, rawName: unknown) => {
     if (!mainWindow) return false;

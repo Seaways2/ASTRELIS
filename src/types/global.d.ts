@@ -51,6 +51,7 @@ declare global {
         update(patch: Partial<DesktopPreferences>): Promise<DesktopPreferencesResult>;
         onChanged(listener: (preferences: DesktopPreferences) => void): () => void;
       };
+      setPawBand?(fraction: number): Promise<boolean>;
       setWindowGlass(material: "acrylic" | "mica" | "none"): void;
       setColorTheme(theme: "dark" | "light" | "system"): void;
       /** The native plugin windows' title bar follows this (dark/light, theme accent, readable accent). */

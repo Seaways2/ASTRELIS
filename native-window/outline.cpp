@@ -31,22 +31,32 @@ static bool readOwnedWindow(napi_env env, napi_value value, HWND& hwnd) {
 }
 
 static napi_value apply(napi_env env, napi_callback_info info) {
- size_t count=2; napi_value args[2]; napi_get_cb_info(env,info,&count,args,nullptr,nullptr);
- bool square=false; HWND hwnd=nullptr;
- if(count!=2 || !readOwnedWindow(env,args[0],hwnd) || napi_get_value_bool(env,args[1],&square)!=napi_ok) {napi_throw_type_error(env,nullptr,"Expected owned HWND Buffer and square boolean");return nullptr;}
+ size_t count=3; napi_value args[3]; napi_get_cb_info(env,info,&count,args,nullptr,nullptr);
+ bool square=false, raisedEars=false; HWND hwnd=nullptr;
+ if(count<2 || !readOwnedWindow(env,args[0],hwnd) || napi_get_value_bool(env,args[1],&square)!=napi_ok ||
+    (count==3 && napi_get_value_bool(env,args[2],&raisedEars)!=napi_ok)) {
+  napi_throw_type_error(env,nullptr,"Expected owned HWND Buffer, square and optional raisedEars booleans");return nullptr;
+ }
  // DWM is the single owner of the window contour. Windows 11 clips the whole
  // composed window, including the Accent Acrylic backdrop, with an
  // anti-aliased rounded corner. The renderer must stay square (CSS radius 0
  // under native glass); a second CSS arc leaves a crescent of the dark accent
  // tint between the two curves. Emulated maximize/fullscreen pass square=true
  // because DWM cannot see Electron's transparent-window maximize.
- // A custom SetWindowRgn is never used: it is aliased and can make DWM drop
- // the system backdrop while the frameless window is maximized.
+ // The raised ear strip is transparent. DWM would still outline the full
+ // rectangular bounds above the player, independently of the input region.
+ // Earlier Windows versions ignore these attributes.
+ const COLORREF border = raisedEars ? DWMWA_COLOR_NONE : DWMWA_COLOR_DEFAULT;
+ const HRESULT borderResult = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &border, sizeof(border));
+ square = square || raisedEars;
  const DWM_WINDOW_CORNER_PREFERENCE cornerPreference = square ? DWMWCP_DONOTROUND : DWMWCP_ROUND;
  const HRESULT cornerResult = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &cornerPreference, sizeof(cornerPreference));
  const bool regionCleared = SetWindowRgn(hwnd, nullptr, TRUE) != 0;
  // Before Windows 11 the corner attribute is unsupported; the window stays square.
- const bool ok = regionCleared && (square || SUCCEEDED(cornerResult) || cornerResult == E_INVALIDARG);
+ // A supported DWM frame must accept both changes. If it rejects the border
+ // override, the renderer can keep ears inside the title bar instead.
+ const bool borderOk = !raisedEars || SUCCEEDED(borderResult) || cornerResult == E_INVALIDARG;
+ const bool ok = regionCleared && borderOk && (SUCCEEDED(cornerResult) || cornerResult == E_INVALIDARG || (square && !raisedEars));
  napi_value result; napi_get_boolean(env,ok,&result); return result;
 }
 

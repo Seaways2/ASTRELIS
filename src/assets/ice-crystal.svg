@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+  <defs>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#fbffff"/><stop offset=".45" stop-color="#79ceff"/><stop offset="1" stop-color="#1967b3"/>
+    </linearGradient>
+    <g id="tip" fill="url(#rim)" stroke="#3f87cc" stroke-width=".65" stroke-linejoin="round">
+      <path d="M40 2l3 6-2 4 7-4-1 4-5 4v6h-4v-6l-5-4-1-4 7 4-2-4z"/>
+      <path d="M40 4v16" stroke="#fff" fill="none"/>
+    </g>
+  </defs>
+  <use href="#tip" transform="rotate(0 40 40)"/>
+  <use href="#tip" transform="rotate(45 40 40)"/>
+  <use href="#tip" transform="rotate(90 40 40)"/>
+  <use href="#tip" transform="rotate(135 40 40)"/>
+  <use href="#tip" transform="rotate(180 40 40)"/>
+  <use href="#tip" transform="rotate(225 40 40)"/>
+  <use href="#tip" transform="rotate(270 40 40)"/>
+  <use href="#tip" transform="rotate(315 40 40)"/>
+</svg>

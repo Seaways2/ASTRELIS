@@ -151,8 +151,8 @@ export interface VisualizerScene {
   setLensImage(image: ImageBitmap | undefined): void;
   /** The wallpaper's background-position in percentages; changing it does not rebuild the scene. */
   setLensFocus(x: number, y: number): void;
-  /** The ASTRELIS lockup mask, for scenes that show it (Studio VU); the others ignore it. */
-  setLogo?(image: ImageBitmap | undefined): void;
+  /** The brand mask and surface texture atlas are owned by the host or worker. */
+  setLogo?(image: ImageBitmap | undefined, finishes?: ImageBitmap): void;
   /** Instrument artwork owned by the host or worker. */
   setPanelArt?(art: VisualizerPanelArt | undefined): void;
   draw(now: number, audio: VisualizerAudioSource): void;

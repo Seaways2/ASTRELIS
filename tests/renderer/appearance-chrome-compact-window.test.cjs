@@ -11,7 +11,7 @@ const read = relative => fs.readFileSync(path.join(root, relative), "utf8").repl
 test("App renders the scrolling title and the cover wash only in the compact window", () => {
   const app = read("src/App.tsx");
   assert.match(app, /\{compactMode \? <ScrollingTitle text=\{displayName \|\| t\("common\.waitingAudio"\)\} \/> : <b>\{displayName \|\| t\("common\.waitingAudio"\)\}<\/b>\}/);
-  assert.match(app, /<footer className="transport">\n\s*\{compactMode && <CompactCoverTint cover=\{displayCover\} accent=\{interfaceAccent\} \/>\}/);
+  assert.match(app, /<footer className="transport">\n\s*\{compactMode && !shell && <CompactCoverTint cover=\{displayCover\} accent=\{interfaceAccent\} \/>\}/);
 });
 
 test("the wash is computed once per cover, never per frame, and falls back to the accent", () => {

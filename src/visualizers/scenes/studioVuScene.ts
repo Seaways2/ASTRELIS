@@ -1,4 +1,4 @@
-import { cabinet, canopy, type Paint } from "../physical/materials";
+import { box, cabinet, canopy, glow, grad, texture, type Paint } from "../physical/materials";
 import type { Rgb } from "../galaxyPalette";
 import { frameIsDue, nextFrameDue, spectrumRise } from "../framePacing";
 import type { VisualizerAudioSource, VisualizerLayout, VisualizerScene, VisualizerSceneOptions, VisualizerSurface } from "../visualizerScene";
@@ -15,6 +15,31 @@ export interface StudioVuSceneHelpers {
   visualizerTargetFps(options: Pick<VisualizerSceneOptions, "playbackActive" | "settings">): number;
   visualizerSceneStructure(options: VisualizerSceneOptions): string;
   parseAccent(value: string): Rgb;
+}
+
+// Fit the front panel into a solid walnut housing. Keep all the front-facing
+// members parallel to the painted meter panel, including the two brass inlays.
+function housing(c: Paint, finishes?: ImageBitmap) {
+  glow(c,600,470,539,29,"#000 #000e #0000");
+  box(c,105,-83,990,564,30,grad(c,0,-83,0,564,"#5b3920 #231208 #150d08"),"#110c09",2);
+  texture(c,finishes,"walnut",105,-83,990,564,.83);
+  for (const side of [-1,1]) {
+    c.save();
+    c.translate(600 + side*495,0); c.scale(-side,1);
+    c.beginPath(); c.roundRect(0,-83,990,564,30); c.clip();
+    // Vertical end grain. Sample a different section on each side.
+    c.save(); c.translate(0,481); c.rotate(-Math.PI/2);
+    box(c,0,0,564,92,0,"#321b10");
+    texture(c,finishes,"walnut",side<0 ? -97 : 0,0,667,92,.80);
+    c.restore();
+    box(c,0,-83,92,564,0,grad(c,0,0,92,0,"#030306ed #e9cfab33 #1009084c #351d0b24 #07040235 #1207036b #030201e0"));
+    box(c,0,-83,92,564,0,grad(c,0,-83,0,564,"#f5cc8c21 #0000 #0000 #160a0679 #070404cb"));
+    box(c,53,-83,4,564,1,grad(c,53,0,4,0,"#1d1008 #f1ce8b #805927 #291701"));
+    c.restore();
+  }
+  box(c,171,-83,858,564,26,grad(c,171,0,858,0,"#47290e #d9b771 #5c3e21 #cfab72 #533415"),"#0b0806",2);
+  box(c,173,-81,854,560,24,"#0b0a0c");
+  box(c,122,477,956,6,3,grad(c,0,477,0,6,"#745134 #100905 #070707"));
 }
 
 /** Paused, the scene rests once the needles and LEDs have settled, and at the latest after this long. */
@@ -41,6 +66,8 @@ export function createStudioVuScene(
     layer.height = Math.max(1, height);
     return layer;
   };
+  let finishes: ImageBitmap | undefined;
+  let lastLayout: VisualizerLayout | undefined;
   let shell: VisualizerSurface | undefined, dx=0, dy=0;
   const painter = createStudioVuPainter(createLayer);
   const structure = helpers.visualizerSceneStructure(options);
@@ -144,18 +171,20 @@ export function createStudioVuScene(
 
   const resize = (layout: VisualizerLayout) => {
     wake();
+    lastLayout = layout;
     size = { width: layout.width, height: layout.height };
     if (canvas.width !== layout.width) canvas.width = layout.width;
     if (canvas.height !== layout.height) canvas.height = layout.height;
-    const k=Math.min(layout.width/1410,layout.height/850);
+    const k=Math.min(layout.width/1250,layout.height/764);
     dx=Math.round((layout.width-1140*k)/2);
-    dy=Math.round((layout.height-595*k)/2-30*k);
+    dy=Math.round((layout.height-595*k)/2-39*k);
     if (!shell || shell.width !== layout.width || shell.height !== layout.height) {
       shell=createLayer(layout.width,layout.height);
       const c = shell.getContext("2d", { willReadFrequently: true }) as Paint;
       if (c) {
         c.setTransform(k,0,0,k,layout.width/2-600*k,layout.height/2-237*k);
-        cabinet(c,"SV-04",485,"#75bfff",-116);
+        cabinet(c,"SV-04",485,"#75bfff",-116,undefined,finishes);
+        housing(c,finishes);
         canopy(c,-116,485);
       }
     }
@@ -167,7 +196,11 @@ export function createStudioVuScene(
     resize,
     setLensImage() {},
     setLensFocus() {},
-    setLogo(image) {
+    setLogo(image, textures) {
+      if (finishes !== textures) {
+        finishes = textures; shell = undefined;
+        if (lastLayout) resize(lastLayout);
+      }
       painter.setLogo(image);
       wake();
     },

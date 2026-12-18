@@ -1,6 +1,6 @@
 import { gradientShader } from "../auroraPalette";
 
-export const uniformNames = ["size","audio","clock","drive","tune","raster","gain","themeTint","uStops[0]","uMix","energy"];
+export const uniformNames = ["size","audio","clock","drive","tune","raster","gain","uStops[0]","uMix","energy"];
 export const common = `#version 300 es
 precision highp float;
 uniform vec2 size;
@@ -22,14 +22,9 @@ mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 vec2 fit(){return min(size.x/1.72,size.y)/size;}
 `;
 
-const coloured = common + gradientShader + `
-uniform vec3 themeTint;
+export const coloured = common + gradientShader + `
 vec3 colour(float t){
-  t=clamp(t,0.,1.);
-  vec3 ink=mix(vec3(0.,.89,1.),vec3(.15,.41,1.),smoothstep(.03,.38,t));
-  ink=mix(ink,vec3(.51,.31,1.),smoothstep(.35,.67,t));
-  ink=mix(ink,vec3(.96,.28,.81),smoothstep(.64,.99,t));
-  return mix(ink*mix(vec3(1.),themeTint,.23),pow(auroraColour(t),vec3(.56)),uMix);
+  return pow(auroraColour(t),vec3(.56));
 }
 `;
 
@@ -72,7 +67,7 @@ void main(){
   float halo=exp(-d*.41)*gain;
   float slope=smoothstep(0.,3.,-heightPx)*(1.-smoothstep(.07,.16,-heightPx/size.y));
   vec3 c=tint*(edge+.5*halo+.028*exp(-d*.083))*light*fade;
-  c+=vec3(.55,.81,1.)*edge*pow(light,3.)*.29*fade;
+  c+=mix(tint,vec3(1.),.58)*edge*pow(light,3.)*.29*fade;
   c+=tint*pow(hash(dot(floor(gl_FragCoord.xy),vec2(17.,123.))),19.)*max(0.,light-.39)*halo*.64*fade;
   result=vec4(c,fade*max(.39*slope*smoothstep(.0,.31,light),max(.84*edge,.13*halo)));
 }`;
@@ -253,7 +248,7 @@ void main(){
   }
   float depth=project(p);
   vec3 dye=pigment(p.x);
-  if(blade==8)dye=mix(dye,vec3(1.,.29,.73),.54);
+  if(blade==8)dye=mix(dye,colour(.88),.54);
   vColor=mix(dye,vec3(1.),white)*glow*1.18*(.66+.5*energy);
   gl_PointSize=clamp(diameter*depth*min(size.x/1050.,size.y/550.),1.35,48.);
 }`;

@@ -1,0 +1,255 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const ts = require("typescript");
+
+function load(file, overrides = {}, globals = {}) {
+  const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2021 }
+  }).outputText;
+  const result = {};
+  new Function("exports", "require", ...Object.keys(globals), code)(
+    result, id => overrides[id] ?? require(id), ...Object.values(globals));
+  return result;
+}
+const skin = load("src/utils/skin.ts");
+const base = skin.readSkin(null);
+const names = ["reference", "cream", "sakura", "aqua", "snow", "christmas"];
+const variants = names.map(id => skin.palettes.includes(id)
+  ? { ...base, themeFamily: "pawCafe", pawPalette: id }
+  : { ...base, themeFamily: id });
+
+test("missing and malformed skin fields default independently", () => {
+  for (const raw of ["", null, "null", "{", "[]", '{"themeFamily":"invalid","pawEars":0}']) {
+    assert.deepEqual(skin.readSkin(raw), { themeFamily:"classic", goldFinish:"brushed", pawPalette:"cream", pawEars:true });
+  }
+  assert.equal(skin.resolveSkin(base), null);
+  assert.equal(skin.readSkin('{"themeFamily":"snow","pawPalette":4}').themeFamily,"snow");
+});
+
+test("six palettes round trip without shared or malformed ink", () => {
+  const colours = variants.map(item => {
+    assert.deepEqual(skin.readSkin(JSON.stringify(item)), item);
+    const { light, ...scheme } = skin.resolveSkin(item);
+    assert.equal(light, !["reference", "christmas"].includes(item.themeFamily));
+    for (const value of Object.values(scheme)) assert.match(value, /^#[a-f0-9]{6}$/i);
+    return scheme.visual;
+  });
+  assert.equal(new Set(colours).size, 6);
+});
+
+function harness() {
+  const data = new Map([["player", '{"wallpaper":"custom","device":"asIo","accentSource":"cover"}']]);
+  const pending = [];
+  const localStorage = { getItem:key=>data.get(key), setItem:(k,v)=>data.set(k,v), removeItem:k=>data.delete(k) };
+  class Image {
+    decode() { return new Promise((resolve,reject)=>pending.push({resolve,reject})); }
+  }
+  const boot = () => load("src/stores/skinStore.ts", {
+    "../utils/skin":skin, "../assets/skin-ornaments.webp":{ default:"offline" }
+  }, {localStorage,Image}).useSkin.getState;
+  return {boot,data,pending};
+}
+
+test("preview races, failure, apply, restart, cancel and reset preserve previous settings", async () => {
+  const {boot,data,pending}=harness();
+  const original=[...data];
+  const state=boot();
+  const late=state().preview(variants[1]);
+  await state().preview(variants[0]);
+  state().apply();
+  pending.shift().reject();
+  await late;
+  assert.equal(state().failed, undefined);
+  const fail=state().preview(variants[2]);
+  pending.shift().reject();
+  await fail;
+  assert.deepEqual(state().active,variants[0]);
+  assert.equal(state().artReady,false);
+  const retry=state().preview({...variants[2],pawEars:false});
+  pending.shift().resolve();
+  await retry;
+  state().apply();
+  const restarted=boot();
+  assert.deepEqual(restarted().active,{...variants[2],pawEars:false});
+  restarted().cancel();
+  pending.shift().resolve();
+  await Promise.resolve();
+  assert.equal(restarted().artReady,false);
+  await state().preview(variants[4]);
+  state().cancel();
+  assert.deepEqual(state().active,restarted().saved);
+  state().reset();
+  assert.deepEqual(state().active,base);
+  assert.deepEqual([...data],original);
+});
+
+test("black gold finishes preserve old profiles and participate in preview, cancel and reset", async () => {
+  const {boot,data}=harness();
+  for (const raw of ['{"themeFamily":"reference"}','{"themeFamily":"reference","goldFinish":"bad"}']) {
+    assert.equal(skin.readSkin(raw).goldFinish,"brushed");
+  }
+  const state=boot(), reference=variants[0];
+  for (const goldFinish of skin.goldFinishes) {
+    const before=state().saved;
+    const next={...reference,goldFinish};
+    await state().preview(next);
+    assert.deepEqual(skin.resolveSkin(next),skin.resolveSkin(reference));
+    state().cancel();
+    assert.deepEqual(state().active,before);
+    await state().preview(next);
+    state().apply();
+    assert.deepEqual(boot()().active,next);
+  }
+  state().reset();
+  assert.equal(boot()().active.goldFinish,"brushed");
+  assert.equal(data.size,1);
+});
+
+test("paw outline preserves the full player and leaves the gap open across scale factors", () => {
+  const {pawRegion}=load("electron/pawOutline.ts");
+  for (const factor of [1,1.25,1.5,2]) {
+    const width=1200*factor, height=800*factor;
+    const rects=pawRegion(width,height,.1);
+    const hit=(x,y)=>rects.some(r=>x>=r.x&&x<r.x+r.width&&y>=r.y&&y<r.y+r.height);
+    for (const x of [.15,.85]) assert.ok(hit(width*x,height*.05));
+    assert.ok(!hit(width*.5,height*.05));
+    assert.ok(hit(0,height*.1) && hit(width-1,height-1));
+  }
+  assert.deepEqual(pawRegion(100,100,NaN),[]);
+});
+test("black gold is a continuous, opaque backing below the player with no rail dividers", () => {
+  const css = fs.readFileSync("src/styles/skins.css", "utf8");
+  const start = css.indexOf("#root .app-shell[data-theme-family]:not");
+  const metal = css.slice(start,css.indexOf("/* One offline atlas",start));
+  assert.match(metal,/--skin-face:.*var\(--grain\),#101012/);
+  assert.match(metal,/background:var\(--skin-face\) !important/);
+  assert.match(metal,/ambient-background-canvas.*visibility:hidden/);
+  assert.match(metal,/titlebar,\.transport,\.workspace > \.sidebar[^}]*border-color:transparent[^}]*box-shadow:none/);
+  assert.doesNotMatch(metal,/visualizer-canvas|visualizer-transition-layer/);
+  assert.match(css,/\.paw-band i:first-child \{ scale:-1 1/);
+  assert.doesNotMatch(css,/\.paw-band i\+i \{[^}]*scale:-1/);
+});
+
+test("ear band scales continuously across the old height cutoff and compact mode", () => {
+  const { pawBandFraction } = load("src/app/usePawBand.ts", { react: {} });
+  const { pawRegion } = load("electron/pawOutline.ts");
+  const { scaledUiZoom, UI_SCALES } = load("electron/windowFit.ts");
+  for (const [width, height] of [[640,400],[960,662],[1219,707],[1600,900],[1920,1080],[420,124],[680,172]]) {
+    const compact = height < 200;
+    for (const zoom of UI_SCALES) {
+      const scale = scaledUiZoom(width, height, zoom, compact ? "compact" : "normal");
+      const fraction = pawBandFraction(Math.round(width/scale), Math.round(height/scale), compact);
+      assert.ok(fraction > 0 && fraction <= .2);
+      const [body] = pawRegion(width, height, fraction);
+      assert.ok(Math.abs(body.y - fraction * height) <= .5);
+      assert.ok(body.height + .5 >= (compact ? 114 : 380) * scale);
+    }
+  }
+  for (let h = 400; h < 1100; h++) {
+    const a = pawBandFraction(1250,h,false)*h;
+    const b = pawBandFraction(1250,h+1,false)*(h+1);
+    assert.ok(b >= a - 1e-6 && b - a <= 1.001);
+  }
+  assert.equal(pawBandFraction(0,0,false),0);
+});
+
+test("fixed themes leave the original deck decorations and glass settings dormant", () => {
+  const app = fs.readFileSync("src/App.tsx","utf8");
+  const css = fs.readFileSync("src/styles/skins.css","utf8");
+  assert.match(app, /<AtmosphereLayer[^>]*disabled=\{fixedShell \|\|/);
+  assert.match(css,/\.cd-ticks,\.cd-flow,\.disc-ring,\.laser-spark[^}]*display:none/);
+  assert.match(css,/\.compact-cover-tint \{ display:none/);
+  assert.ok(app.indexOf("window.desktop?.setWindowGlass(") < app.indexOf("const band = usePawBand("));
+  const paw = fs.readFileSync("src/app/usePawBand.ts","utf8");
+  assert.match(paw,/useEffect\(\(\) => \{\s*const shape/);
+});
+
+test("all cafe palettes share the turntable and keep the kitten with its platform", () => {
+  const css = fs.readFileSync("src/styles/cafe.css","utf8");
+  assert.match(css,/\[data-theme-family=pawCafe\]\[data-paw-palette\]\[data-decor=on\]/);
+  assert.match(css,/\.cafe-kitten, & \.cafe-crate \{ display:none/);
+  assert.doesNotMatch(css,/sidebar-bottom::before/);
+  assert.match(css,/max-height:calc\(100vh - var\(--ear-band\)/);
+});
+
+test("cream appearance settings stay unmasked and a short window scrolls the full turntable", () => {
+  const css = fs.readFileSync("src/styles/cafe.css", "utf8");
+  assert.match(css, /\.page-content:has\(> \.appearance-layout\)\s*\{[^}]*mask-image:\s*none/);
+  assert.match(css, /\.meters\s*\{[^}]*grid-template-rows:\s*repeat\(5,\s*max-content\)/);
+  assert.match(css, /\.meters \.cd-deck\s*\{[^}]*min-height:\s*min-content/);
+  assert.doesNotMatch(css, /\.meters\s*\{[^}]*overflow(?:-y)?:\s*(hidden|clip)/);
+});
+
+test("the paw title bar resizes northward in DIP without moving the opposite edge", () => {
+  const { DipWindowResize } = load("electron/windowGeometry.ts");
+  const main=fs.readFileSync("electron/main.ts","utf8");
+  assert.match(main,/earControllers\.get\(mainWindow\)\?\.raised\(\) && \["n", "ne", "nw"\]\.includes\(edge\)/);
+  for(const edge of ["nw","n","ne"]){
+    let point={x:300,y:120}, bounds={x:30,y:25,width:1200,height:750};
+    const win={getBounds:()=>bounds,getMinimumSize:()=>[640,400],setBounds:b=>{bounds=b;}};
+    const resize=new DipWindowResize(()=>win,()=>point,()=>true);
+    resize.begin(edge);
+    point={x:315,y:150};
+    resize.update();
+    assert.equal(bounds.y,55);
+    assert.equal(bounds.y+bounds.height,775);
+    assert.equal(bounds.width,edge==="nw"?1185:edge==="ne"?1215:1200);
+    resize.end();
+  }
+});
+
+test("a previous light preference cannot put a navy rectangle behind a themed machine", () => {
+  const css=fs.readFileSync("src/styles/workspace-modules.css","utf8");
+  const backdrops=css.split("\n").filter(line=>line.includes("visualizer-transition-layer:has") && line.includes("::before"));
+  assert.ok(backdrops.length);
+  for (const rule of backdrops) assert.ok(rule.includes('[data-theme-family="classic"]'));
+});
+
+test("dedicated theme accents leave explicit and cover palettes alone", () => {
+  const {paletteAccent} = load("src/visualizers/auroraPalette.ts");
+  for (const preset of ["theme","jade","cover"]) {
+    const colours = variants.map(item => {
+      const theme=skin.resolveSkin(item).visual;
+      return paletteAccent({preset, manual:"jade", saturation:1, exposure:1, theme,
+        cover:["#aabbcc","#decdef","#334455","#aaccff"]});
+    });
+    assert.equal(new Set(colours).size,preset==="theme" ? 6 : 1);
+  }
+});
+
+test("square atlas cells keep their proportions, including the compact title and pressed slider", () => {
+  const css = fs.readFileSync("src/styles/skins.css","utf8");
+  const rules = css.match(/[^{}]*\{[^{}]*300% 300%[^{}]*\}/g);
+  assert.ok(rules.length >= 8);
+  for (const rule of rules) {
+    assert.match(rule, /aspect-ratio:1\b|width:(\d+)px; height:\1px;/, rule);
+    assert.doesNotMatch(rule, /skew|scale[XY]/);
+  }
+  assert.doesNotMatch(fs.readFileSync("src/styles/global.css","utf8"), /\.now-status i\s*\{/);
+});
+
+test("only a raised paw band hides the native outline and restores it on failure or navigation", () => {
+  const {attachPawOutline}=load("electron/pawOutline.ts", {}, {process:{platform:"win32"}});
+  const events = new (require("node:events").EventEmitter)();
+  const frames = [];
+  let region = [], fail = false;
+  const win = Object.assign(events, {
+    webContents:new (require("node:events").EventEmitter)(),
+    isDestroyed:()=>false, isFullScreen:()=>false, isMaximized:()=>false,
+    getContentSize:()=>[1200,800],
+    setShape(next) { if (fail && next.length) throw new Error("region"); region = next; }
+  });
+  const update = attachPawOutline(win, () => { frames.push(update.raised()); update.sync(); });
+  assert.equal(update(.1),true);
+  assert.ok(region.length > 1);
+  assert.equal(update(.08),true);
+  assert.deepEqual(frames,[true]);
+  win.webContents.emit("did-start-navigation",{}, "",false,true);
+  assert.deepEqual(region,[]);
+  assert.deepEqual(frames,[true,false]);
+  fail=true;
+  assert.equal(update(.1),false);
+  assert.deepEqual(frames,[true,false,true,false]);
+  assert.equal(update.raised(),false);
+});

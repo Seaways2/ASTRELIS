@@ -10,7 +10,7 @@ export const presets = {
 };
 export type Palette = { preset: keyof typeof presets | "theme" | "cover"; manual: keyof typeof presets; saturation: number; exposure: number };
 export type AuroraOptions = Palette & { refined?: boolean; cover?: readonly string[]; theme: string; liquid: boolean; bands: number; reflection: number; ripple: number; contour?: number };
-export const family = ["waveform","particles","pulse","spectrum","mirror","radial","studioVu","particleBloom","liquidAurora","auroraMountains", "luminousBloom", "particleTunnel"] as const;
+export const family = ["waveform","particles","pulse","spectrum","mirror","radial","studioVu","particleBloom","liquidAurora","auroraMountains","luminousBloom","particleTunnel","nebulaStorm","pulsar","musicBox"] as const;
 export type Member = typeof family[number];
 export type Preferences = {
   shared: Palette;
@@ -61,7 +61,7 @@ export function toggleRecommendation(p: Preferences): Preferences {
 
 export function groupMember(p: Preferences, id: Member) {
   return id === "particleBloom" || id === "liquidAurora" ||
-    id === "auroraMountains" || id === "particleTunnel" || id === "luminousBloom" || (id === "mirror" && p.liquid);
+    id === "nebulaStorm" || id === "pulsar" || id === "auroraMountains" || id === "particleTunnel" || id === "luminousBloom" || (id === "mirror" && p.liquid);
 }
 
 export function paletteFor(p: Preferences, id: Member): Palette {
@@ -145,18 +145,38 @@ vec3 auroraColour(float x) {
   return mix(uStops[2],uStops[3],(x-.68)/.32);
 }`;
 export const gradientUniforms = ["uStops[0]", "uMix"];
+// A gently split hue keeps the two poles and depth layers distinct.
+// Generate the ramp on theme changes, never per frame or per fragment.
+export function fieldStops(accent: string) {
+  const rgb = linear(accent).map(Math.sqrt);
+  const peak = Math.max(...rgb, .001);
+  const mean = (rgb[0]+rgb[1]+rgb[2])/3;
+  const stops = new Float32Array(12);
+  for (const [i, angle] of [-.54, -.16, .13, .49].entries()) {
+    for (let c=0; c<3; c++) {
+      const delta = (rgb[(c+2)%3]-rgb[(c+1)%3])/Math.sqrt(3);
+      const v = mean + (rgb[c]-mean)*Math.cos(angle) + delta*Math.sin(angle);
+      stops[3*i+c] = Math.min(1,Math.max(.018,v/peak)) ** 2;
+    }
+  }
+  return stops;
+}
+
 export class Gradient {
   private current = new Float32Array(12);
   private target = new Float32Array(12);
   private remaining = 0;
   private mix = 0;
   private goal = 0;
-  constructor(options?: AuroraOptions) { this.update(options); this.advance(.45); }
-  update(options?: AuroraOptions) {
-    this.goal = options && (options.liquid || options.preset !== "theme") ? 1 : 0;
-    if (options && this.goal) {
-      this.target = paletteStops(options);
-      if (!this.mix) this.current.set(this.target);
+  constructor(options?: AuroraOptions, fieldAccent?: string) { this.update(options, fieldAccent); this.advance(.45); }
+  update(options?: AuroraOptions, fieldAccent?: string) {
+    let stops: Float32Array | undefined;
+    if (options && (options.liquid || options.preset !== "theme")) stops = paletteStops(options);
+    else if (fieldAccent !== undefined) stops = fieldStops(options?.theme ?? fieldAccent);
+    this.goal = stops ? 1 : 0;
+    if (stops) {
+      this.target.set(stops);
+      if (!this.mix) this.current.set(stops);
     }
     this.remaining = .45;
   }

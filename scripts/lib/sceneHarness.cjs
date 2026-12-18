@@ -56,7 +56,7 @@ modules["./scenes/liquidAurora"] = load("src/visualizers/scenes/liquidAurora.ts"
   "../musicDynamics": modules["./musicDynamics"], "./auroraShader": load("src/visualizers/scenes/auroraShader.ts", name => glModules[name])
 })[name]);
 const physical = { "../gl/program": glProgram, "../framePacing": modules["./framePacing"], "../musicDynamics": modules["./musicDynamics"] };
-for (const file of ["motion","materials","device","vessel","sand","fluid","suspension","floating","mechanical","musicBoxGears","musicBox","scene"]) {
+for (const file of ["motion","materials","device","vessel","sand","fluid","suspension","floating","musicBoxGears","mechanical","musicBox","scene"]) {
   physical["./" + file] = load("src/visualizers/physical/" + file + ".ts", name => physical[name]);
 }
 modules["./physical/scene"] = physical["./scene"];
@@ -97,7 +97,12 @@ function lightCanvas(meter) {
 }
 
 const installCanvasGlobals = () => {
-  globalThis.OffscreenCanvas = class { constructor(width, height) { Object.assign(this, lightCanvas({ light: 0 }), { width, height }); } };
+  globalThis.OffscreenCanvas = class {
+    constructor(width, height) {
+      Object.assign(this, lightCanvas({ light: 0 }), { width, height });
+      this.getContext("2d").canvas = this;
+    }
+  };
   globalThis.Path2D = class { moveTo() {} lineTo() {} arc() {} };
 };
 

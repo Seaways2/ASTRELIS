@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 74" fill="none">
+  <defs>
+    <linearGradient id="ice" x2="0" y2="1">
+      <stop stop-color="#719fdb"/><stop offset=".68" stop-color="#c7e5ff"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <linearGradient id="shade" x2="1" y2=".18">
+      <stop stop-color="#8db5dc"/><stop offset="1" stop-color="#eefbff"/>
+    </linearGradient>
+    <g id="peak">
+      <path d="M0 69L29 54 47 51 70 34 85 30 103 18 116 21 135 5 144 12 150 14 174 36 194 39 226 53 245 63 250 74H0Z" fill="url(#ice)"/>
+      <path d="M65 72L135 5 125 28 141 21 126 38 113 39 126 47 107 56 104 68ZM144 12L174 36 194 39 226 53 171 45Z" fill="url(#shade)"/>
+      <path d="M0 69L29 54 47 51 70 34 85 30 103 18 116 21 135 5 144 12 150 14 174 36 194 39 226 53 245 63 250 74L201 48 174 41 168 43 153 27 146 26 142 16 136 15 132 21 120 26 102 24 99 33 93 29 66 44 47 55Z" fill="white"/>
+      <path d="M3 70Q27 61 48 63T93 62T140 64T204 65T250 71V74H2Z" fill="#fff"/>
+    </g>
+    <path id="star" d="M0-8Q1-1 6 0Q1 1 0 8Q-1 1-6 0Q-1-1 0-8" fill="white" stroke="#8ab9ea" stroke-width=".6"/>
+  </defs>
+  <use href="#peak" transform="translate(114 18) scale(1.1 .76)" opacity=".5"/>
+  <use href="#peak" transform="translate(1 13) scale(.91 .83)"/>
+  <use href="#peak" transform="translate(495 0) scale(-1 1)"/>
+  <use href="#star" x="184" y="26"/><use href="#star" x="74" y="32"/><use href="#star" x="322" y="15"/>
+</svg>

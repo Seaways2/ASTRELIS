@@ -1,0 +1,158 @@
+/* Snow takes its depth from the layered banks, not a tint on the scene. */
+#root .app-shell[data-theme-family=snow][data-decor=on] {
+  --snow-ledge:url("../assets/snow-ledge.webp");
+  --snow-bank:url("../assets/snow-bank.webp");
+  --snow-peaks:url("../assets/snow-peaks.webp");
+  --snow-drift:url("../assets/snow-drift.webp");
+  --skin-face:radial-gradient(ellipse at 40% 35%,#fff9,transparent 68%),
+    linear-gradient(112deg,#e2eeff,#f4f8ff 43%,#e7f3ff 78%,#d4e8ff) !important;
+  --metal:#91b5de;
+  --key-face:linear-gradient(155deg,#fff,#f0f6ff 55%,#c9ddf5) !important;
+  --key-shadow:inset 0 2px 2px white,inset 0 -2px 2px #669ad042,0 2px 4px #153f7854 !important;
+  --pressed:linear-gradient(#a2e1ff,#2198ec 30%,#046ac2 75%,#72bdff) !important;
+  --vinyl:repeating-radial-gradient(circle,#fff3 0,transparent 1.2px 3.4px),
+    conic-gradient(from -22deg,#1382d6,#bce9ff 13%,#1a86cf 32%,#36aef9 48%,#d2f7ff 62%,#228be2 76%,#1382d6);
+  --ice-rim:inset 0 0 0 1px #8cadd6,inset 0 0 0 3px #fff9,inset 0 0 8px #427ab44a,0 2px 3px #2c598032;
+  & .workspace > .meters .panel {
+    border-color:transparent !important;
+    border-radius:16px;
+    background:linear-gradient(152deg,#fff9,#c7dcfd40 65%,#fff7) !important;
+    box-shadow:var(--ice-rim) !important;
+  }
+  & .meters .eyebrow, & .sidebar nav button { font-weight:650; }
+  & .meter-track { --led-off:#cedeef; --led-off-gap:white; --led-frame:#c8d8ec; --led-lit-gap:#fffa; }
+
+  /* Keep the ridge in the gap between the song title and VST. */
+  @media (min-width:1000px) {
+    &:not(.compact-mode) .now-status-copy { max-width:clamp(90px, 39vw - 315px, 400px); }
+    &:not(.compact-mode) .titlebar::before {
+      display:block; inset:0 0 0 40%; width:calc(60% - 370px); max-width:800px;
+      background:var(--snow-bank) left -6px bottom -3px / clamp(192px,46%,300px) auto no-repeat,
+        var(--snow-drift) right bottom -3px / 53% auto no-repeat,
+        var(--snow-peaks) right bottom -6px / min(64%,390px) auto no-repeat;
+      filter:drop-shadow(0 2px 1px #28589055);
+    }
+    &:not(.compact-mode) .titlebar::after {
+      display:block; width:16px; height:16px; left:min(65% - 159px,40% + 330px); top:62%;
+      background:conic-gradient(#d7fbff,#148fe5,#ccf9ff,#0d75c2,#d7fbff);
+      border:2px solid white; transform:rotate(45deg); box-shadow:0 0 0 1px #80b6e5,2px 2px 4px #305a91aa;
+    }
+  }
+  /* Carry the scenery across the navigation gutter to the inner frame.
+     Keep the buttons on the normal content grid. */
+  & .skin-figure {
+    width:auto; margin-inline:-11px; isolation:isolate;
+    mask:linear-gradient(to right,black 86%,transparent);
+    background:var(--snow-bank) left -15px bottom -3px/150% auto no-repeat;
+  }
+  & .skin-figure::after {
+    content:""; position:absolute; inset:0; z-index:-1;
+    background:var(--snow-peaks) 64% 34% / auto min(75%,152px) no-repeat;
+    mask:linear-gradient(100deg,black,transparent 95%);
+  }
+  & .skin-figure i { left:34%; bottom:2%; width:min(65cqw,70cqh,128px); }
+  & .skin-figure i::after {
+    content:""; position:absolute; inset:auto -16% -4% -60%; height:26%;
+    background:var(--snow-ledge) bottom / 100% auto no-repeat;
+  }
+  & .workspace > .sidebar nav button.active, & .workspace > .sidebar nav button.active span { color:white !important; }
+  & .sidebar nav button.active { position:relative; overflow:visible; text-shadow:0 1px 2px #16508b !important; }
+  & .sidebar nav button.active::before {
+    content:""; position:absolute; pointer-events:none; inset:-9px 0 auto;
+    height:22px; background:var(--snow-ledge) center top / 100% auto no-repeat;
+    filter:drop-shadow(0 2px 1px #002c7899);
+  }
+  @media (max-width:1250px),(max-height:680px) {
+    & .sidebar nav button.active::before { inset:-5px 0 auto; height:12px; background-size:auto 100%; }
+  }
+
+  & .cd-stage::before, & .cd-stage::after {
+    content:""; position:absolute; width:min(95cqw,122cqh); height:80%;
+    border-radius:15px; pointer-events:none;
+  }
+  & .cd-stage::before {
+    background:radial-gradient(circle at 94% 80%,#fff 1%,#3497d6 2%,#fff 3%,transparent 4%),
+      linear-gradient(158deg,#bbd7ff,#fff 56%,#c9e3ff);
+    box-shadow:var(--ice-rim);
+  }
+  & .cd-stage::after {
+    background:var(--snow-bank) left -5px top -6px/112% auto no-repeat,
+      var(--snow-drift) left bottom -2px/125% auto no-repeat;
+    filter:drop-shadow(0 2px 2px #31598f88);
+  }
+  & .cd-stage .cd-disc .disc-hole { background:#238ad24d !important; border:0; }
+  & .cd-disc .disc-hole::after { font-size:min(33cqw,34cqh); }
+
+
+  /* Use the full rail when the window has room for the landscape. */
+  @media (min-width:1120px) and (min-height:640px) {
+    & .workspace {
+      & .sidebar { padding:14px 12px 10px; gap:0; }
+      & .sidebar nav { flex:none; gap:3px; grid-auto-rows:auto; }
+      & .sidebar nav button { height:clamp(30px,5vh,45px); justify-content:flex-start; padding-inline:10px; gap:9px; }
+      & .sidebar nav button span { font-size:13px; }
+      & .sidebar-bottom { display:grid; gap:7px; }
+      & .sidebar .import-button {
+        width:100%; height:clamp(30px,5vh,42px); margin:0; gap:8px; padding:0 4px;
+        font-size:12px !important; letter-spacing:normal;
+      }
+      & .skin-figure { display:block; }
+      & .sidebar nav button.active::before { inset:-9px 0 auto; height:21px; background-size:100% auto; }
+    }
+  }
+  @media (1120px <= width <= 1250px) and (min-height:640px) {
+    & .workspace:not(.workspace-focus) { grid-template-columns:150px minmax(0,1fr) 230px; }
+  }
+  @media (max-height:820px) {
+    & .workspace {
+      & .meters { gap:4px; padding-block:5px; }
+      & .meters .cd-deck { grid-template-rows:18px clamp(98px,28vh - 85px,146px) 9px 30px; padding-block:4px; }
+      & .meters .meter-card, & .meters .data-panel { padding:5px 10px; }
+      & .meters .channel, & .meters .scale { margin-top:5px; }
+      & .meters .panel-head { padding:4px 10px 0; }
+      & .meters .energy-grid { padding-block:7px 4px; }
+      & .meters .energy { gap:3px; }
+      & .meters .energy-ring { width:min(7vh,100%); }
+      & .meters .readouts > div { padding-block:4px; }
+      & .meters .data-panel dl { margin-top:3px; }
+      & .meters .data-panel dl div { padding-block:2px; }
+    }
+  }
+
+  @media (max-height:710px) {
+    & .workspace .meters { gap:3px; padding-block:4px; }
+    & .workspace .meters .cd-deck { grid-template-rows:16px 92px 5px 29px; }
+    & .workspace .meters .data-panel dl div { padding-block:1px; }
+    & .workspace .meters .channel { margin-top:4px; }
+    & .workspace .meters .energy-ring { width:40px; }
+    & .workspace .meters .readouts b { margin-top:1px; }
+    & .workspace .meters .energy-grid { padding-bottom:2px; }
+  }
+
+  /* The player stays interactive over the banks, even with the mixer open. */
+  &:not(.compact-mode) > .transport {
+    background:var(--snow-bank) left -12px bottom -5px / min(28%,280px) auto no-repeat,
+      var(--snow-drift) right -6px bottom -3px / min(28%,330px) auto no-repeat,
+      var(--snow-drift) left 49% bottom -5px / min(25%,208px) auto no-repeat,
+      linear-gradient(#fcfdff,#e2efff) !important;
+    box-shadow:inset 0 1px 1px #8cadcf,inset 0 -3px 6px #5481b24a !important;
+  }
+  &:not(.compact-mode) > .transport::before, &:not(.compact-mode) > .transport::after {
+    display:block; top:-15px; left:0; width:min(17%,230px); height:34px;
+    mask:none; background:var(--snow-bank) left center / 100% auto no-repeat;
+    filter:drop-shadow(0 2px 1px #29578b66);
+  }
+  &:not(.compact-mode) > .transport::after { left:auto; right:0; scale:-1 1; }
+  @media (min-width:1120px) and (min-height:640px) {
+    & .transport-console { position:relative; }
+    & .transport-console::before, & .transport-console::after {
+      content:""; position:absolute; pointer-events:none; top:-5px; left:0; width:min(24%,50% - 173px); aspect-ratio:8;
+      background:var(--trim); mask:url("../assets/season-scroll.svg") center / contain no-repeat;
+    }
+    & .transport-console::after { left:auto; right:0; }
+  }
+  &:not(.compact-mode) .transport .controls button.play::before {
+    inset:-27%; mask:radial-gradient(circle,transparent 48%,black 49%);
+    background:url("../assets/ice-crystal.svg") center / contain no-repeat;
+  }
+}

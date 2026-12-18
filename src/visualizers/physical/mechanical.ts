@@ -1,100 +1,159 @@
-import type { VisualizerPanelArt } from "../visualizerScene";
-import { cabinet, canopy, box, brass, glow, grad, layer, oval, pin, type Paint } from "./materials";
+import { fastener, texture, cabinet, canopy, box, glow, grad, layer, oval, type Paint } from "./materials";
+import { rackPinion } from "./musicBoxGears";
 import type { PhysicalMotion } from "./motion";
 
-export function cog(c: Paint) {
-  const rim = grad(c, 6, 7, 36, 36, "#592a0c #e7ad6a #644019 #ffa448 #3c200b");
-  c.beginPath();
-  for (let j = 0; j < 80; j++) {
-    const a = j * Math.PI / 40, r = (j % 4 < 2 ? 21 : 17.5);
-    c.lineTo(24 + r * Math.cos(a), 24 + r * Math.sin(a));
-  }
-  c.closePath(); c.fillStyle = rim; c.fill(); c.strokeStyle = "#e3a867"; c.lineWidth = .7; c.stroke();
-  oval(c, 24, 24, 15, 15, "#34170d"); oval(c, 24, 24, 14, 14, rim);
-  for (let i = 0; i < 6; i++) oval(c, 24 + Math.cos(i * Math.PI / 3) * 10, 24 + Math.sin(i * Math.PI / 3) * 10, 2.3, 2.3, "#321a0c");
-  pin(c, 24, 24, 6);
+// A long-lens front elevation. All dimensions are in the same design space,
+// including the short reflection and the mechanism behind the inspection glass.
+const base = 397, rest = 378, travel = 243, left = 104, span = 992;
+const bearingCount = 16, spacing = 960 / bearingCount;
+const gold = "#332015 #b38648 #ffe39a #fff7de #bd8542 #6d441e #2c190b #201714 #49311a #e7bc70 #47290e";
+const nickel = "#181512 #827869 #e9d6ac #514437 #201c1a #39342d #a19378 #231e1a";
+export function pistonLayout(count: number, i: number) {
+  const pitch = span / count;
+  const r = Math.min(10, pitch * .346);
+  return { x: left + (i + .5) * pitch, r, sleeve: Math.min(r * 1.29, pitch * .44) };
 }
-// The moving-parts atlas shares the body's 1200 × 660 design coordinates.
-// Crop shafts to length to keep the highlights and turned tips undistorted.
-function drawMechanism(c: Paint, atlas: ImageBitmap, pos: ArrayLike<number>, pitch: number, r: number) {
-  const scale = atlas.width / 1200;
-  const width = r / 10;
-  for (let i = 0; i < pos.length; i++) {
-    const x = 120 + (i + .5) * pitch, y = 332 - pos[i] * 287;
-    const u = 80 + 115 * Math.round(i * 9 / (pos.length - 1));
-    c.drawImage(atlas, (u-12)*scale, 56*scale, 24*scale, (348-y)*scale, x-12*width, y-6, 24*width, 348-y);
-    c.drawImage(atlas, (u-14)*scale, 436*scale, 28*scale, 35*scale, x-14*width, 332, 28*width, 30);
-  }
-  // The machined housing has 16 bearings regardless of the spectral resolution.
-  for (let j = 0; j < 16; j++) {
-    const u = 80 + 115 * Math.round(j * 9 / 15);
-    const band = Math.floor((j + .5) * pos.length / 16);
-    c.save();
-    c.translate(150 + 60 * j, 418); c.scale(1, 1/.89);
-    c.rotate(-pos[band] * 157 / 19);
-    c.drawImage(atlas, (u-33)*scale, 509*scale, 66*scale, 66*scale, -22, -22, 44, 44);
-    c.restore();
+
+function piston(r: number, pos: number, finishes?: ImageBitmap) {
+  // Machine the shafts at their actual diameters. Crop the lower end as they
+  // retract so the cap radius, grain and bevel never change with the signal.
+  const rod = layer(4, 32, 272);
+  const x = 16, y = 7;
+  // Fixed studio lights cross the row at slightly different angles. The
+  // reflection moves across the cylindrical wall, never around the tip.
+  const warm = rod.createLinearGradient(x-r,0,x+r,0);
+  const key = .27 + .085*Math.sin(pos*5.1);
+  const rim = .80 + .09*Math.cos(pos*3.9);
+  const light: [number,string][] = [
+    [0,"#3d2816"], [.08,"#cc9146"], [key-.09,"#ba8240"], [key-.04,"#ffe3a3"],
+    [key,"#fffadb"], [key+.065,"#ebb966"], [key+.15,"#92511e"],
+    [.52,"#472506"], [.63,"#251709"], [rim-.07,"#372116"], [rim,"#fdda9f"],
+    [rim+.045,"#b6823d"], [1,"#261404"]
+  ];
+  for (const [stop,color] of light) warm.addColorStop(stop,color);
+  box(rod,x-r,y,2*r,263,.5,warm);
+  texture(rod,finishes,"champagne",x-r,y,2*r,263,.072);
+  box(rod,x-r,y,2*r,263,0,grad(rod,0,y,0,263,"#ffcf771a #28130509 #140d091e #0000 #ffdb951f"));
+  oval(rod,x,y+1,r,r*.29,"#39230c");
+  oval(rod,x,y,r,r*.29,grad(rod,x-r,y,2*r,0,"#a07537 #fff7cc #fff5cb #97612c #fff9db"));
+  oval(rod,x,y-.38,r-.8,r*.19,grad(rod,x-r,y,2*r,0,"#774f21 #ffdc8f #fff7dd #d3a151 #865424"));
+  glow(rod,x-r*.32,y-.5,r*.68,2.4,"#fffef1 #ffefa662 #0000");
+  return rod.canvas;
+}
+
+function socket(c: Paint, x: number, r: number, sleeve: number, finishes?: ImageBitmap) {
+  const y = base - 10;
+  const wall = grad(c,x-sleeve,0,sleeve*2,0,gold);
+  // A short inverted reflection in the dark polished bed, cut off by the trim.
+  c.save(); c.globalAlpha=.26;
+  box(c,x-sleeve,base+1,2*sleeve,8,.6,wall);
+  c.restore();
+  // Rear of the collar is occluded by the rod. The front lip overlaps it.
+  oval(c,x,base+1,sleeve+.8,sleeve*.28,"#120c07");
+  box(c,x-sleeve,y,2*sleeve,10,.45,wall);
+  texture(c,finishes,"champagne",x-sleeve,y,2*sleeve,10,.16);
+  oval(c,x,y,sleeve,sleeve*.27,"#e7bd78");
+  oval(c,x,y,r+.55,r*.25,"#39220b");
+  oval(c,x,y-.4,r,r*.24,grad(c,x-r,0,r*2,0,gold));
+  for (const dy of [2.1,7.5]) {
+    box(c,x-sleeve,y+dy,sleeve*2,.82,0,"#221404bf");
+    box(c,x-sleeve,y+dy+.87,sleeve*2,.54,0,"#ffe5b082");
   }
 }
 
-export function mechanical(canvas: HTMLCanvasElement | OffscreenCanvas, n: number, accent: string, _small: boolean, art?: VisualizerPanelArt, logo?: ImageBitmap) {
+function platform(bg: Paint, cover: Paint, n: number, finishes?: ImageBitmap) {
+  // Low polished bed with a thin walnut reveal and a dark gasket.
+  glow(bg,539,363,488,166,"#ffd7914a #d28f4b1e #0000");
+  box(bg,79,384,1042,35,9,grad(bg,0,384,0,35,"#200f09 #361d10 #160b06"));
+  texture(bg,finishes,"walnut",79,384,1042,35,.78);
+  box(bg,80,385,1040,22,8,grad(bg,0,385,0,22,"#201711c9 #070708cc #130e0ae6"));
+  box(bg,83,385,1034,1.2,.5,grad(bg,83,0,1034,0,gold));
+  for (const x of [91,1109]) {
+    box(cover,x-8,380,16,26,3,grad(cover,x-8,0,16,0,nickel));
+    fastener(cover,x,395,5.3,finishes);
+  }
+  for (let i = 0; i < n; i++) {
+    const {x,r,sleeve} = pistonLayout(n,i);
+    glow(bg,x,base+1,sleeve*1.7,5,"#000 #000a #0000");
+    socket(cover,x,r,sleeve,finishes);
+  }
+  box(cover,80,base+1,1040,8,0,grad(cover,0,base+1,0,8,"#07060615 #08060559 #0c0907dd"));
+  box(cover,81,406,1038,1.15,0,grad(cover,81,0,1038,0,gold));
+  box(cover,81,408,1038,8,0,grad(cover,0,408,0,8,"#30150558 #1a0b04e5"));
+}
+
+// The inspection window has sixteen fixed bearing centres, independent of FFT resolution.
+function transmission(bg: Paint, cover: Paint, finishes?: ImageBitmap) {
+  const wheel = rackPinion(finishes);
+  const y = 467, scale = .5, pitch = wheel.pitch * scale;
+  const period = 2*Math.PI*pitch / wheel.teeth;
+  box(bg,95,440,1010,54,20,grad(bg,0,440,0,54,"#090805 #45311e #100a08"),"#090705",2);
+  texture(bg,finishes,"graphite",95,440,1010,54,.2);
+  for (let i = 0; i < bearingCount; i++) {
+    const x = 150 + i*spacing;
+    glow(bg,x,y,36,28,"#050403 #070402ad #0000");
+    box(bg,x-4,442,8,50,0,grad(bg,x-4,0,8,0,nickel));
+    box(bg,x-29,442,3.1,50,0,grad(bg,x-29,0,3.1,0,gold));
+  }
+  for (const cy of [451,481]) {
+    box(bg,102,cy,996,3.7,1.6,grad(bg,0,cy,0,3.7,nickel));
+  }
+  box(cover,96,440,1008,54,20,grad(cover,0,440,0,54,"#050406f8 #08060a60 #27160924 #120c0776 #030203ea"),"#0c0b0b",2);
+  box(cover,95,439,1010,56,21,"#0000",grad(cover,0,439,0,56,"#080708 #504137 #cba975"),1.3);
+  box(cover,99,443,1002,48,17,grad(cover,99,0,1002,0,"#0003 #ffe3bf0b #0000 #c3e4ff10 #0002"));
+  // The watch train lives under a second pane with fixed key and fill light.
+  box(cover,99,441,1002,52,19,grad(cover,99,0,1002,0,"#07060578 #1a110705 #0907084d #ffdd8d0e #19100741 #0000 #04040464"));
+  for (const x of [116,1084]) fastener(bg,x,y,5,finishes);
+  const rack = layer(4,10,68);
+  box(rack,2,0,7,68,0,grad(rack,2,0,7,0,nickel));
+  for (let i=0; i<16; i++) {
+    box(rack,.3,i*period+period*.25,4,period*.5,.4,grad(rack,0,i*period,0,period,"#130c08 #f6d998 #321909"));
+  }
+  return (c: Paint, positions: Float32Array) => {
+    c.save(); c.beginPath(); c.roundRect(96,440,1008,54,20); c.clip();
+    for (let i=0; i<bearingCount; i++) {
+      const x=150 + i*spacing;
+      const band=Math.floor((i+.5)*positions.length/bearingCount);
+      const distance=positions[band]*travel*.49;
+      // One pitch of linear travel corresponds to exactly one tooth.
+      c.drawImage(rack.canvas,x+pitch-1.4,y-period*7-distance%period,10,68);
+      c.save(); c.translate(x,y); c.scale(scale,scale);
+      wheel.draw(c,-distance/pitch);
+      c.restore();
+    }
+    c.restore();
+  };
+}
+
+export function mechanical(canvas: HTMLCanvasElement | OffscreenCanvas, n: number, accent: string,
+  logo?: ImageBitmap, finishes?: ImageBitmap) {
   const c = canvas.getContext("2d") as Paint;
   if (!c) throw Error("Canvas unavailable");
   const k = Math.min(canvas.width / 1200, canvas.height / 660);
-  const res = Math.max(1.5, Math.min(2.5, k)), bg = layer(res), wheel = layer(res, 48, 48);
-  const atlas = art?.cap ?? art?.panel;
-  cabinet(bg,"MS-03",421,accent,97,logo);
-  box(bg,97,441,1006,51,23,"#0b0807","#6c5131",1.8);
-  const cover = layer(res);
+  const res = Math.max(1.5, Math.min(2.5, k)), bg = layer(res), cover = layer(res);
+  cabinet(bg,"MS-03",421,accent,97,logo,finishes);
+  platform(bg,cover,n,finishes);
   canopy(cover,97,421);
-  box(cover,97,441,1006,51,23,grad(cover,0,441,0,51,"#010205eb #17141857 #0302069c"),"#796343",1.6);
-  if (!atlas) cog(wheel);
-  const pitch = 960 / n, r = Math.min(10, pitch * .374);
-  const rod = layer(res, 36, 330);
-  box(rod, 18 - r, 8, r * 2, 312, 1, grad(rod, 18 - r, 0, r * 2, 0, "#1e1008 #f5bc69 #683209 #3b1b0b #1c1010 #371907 #a86521 #ffda81 #341606"));
-  box(rod, 18 - r, 8, 1, 310, 0, "#ffefbdbe");
-  box(rod, 18 + r - 2, 16, 1, 300, 0, accent + "73");
-  box(rod, 18 - r - 1, 300, r * 2 + 2, 19, 2, grad(rod, 18 - r - 1, 0, r * 2 + 2, 0, brass));
-  oval(rod, 18, 8, r, 4, "#ffecc3"); oval(rod, 18, 7, r - .7, 3.7, grad(rod, 18 - r, 4, r * 2, 4, "#804320 #ffffec #fffac1 #bb7b34 #fff9db"));
-  glow(rod, 18, 8, 16, 10, "#fff7c6ac #ffb14830 #0000");
-  const sleeve = layer(res, 36, 24), rack = layer(res, 20, 62);
-  box(sleeve, 17 - r, 4, 2 * r + 2, 17, 2, grad(sleeve, 17 - r, 0, 2 * r + 2, 0, brass), "#1d1009");
-  oval(sleeve, 18, 4, r + 1, 2, "#ffe0a2"); oval(sleeve, 18, 3, r - .4, 2, "#46270d");
-  if (n > 32) for (let j = 0; j < 10; j++)box(rack, 0, 6 * j, 6, 3, 0, "#ad7740");
-  for(let i=0;i<n;i++) {
-    const x=120+(i+.5)*pitch;
-    glow(bg,x,414,16,6,"#ffeeb980 #ffb4423a #0000");
-    box(bg,x-3,442,6,32,1,grad(bg,x-3,0,6,0,brass));
-  }
+  const wheels = transmission(bg,cover,finishes);
+  const {r} = pistonLayout(n,0);
+  const rods = Array.from({length:bearingCount}, (_,i)=>piston(r,i/(bearingCount-1),finishes));
+  const pistons = Array.from({length:n}, (_,i)=>({
+    x:pistonLayout(n,i).x, rod:rods[Math.round(i*(rods.length-1)/(n-1))]
+  }));
+
   return (motion: PhysicalMotion) => {
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height);
-    c.setTransform(k, 0, 0, k, (canvas.width - 1200 * k) / 2, (canvas.height - 660 * k) / 2);
-    c.drawImage(bg.canvas, 0, 0, 1200, 660);
-    c.save(); c.translate(0,95); c.scale(1,.89);
-    const pos = motion.pistons.position;
-    // The reflected tips fade over the first few millimetres of the plinth.
-    c.save();
-    for (let i = 0; i < n; i++) {
-      c.globalAlpha = .09 + .36 * pos[i];
-      const depth = 2 + pos[i] * 5;
-      c.drawImage(rod.canvas, 0, 4 * res, 36 * res, 17 * res,
-        120 + (i + .5) * pitch - 18, 362, 36, depth);
+    c.setTransform(1,0,0,1,0,0);
+    c.clearRect(0,0,canvas.width,canvas.height);
+    c.setTransform(k,0,0,k,(canvas.width-1200*k)/2,(canvas.height-660*k)/2);
+    c.drawImage(bg.canvas,0,0,1200,660);
+    const pos=motion.pistons.position;
+    for (let i=0;i<n;i++) {
+      const {x,rod}=pistons[i];
+      const top=rest-travel*pos[i]-7;
+      const height=base-6-top;
+      c.drawImage(rod,0,0,rod.width,4*height,x-16,top,32,height);
     }
-    c.restore();
-    if (atlas) {
-      drawMechanism(c, atlas, pos, pitch, r);
-    } else for (let i = 0; i < n; i++) {
-      const x = 120 + (i + .5) * pitch, y = 332 - pos[i] * 287;
-      c.drawImage(rod.canvas, 0, 0, 36 * res, (360 - y) * res, x - 18, y - 8, 36, 360 - y);
-      c.drawImage(sleeve.canvas, x - 18, 339, 36, 24);
-      if (i % 3 === 1) {
-        const p = pos[i] * 157;
-        if (n > 32) c.drawImage(rack.canvas, x - 9, 397 - p % 6, 20, 44);
-        c.save(); c.translate(x, 418); c.rotate(-p / 19);
-        c.drawImage(wheel.canvas, -24, -24, 48, 48); c.restore();
-      }
-    }
-    c.restore();
+    wheels(c,pos);
     c.drawImage(cover.canvas,0,0,1200,660);
   };
 }

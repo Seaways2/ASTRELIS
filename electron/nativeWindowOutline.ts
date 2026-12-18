@@ -3,7 +3,7 @@ import { app, type BrowserWindow } from "electron";
 
 type OutlineModule = {
   restoreTransparency(handle: Buffer): boolean;
-  apply(handle: Buffer, square: boolean): boolean;
+  apply(handle: Buffer, square: boolean, raisedEars?: boolean): boolean;
   setAccentAcrylic(handle: Buffer, enabled: boolean): boolean;
 };
 let outline: OutlineModule | undefined;
@@ -14,7 +14,7 @@ let outline: OutlineModule | undefined;
  * frameless windows, so DWM cannot detect that state itself.
  */
 /** `coversDisplay`: the bounds fill the display (HTML fullscreen reports neither state). */
-export function applyNativeWindowOutline(window: BrowserWindow, coversDisplay = false): void {
+export function applyNativeWindowOutline(window: BrowserWindow, coversDisplay = false, raisedEars = false): void {
   if (!outline) {
     const file = app.isPackaged
       ? path.join(process.resourcesPath, "native-window", "window_outline.node")
@@ -22,7 +22,7 @@ export function applyNativeWindowOutline(window: BrowserWindow, coversDisplay = 
     outline = require(file) as OutlineModule;
   }
   const fillsScreen = window.isMaximized() || window.isFullScreen();
-  if (!outline.apply(window.getNativeWindowHandle(), fillsScreen || coversDisplay)) {
+  if (!outline.apply(window.getNativeWindowHandle(), fillsScreen || coversDisplay, raisedEars)) {
     throw new Error("Windows rejected the native window region");
   }
 }

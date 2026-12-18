@@ -28,7 +28,11 @@ function fakeContext(log) {
     getImageData: (x, y, width, height) => imageData(width, height),
     measureText: text => ({ width: String(text).length * 6 }),
     fillText: text => log.text.push(String(text)),
-    drawImage: image => { log.images++; if (image && image.art) log.art.push(image.art); }
+    drawImage: (image, ...args) => {
+      log.images++;
+      if (image?.art) log.art.push(image.art);
+      if (image?.art === "panel") log.panels.push(args);
+    }
   };
   const state = {};
   return new Proxy(state, {
@@ -40,7 +44,7 @@ function fakeCanvas(log) {
   const context = fakeContext(log);
   return { width: 300, height: 150, getContext: kind => { log.contexts.push(kind); return context; } };
 }
-const newLog = () => ({ text: [], images: 0, contexts: [], art: [], arcs: [], tips: [], rotations: [], origins: [] });
+const newLog = () => ({ panels: [], text: [], images: 0, contexts: [], art: [], arcs: [], tips: [], rotations: [], origins: [] });
 /** Every layer the painter makes, with what was drawn on it. */
 const layers = [];
 globalThis.OffscreenCanvas = class { constructor(width, height) { const log = newLog(); layers.push(log); Object.assign(this, fakeCanvas(log), { width, height }); } };
@@ -64,7 +68,7 @@ test("Studio VU is listed, named in three languages and keeps its own colours in
   }
   assert.equal(appearanceVisualizerMessages["zh-CN"]["mode.studioVu"], "录音室双表");
   // The light theme inverts the other visualizers into ink; not the hardware panel.
-  assert.match(read("src/styles/workspace-modules.css"), /\.visual-area:not\(\.visual-mode-studioVu\):not\(\.visual-mode-liquidAurora\) \.visualizer-canvas:not\(\[data-aurora="true"\]\) \{\s*filter: invert\(1\)/);
+  assert.match(read("src/styles/workspace-modules.css"), /\.visualizer-transition-layer:not\(\.visual-mode-studioVu\):not\(\.visual-mode-liquidAurora\) \.visualizer-canvas:not\(\[data-aurora="true"\]\) \{\s*filter: invert\(1\)/);
 });
 
 test("the VU reference is a saved, validated setting sent to the scene", () => {
@@ -145,13 +149,13 @@ test("the lockup mask is decoded on the page and owned by the worker", () => {
   const host = read("src/visualizers/visualizerHost.ts");
   assert.match(host, /import lockupMaskUrl from "\.\.\/assets\/astrelis-lockup-mask\.png";/);
   assert.ok(host.includes("physicalModes.includes(options.mode)"));
-  assert.ok(host.includes('if (options.mode === "studioVu") this.requestPanelArt();'));
-  assert.ok(host.includes('else if (options.mode === "mechanicalSpectrum") this.requestPanelArt(machineParts);'));
-  assert.match(host, /this\.post\(\{ type: "logo", id: this\.id, image: bitmap \}, \[bitmap\]\)/);
+  assert.ok(host.includes('options.mode === "studioVu" ? this.requestPanelArt()'));
+  assert.ok(!host.includes("physical-parts.webp"), "MS-03 no longer loads the stretched parts sheet");
+  assert.ok(host.includes('this.post({ type: "logo", id: this.id, image: bitmap, finishes }, transfer)'));
   const worker = read("src/workers/visualizer.worker.ts");
   assert.match(worker, /case "logo":\s*surface\.logo\?\.close\(\);/);
-  assert.match(worker, /surface\.scene\.setLogo\?\.\(surface\.logo\);/);
-  assert.match(worker, /surface\.lens\?\.close\(\);\s*surface\.logo\?\.close\(\);\s*closeArt\(surface\.panelArt\);\s*surfaces\.delete/);
+  assert.match(worker, /surface\.scene\.setLogo\?\.\(surface\.logo, surface\.finishes\);/);
+  assert.match(worker, /surface\.lens\?\.close\(\);\s*surface\.logo\?\.close\(\);\s*surface\.finishes\?\.close\(\);\s*closeArt\(surface\.panelArt\);\s*surfaces\.delete/);
   assert.match(worker, /if \(data\.type === "lens" \|\| data\.type === "logo"\) data\.image\?\.close\(\);/);
 });
 
@@ -194,6 +198,27 @@ test("the spectrum: octaves evenly spaced from 20 Hz to 20 kHz, dB heights, the 
   assert.equal(spectrum.studioSpectrumBands(1000, 580), 64);
   assert.equal(spectrum.studioSpectrumBands(400, 240), 27);
 });
+test("VU panel preserves its native aspect and centres inside the cabinet after texture arrival", () => {
+  for (const [width,height] of [[410,360],[1696,594],[2020,1111]]) {
+    const log = newLog(), scene = createVisualizerScene(fakeCanvas(log),options());
+    const start = layers.length;
+    scene.resize(layoutOf(width,height));
+    scene.setPanelArt({ panel: { art: "panel", width:3072, height:2048 } });
+    scene.draw(1000,audioOf({leftRms:.25,rightRms:.1}));
+    scene.setLogo(undefined,{ width:2048,height:1024 });
+    scene.draw(1200,audioOf({leftRms:.25,rightRms:.1}));
+    const panels = layers.slice(start).flatMap(l=>l.panels);
+    assert.ok(panels.length);
+    const [x,y,w,h] = panels[0];
+    for (const panel of panels) assert.deepEqual(panel,panels[0]);
+    const k = Math.min(width/1250,height/764);
+    assert.ok(Math.abs(w-1.5*h)<=1.5);
+    assert.ok(Math.abs(x+w/2-570*k)<=1.5);
+    assert.ok(Math.abs(y+h/2-297.5*k)<=1.5);
+    scene.dispose?.();
+  }
+});
+
 test("with the painted panel the scene draws the art, then prints the scale and the needles on it", () => {
   const log = newLog();
   const scene = createVisualizerScene(fakeCanvas(log), options());
@@ -226,7 +251,7 @@ test("the panel art is decoded on the page, sized to the canvas and owned by the
   const worker = read("src/workers/visualizer.worker.ts");
   assert.match(worker, /case "panelArt":\s*closeArt\(surface\.panelArt\);/);
   assert.match(worker, /surface\.scene\.setPanelArt\?\.\(surface\.panelArt\);/);
-  assert.match(worker, /surface\.logo\?\.close\(\);\s*closeArt\(surface\.panelArt\);\s*surfaces\.delete/);
+  assert.match(worker, /surface\.logo\?\.close\(\);\s*surface\.finishes\?\.close\(\);\s*closeArt\(surface\.panelArt\);\s*surfaces\.delete/);
   for (const file of ["studio-vu-panel.webp", "studio-vu-panel@2x.webp", "studio-vu-cap.webp"]) {
     const size = fs.statSync(path.join(root, "src/assets", file)).size;
     assert.ok(size > 10000 && size < 700000, `${file}: ${size} bytes`);

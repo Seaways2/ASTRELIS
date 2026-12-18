@@ -1,3 +1,6 @@
+import { useSkin } from "../stores/skinStore";
+import { resolveSkin } from "../utils/skin";
+import { ProgressOrnament } from "./ProgressOrnament";
 import { useEffect, useRef, useState } from "react";
 import { audioEngine } from "../audio/AudioEngine";
 import { useI18n } from "../i18n";
@@ -23,6 +26,7 @@ const timeLabel = (value: number) => {
 };
 
 export function WaveformTimeline({ url, sourcePath, currentTime, duration, accent, liveKey, lowPerformance = false, readOnly = false, livePlaying = true, videoHandle = false, onSeek }: Props) {
+  const unplayed = useSkin(s => resolveSkin(s.active)?.muted);
   const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const draggingRef = useRef(false);
@@ -144,7 +148,7 @@ export function WaveformTimeline({ url, sourcePath, currentTime, duration, accen
     const played = duration > 0 ? Math.max(0, Math.min(1, shownTime / duration)) : 0;
     context.clearRect(0, 0, width, height);
     if (lowPerformance || !peaks.some(value => value > 0)) {
-      context.fillStyle = "rgba(218, 228, 230, .18)";
+      context.fillStyle = unplayed ? unplayed+"59" : "rgba(218, 228, 230, .18)";
       context.fillRect(0, Math.max(0, middle - ratio), width, Math.max(1, ratio * 2));
       context.fillStyle = accent;
       context.fillRect(0, Math.max(0, middle - ratio), width * played, Math.max(1, ratio * 2));
@@ -156,13 +160,13 @@ export function WaveformTimeline({ url, sourcePath, currentTime, duration, accen
       const measured = peaks.length ? peaks[index] : 0;
       const level = measured > 0 ? Math.max(.035, measured) : .018;
       const amplitude = level * middle * .88;
-      context.strokeStyle = x / width <= played && measured > 0 ? accent : "rgba(218, 228, 230, .50)";
+      context.strokeStyle = x / width <= played && measured > 0 ? accent : unplayed ? unplayed+"82" : "rgba(218, 228, 230, .50)";
       context.beginPath();
       context.moveTo(x + .5, middle - amplitude);
       context.lineTo(x + .5, middle + amplitude);
       context.stroke();
     }
-  }, [peaks, shownTime, duration, accent, lowPerformance, sizeRevision]);
+  }, [peaks, shownTime, duration, accent, unplayed, lowPerformance, sizeRevision]);
 
   const positionAt = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (!seekable) return null;
@@ -178,6 +182,7 @@ export function WaveformTimeline({ url, sourcePath, currentTime, duration, accen
   };
 
   return <div className="waveform-control">
+  {hasDuration && !videoHandle && <ProgressOrnament progress={shownTime / duration} />}
   {previewTime !== null && <output className="waveform-preview" aria-hidden="true"
     style={{ left: `clamp(28px, ${seekable ? shownTime / duration * 100 : 0}%, calc(100% - 28px))` }}>{timeLabel(shownTime)}</output>}
   {videoHandle && hasDuration && <span className="video-seek-handle" aria-hidden="true"

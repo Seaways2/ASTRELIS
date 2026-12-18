@@ -1,9 +1,10 @@
 import { audioEngine } from "../audio/AudioEngine";
 import { physicalModes } from "../utils/visualizerMode";
+import finishesUrl from "../assets/physical-finishes.webp";
 import lockupMaskUrl from "../assets/astrelis-lockup-mask.png";
 import panelArtUrl from "../assets/studio-vu-panel.webp";
 import panelArtLargeUrl from "../assets/studio-vu-panel@2x.webp";
-import machineParts from "../assets/physical-parts.webp";
+import musicBoxArt from "../assets/mb05.webp";
 import vesselArt from "../assets/physical-fluid.webp";
 import capArtUrl from "../assets/studio-vu-cap.webp";
 import { frameIsDue, nextFrameDue } from "./framePacing";
@@ -122,6 +123,14 @@ export class VisualizerHost {
   onFailed?: (reason: string) => void;
   private failed = false;
   onReady?: () => void;
+  onFirstFrame?: () => void;
+  get hasFrame() { return this.ready; }
+  private markReady() {
+    if (this.ready || this.disposed || this.failed) return;
+    this.ready = true;
+    this.onReady?.();
+    this.onFirstFrame?.();
+  }
   get surfaceId() { return this.id; }
   private ready = false;
   private waitingMs = 0;
@@ -138,10 +147,12 @@ export class VisualizerHost {
   private lensRequest = 0;
   /** Page-side lockup bitmap (Studio VU); requested once per host. */
   private logo?: ImageBitmap;
+  private finishes?: ImageBitmap;
   private logoRequested = false;
-  /** Page-side Studio VU panel art; requested once per host. */
+  /** Page-side instrument artwork, requested once per host. */
   private panelArt?: VisualizerPanelArt;
   private panelArtRequested = false;
+  private artworkTimer?: number;
   private frame = 0;
   private resizeFrame = 0;
   private nextDue = 0;
@@ -157,7 +168,7 @@ export class VisualizerHost {
     if (worker) {
       const offscreen = canvas.transferControlToOffscreen();
       fpsListeners.set(this.id, fps => this.onFps?.(fps));
-      readyListeners.set(this.id, () => { this.ready = true; this.onReady?.(); });
+      readyListeners.set(this.id, () => this.markReady());
       failureListeners.set(this.id, reason => this.fail(reason));
       // A scene at rest (paused and still) needs no analyser frames; it wakes on new options or the pointer.
       restListeners.set(this.id, resting => {
@@ -184,17 +195,28 @@ export class VisualizerHost {
       this.scene = createVisualizerScene(this.canvas, options, fps => this.onFps?.(fps), carried);
       this.scene.setLensImage(this.lens);
       this.scene.setLensFocus(this.lensFocus.x, this.lensFocus.y);
-      this.scene.setLogo?.(this.logo);
+      this.scene.setLogo?.(this.logo, this.finishes);
       this.scene.setPanelArt?.(this.panelArt);
       if (this.layout) this.scene.resize(this.layout);
       const reason = this.scene.failure?.();
       if (reason) queueMicrotask(() => this.fail(reason));
     }
-    if (showsLogo(options)) this.requestLogo();
+    // Avoid showing a procedural placeholder for a frame and rebuilding the
+    // entire device when the two bitmap transfers arrive a little later.
+    if (showsLogo(options) && !this.logoRequested) {
+      const art = options.mode === "studioVu" ? this.requestPanelArt()
+        : options.mode === "musicBox" ? this.requestPanelArt(musicBoxArt)
+        : options.mode === "ferrofluid" ? this.requestPanelArt(vesselArt) : undefined;
+      const start = () => {
+        if (this.artworkTimer === undefined) return;
+        window.clearTimeout(this.artworkTimer);
+        this.artworkTimer = undefined;
+        this.syncLayout();
+      };
+      this.artworkTimer = window.setTimeout(start, 200);
+      void Promise.all([this.requestLogo(), art]).then(start, start);
+    }
     this.syncLayout();
-    if (options.mode === "studioVu") this.requestPanelArt();
-    else if (options.mode === "mechanicalSpectrum") this.requestPanelArt(machineParts);
-    else if (options.mode === "ferrofluid") this.requestPanelArt(vesselArt);
     // CSS grid and media-query layout can settle a frame or two after mount.
     this.scheduleLayout();
     this.nextDue = 0;
@@ -253,6 +275,7 @@ export class VisualizerHost {
     this.scene?.releaseContext?.();
     this.scene = undefined;
     this.disposed = true;
+    window.clearTimeout(this.artworkTimer);
     this.observer.disconnect();
     window.removeEventListener("resize", this.syncLayout);
     cancelAnimationFrame(this.resizeFrame);
@@ -267,6 +290,8 @@ export class VisualizerHost {
     this.lens = undefined;
     this.logo?.close();
     this.logo = undefined;
+    this.finishes?.close();
+    this.finishes = undefined;
     this.panelArt?.panel.close();
     this.panelArt?.cap?.close();
     this.panelArt = undefined;
@@ -286,7 +311,7 @@ export class VisualizerHost {
     const dpr = window.devicePixelRatio || 1;
     const canvasPixels = this.layout?.width || (this.canvas.clientWidth || window.screen?.width || 0) * dpr;
     const secondary = surfaceUrl ? partsUrl : capArtUrl;
-    void Promise.all([loadPicture(surfaceUrl ?? panelArtUrlFor(canvasPixels)), secondary ? loadPicture(secondary) : undefined])
+    return Promise.all([loadPicture(surfaceUrl ?? panelArtUrlFor(canvasPixels)), secondary ? loadPicture(secondary) : undefined])
       .then(([panel, cap]) => Promise.all([
         panel ? createImageBitmap(panel) : undefined,
         cap ? createImageBitmap(cap) : undefined
@@ -307,19 +332,22 @@ export class VisualizerHost {
   private requestLogo() {
     if (this.logoRequested) return;
     this.logoRequested = true;
-    void loadLockupMask()
-      .then(image => image ? createImageBitmap(image) : undefined)
-      .then(bitmap => {
-        if (!bitmap) return;
-        if (this.disposed) { bitmap.close(); return; }
-        if (this.worker) this.post({ type: "logo", id: this.id, image: bitmap }, [bitmap]);
+    // Share one transfer and one static repaint. Either image may fail independently.
+    const decode = (picture: Promise<HTMLImageElement | undefined>) =>
+      picture.then(image => image ? createImageBitmap(image) : undefined).catch(() => undefined);
+    return Promise.all([decode(loadLockupMask()), decode(loadPicture(finishesUrl))])
+      .then(([bitmap, finishes]) => {
+        const transfer = [bitmap, finishes].filter((b): b is ImageBitmap => !!b);
+        if (!transfer.length) return;
+        if (this.disposed) { transfer.forEach(b => b.close()); return; }
+        if (this.worker) this.post({ type: "logo", id: this.id, image: bitmap, finishes }, transfer);
         else {
           this.logo = bitmap;
-          this.scene?.setLogo?.(bitmap);
+          this.finishes = finishes;
+          this.scene?.setLogo?.(bitmap, finishes);
           this.resumeTick();
         }
-      })
-      .catch(() => undefined);
+      });
   }
 
   private post(message: VisualizerWorkerRequest, transfer: Transferable[] = []) {
@@ -356,9 +384,11 @@ export class VisualizerHost {
       this.syncLayout();
     }
     if (!this.worker) {
+      if (!this.layout) return;
       this.scene?.draw(now, audioEngine);
       const reason = this.scene?.failure?.();
       if (reason) { this.pauseTick(); this.fail(reason); return; }
+      if (this.scene) this.markReady();
       // Paused and still: no more frames until new options, the pointer or a resize wake the scene.
       if (this.scene?.resting()) this.pauseTick();
       return;
@@ -389,7 +419,7 @@ export class VisualizerHost {
   };
 
   private syncLayout = () => {
-    if (this.disposed) return;
+    if (this.disposed || this.stopped || this.artworkTimer !== undefined) return;
     const ownBounds = this.canvas.getBoundingClientRect();
     const parentBounds = this.canvas.parentElement?.getBoundingClientRect();
     // The backing store must describe the actual CSS canvas. Using the

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 64">
+  <defs>
+    <radialGradient id="light"><stop stop-color="#fffcee"/><stop offset=".11" stop-color="#fffac4"/><stop offset=".21" stop-color="#ffb342" stop-opacity=".9"/><stop offset=".53" stop-color="#ff8b15" stop-opacity=".28"/><stop offset="1" stop-color="#ff8b15" stop-opacity="0"/></radialGradient>
+    <radialGradient id="berry" cx=".32" cy=".25" r=".74"><stop stop-color="#fff1bc"/><stop offset=".23" stop-color="#f03926"/><stop offset=".67" stop-color="#a9040e"/><stop offset="1" stop-color="#590001"/></radialGradient>
+    <g id="twig" stroke-linecap="round" fill="none">
+      <path d="M0 0Q23-4 55 1" stroke="#564d22" stroke-width="2"/>
+      <path d="M4-1l14-17M8-2l18-15M14-2l17-17M21-2l19-15M29-1l17-13M37-1l15-9M43 0l16-7M7 0l16 14M13 0l18 16M18-1l19 14M25 0l20 11M32 0l15 9M40 1l15 6M44 0l17 4" stroke="#174323" stroke-width="4"/>
+      <path d="M0 0l18-13M5 0l19-13M11-1l18-10M18-2l20-12M26-2l18-8M34 0l18-6M9-1l14 11M13-1l15 12M18-1l21 10M25-1l18 9M32 0l20 6M39 0l20 2" stroke="#4d7023" stroke-width="2"/>
+      <path d="M6-1l13-14M15-2l15-12M27-1l14-9M9 0l12 10M20-1l14 9M34-1l14 6M43-1l14-3" stroke="#aec150"/>
+    </g>
+    <g id="cluster"><circle r="4.6" fill="url(#berry)"/><circle cx="8" cy="4" r="5" fill="url(#berry)"/><circle cy="8" r="4.4" fill="url(#berry)"/></g>
+  </defs>
+  <use href="#twig" transform="translate(52 20) rotate(192)"/><use href="#twig" transform="translate(88 30) rotate(190)"/>
+  <use href="#twig" transform="translate(139 25) rotate(175)"/><use href="#twig" transform="translate(152 29) rotate(-7)"/>
+  <use href="#twig" transform="translate(186 21) rotate(-10)"/>
+  <path fill="none" d="M0 8Q60 68 112 23T232 8" stroke="#b69147" stroke-width="1.3"/>
+  <use href="#cluster" x="33" y="16"/><use href="#cluster" x="153" y="26"/>
+  <g fill="url(#light)"><circle cx="12" cy="19" r="15"/><circle cx="71" cy="41" r="20"/><circle cx="109" cy="26" r="13"/><circle cx="184" cy="4" r="18"/><circle cx="206" cy="26" r="17"/></g>
+</svg>

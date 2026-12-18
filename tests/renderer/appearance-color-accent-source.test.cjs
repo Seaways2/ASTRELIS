@@ -39,7 +39,8 @@ test("the app derives the accent without writing it back", () => {
   assert.match(app, /<AtmosphereLayer accent=\{accentTarget\}/);
   // The visualizer scene fades to a new accent in place (merged with the visualizer
   // upgrade), so it follows the cover and Windows colours too.
-  assert.match(app, /useAurora\(displayedVisualizer, accentTarget,/);
+  assert.match(app, /const visualTheme = shell\?\.visual \?\? accentTarget;/);
+  assert.match(app, /useAurora\(displayedVisualizer, visualTheme,/);
   assert.match(app, /const visualizerAccent = aurora\.accent;/);
   assert.match(read("src/visualizers/visualizerScene.ts"), /ACCENT_FADE_STEPS/);
   assert.match(app, /<VisualizerCanvas mode=\{displayedVisualizer\} onFallback=\{showGlFallbackNote\} accent=\{visualizerAccent\}/);
@@ -61,7 +62,7 @@ test("the setting row sits on the theme card in all three languages", () => {
   const row = read("src/components/AccentSourceSetting.tsx");
   assert.match(row, /<span className="setting-title"><b>\{t\("appearance\.accentSource"\)\}<\/b><Hint>\{t\("appearance\.accentSourceHint"\)\}<\/Hint><\/span>/);
   assert.match(row, /const SOURCES: AccentSource\[\] = \["manual", "cover", "system"\];/);
-  assert.match(read("src/components/WorkspacePage.tsx"), /<div className="appearance-controls accent-source-controls"><AccentSourceSetting \/><\/div>\n\s*<div className="theme-swatches">/);
+  assert.match(read("src/components/WorkspacePage.tsx"), /<div className="appearance-controls accent-source-controls" \{\.\.\.lock\}><AccentSourceSetting \/><\/div>\n\s*<div className="theme-swatches" \{\.\.\.lock\}>/);
   const messages = read("src/i18n/appearance/color.ts");
   const keys = ["appearance.accentSource", "appearance.accentSourceHint", "appearance.accentSource.manual", "appearance.accentSource.cover", "appearance.accentSource.system"];
   const blocks = ["zh-CN", "en-US", "ja-JP"].map(language => messages.split(`"${language}": {`)[1].split("\n  }")[0]);

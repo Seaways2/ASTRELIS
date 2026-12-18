@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 76">
+  <defs>
+    <linearGradient id="leaf" x2="1" y2=".42">
+      <stop stop-color="#73732a"/><stop offset=".47" stop-color="#afb939"/>
+      <stop offset=".52" stop-color="#8a9425"/><stop offset="1" stop-color="#606e1c"/>
+    </linearGradient>
+    <g id="ivy">
+      <path d="M0 2C-7-6-16 2-11 12Q-9 16 0 27C2 23 12 17 12 8Q12-5 0 2" fill="url(#leaf)"/>
+      <path d="M0 1Q-1 16 0 25M0 10L-7 6M0 14L7 8M0 18L-6 14" fill="none" stroke="#e0d371" stroke-width=".65" opacity=".75"/>
+    </g>
+  </defs>
+  <path d="M0 1Q37 14 86 2T170 6L196 0M50 0Q76 12 69 23M89 1Q110 11 96 49M100 22Q116 33 121 30M101 35L87 30M174 0L162 21M30 4L18 14" stroke="#817335" stroke-width="1.6" fill="none"/>
+  <use href="#ivy" transform="translate(22 11) rotate(54) scale(.82)"/>
+  <use href="#ivy" transform="translate(30 6) rotate(-26) scale(.85)"/>
+  <use href="#ivy" transform="translate(52 3) rotate(26) scale(.64)"/>
+  <use href="#ivy" transform="translate(70 19) rotate(23) scale(.96)"/>
+  <use href="#ivy" transform="translate(82 4) rotate(-24) scale(.8)"/>
+  <use href="#ivy" transform="translate(104 11) rotate(-42) scale(.86)"/>
+  <use href="#ivy" transform="translate(87 30) rotate(-4) scale(.69)"/>
+  <use href="#ivy" transform="translate(96 47) rotate(7) scale(.95)"/>
+  <use href="#ivy" transform="translate(119 29) rotate(-27) scale(.68)"/>
+  <use href="#ivy" transform="translate(140 1) rotate(38) scale(.86)"/>
+  <use href="#ivy" transform="translate(163 19) rotate(26) scale(.92)"/>
+  <use href="#ivy" transform="translate(163 6) rotate(-39) scale(.84)"/>
+  <use href="#ivy" transform="translate(190 3) rotate(-6) scale(.63)"/>
+</svg>

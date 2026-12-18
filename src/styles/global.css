@@ -76,7 +76,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
     radial-gradient(circle at 48% 33%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 38%),
     linear-gradient(145deg, rgba(5,10,13,.18), rgba(3,7,10,.36));
 }
-.theme-light .custom-background-layer::after {
+.visual-light .custom-background-layer::after {
   background:
     radial-gradient(circle at 46% 28%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 40%),
     linear-gradient(145deg, rgba(235,244,246,.12), rgba(211,227,230,.28));
@@ -166,7 +166,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .now-status-copy > span { flex-shrink: 0; }
 .now-status-copy > b { min-width: 0; }
 .now-status > i { flex-shrink: 0; }
-.now-status i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 calc(8px * var(--glow-strength)) var(--accent); }
+.now-status > i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 calc(8px * var(--glow-strength)) var(--accent); }
 .now-status span { font: 500 10px "JetBrains Mono"; letter-spacing: .14em; color: var(--ink-tertiary); white-space: nowrap; }
 .now-status b { font-size: 11px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .window-actions { height: 100%; display: flex; -webkit-app-region: no-drag; }
@@ -687,10 +687,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
       color-mix(in srgb, #dce8ec calc(var(--window-opacity) * 96%), transparent)),
     #dce8ec !important;
 }
-.app-shell.theme-light.has-custom-background .custom-background-layer {
+.app-shell.visual-light.has-custom-background .custom-background-layer {
   filter: brightness(1.12) saturate(.62) contrast(.84);
 }
-.app-shell.theme-light.has-custom-background .custom-background-layer::after {
+.app-shell.visual-light.has-custom-background .custom-background-layer::after {
   background:
     radial-gradient(circle at 46% 28%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 42%),
     linear-gradient(145deg, rgba(247,251,252,.34), rgba(218,232,236,.48));
@@ -1287,13 +1287,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .theme-light .queue-row small,
 .theme-light .netease-song span,
 .theme-light .netease-song small { color: #637b81; }
-.theme-light .visual-area,
+.visual-light .visual-area,
 .theme-light .cd-deck {
   color: #1a3036;
   background-color: rgba(239, 247, 248, .88);
   border-color: rgba(48, 91, 101, .2);
 }
-.theme-light .visual-area::before {
+.visual-light .visual-area::before {
   opacity: .75;
   background-image: linear-gradient(rgba(48,91,101,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(48,91,101,.065) 1px, transparent 1px);
 }
@@ -2674,10 +2674,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
     0 0 calc(13px * var(--glow-strength)) var(--frost-outer-glow);
 }
 
-/* Visual modes hand off in two stages: the current canvas leaves first, then
-   the newly mounted mode fades into the same surface. */
+/* Layers share the same bounds while a replacement prepares its first frame. */
 .visualizer-transition-layer {
-  position: relative;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -2688,7 +2688,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   clip-path: inset(0);
   will-change: opacity, transform, filter, clip-path;
 }
-.visual-area:not(.visual-mode-studioVu):not(.overview-active) .visualizer-transition-layer {
+.visualizer-transition-layer:is(.visual-pending, .visual-hold, .visual-switch-out) { pointer-events: none; }
+.visualizer-transition-layer.visual-pending { opacity: 0; }
+.visual-area:not(.overview-active) .visualizer-transition-layer:not(.visual-mode-studioVu) {
   --edge-x: 4%;
   --edge-y: 5%;
   mask-image:
@@ -2699,18 +2701,18 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   mask-size: 100% 100%;
 }
 /* Keep the end bands and baseline legible. */
-.visual-area:is(.visual-mode-spectrum, .visual-mode-mirror):not(.overview-active) .visualizer-transition-layer {
+.visual-area:not(.overview-active) .visualizer-transition-layer:is(.visual-mode-spectrum, .visual-mode-mirror) {
   --edge-x: 3px;
   --edge-y: 2px;
 }
-.visual-transition-dissolve.visual-switch-out .visualizer-transition-layer,
+.visual-transition-dissolve .visualizer-transition-layer.visual-switch-out,
 .page-transition-dissolve.page-switch-out {
   opacity: 0;
   transform: scale(.994);
   filter: blur(3px);
   transition: opacity .18s ease-in, transform .18s ease-in, filter .18s ease-in;
 }
-.visual-transition-dissolve.visual-switch-in .visualizer-transition-layer,
+.visual-transition-dissolve .visualizer-transition-layer.visual-switch-in,
 .page-transition-dissolve.page-switch-in {
   animation: visualizer-mode-fade-in .28s cubic-bezier(.2,.75,.25,1) both;
 }
@@ -2718,12 +2720,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   from { opacity: 0; transform: scale(1.006); filter: blur(3px); }
   to { opacity: 1; transform: scale(1); filter: blur(0); }
 }
-.visual-transition-fade.visual-switch-out .visualizer-transition-layer,
+.visual-transition-fade .visualizer-transition-layer.visual-switch-out,
 .page-transition-fade.page-switch-out {
   opacity: 0;
   transition: opacity .14s ease-in;
 }
-.visual-transition-fade.visual-switch-in .visualizer-transition-layer,
+.visual-transition-fade .visualizer-transition-layer.visual-switch-in,
 .page-transition-fade.page-switch-in {
   animation: visualizer-pure-fade-in .22s ease-out both;
 }
@@ -2731,14 +2733,14 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   from { opacity: 0; }
   to { opacity: 1; }
 }
-.visual-transition-zoom.visual-switch-out .visualizer-transition-layer,
+.visual-transition-zoom .visualizer-transition-layer.visual-switch-out,
 .page-transition-zoom.page-switch-out {
   opacity: 0;
   transform: scale(.965);
   filter: blur(1px);
   transition: opacity .18s ease-in, transform .18s ease-in, filter .18s ease-in;
 }
-.visual-transition-zoom.visual-switch-in .visualizer-transition-layer,
+.visual-transition-zoom .visualizer-transition-layer.visual-switch-in,
 .page-transition-zoom.page-switch-in {
   animation: visualizer-zoom-in .3s cubic-bezier(.18,.78,.22,1) both;
 }
@@ -2746,13 +2748,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   from { opacity: 0; transform: scale(1.035); filter: blur(1px); }
   to { opacity: 1; transform: scale(1); filter: blur(0); }
 }
-.visual-transition-slide.visual-switch-out .visualizer-transition-layer,
+.visual-transition-slide .visualizer-transition-layer.visual-switch-out,
 .page-transition-slide.page-switch-out {
   opacity: 0;
   transform: translateX(-18px);
   transition: opacity .18s ease-in, transform .18s ease-in;
 }
-.visual-transition-slide.visual-switch-in .visualizer-transition-layer,
+.visual-transition-slide .visualizer-transition-layer.visual-switch-in,
 .page-transition-slide.page-switch-in {
   animation: visualizer-slide-in .3s cubic-bezier(.18,.78,.22,1) both;
 }
@@ -2760,14 +2762,23 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   from { opacity: 0; transform: translateX(18px); }
   to { opacity: 1; transform: translateX(0); }
 }
-.visual-transition-scan.visual-switch-out .visualizer-transition-layer,
+.visual-transition-scan .visualizer-transition-layer.visual-switch-out {
+  clip-path: inset(0 0 100% 0);
+  transition: clip-path .34s cubic-bezier(.2,.72,.25,1);
+}
+.visual-transition-scan .visualizer-transition-layer.visual-switch-in {
+  animation: visualizer-wipe-in .34s cubic-bezier(.2,.72,.25,1) both;
+}
+@keyframes visualizer-wipe-in {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0); }
+}
 .page-transition-scan.page-switch-out {
   opacity: .12;
   clip-path: inset(0 0 100% 0);
   filter: brightness(1.45) saturate(.7);
   transition: opacity .22s linear, clip-path .22s cubic-bezier(.4,0,.8,.4), filter .22s linear;
 }
-.visual-transition-scan.visual-switch-in .visualizer-transition-layer,
 .page-transition-scan.page-switch-in {
   animation: visualizer-scan-in .34s cubic-bezier(.2,.72,.25,1) both;
 }
@@ -3214,7 +3225,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   background: var(--visual-surface-fill);
   box-shadow: var(--visual-surface-shadow);
 }
-.theme-light .visual-area:not(.overview-active) { border: 0; }
+.visual-light .visual-area:not(.overview-active) { border: 0; }
 .theme-light .visualizer-canvas { background: transparent; }
 
 .library-grid.advanced.virtualized { display: block; grid-template-columns: none; }

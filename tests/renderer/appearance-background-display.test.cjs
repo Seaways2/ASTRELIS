@@ -91,7 +91,7 @@ test("the blur is prepared once per picture in a worker, not as a live window fi
   assert.match(css, /\.custom-background-layer \{ opacity: var\(--custom-background-opacity, calc\(1 - var\(--window-opacity\)\)\); \}/);
   // The window's backdrop blur no longer reads blurStrength.
   const app = read("src/App.tsx");
-  assert.match(app, /"--window-blur": lowPerformanceMode \|\| state\.uiSettings\.glassMaterial === "none" \? "0px" : "18px",/);
+  assert.match(app, /"--window-blur": fixedShell \|\| lowPerformanceMode \|\| state\.uiSettings\.glassMaterial === "none" \? "0px" : "18px",/);
   assert.match(app, /"--custom-background-opacity": state\.uiSettings\.backgroundOpacity,/);
 });
 

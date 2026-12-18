@@ -14,6 +14,9 @@ import "./styles/appearance/background.css";
 import "./styles/appearance/nowplaying.css";
 import "./styles/appearance/library.css";
 import "./styles/appearance/chrome.css";
+import "./styles/skins.css";
+import "./styles/cafe.css";
+import "./styles/snow.css";
 import { trackDevicePixel } from "./utils/devicePixel";
 
 trackDevicePixel();

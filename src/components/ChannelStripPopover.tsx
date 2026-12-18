@@ -82,7 +82,9 @@ export function ChannelStripPopover({
     const height = panel.offsetHeight;
     const left = clamp(anchor.right - width, 8, Math.max(8, window.innerWidth - width - 8));
     const above = anchor.top - height - 10;
-    const top = above >= 8 ? above : clamp(anchor.bottom + 10, 8, Math.max(8, window.innerHeight - height - 8));
+    // The area above a raised shell is transparent and clipped by the OS.
+    const minTop = Math.max(0, panel.closest(".app-shell")?.getBoundingClientRect().top ?? 0) + 8;
+    const top = above >= minTop ? above : clamp(anchor.bottom + 10, minTop, Math.max(minTop, window.innerHeight - height - 8));
     setPosition({ left, top });
   };
 
@@ -90,8 +92,12 @@ export function ChannelStripPopover({
     if (!open) return;
     const frame = requestAnimationFrame(positionPanel);
     const handleViewport = () => positionPanel();
+    const observer = new ResizeObserver(handleViewport);
+    const shell = panelRef.current?.closest(".app-shell");
+    if (shell) observer.observe(shell);
     window.addEventListener("resize", handleViewport);
     return () => {
+      observer.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", handleViewport);
     };

@@ -72,6 +72,7 @@ function harness(t, { work = { x: 0, y: 0, width: 1280, height: 672 }, stored, p
     syncWindowFit() {}, windowResize: { end() {} }, displayLog: { schedule() {}, dispose() {} },
     fs, path, pathToFileURL, __dirname: path.resolve(__dirname, "../../dist-electron"),
     process: { env: {}, platform: "win32" }, desktopPreferences: { get: () => ({ ok: true, preferences: preferencesState }) },
+    earControllers: new WeakMap(),
     applyNativeWindowOutline() {}, writeLog() {}, sendToMainWindow() {},
     windowStatePath: () => stateFile,
     screen: { on() {}, removeListener() {}, getDisplayMatching: () => display, getAllDisplays: () => [display],

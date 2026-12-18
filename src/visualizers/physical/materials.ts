@@ -25,6 +25,20 @@ export function box(c: Paint, x: number, y: number, w: number, h: number, r: num
   c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fill; c.fill();
   if (stroke) { c.strokeStyle = stroke; c.lineWidth = line; c.stroke(); }
 }
+// Match the satin brass of the MS-03 pistons. Apply to opaque metal on
+// cached layers only. The color blend preserves the scan's local contrast.
+export function satinBrass(c: Paint, x: number, y: number, w: number, h: number, exposure: number) {
+  c.save();
+  c.globalCompositeOperation = "color";
+  c.fillStyle = "#b77f37e8";
+  c.fillRect(x, y, w, h);
+  c.globalCompositeOperation = "source-over";
+  c.globalAlpha = 1 - exposure;
+  c.fillStyle = "#09090c";
+  c.fillRect(x, y, w, h);
+  c.restore();
+}
+
 export function oval(c: Paint, x: number, y: number, w: number, h: number, fill: Fill) {
   c.beginPath(); c.ellipse(x, y, w, h, 0, 0, Math.PI * 2); c.fillStyle = fill; c.fill();
 }
@@ -131,44 +145,104 @@ export function nameplate(c: Paint, code: string, y: number, logo?: ImageBitmap,
   c.restore();
 }
 
+// The left 1536 x 1024 of physical-finishes.webp contains four generated
+// macro material scans. Sample inside each strip to exclude seams and preserve
+// the scale of the brush marks on narrow pieces. All draws are on cached layers.
+type Finish = "graphite" | "champagne" | "walnut" | "ceramic";
+const strip = { graphite: 0, champagne: 1, walnut: 2, ceramic: 3 };
+export function texture(c: Paint, atlas: ImageBitmap | undefined, material: Finish,
+  x: number, y: number, w: number, h: number, alpha: number, blend: GlobalCompositeOperation = "source-over") {
+  if (!atlas) return;
+  const sw = Math.min(1512, Math.max(256, w * 1.7));
+  const sh = Math.min(230, Math.max(48, h * 1.85));
+  c.save(); c.clip();
+  c.imageSmoothingQuality = "high";
+  c.globalAlpha *= alpha;
+  c.globalCompositeOperation = blend;
+  c.drawImage(atlas, 768 - sw / 2, 256 * strip[material] + 128 - sh / 2, sw, sh, x, y, w, h);
+  c.restore();
+}
+
+// The right-hand tile is an orthographic scan of a turned brass cap.
+export function fastener(c: Paint, x: number, y: number, r: number, atlas?: ImageBitmap) {
+  if (!atlas) { pin(c,x,y,r); return; }
+  oval(c,x,y+.8,r+1.4,r+1.4,"#060505");
+  oval(c,x,y,r+.45,r+.45,"#9e7e4d");
+  c.save(); c.clip(); c.imageSmoothingQuality = "high";
+  c.drawImage(atlas,1543,7,491,498,x-r,y-r,r*2,r*2);
+  c.restore();
+}
+
+// Neutral smoked glass lets the surrounding theme show through. Densest at
+// the bottom where the metal bed casts its shadow, clear at eye level.
+export const lidStops = "#24222025 #2925200c #271e1840 #110d0acc";
+
+// Both passes meet the flat deck. Rounding the lower corners exposes a
+// crescent of the background between the tinted pane and its vertical rim.
+function lidPath(c: Paint, top: number, base: number, inset = 0) {
+  const r = 88 - inset;
+  c.beginPath();
+  c.roundRect(48 + inset, top + inset, 1104 - 2 * inset, base - top - inset, [r, r, 0, 0]);
+}
+
 // Cabinet coordinates are shared by the Canvas and GL compositors.
 // Paint once on resize. Leave the centre of the cover optically clear.
-export function cabinet(c: Paint, code: string, top: number, accent: string, lid = 104, logo?: ImageBitmap) {
+export function cabinet(c: Paint, code: string, top: number, accent: string, lid = 104, logo?: ImageBitmap, finishes?: ImageBitmap) {
   stage(c, accent, 555);
   for (const x of [152, 1048]) {
     glow(c, x, 590, 96, 58, "#ffba602d #efae4a11 #0000");
     foot(c, x, 542, 98);
   }
   if (code !== "CY-02") {
-    box(c, 48, lid, 1104, top - lid + 10, 85, grad(c, 0, lid, 0, top-lid, "#121721e8 #181719dc #16151af4"));
-    c.save(); c.clip();
-    glow(c, 594, top - 76, code === "FF-01" ? 348 : 620, top - lid - 45, "#ffcb87 #e7904390 #73432a30 #0000");
-    glow(c, 634, top - 70, 302, 112, "#ffd79973 #ed97482e #0000");
+    c.save();
+    lidPath(c, lid, top);
+    c.clip();
+    c.fillStyle = grad(c, 0, lid, 0, top-lid, lidStops);
+    c.fillRect(48, lid, 1104, top-lid);
+    glow(c, 594, top - 76, code === "FF-01" ? 348 : 620, top - lid - 45, "#efc18dba #c48a5158 #72472922 #0000");
+    glow(c, 634, top - 70, 302, 112, "#ffe1a750 #f8ad651b #0000");
     c.restore();
   }
   deck(c, 38, top - 42, 1124, 57, 42, grad(c,0,top-42,0,56,"#161416 #302419 #0e0d0e #030405"),"#211e1b");
+  texture(c,finishes,"walnut",38,top-42,1124,57,.48);
   box(c, 34, top, 1132, 548-top, 12, grad(c,34,0,1132,0,"#09090c #403b38 #16151a #242226 #332f2c #16171d #0c0c0e #1e1e23 #0c0b0e"), "#0a0806", 3);
-  grain(c, 34, top, 1132, 548-top, .069);
-  box(c, 35, top, 1130, 548-top, 11, grad(c,0,top,0,548-top,"#fff8ef15 #0000 #110c0e16 #0009"));
+  if (finishes) {
+    texture(c,finishes,"graphite",34,top,1132,548-top,.73);
+    box(c,34,top,1132,548-top,12,grad(c,34,0,1132,0,"#0305089a #1621314a #090b0e78 #1e1c1a51 #050710a3 #15171970 #00030a8f"));
+    box(c,36,top+4,1128,10,2,"#26180c");
+    texture(c,finishes,"walnut",36,top+4,1128,10,.8);
+    box(c,36,top+13,1128,2,1,"#040508da");
+    box(c,38,top+15,1124,.8,.4,"#fff0bc5e");
+  } else grain(c, 34, top, 1132, 548-top, .069);
+  box(c, 35, top, 1130, 548-top, 11, grad(c,0,top,0,548-top,"#fff8ef16 #0000 #110c0e1f #000a"));
   trim(c, 36, top, 1128, 1.65);
   trim(c, 46, 544, 1108, .36);
   const y = (Math.max(487,top) + 548) / 2;
-  for (const x of [85,1115]) pin(c,x,y,8);
+  for (const x of [85,1115]) fastener(c,x,y,8,finishes);
   nameplate(c, code, y, logo);
 }
 
 export function canopy(c: Paint, lid: number, base: number) {
   const height = base - lid;
-  c.save(); c.beginPath(); c.roundRect(46,lid-2,1108,height+112,88); c.clip();
-  c.beginPath(); c.rect(38,lid-5,1124,height+5); c.clip();
+  c.save();
+  lidPath(c, lid, base, -2);
+  c.clip();
   const edge = grad(c,0,lid,0,height,"#dcac76 #accbff88 #ebfbff #5badfa9c #8396b26b #fec482");
   for (const [inset, line, colour] of [
     [0,2,edge],[3,3,"#ffedd33a"],[7,3,"#cee2ff4b"],[12,7,"#abd5ff14"],[19,2,"#fbdfb11c"]
   ] as const) {
-    box(c,48+inset,lid+inset,1104-inset*2,height+112,88-inset*.45,"#0000",colour,line);
+    lidPath(c, lid, base + line, inset);
+    c.strokeStyle = colour; c.lineWidth = line; c.stroke();
   }
   for (const side of [-1,1]) {
     const x = 600 + 542*side;
+    const wall = 600 + 551*side;
+    c.save(); c.translate(wall,lid); c.scale(-side,1);
+    c.beginPath(); c.roundRect(0,0,1102,height+95,87); c.clip();
+    box(c,0,0,42,height,0,grad(c,0,0,42,0,"#0b0c16af #effaff4a #c6daff0a #00010a6b #5567840d #cedcff0c #fff0"));
+    glow(c,14,height*.68,11,height*.47,"#f8e6be21 #f7e3bf0b #fff0");
+    glow(c,6,height*.38,1.45,height*.45,"#f3faffcb #dfedff61 #ddd0");
+    c.restore();
     glow(c,x,lid+107,22,97,"#bbecff93 #8abfff30 #0000");
     glow(c,x,lid+109,4,68,"#fafdff #7ecaff85 #0000");
     glow(c,x-side*25,lid+153,16,129,"#fff1da18 #ffedd408 #0000");
@@ -176,6 +250,10 @@ export function canopy(c: Paint, lid: number, base: number) {
     glow(c,x-side*179,lid+22,221,24,"#ffd08e29 #e88e4411 #0000");
     glow(c,x,base-16,36,41,"#ffbf7755 #ffd79c13 #0000");
   }
+  // Broad off-axis softbox reflection with a subdued feathered edge.
+  lidPath(c, lid, base, 2);
+  c.fillStyle = grad(c,78,lid,535,216,"#e7f3ff00 #c4e1ff0e #effaff05 #d1e3ff00 #fff0");
+  c.fill();
   c.restore();
   trim(c,39,base-1,1122,1.15);
   for (const x of [108,280,930,1091]) glow(c,x,base,84,5,"#fff2d6b8 #ffbe6984 #0000");

@@ -157,7 +157,7 @@ test("pausing reaches rest, resume wakes the scene and source changes clear old 
   const canvas=lightCanvas({light:0});
   const ctx=canvas.getContext("2d");
   let tip=0;
-  ctx.drawImage=(...args)=>{ if(args.length===9&&args[5]<130)tip=args[6]; };
+  ctx.drawImage=(...args)=>{ if(args.length===9&&args[5]<110 && args[7]===32)tip=args[6]; };
   const initial=options("mechanicalSpectrum"),scene=createVisualizerScene(canvas,initial);
   scene.resize({width:640,height:450,cssWidth:640,cssHeight:450});
   let data=bins(0),time=0;
@@ -170,7 +170,7 @@ test("pausing reaches rest, resume wakes the scene and source changes clear old 
   assert.equal(scene.resting(),false);
   assert.ok(tip<200);
   data=new Uint8Array(256);scene.update({...initial,sourceKey:"seek-1"});draw(1);
-  assert.equal(tip,324);
+  assert.equal(tip,371);
   assert.equal(scene.failure(),undefined);
   scene.dispose();
 });
@@ -178,23 +178,39 @@ test("pausing reaches rest, resume wakes the scene and source changes clear old 
 test("physical artwork loads during playback and all tiers align with the 16 machined bearings", () => {
   const { installCanvasGlobals, lightCanvas } = require("../../scripts/lib/sceneHarness.cjs");
   installCanvasGlobals();
-  const cap = { width: 3000, height: 1650 }, panel = { width: 3000, height: 850 };
+  const finishes = { width: 2048, height: 1024 };
+  const {pistonLayout} = load("src/visualizers/physical/mechanical.ts");
   for (const [i, { rods }] of sizes.entries()) {
     const canvas = lightCanvas({ light: 0 }), draws = [];
-    canvas.getContext("2d").drawImage = (image, ...args) => { if (image === cap) draws.push(args); };
+    const ctx = canvas.getContext("2d");
+    const scales=[];
+    ctx.drawImage = (image, ...args) => draws.push({image,args});
+    ctx.scale = (x,y) => scales.push([x,y]);
     const settings = { ...options("mechanicalSpectrum"), budget: { particleScale: [.5, 1, 1.5][i] } };
     const scene = createVisualizerScene(canvas, settings);
     scene.resize({ width: 800, height: 500, cssWidth: 800, cssHeight: 500 });
     const audio = { getFrequencyData: () => bins(0), meters: () => meters };
     for (let j = 1; j <= 25; j++) scene.draw(j * 40, audio);
-    scene.setPanelArt({ panel, cap });
+    draws.length = scales.length = 0;
+    scene.setLogo(undefined, finishes);
     scene.draw(1040, audio);
     assert.equal(scene.failure(), undefined);
-    assert.equal(draws.length, rods * 2 + 16);
-    assert.equal(draws.filter(d => d[6] === 44).length, 16);
-    assert.ok(draws[0][5] < 200, "loading the atlas must not reset piston travel");
-    for (const [x, y, w, h] of draws) {
-      assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= cap.width && y + h <= cap.height);
+    assert.ok(draws.every(({image})=>image!==finishes), "no per-frame texture sampling");
+    const shafts = draws.filter(d => d.args.length === 8);
+    assert.equal(shafts.length, rods);
+    assert.equal(scales.length,16);
+    assert.equal(draws.filter(d=>d.args[2]===10 && d.args[3]===68).length,16);
+    assert.ok(scales.every(([x,y])=>x===y), "pinions must remain circular");
+    assert.ok(shafts[0].args[5] < 200, "loading materials must not reset piston travel");
+    for (const [j,{image,args}] of shafts.entries()) {
+      const [x,y,w,h,left,top,width,height] = args;
+      const { x: centre,r,sleeve } = pistonLayout(rods,j);
+      assert.ok(x>=0 && y>=0 && w>0 && h>0 && x+w<=image.width && y+h<=image.height);
+      assert.equal(w/width,h/height,"no stretching");
+      assert.equal(left+width/2,centre);
+      assert.ok(Math.abs(top+height-391)<1e-6);
+      assert.ok(top>110 && sleeve>r);
+      if(j) assert.ok(centre-pistonLayout(rods,j-1).x>2*sleeve);
     }
     scene.dispose();
   }
@@ -315,6 +331,98 @@ test("the four visualizer groups list every wheel destination exactly once in sw
   assert.deepEqual(visualizerGroups.at(-1).modes, physicalModes);
 });
 
+test("music box reuses its brushed steel atlas and keeps reed feet fixed during a strike", () => {
+  const blades = [];
+  const brush = () => new Proxy({
+    canvas: {},
+    createLinearGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} })
+  }, {get: (target,key) => target[key] ?? (()=>{})});
+  const materials = {...load("src/visualizers/physical/materials.ts"), layer: brush};
+  const {musicBox} = load("src/visualizers/physical/musicBox.ts",
+    name => name === "./materials" ? materials : {gearTrain: () => () => {}});
+  const c = brush();
+  c.drawImage = (...args) => { if (args.length === 9) blades.push(args); };
+  const render = musicBox({width:1200,height:660,getContext:()=>c},()=>options("musicBox"));
+  const reeds = {age:Array(40).fill(3),strikes:Array(40).fill(1),pins:Array(720).fill(-10),phase:0};
+  render({reeds});
+  reeds.age[5] = .054;
+  render({reeds});
+  assert.equal(blades.length,80);
+  const sources = new Set();
+  for (let i=0; i<40; i++) {
+    const a = blades[i], b = blades[i+40];
+    sources.add(a[1]+","+a[2]);
+    assert.equal(a[0],b[0]);
+    assert.deepEqual(a.slice(1,6),b.slice(1,6));
+    assert.ok(Math.abs(a[6]+a[8]-b[6]-b[8]) < 1e-6);
+    assert.equal(b[6] !== a[6],i === 5);
+  }
+  assert.equal(sources.size,40);
+  // The resampled atlas needs clear space between rows to keep the next
+  // tine's tip out of the heel when the source rectangle is stretched.
+  const rows = [...new Set(blades.map(a => a[2]))].sort((a,b) => a-b);
+  assert.ok(rows[0] >= 1);
+  for (let i=1; i<rows.length; i++) {
+    assert.ok(rows[i]-rows[i-1] >= blades[0][4]+2);
+  }
+  for (const blade of blades) {
+    assert.equal(blade[0],blades[0][0]);
+    assert.ok(blade.slice(1,5).every(Number.isInteger));
+  }
+});
+
+test("MB-05 kit keeps the original gear pivots, pins and reed travel, including pause and fallback", () => {
+  const kit = {width:2160,height:1672};
+  const parts = [];
+  const brush = () => new Proxy({
+    canvas: {},
+    drawImage(source,...args) { if (source === kit) parts.push(args); },
+    createLinearGradient: () => ({addColorStop() {}}),
+    createRadialGradient: () => ({addColorStop() {}})
+  }, {get: (target,key) => target[key] ?? (()=>{})});
+  const materials = {...load("src/visualizers/physical/materials.ts"), layer: brush};
+  const gears = load("src/visualizers/physical/musicBoxGears.ts",()=>materials);
+  const { musicBox } = load("src/visualizers/physical/musicBox.ts",
+    name => name === "./materials" ? materials : gears);
+  const opts = options("musicBox");
+  function instrument(panel) {
+    const trace = [], c = brush();
+    c.drawImage = (source,...args) => {
+      assert.notEqual(source,kit, "source art must only be sampled at build time");
+      trace.push(args);
+    };
+    c.translate = (...args) => trace.push(args);
+    c.rotate = angle => trace.push(angle);
+    const draw = musicBox({width:1200,height:660,getContext:()=>c},()=>opts,undefined,undefined,panel);
+    return motion => { trace.length=0; draw(motion); return trace; };
+  }
+  const classic = instrument(undefined);
+  const invalid = instrument({width:1024,height:1024});
+  const textured = instrument(kit);
+  assert.deepEqual(parts.filter(a=>a[1]===1216 && a[2]===a[3]).map(a=>a.slice(0,4)),
+    [[448,1216,336,336],[792,1216,272,272],[0,1216,440,440]]);
+  assert.equal(parts.filter(a=>a[0]===1808).length,40);
+  const count = parts.length;
+  const { Reeds } = load("src/visualizers/physical/motion.ts",()=>({ MusicDynamics }));
+  const reeds = new Reeds();
+  for (let n=0; n<100; n++) {
+    opts.playing = n<55 || n>=75;
+    const phase = reeds.phase;
+    const pins = reeds.pins.slice();
+    reeds.advance(n%4===0 ? bins(1+n%28) : new Uint8Array(256),48000,opts,1/60,true,n===0);
+    if (!opts.playing) {
+      assert.equal(reeds.phase,phase);
+      assert.deepEqual(reeds.pins,pins);
+    }
+    const expected = classic({reeds});
+    assert.deepEqual(textured({reeds}),expected);
+    assert.deepEqual(invalid({reeds}),expected);
+  }
+  assert.ok(reeds.pins.some(v=>v>0));
+  assert.equal(parts.length,count);
+});
+
 test("music box gears mesh at their pitch circles and rotate without stretching", () => {
   const { train, gearTrain } = load("src/visualizers/physical/musicBoxGears.ts", () => ({
     layer: () => brush, glow() {}, grad() {}, oval() {}
@@ -370,4 +478,51 @@ test("physical cabinets reuse the full brand mask without stretching or applying
   calls.length = 0;
   nameplate(context, "SV-04", 517, mark);
   assert.equal(calls.length, 0, "VU already shows its mask between the meters");
+});
+
+test("the magnetic stage inlays stay concentric at a single viewing angle", () => {
+  const circles=[];
+  const materials = {
+    cabinet() {}, glow() {}, grad() {}, texture() {}, canopy() {},
+    oval(_ctx,x,y,w,h) { circles.push({x,y,w,h}); }
+  };
+  const {floating} = load("src/visualizers/physical/floating.ts", id=>id==="./materials"?materials:{});
+  const device = {
+    tier:1,accent:"#88aaff", program:()=>({uniforms:{}}),
+    layer(paint) { paint({}); }
+  };
+  floating(device,()=>options("floatingFerrofluid"),{});
+  const inlays=circles.filter(r=>r.y===450);
+  assert.ok(inlays.length>=4);
+  for (const [index,r] of inlays.entries()) {
+    assert.equal(r.x,600);
+    assert.ok(Math.abs(r.h/r.w-.09)<1e-6);
+    if(index) assert.ok(r.w<inlays[index-1].w);
+  }
+});
+
+test("the cabinet tint and rim have matching shoulders and straight walls down to the deck", () => {
+  const {cabinet, canopy, lidStops} = load("src/visualizers/physical/materials.ts");
+  for (const [model, top, base] of [["FF-01",104,475], ["MS-03",97,421], ["MB-05",90,474]]) {
+    const paths = [];
+    const ctx = new Proxy({
+      createLinearGradient: () => ({addColorStop() {}}),
+      createRadialGradient: () => ({addColorStop() {}}),
+      roundRect(x,y,w,h,radii) {
+        if (x === 48 && y === top && w === 1104) paths.push([y+h,radii]);
+      }
+    }, {get: (target,key) => target[key] ?? (()=>{})});
+    cabinet(ctx,model,base,"#abdcef",top);
+    canopy(ctx,top,base);
+    assert.equal(paths.length,2);
+    const [[tintBottom,tint],[rimBottom,rim]] = paths;
+    assert.equal(tintBottom,base);
+    assert.ok(rimBottom >= base);
+    assert.deepEqual(tint,rim);
+    assert.ok(tint[0] > 0 && tint[1] > 0);
+    assert.deepEqual(tint.slice(2),[0,0]);
+  }
+  for (const stop of lidStops.split(" ").slice(0,2)) {
+    assert.ok(stop.length === 9 && parseInt(stop.slice(-2),16) < 64);
+  }
 });

@@ -58,12 +58,12 @@ test("the interface uses the readable accent against the theme's surface; visual
 
 test("in the light theme the visualizers are drawn as ink, with no stage or edge", () => {
   const modules = read("src/styles/workspace-modules.css");
-  assert.match(modules, /\.app-shell\.theme-light:not\(\.has-custom-background\):not\(\.obs-mode\) \.visual-area:not\(\.visual-mode-studioVu\):not\(\.visual-mode-liquidAurora\) \.visualizer-canvas:not\(\[data-aurora="true"\]\) \{\s*filter: invert\(1\) hue-rotate\(180deg\) saturate\(1\.45\) contrast\(\.86\) var\(--visual-bloom,\);\s*\}/);
+  assert.match(modules, /\.app-shell\.visual-light:not\(\.has-custom-background\):not\(\.obs-mode\) \.visualizer-transition-layer:not\(\.visual-mode-studioVu\):not\(\.visual-mode-liquidAurora\) \.visualizer-canvas:not\(\[data-aurora="true"\]\) \{\s*filter: invert\(1\) hue-rotate\(180deg\) saturate\(1\.45\) contrast\(\.86\) var\(--visual-bloom,\);\s*\}/);
   // The dark stage that read as an old TV set is gone.
   assert.doesNotMatch(modules, /#08141a|deep-space screen/);
   // The page tells the scene, which paints the black hole's silhouette to show dark after inversion.
   const app = read("src/App.tsx");
-  assert.match(app, /const visualizerInk = lightTheme && aurora\.palette\.preset === "theme" && !studio\.options && !customBackgroundActive && !state\.obsMode;/);
+  assert.match(app, /const visualizerInk = shellLight && aurora\.palette\.preset === "theme" && !studio\.options\s*&& \(fixedShell \? displayedVisualizer !== "liquidAurora" : !customBackgroundActive\) && !state\.obsMode;/);
   assert.match(app, /interactive=\{visualizerInteractive\} ink=\{visualizerInk\} \/>/);
   const canvas = read("src/visualizers/VisualizerCanvas.tsx");
   assert.match(canvas, /backgroundOpacity, interactive, ink,\s*settings:/);

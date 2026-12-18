@@ -20,6 +20,7 @@ interface Surface {
   lens?: ImageBitmap;
   /** The lockup mask (Studio VU), kept across scene rebuilds. */
   logo?: ImageBitmap;
+  finishes?: ImageBitmap;
   /** Studio VU's painted panel and cap, kept across scene rebuilds. */
   panelArt?: VisualizerPanelArt;
   panelWaitStart?: number;
@@ -67,7 +68,7 @@ const tick = (now: number) => {
           if (now - surface.panelWaitStart < 150) continue;
         }
         surface.scene.draw(now, audio);
-        if ((surface.options?.aurora?.liquid || surface.options?.gpuStars || surface.options?.studio) && !surface.ready && !surface.scene.failure?.()) {
+        if (!surface.ready && !surface.failed && !surface.scene.failure?.()) {
           surface.ready = true;
           scope.postMessage({ type: "ready", id });
         }
@@ -130,7 +131,7 @@ const buildScene = (surface: Surface, id: number, previousStars?: number) => {
   reportFailure(surface, id);
   if (surface.layout) surface.scene.resize(surface.layout);
   surface.scene.setLensImage(surface.lens);
-  surface.scene.setLogo?.(surface.logo);
+  surface.scene.setLogo?.(surface.logo, surface.finishes);
   surface.scene.setPanelArt?.(surface.panelArt);
   if (surface.lensFocus) surface.scene.setLensFocus(surface.lensFocus.x, surface.lensFocus.y);
   wakeSurface(surface, id);
@@ -150,6 +151,7 @@ scope.onmessage = ({ data }) => {
   const surface = surfaces.get(data.id);
   if (!surface) {
     if (data.type === "lens" || data.type === "logo") data.image?.close();
+    if (data.type === "logo") data.finishes?.close();
     if (data.type === "panelArt") closeArt(data);
     return;
   }
@@ -184,8 +186,10 @@ scope.onmessage = ({ data }) => {
       break;
     case "logo":
       surface.logo?.close();
+      surface.finishes?.close();
       surface.logo = data.image;
-      surface.scene?.setLogo?.(data.image);
+      surface.finishes = data.finishes;
+      surface.scene?.setLogo?.(data.image, data.finishes);
       wakeSurface(surface, data.id);
       break;
     case "panelArt":
@@ -212,6 +216,7 @@ scope.onmessage = ({ data }) => {
       surface.scene?.releaseContext?.();
       surface.lens?.close();
       surface.logo?.close();
+      surface.finishes?.close();
       closeArt(surface.panelArt);
       surfaces.delete(data.id);
       break;

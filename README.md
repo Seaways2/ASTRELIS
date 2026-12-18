@@ -7,6 +7,12 @@
 
 [中文](#中文) · [日本語](#日本語) · [English](#english) · **[下载 / ダウンロード / Download](https://github.com/Seaways2/ASTRELIS/releases/latest)** · **[官网 / Website](https://seaways2.github.io/ASTRELIS/)**
 
+**[宣传片 / 紹介映像 / Films](https://seaways2.github.io/ASTRELIS/#films)** · 30 s · English captions
+
+| [![Black Gold](docs/films/black-gold.webp)](https://seaways2.github.io/ASTRELIS/?film=black-gold-landscape#films) | [![Paw Café](docs/films/paw-cafe.webp)](https://seaways2.github.io/ASTRELIS/?film=paw-cafe-landscape#films) |
+|:---:|:---:|
+| **Black Gold** · [▶ 16:9](https://seaways2.github.io/ASTRELIS/?film=black-gold-landscape#films) · [▶ 9:16](https://seaways2.github.io/ASTRELIS/?film=black-gold-portrait#films) | **Paw Café** · [▶ 16:9](https://seaways2.github.io/ASTRELIS/?film=paw-cafe-landscape#films) · [▶ 9:16](https://seaways2.github.io/ASTRELIS/?film=paw-cafe-portrait#films) |
+
 ![ASTRELIS](docs/screenshots/01-now-playing.jpg)
 
 | ![媒体中心 · 3D 封面流 / メディアセンター / Media center · 3D cover flow](docs/screenshots/02-media-center.jpg) | ![媒体中心 · 拼图 / タイル表示 / Media center · mosaic](docs/screenshots/08-mosaic.jpg) |

@@ -199,7 +199,9 @@ export function createFieldScene(canvas: VisualizerSurface, initial: VisualizerS
         if (music.beatHit && age > (flower ? 1.25 : 1.75)) {
           age = 0; hit = music.beatStrength * calm;
         }
-        phase += dt * .62831853 * (star ? s.spinRate ?? 1 : 1) * (star ? sectionPace(music.energy, calm) : (.94 + .12 * music.level) * calm);
+        // The pulsar's beams now turn full circles, which reads faster than the
+        // old swing, so one turn takes about 14 s at the default rate.
+        phase += dt * .62831853 * (star ? .7 * (s.spinRate ?? 1) : 1) * (star ? sectionPace(music.energy, calm) : (.94 + .12 * music.level) * calm);
         travel += dt * (s.tunnelSpeed ?? 1) * (.74 + .25 * music.level + .17 * response.phrase.value) * (.55 + .45 * calm);
         if (history) dirty = history.sample(delta, data, rate, s.sensitivity, music.fresh) || dirty;
       } else {

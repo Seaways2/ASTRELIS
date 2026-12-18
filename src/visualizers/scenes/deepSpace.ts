@@ -176,14 +176,20 @@ void main(){
   result=vec4(c,max(max(c.r,c.g),c.b));
 }`;
 
-// Magnetic tilt stays below the viewing angle. The axis never collapses
-// into a point or flips through pi as the star rotates. Both passes use the
-// same orthonormal frame, with its third vector pointing at the north pole.
+// The spin axis leans 55° towards the viewer and the magnetic axis is tilted
+// 65° from it, so the cone the magnetic axis sweeps contains the line of
+// sight: on screen the beams turn full circles in one direction, like a
+// lighthouse, instead of swinging to a stop and back (they did with both
+// angles at 23.6°). The axis stays at least 30° off the line of sight, so its
+// projection never collapses into a point, and for about a quarter of each
+// turn the north beam passes behind the star. Both passes use the same
+// orthonormal frame, with its third vector pointing at the north pole.
 const dipole = `
 const float radius=.39;
 mat3 poleFrame(){
-  const float a=.91651514, b=.4;
-  vec3 s=vec3(0.,a,b), u=vec3(0.,-b,a), v=vec3(1.,0.,0.);
+  const float e=.81915204, f=.57357644; // sin, cos of the spin axis's 55° lean
+  const float a=.42261826, b=.90630779; // cos, sin of the 65° magnetic tilt
+  vec3 s=vec3(0.,f,e), u=vec3(0.,-e,f), v=vec3(1.,0.,0.);
   float phi=clock.z;
   vec3 orbit=u*cos(phi)+v*sin(phi);
   mat3 frame=mat3(v*cos(phi)-u*sin(phi),a*orbit-b*s,a*s+b*orbit);

@@ -51,54 +51,59 @@ function harness() {
   return {boot,data,pending};
 }
 
-test("preview races, failure, apply, restart, cancel and reset preserve previous settings", async () => {
+test("a chosen theme is remembered across restarts; races, failure and reset keep other settings", async () => {
   const {boot,data,pending}=harness();
   const original=[...data];
   const state=boot();
-  const late=state().preview(variants[1]);
-  await state().preview(variants[0]);
-  state().apply();
+  const late=state().choose(variants[1]);
+  await state().choose(variants[0]);
+  assert.deepEqual(boot()().active,variants[0]);
   pending.shift().reject();
   await late;
   assert.equal(state().failed, undefined);
-  const fail=state().preview(variants[2]);
+  assert.deepEqual(state().active,variants[0]);
+  // Artwork that fails to decode keeps the theme on screen and in storage.
+  const fail=state().choose(variants[2]);
   pending.shift().reject();
   await fail;
   assert.deepEqual(state().active,variants[0]);
+  assert.deepEqual(state().failed,variants[2]);
   assert.equal(state().artReady,false);
-  const retry=state().preview({...variants[2],pawEars:false});
+  assert.deepEqual(boot()().active,variants[0]);
+  const retry=state().choose({...variants[2],pawEars:false});
   pending.shift().resolve();
   await retry;
-  state().apply();
+  assert.equal(state().failed, undefined);
+  // A restart shows the remembered theme at once and its artwork when decoded.
   const restarted=boot();
   assert.deepEqual(restarted().active,{...variants[2],pawEars:false});
-  restarted().cancel();
-  pending.shift().resolve();
-  await Promise.resolve();
   assert.equal(restarted().artReady,false);
-  await state().preview(variants[4]);
-  state().cancel();
-  assert.deepEqual(state().active,restarted().saved);
+  pending.shift().resolve();
+  await new Promise(setImmediate);
+  assert.equal(restarted().artReady,true);
+  assert.equal(restarted().pending,undefined);
   state().reset();
   assert.deepEqual(state().active,base);
+  assert.deepEqual(boot()().active,base);
   assert.deepEqual([...data],original);
 });
 
-test("black gold finishes preserve old profiles and participate in preview, cancel and reset", async () => {
+test("the theme chooser has no separate apply or cancel step", () => {
+  const chooser = fs.readFileSync("src/components/SkinChooser.tsx","utf8");
+  assert.doesNotMatch(chooser,/apply-skin|Apply theme|Cancel preview|应用主题|取消预览/);
+  assert.doesNotMatch(fs.readFileSync("src/stores/skinStore.ts","utf8"),/\b(apply|cancel|preview)\(/);
+});
+
+test("black gold finishes preserve old profiles, are remembered at once and cleared by reset", async () => {
   const {boot,data}=harness();
   for (const raw of ['{"themeFamily":"reference"}','{"themeFamily":"reference","goldFinish":"bad"}']) {
     assert.equal(skin.readSkin(raw).goldFinish,"brushed");
   }
   const state=boot(), reference=variants[0];
   for (const goldFinish of skin.goldFinishes) {
-    const before=state().saved;
     const next={...reference,goldFinish};
-    await state().preview(next);
+    await state().choose(next);
     assert.deepEqual(skin.resolveSkin(next),skin.resolveSkin(reference));
-    state().cancel();
-    assert.deepEqual(state().active,before);
-    await state().preview(next);
-    state().apply();
     assert.deepEqual(boot()().active,next);
   }
   state().reset();

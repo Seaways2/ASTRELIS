@@ -4,9 +4,9 @@ import { useSkin } from "../stores/skinStore";
 import { families, goldFinishes, palettes, resolveSkin, type Skin } from "../utils/skin";
 
 const copy = {
-  "zh-CN": ["界面主题","原版","黑金典藏","猫爪物语","瑞雪","圣诞夜","午后猫咖","樱花猫咖","海盐猫咖","显示猫耳","应用主题","取消预览","切回原版后恢复明暗、取色、背景和玻璃设置。「跟随主题」使用专属配色，手动色板不变。","装饰载入失败，重试","预览中"],
-  "en-US": ["Interface theme","Original","Black Gold","Paw Café","First Snow","Christmas Eve","Cream","Sakura","Aqua","Cat ears","Apply theme","Cancel preview","Return to Original to restore colour, background and glass controls. Only visualizers set to follow the theme use its palette.","Artwork unavailable. Retry","Preview"],
-  "ja-JP": ["画面テーマ","オリジナル","ブラックゴールド","猫カフェ","初雪","聖夜","クリーム","桜","アクア","猫耳を表示","適用","プレビューを取消","配色、背景、ガラス設定はオリジナルに戻すと復元されます。テーマに追従する表示だけに専用色が適用されます。","装飾の再読み込み","プレビュー中"]
+  "zh-CN": ["界面主题","原版","黑金典藏","猫爪物语","瑞雪","圣诞夜","午后猫咖","樱花猫咖","海盐猫咖","显示猫耳","切回原版后恢复明暗、取色、背景和玻璃设置。「跟随主题」使用专属配色，手动色板不变。","装饰载入失败，重试"],
+  "en-US": ["Interface theme","Original","Black Gold","Paw Café","First Snow","Christmas Eve","Cream","Sakura","Aqua","Cat ears","Return to Original to restore colour, background and glass controls. Only visualizers set to follow the theme use its palette.","Artwork unavailable. Retry"],
+  "ja-JP": ["画面テーマ","オリジナル","ブラックゴールド","猫カフェ","初雪","聖夜","クリーム","桜","アクア","猫耳を表示","配色、背景、ガラス設定はオリジナルに戻すと復元されます。テーマに追従する表示だけに専用色が適用されます。","装飾の再読み込み"]
 };
 
 const finishCopy = {
@@ -37,18 +37,15 @@ export function SkinChooser() {
   const {resolvedLanguage}=useI18n();
   const labels=copy[resolvedLanguage];
   const finishes=finishCopy[resolvedLanguage];
-  const {active,saved,preview,apply,cancel,pending,failed}=useSkin();
+  // A choice is remembered at once, like every other appearance setting.
+  const {active,choose:remember,pending,failed}=useSkin();
   const current=pending ?? active;
-  const choose=(patch:Partial<Skin>)=>void preview({...current,...patch});
-  const dirty=active!==saved || !!pending;
+  const choose=(patch:Partial<Skin>)=>void remember({...current,...patch});
   return <section className="theme-chooser panel" aria-label={labels[0]} aria-busy={!!pending}>
     <div className="skin-bar">
       <strong>{labels[0]}</strong>
-      {dirty && <small role="status">{labels[14]}</small>}
       <span />
-      {failed && <button onClick={()=>void preview(failed)}>{labels[13]}</button>}
-      <button onClick={cancel} disabled={!dirty && !failed}>{labels[11]}</button>
-      <button className="apply-skin" onClick={apply} disabled={!dirty || !!pending || !!failed}>{labels[10]}</button>
+      {failed && <button onClick={()=>void remember(failed)}>{labels[11]}</button>}
     </div>
     <div className="skin-options">
       {families.map((themeFamily,i)=>{
@@ -73,6 +70,6 @@ export function SkinChooser() {
         aria-pressed={current.pawPalette===pawPalette} onClick={()=>choose({pawPalette})}>{labels[i+6]}</button>)}
       <label><input type="checkbox" checked={current.pawEars} onChange={e=>choose({pawEars:e.target.checked})}/>{labels[9]}</label>
     </div>}
-    {active.themeFamily!=="classic" && <small>{labels[12]}</small>}
+    {active.themeFamily!=="classic" && <small>{labels[10]}</small>}
   </section>;
 }

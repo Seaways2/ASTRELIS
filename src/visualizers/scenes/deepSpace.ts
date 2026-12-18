@@ -1,6 +1,21 @@
 import { common, coloured } from "./lightFields";
 
-const sky = coloured + `
+// A star's flare, random in time rather than on a fixed rhythm: time is
+// cut into slots of the star's own length (1.7-3.2 s), and in about 4
+// slots of 10 one smooth bump (about .4 s at half height, random height)
+// rises somewhere in the middle of the slot, so it never crosses a boundary.
+const flare = `
+float flare(float key,float time){
+  float span=1.7+1.5*fract(key*13.7);
+  float x=time/span+key*7.;
+  float slot=floor(x), u=fract(x);
+  float chance=hash(slot+key*977.);
+  float at=.3+.4*hash(slot*1.7+key*613.);
+  return step(chance,.4)*(.55+1.125*chance)*pow(max(0.,1.-sq((u-at)*span/.45)),3.);
+}
+`;
+
+const sky = coloured + flare + `
 in vec2 vUv;
 out vec4 result;
 float random2(vec2 p){
@@ -22,13 +37,17 @@ float fbm(vec2 p){
   }
   return value;
 }
-vec3 dust(vec2 p){
+vec3 dust(vec2 p,float layer){
   vec2 i=floor(p), uv=fract(p);
   float h=random2(i);
   vec2 q=uv-.12-.76*vec2(random2(i+3.),random2(i-17.));
   float d=dot(q,q);
-  float flash=.8+sin(h*67.+clock.x)*.18+audio.z*.33;
-  float spot=exp(-1800.*d)+gain*(.21*exp(-100.*d)+.16*exp(-abs(q.x*q.y)*520.)*exp(-22.*d));
+  // Each star breathes on two slow, unrelated cycles and now and then
+  // flares at random (flare). The layer keeps the two layers' stars apart.
+  float flick=flare(random2(i+41.+layer*17.),clock.x);
+  float flash=(.74+.13*sin(h*67.+clock.x*(.6+.8*random2(i+7.)))+.13*sin(h*29.+clock.x*(.31+.5*random2(i-5.))))
+    *(1.+1.2*flick)+audio.z*.33;
+  float spot=exp(-1800.*d/(1.+.6*flick))+gain*(.21*exp(-100.*d)+(.16+.3*flick)*exp(-abs(q.x*q.y)*520.)*exp(-22.*d));
   return mix(vec3(.36,.64,1.),vec3(1.,.74,.62),h)*spot*flash*pow(h,8.);
 }
 vec3 expose(vec3 c){return 1.-exp(-max(vec3(0.),c));}
@@ -121,7 +140,7 @@ void main(){
 
 // Three depth populations. The back two are drawn behind the gas.
 // Persistent seeds keep the stars fixed to their own drifting planes.
-export const cloudStarVertex=coloured+`
+export const cloudStarVertex=coloured+flare+`
 out vec3 intensity;
 out float rays;
 void main(){
@@ -134,10 +153,12 @@ void main(){
   gl_Position=vec4(pos,0.,1.);
   float seed=hash(id+37.);
   float glint=pow(seed,130.);
-  float flash=.84+.19*sin(clock.x*(.96+1.41*j)+63.*seed)+audio.z*.63;
+  // Two slow, unrelated breaths plus an occasional random flare (as in dust()).
+  float flick=flare(hash(id+71.),clock.x);
+  float flash=(.76+.13*sin(clock.x*(.96+1.41*j)+63.*seed)+.13*sin(clock.x*(.33+.6*seed)+29.*j))*(1.+1.2*flick)+audio.z*.63;
   vec3 dye=colour(x);
   dye=mix(dye,vec3(1.),.35);
-  float radius=(1.68+pow(seed,6.)*2.14)*(1.+.34*depth);
+  float radius=(1.68+pow(seed,6.)*2.14)*(1.+.34*depth)*(1.+.3*flick);
   rays=step(.44,glint);
   gl_PointSize=clamp((radius+rays*(10.+glint*36.))*min(size.x/1120.,size.y/570.),1.45,88.);
   intensity=dye*(.10+.65*seed*seed+rays*glint*1.75)*flash;
@@ -200,7 +221,7 @@ void main(){
   float flux=.68+.24*energy+.16*audio.x+.14*drive.y+.29*pulse;
   float mist=turbulence(vec3(p*2.36,t*.038),-3.);
   float nebula=exp(-sq((d.y+mist*.65)*1.85));
-  vec3 c=vec3(.002,.004,.012)+dust(p*23.)*.67+dust(p*7.)*.74;
+  vec3 c=vec3(.002,.004,.012)+dust(p*23.,0.)*.67+dust(p*7.,1.)*.74;
   c+=shade*(.05+mist*.25+sq(mist)*.45)*nebula*.70;
   float corona=field(vec3(axis,1.)+vec3(p*17.,t*.28),-1.);
   float halo=.34*exp(-abs(limb)*7.5)+(.83+.58*corona)*exp(-abs(limb)*(41.+21.*corona));

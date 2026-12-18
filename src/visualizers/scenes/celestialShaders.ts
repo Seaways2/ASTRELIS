@@ -31,19 +31,37 @@ float hash(vec2 p){
   q+=dot(q,q.yzx+33.33);
   return fract((q.x+q.y)*q.z);
 }
+// A star's flare, random in time rather than on a fixed rhythm: time is
+// cut into slots of the star's own length (1.7-3.2 s), and in about 4
+// slots of 10 one smooth bump (about .4 s at half height, random height)
+// rises somewhere in the middle of the slot, so it never crosses a boundary.
+float flare(float key,float time){
+  float span=1.7+1.5*fract(key*13.7);
+  float x=time/span+key*7.;
+  float slot=floor(x), u=fract(x);
+  float chance=hash(vec2(slot,key*977.));
+  float at=.3+.4*hash(vec2(key*613.,slot*1.7));
+  return step(chance,.4)*(.55+1.125*chance)*pow(max(0.,1.-sq((u-at)*span/.45)),3.);
+}
 vec3 sparkles(vec2 p,float cells,float odds,float size){
   vec2 grid=p*cells, id=floor(grid);
   vec4 seed=textureLod(field,(id+.5)/512.,0.);
   vec2 q=fract(grid)-.5-.55*(seed.xy-.5);
   float rare=pow(seed.w,9.);
-  float t=(.81+.19*sin(93.*seed.z+view.z*(.9+seed.w*2.7)));
+  // Each star breathes on two slow, unrelated cycles and now and then
+  // flares at random (flare). The key includes the layer's cell count, so
+  // a star never flares together with the one in the same cell of another layer.
+  float t=.74+.13*sin(93.*seed.z+view.z*(.9+seed.w*2.7))+.13*sin(51.*seed.x+view.z*(.37+1.9*seed.y));
+  float flick=flare(hash(id+vec2(cells*.37,1.7)),view.z);
   float r=length(q);
-  float k=size*(.36+.85*rare)*stars.y;
+  float k=size*(.36+.85*rare)*stars.y*(1.+.3*flick);
   float core=gauss(r/k);
   float crossLight=exp(-r*9.-min(abs(q.x),abs(q.y))*103.);
   float halo=exp(-r*13.)*rare*.41*motion.z;
   vec3 color=mix(mix(accent,vec3(1.),.26),vec3(1.,.84,.62),step(.93,seed.y));
-  return (color*(core+halo+rare*crossLight*stars.z)+core*.53)*smoothstep(1.-odds,1.,seed.z)*t*(.72+audio.z*.55);
+  // A flaring star briefly shows the same four-point glint as the rare ones.
+  float glint=(rare+.6*flick)*stars.z;
+  return (color*(core*(1.+1.2*flick)+halo+glint*crossLight)+core*.53)*smoothstep(1.-odds,1.,seed.z)*t*(.72+audio.z*.55);
 }
 vec2 space(){return (vUv-.5)*view.xy/min(view.x,view.y);}
 vec2 pointerDelta(){return (vUv-vec2(point.x,1.-point.y))*view.xy/min(view.x,view.y);}

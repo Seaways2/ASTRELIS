@@ -98,7 +98,11 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
       const rebuild = quality(next) !== quality(options), color = next.accent !== options.accent;
       const reset = next.sourceKey !== options.sourceKey;
       options = next;
-      if (reset) { motion = new PhysicalMotion(quality(next)); suspension = undefined; }
+      if (reset) {
+        const previous = motion;
+        motion = new PhysicalMotion(quality(next)); suspension = undefined;
+        motion.carryLamp(previous);
+      }
       if (rebuild) { slow = false; pressure = 0; recoverySeconds = 12; setTier(quality(next)); }
       else if (color || (reset && options.mode !== "musicBox")) build();
       wake(); return true;

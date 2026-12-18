@@ -97,7 +97,9 @@ export class Reeds {
     for (let i=0;i<40;i++) this.age[i]+=dt;
     const playing = Boolean(options.playing ?? options.playbackActive);
     const target = playing ? clamp(energy) : 0;
-    this.swell = smooth(this.swell, target, dt, target > this.swell ? .5 : 1.6);
+    // Paused, the lamp goes out within the ~1.65 s before the scene rests
+    // (it would otherwise freeze at about a third of its brightness).
+    this.swell = smooth(this.swell, target, dt, target > this.swell ? .5 : playing ? 1.6 : .33);
     if (!playing) return;
     // The barrel winds faster through a loud chorus and slows in a quiet verse:
     // .45–.97 rad/s, .71 at a middling level (the pace of musicDynamics' sectionPace).
@@ -156,6 +158,10 @@ export class PhysicalMotion {
   private pulseDrive = 0;
   from = 2; to = 2; mix = 1; vibration = 0;
   constructor(tier: number) { this.pistons = new Pistons(sizes[tier].rods); }
+  /** A new track starts from the previous motion's lamp level, so the lamp fades instead of blinking off. */
+  carryLamp(previous: PhysicalMotion) {
+    if (previous.reeds?.swell) (this.reeds ??= new Reeds()).swell = previous.reeds.swell;
+  }
   advance(input: Uint8Array, m: MeterSnapshot, options: VisualizerSceneOptions, elapsed: number, frame?: number) {
     const s = options.settings;
     const dt = Math.max(0, Math.min(.05, elapsed));

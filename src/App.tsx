@@ -298,6 +298,8 @@ export default function App() {
   const shellLight = shell?.light ?? lightTheme;
   const chromeAccent = shell?.accent ?? interfaceAccent;
   const fixedShell = !!shell;
+  // A fixed theme hides the wallpaper (skins.css), so nothing may still show or sample it.
+  const wallpaperShown = customBackgroundActive && !fixedShell;
   useEffect(() => {
     if (!videoActive || renderedPage !== "nowPlaying" || compactMode) setVideoVolumeOpen(false);
   }, [videoActive, renderedPage, compactMode]);
@@ -1703,7 +1705,7 @@ export default function App() {
       accent={ambientAccent} light={lightTheme} lightSurface={lightSurface}
       opacity={state.uiSettings.windowOpacity} customBackground={customBackgroundActive}
       gpu={gpuEffectsActive} quality={gpuEffectsQuality} />
-    {customBackgroundActive && <BackgroundSlideshow url={customBackground.url} position={customBackground.position} />}
+    {wallpaperShown && <BackgroundSlideshow url={customBackground.url} position={customBackground.position} />}
     {backgroundMenu && <div className="background-menu-backdrop" onClick={()=>setBackgroundMenu(null)} onContextMenu={e=>{e.preventDefault();setBackgroundMenu(null);}}>
       <button className="background-menu-item" role="menuitem" autoFocus style={{left:backgroundMenu.x,top:backgroundMenu.y}} onKeyDown={e=>{if(e.key==="Escape")setBackgroundMenu(null);}} onClick={nextBackground}>{t("background.next")}</button>
     </div>}
@@ -1770,7 +1772,7 @@ export default function App() {
     />)}
 
     <div className={`workspace ${showMeters ? "" : "workspace-focus"}`} onContextMenu={e=>{
-      if(renderedPage!=="nowPlaying" || !customBackgroundActive || state.uiSettings.backgroundImages.length<2) return;
+      if(renderedPage!=="nowPlaying" || !wallpaperShown || state.uiSettings.backgroundImages.length<2) return;
       e.preventDefault();setBackgroundMenu({x:Math.max(0,Math.min(e.clientX,window.innerWidth-180)),y:Math.max(0,Math.min(e.clientY,window.innerHeight-50))});
     }}>
       <aside className="sidebar">
@@ -1809,7 +1811,7 @@ export default function App() {
         </div>
         <div className={`visual-area visual-mode-${displayedVisualizer} visual-transition-${state.uiSettings.visualTransition} ${visualStopped ? "visual-stopped" : ""}`}>
           {videoLanding ? <div className="video-empty-mode"><Film /><h2>{t("video.title")}</h2><p>{t("video.empty")}</p><div><button className="import-button" onClick={() => fileRef.current?.click()}><Import />{t("common.importFiles")}</button><button onClick={() => { setVideoLanding(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("nowPlaying"); }}>{t("video.return")}</button></div></div> : videoActive ? <VideoView preparing={videoPreparing} onFullscreen={()=>void detachVideo()} windowBusy={videoWindowBusy} onBack={() => { if (current) setLastVideoId(current.id); state.setPlaying(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("library"); }} state={videoState} direct={videoDirect} setDirect={setVideoDirect} rackEnabled={videoRackEnabled} setRackEnabled={setVideoRack} visible={pageVisible && !windowBackgrounded && !channelStripOpen && !dragging && !compactMode} /> : <VisualizerTransition id={`${displayedVisualizer}-${immersiveMode}`} duration={motionEnabled && !reducedMotion ? visualTransitionTimings[state.uiSettings.visualTransition].in : 0}>
-            <VisualizerCanvas mode={displayedVisualizer} onFallback={showGlFallbackNote} accent={visualizerAccent} sourceKey={`${onlineSession ? state.onlineMedia?.trackId : current?.id}:${onlineSession}:${nativePlayback}:${state.localPlayRequest}:${visualSeek}`} gpuStars={stars.enabled} starDepth={stars.enabled ? stars.depth : undefined} onStarsReady={stars.onReady} studio={studio.options} onBackendFailure={stars.enabled ? stars.fail : studio.fail} key={aurora.options?.liquid ? "liquid" : "standard"} aurora={aurora.options} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={customBackgroundActive && customBackground.url ? customBackground.url : undefined} backgroundFocusX={customBackground.position.x} backgroundFocusY={customBackground.position.y} backgroundBrightness={1} backgroundOpacity={state.uiSettings.backgroundOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
+            <VisualizerCanvas mode={displayedVisualizer} onFallback={showGlFallbackNote} accent={visualizerAccent} sourceKey={`${onlineSession ? state.onlineMedia?.trackId : current?.id}:${onlineSession}:${nativePlayback}:${state.localPlayRequest}:${visualSeek}`} gpuStars={stars.enabled} starDepth={stars.enabled ? stars.depth : undefined} onStarsReady={stars.onReady} studio={studio.options} onBackendFailure={stars.enabled ? stars.fail : studio.fail} key={aurora.options?.liquid ? "liquid" : "standard"} aurora={aurora.options} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={wallpaperShown && customBackground.url ? customBackground.url : undefined} backgroundFocusX={customBackground.position.x} backgroundFocusY={customBackground.position.y} backgroundBrightness={1} backgroundOpacity={state.uiSettings.backgroundOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
           </VisualizerTransition>}
           {!videoActive && glFallbackNote === displayedVisualizer && (glFallbackNote !== "mirror" || mirrorFailed) && <div className="visual-gl-note" role="status">{mirrorFailed ? t("aurora.fallback") : t("visual.glFailed")}</div>}
           {!videoActive && visualSettingsOpen && <VisualTuningPanel studio={studio} stars={stars} aurora={aurora} key={displayedVisualizer} mode={displayedVisualizer} onClose={() => setVisualSettingsOpen(false)} />}

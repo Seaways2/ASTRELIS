@@ -245,6 +245,19 @@ test("the music box barrel winds with the section loudness and its lamp swells a
   const lit=reeds.swell;
   for(let i=0;i<30;i++) reeds.advance(new Uint8Array(256),48000,options,1/60,false,false,0);
   assert.ok(reeds.swell>lit*.6, String(reeds.swell));
+  // Paused, it is out before the scene rests (1.65 s), not frozen part-lit.
+  const paused={...options,playing:false};
+  const full=run(1);
+  for(let i=0;i<99;i++) full.advance(new Uint8Array(256),48000,paused,1/60,false,false,1);
+  assert.ok(full.swell<.01, String(full.swell));
+  // A new track's motion starts from the old lamp level instead of blinking off.
+  const before=new PhysicalMotion(1), after=new PhysicalMotion(1);
+  before.reeds=run(1);
+  after.carryLamp(before);
+  assert.equal(after.reeds.swell,before.reeds.swell);
+  const silent=new PhysicalMotion(1);
+  silent.carryLamp(new PhysicalMotion(1));
+  assert.equal(silent.reeds,undefined);
 });
 
 test("20 Hz packets keep selecting different reeds under sustained bass with equal energy band swaps",()=>{

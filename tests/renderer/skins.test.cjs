@@ -244,6 +244,14 @@ test("seasonal titlebar scenery follows the song title instead of covering it", 
   assert.ok(fs.statSync("src/assets/holiday-bells.webp").size > 1000);
 });
 
+test("a fixed theme's hidden wallpaper is neither shown, sampled by the lens nor offered in the menu", () => {
+  const app = fs.readFileSync("src/App.tsx","utf8");
+  assert.match(app,/const wallpaperShown = customBackgroundActive && !fixedShell;/);
+  assert.match(app,/\{wallpaperShown && <BackgroundSlideshow /);
+  assert.match(app,/renderedPage!=="nowPlaying" \|\| !wallpaperShown \|\|/);
+  assert.match(app,/backgroundUrl=\{wallpaperShown && /);
+});
+
 test("theme-locked appearance controls look switched off and say why", () => {
   const css = fs.readFileSync("src/styles/skins.css","utf8");
   assert.match(css,/\.appearance-layout \[inert\] \{ opacity:\.4; filter:grayscale\(1\); \}/);

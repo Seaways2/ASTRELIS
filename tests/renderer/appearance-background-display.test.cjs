@@ -99,7 +99,7 @@ test("the slideshow and the black-hole lens show the same prepared picture and c
   const app = read("src/App.tsx");
   assert.match(app, /useCustomBackground\(customBackgroundActive \? state\.uiSettings\.customBackgroundUrl : "",state\.uiSettings\.blurStrength,state\.uiSettings\.backgroundFraming\)/);
   assert.match(app, /<BackgroundSlideshow url=\{customBackground\.url\} position=\{customBackground\.position\} \/>/);
-  assert.match(app, /backgroundUrl=\{customBackgroundActive && customBackground\.url \? customBackground\.url : undefined\} backgroundFocusX=\{customBackground\.position\.x\} backgroundFocusY=\{customBackground\.position\.y\} backgroundBrightness=\{1\} backgroundOpacity=\{state\.uiSettings\.backgroundOpacity\}/);
+  assert.match(app, /backgroundUrl=\{wallpaperShown && customBackground\.url \? customBackground\.url : undefined\} backgroundFocusX=\{customBackground\.position\.x\} backgroundFocusY=\{customBackground\.position\.y\} backgroundBrightness=\{1\} backgroundOpacity=\{state\.uiSettings\.backgroundOpacity\}/);
   assert.match(app, /images\[nextBackgroundIndex\(images\.length,index,s\.uiSettings\.backgroundOrder\)\]/);
   const scene = read("src/visualizers/visualizerScene.ts");
   assert.match(scene, /\(viewportWidth - imageCssWidth\) \* lensFocus\.x \/ 100 - bounds\.left/);

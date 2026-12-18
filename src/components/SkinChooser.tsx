@@ -16,9 +16,9 @@ const finishCopy = {
 };
 
 const lockCopy = {
-  "zh-CN": "由当前界面主题决定，切回「原版」后可调整",
-  "en-US": "Set by the interface theme. Return to Original to change.",
-  "ja-JP": "画面テーマで固定中。「オリジナル」に戻すと変更できます"
+  "zh-CN": "灰色的选项由当前界面主题决定，切回「原版」后可调整",
+  "en-US": "Greyed-out settings are set by the interface theme. Return to Original to change them.",
+  "ja-JP": "グレーの項目は画面テーマで固定中。「オリジナル」に戻すと変更できます"
 };
 
 /** Heads a settings card whose controls a theme has locked (they stay inert). */

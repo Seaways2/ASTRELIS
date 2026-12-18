@@ -47,12 +47,13 @@ export const useSkin = create<SkinState>((set,get) => ({
   apply() {
     const {active,pending,failed}=get();
     if (pending || failed) return;
-    localStorage.setItem(key,JSON.stringify(active));
+    // Storage may be full or blocked: the theme still applies for this run.
+    try { localStorage.setItem(key,JSON.stringify(active)); } catch { /* not persisted */ }
     set({saved:active});
   },
   reset() {
     request++;
-    localStorage.removeItem(key);
+    try { localStorage.removeItem(key); } catch { /* not persisted */ }
     const original=readSkin(null);
     set({active:original,saved:original,pending:undefined,failed:undefined,artReady:false});
   }

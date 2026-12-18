@@ -3,6 +3,20 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.31 全量测试和代码审核后的修正
+
+（只更新源码，未打安装包。）
+
+- 全量测试：`pnpm verify` 在 2.20.30 上全过（lint、构建、原生模块重编、renderer 859：858 + 1 跳过、electron 566、原生自检）。重编前的两个原生二进制备份在 `预编译备份-20261218-2.20.30\`。
+- 代码审核 `1c663e4..20e0e72`（GPT 的界面主题基线 + 2.20.30），找到 5 条，都改了：
+  - 八音盒暂停后暖灯不会完全熄灭：场景暂停 1.65 秒就停止重画，而灯按 1.6 秒慢慢暗，最后一帧停在约三分之一亮度。暂停时改成 .33 秒熄灭。
+  - 切歌时暖灯一帧内熄灭再亮起（新歌会新建运动状态）。新加 `PhysicalMotion.carryLamp`，新歌接着旧的亮度。
+  - 界面主题下自定义壁纸被样式隐藏了，但黑洞透镜仍在折射它、幻灯片仍在播、「正在播放」右键仍有「下一张背景」。新加 `wallpaperShown`（壁纸开着且不是固定主题）管这三处。
+  - 外观页锁形提示改成「灰色的选项由当前界面主题决定……」：同一张卡片里界面缩放、光晕强度、反应滑块并没有锁。
+  - 应用 / 重置主题时 localStorage 写不进去会抛错，现在包上 try/catch，本次运行仍生效。
+- 没改：「画面质量」下拉框在主题下仍能间接改被锁住的光效项（原来的设计，没动）。
+- 第 2 级里的 renderer 全过（860：859 + 1 跳过），tsc、改到的文件 eslint 通过；只改了渲染端，electron 没重跑（verify 里已过）。**真实窗口没看过。**
+
 ## 2.20.30 界面主题和新可视化的修整
 
 （只更新源码，未打安装包。）

@@ -248,6 +248,8 @@ test("a fixed theme's hidden wallpaper is neither shown, sampled by the lens nor
   const app = fs.readFileSync("src/App.tsx","utf8");
   assert.match(app,/const wallpaperShown = customBackgroundActive && !fixedShell;/);
   assert.match(app,/\{wallpaperShown && <BackgroundSlideshow /);
+  assert.match(app,/if\(!wallpaperShown \|\| state\.uiSettings\.backgroundImages\.length<2 \|\| !state\.uiSettings\.backgroundInterval\) return;/);
+  assert.doesNotMatch(app,/if\(!customBackgroundActive \|\| state\.uiSettings\.backgroundImages/);
   assert.match(app,/renderedPage!=="nowPlaying" \|\| !wallpaperShown \|\|/);
   assert.match(app,/backgroundUrl=\{wallpaperShown && /);
 });

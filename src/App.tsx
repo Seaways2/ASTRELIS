@@ -152,11 +152,6 @@ export default function App() {
     s.setUiSetting("customBackgroundUrl",image.url);
     setBackgroundMenu(null);
   },[]);
-  useEffect(()=>{
-    if(!customBackgroundActive || state.uiSettings.backgroundImages.length<2 || !state.uiSettings.backgroundInterval) return;
-    const timer=window.setInterval(nextBackground,state.uiSettings.backgroundInterval*1000);
-    return ()=>clearInterval(timer);
-  },[customBackgroundActive,state.uiSettings.backgroundImages,state.uiSettings.backgroundInterval,state.uiSettings.customBackgroundUrl,nextBackground]);
   // Prepared once per picture and blur (scaled, blurred) and framed; the lens gets the same picture.
   const customBackground=useCustomBackground(customBackgroundActive ? state.uiSettings.customBackgroundUrl : "",state.uiSettings.blurStrength,state.uiSettings.backgroundFraming);
   // Keep playback ownership separate from the control target. Opening the
@@ -300,6 +295,11 @@ export default function App() {
   const fixedShell = !!shell;
   // A fixed theme hides the wallpaper (skins.css), so nothing may still show or sample it.
   const wallpaperShown = customBackgroundActive && !fixedShell;
+  useEffect(()=>{
+    if(!wallpaperShown || state.uiSettings.backgroundImages.length<2 || !state.uiSettings.backgroundInterval) return;
+    const timer=window.setInterval(nextBackground,state.uiSettings.backgroundInterval*1000);
+    return ()=>clearInterval(timer);
+  },[wallpaperShown,state.uiSettings.backgroundImages,state.uiSettings.backgroundInterval,state.uiSettings.customBackgroundUrl,nextBackground]);
   useEffect(() => {
     if (!videoActive || renderedPage !== "nowPlaying" || compactMode) setVideoVolumeOpen(false);
   }, [videoActive, renderedPage, compactMode]);

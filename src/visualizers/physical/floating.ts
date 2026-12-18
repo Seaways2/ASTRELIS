@@ -92,9 +92,17 @@ vec3 ferrofluid(vec3 surface, vec3 n) {
 
 uniform vec2 separation;
 uniform float radius;
+// light.y is the magnet's eased drive (bass and beat, swelling over ~.1 s and
+// fading over ~.5 s): a warm field rising from the base, never a flash.
+vec3 aura(vec2 xy) {
+  vec2 h=(xy-vec2(0.,-104.))/vec2(176.,74.);
+  float rise=smoothstep(-132.,-114.,xy.y);
+  return mix(amber,tint,.3)*light.y*.3*exp(-1.5*dot(h,h))*rise;
+}
 void main() {
   vec2 xy=(vUv-.5)*vec2(1200.,660.)/fit;
   vec2 p=(xy-vec2(0.,52.))/radius;
+  vec3 halo=aura(xy);
   // Map the six live lobes to the same ellipse as the stage insert.
   // A higher drop has a broader, fainter penumbra. Fade before the bevel.
   vec2 deck=(xy-vec2(0.,-120.))/vec2(150.,13.5);
@@ -110,13 +118,25 @@ void main() {
       float weight=b.w/(b.w+blur);
       shadow=max(shadow,spot((deck-centre)/spread)*weight);
     }
-    result=vec4(0.,0.,0.,shadow*(1.-smoothstep(.52,1.,edge))*.91);
+    float a=shadow*(1.-smoothstep(.52,1.,edge))*.91;
+    // The inlay itself glows with the field, under the drop's shadow.
+    vec3 inlay=mix(amber,tint,.3)*light.y*.42*(1.-smoothstep(.1,1.,edge));
+    result=vec4((inlay+halo)*(1.-a),a);
     return;
   }
-  if (abs(xy.x)>324. || abs(xy.y-52.)>163.) discard;
+  bool lit=dot(halo,halo)>1e-6;
+  if (abs(xy.x)>324. || abs(xy.y-52.)>163.) {
+    if(!lit) discard;
+    result=vec4(halo,0.);
+    return;
+  }
   float sd=field(vec3(p,0.),0.);
   if(sd>=pixel) {
-    if(separation.x<=0.) discard;
+    if(separation.x<=0.) {
+      if(!lit) discard;
+      result=vec4(halo,0.);
+      return;
+    }
     for(int i=0;i<5;++i) {
       float a=float(i)*2.4+.21;
       vec2 offset=vec2((i%2==0?1.:-1.)*(1.03+.69*abs(sin(a))),.66*cos(a+separation.y));
@@ -125,11 +145,13 @@ void main() {
       float z=1.-dot(q,q);
       if(z>0.){
         float coverage=smoothstep(0.,pixel*2./max(.001,r),z);
-        result=vec4(ferrofluid(vec3(p,0.),vec3(q,sqrt(z)))*coverage,coverage);
+        result=vec4(ferrofluid(vec3(p,0.),vec3(q,sqrt(z)))*coverage+halo*(1.-coverage),coverage);
         return;
       }
     }
-    discard;
+    if(!lit) discard;
+    result=vec4(halo,0.);
+    return;
   }
   vec3 q=vec3(p,.54);
     float dist=.54;
@@ -140,7 +162,7 @@ void main() {
     }
     vec3 n=normalAt(q);
     float coverage=1.-smoothstep(-pixel*.84,pixel*.84,sd);
-    result=vec4(ferrofluid(q,n)*coverage,coverage);
+    result=vec4(ferrofluid(q,n)*coverage+halo*(1.-coverage),coverage);
 }`;
 
 // A single turned bearing inset into the wood, seen at a shallow elevation.
@@ -175,7 +197,7 @@ export function floating(d: Device, get: () => VisualizerSceneOptions, drop: Sus
   }, true);
   const glass=d.layer(c=>canopy(c,104,475));
   const restingRadius=221;
-  let age=2, radius=restingRadius;
+  let age=2, radius=restingRadius, drive=0;
   const steps = [18, 28, 38][d.tier];
   const program = d.program(FULLSCREEN_VERTEX, fragment.replace("STEPS", String(steps)), ["fit", "lobes[0]", "pixel", "tint", "ripple", "light", "separation", "radius"]);
   const u = program.uniforms;
@@ -188,7 +210,10 @@ export function floating(d: Device, get: () => VisualizerSceneOptions, drop: Sus
     g.useProgram(program.program);
     g.uniform2fv(u.fit, d.fit);
     g.uniform4fv(u["lobes[0]"], drop.lobes);
-    g.uniform2f(u.light, Math.min(2, options.glowStrength ?? 1), options.calm ? .25 : motion.energy);
+    // The magnet's light: bass and beat swell it over ~.1 s, it settles over ~.5 s.
+    const pull = Math.min(1, .6 * motion.bass + .45 * motion.kick + .3 * motion.energy) * (options.calm ? .35 : 1);
+    drive += (pull - drive) * (1 - Math.exp(-motion.audioDt / (pull > drive ? .1 : .5)));
+    g.uniform2f(u.light, Math.min(2, options.glowStrength ?? 1), drive);
     g.uniform2f(u.ripple, motion.time*3.3, drop.ripple);
     let extent=.55;
     for(let i=0;i<24;i+=4) extent=Math.max(extent,Math.abs(drop.lobes[i+1])+drop.lobes[i+3]);

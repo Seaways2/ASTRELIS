@@ -91,10 +91,17 @@ export class Reeds {
   readonly pins = new Float32Array(40*18).fill(-10);
   private slot = new Uint32Array(40);
   phase = 0;
-  advance(data: Uint8Array, rate: number, options: VisualizerSceneOptions, dt: number, fresh: boolean, prime: boolean) {
+  /** Section loudness for the lamp under the comb: rises over ~.5 s, fades over ~1.6 s. */
+  swell = 0;
+  advance(data: Uint8Array, rate: number, options: VisualizerSceneOptions, dt: number, fresh: boolean, prime: boolean, energy = 0) {
     for (let i=0;i<40;i++) this.age[i]+=dt;
-    if (!(options.playing ?? options.playbackActive)) return;
-    this.phase+=dt*.71;
+    const playing = Boolean(options.playing ?? options.playbackActive);
+    const target = playing ? clamp(energy) : 0;
+    this.swell = smooth(this.swell, target, dt, target > this.swell ? .5 : 1.6);
+    if (!playing) return;
+    // The barrel winds faster through a loud chorus and slows in a quiet verse:
+    // .45–.97 rad/s, .71 at a middling level (the pace of musicDynamics' sectionPace).
+    this.phase+=dt*.71*(.6+.7*this.swell*(options.calm ? .7 : 1))/.95;
     if(!fresh)return;
     const s=options.settings;
     this.bands.measure(data, rate, 1);
@@ -102,7 +109,9 @@ export class Reeds {
     let capacity=5;
     for(let i=0;i<40;i++)if(this.age[i]<.115)capacity--;
     for(let n=0;!prime && n<Math.min(3,capacity);n++){
-      let best=-1, score=.027;
+      // A smaller rise plucks a tine: a pop chorus plays more notes than the
+      // old .027 threshold allowed, which left the comb idle most of the time.
+      let best=-1, score=.02;
       for(let i=0;i<40;i++){
         const level=levels[i], rise=(level-this.previous[i])*(s.reedGain??1)*s.sensitivity;
         if(this.age[i]<.18 || level<.072 || level<(levels[i-1]??0) || level<(levels[i+1]??0))continue;
@@ -176,7 +185,7 @@ export class PhysicalMotion {
     music.update(data, rate, this.audioTime, dt, false);
     if (options.mode==="musicBox") {
       this.reeds??=new Reeds();
-      this.reeds.advance(data, rate, options, dt, music.fresh, music.priming);
+      this.reeds.advance(data, rate, options, dt, music.fresh, music.priming, this.open ? music.energy : 0);
       return;
     }
     const level = this.open ? clamp((peak - 22) / 225 * s.sensitivity) : 0;

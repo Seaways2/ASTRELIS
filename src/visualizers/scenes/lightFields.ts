@@ -69,7 +69,9 @@ void main(){
   vec3 c=tint*(edge+.5*halo+.028*exp(-d*.083))*light*fade;
   c+=mix(tint,vec3(1.),.58)*edge*pow(light,3.)*.29*fade;
   c+=tint*pow(hash(dot(floor(gl_FragCoord.xy),vec2(17.,123.))),19.)*max(0.,light-.39)*halo*.64*fade;
-  result=vec4(c,fade*max(.39*slope*smoothstep(.0,.31,light),max(.84*edge,.13*halo)));
+  // The nearest slopes fade into the stage instead of ending on a dark floor.
+  float ground=smoothstep(0.,.1*size.y,gl_FragCoord.y);
+  result=vec4(c,fade*max(.39*slope*smoothstep(.0,.31,light)*ground,max(.84*edge,.13*halo)));
 }`;
 
 // Far to near. Coordinates are in camera space, +z towards the viewer.

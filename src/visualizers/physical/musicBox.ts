@@ -379,14 +379,26 @@ export function musicBox(canvas: VisualizerSurface, get: () => VisualizerSceneOp
       const release = t - .054;
       const push = release < 0 ? .5 - .5 * Math.cos(Math.PI * t / .054)
         : Math.exp(-5 * release / duration) * Math.cos(release * (42 + i * .48));
-      const y = axle + (radius + 9) * Math.sin(contact) + push * strikes[i] * (options.calm ? 4 : 9);
+      const y = axle + (radius + 9) * Math.sin(contact) + push * strikes[i] * (options.calm ? 6 : 15);
       blade(c,i,y);
-      if (t < .16) {
-        c.save(); c.globalAlpha = strikes[i] * (1 - t / .16) * (options.calm ? .3 : 1);
+      // The pluck glow fades out over .3 s on a squared curve: soft, never a blink.
+      if (t < .3) {
+        const fade = 1 - t / .3;
+        c.save(); c.globalAlpha = strikes[i] * fade * fade * (options.calm ? .3 : 1);
         glow(c,x,y,20,23,"#fff6cd "+accent+"90 #0000");
         glow(c,x,y,2,25,"#fff8c7 #ffac4140 #0000");
         glow(c, x, y, 9, 9, "#fff #ffdf90 #0000"); c.restore();
       }
+    }
+    // A warm lamp over the comb and barrel follows the section loudness. It
+    // swells and fades over seconds, so it shows the music's level without flashing.
+    if (reeds.swell > .01) {
+      c.save(); c.globalCompositeOperation = "lighter";
+      c.globalAlpha = Math.min(1, reeds.swell * 1.2) * (options.calm ? .3 : .62);
+      glow(c,536,352,380,64,"#ffcf8a70 #ff9a4030 #0000");
+      glow(c,536,302,350,16,"#fff1cc80 "+accent+"30 #0000");
+      glow(c,536,236,360,40,"#ffd9952e #ffad5212 #0000");
+      c.restore();
     }
     gears(c, phase);
     // Two counterweights orbit the vertical spindle at different depths.

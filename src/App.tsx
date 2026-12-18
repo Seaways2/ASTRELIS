@@ -1721,7 +1721,7 @@ export default function App() {
       <div className="brand">
         <div className="brand-lockup" role="img" aria-label="ASTRELIS" />
       </div>
-      <div className="now-status"><i /><div className="now-status-copy"><span>{shell ? skinCaption(skin.themeFamily, resolvedLanguage) : "NOW PLAYING"}</span>{compactMode ? <ScrollingTitle text={displayName || t("common.waitingAudio")} /> : <b>{displayName || t("common.waitingAudio")}</b>}</div>
+      <div className="now-status"><i /><div className="now-status-copy"><span>{shell ? skinCaption(skin.themeFamily) : "NOW PLAYING"}</span>{compactMode ? <ScrollingTitle text={displayName || t("common.waitingAudio")} /> : <b>{displayName || t("common.waitingAudio")}</b>}</div>
         {ears && !band && !maximized && <div className="skin-ears" aria-hidden="true"><i/><i/></div>}
       </div>
       <div

@@ -229,6 +229,34 @@ test("square atlas cells keep their proportions, including the compact title and
   assert.doesNotMatch(fs.readFileSync("src/styles/global.css","utf8"), /\.now-status i\s*\{/);
 });
 
+test("seasonal titlebar scenery follows the song title instead of covering it", () => {
+  const css = fs.readFileSync("src/styles/skins.css","utf8");
+  const snow = fs.readFileSync("src/styles/snow.css","utf8");
+  const seasonal = css.slice(css.indexOf("Seasonal titlebar scenery"));
+  // A flex item after the title: a long title shrinks it, it never overlaps.
+  assert.match(seasonal,/\.titlebar::before, & \.titlebar::after \{ display:none; \}/);
+  assert.match(seasonal,/\.now-status-copy \{ max-width:calc\(100% - 240px\); \}/);
+  assert.match(seasonal,/\.now-status::after \{ content:""; flex:1 1 0; min-width:0;/);
+  assert.match(seasonal,/holiday-bells\.webp/);
+  assert.doesNotMatch(css,/holiday-spruce\.svg"\) center 4px\/auto 87% repeat-x; mask/);
+  assert.match(snow,/\.now-status::after \{\s*max-width:800px; margin-left:auto;/);
+  assert.doesNotMatch(snow,/titlebar::after/);
+  assert.ok(fs.statSync("src/assets/holiday-bells.webp").size > 1000);
+});
+
+test("theme-locked appearance controls look switched off and say why", () => {
+  const css = fs.readFileSync("src/styles/skins.css","utf8");
+  assert.match(css,/\.appearance-layout \[inert\] \{ opacity:\.4; filter:grayscale\(1\); \}/);
+  const page = fs.readFileSync("src/components/WorkspacePage.tsx","utf8");
+  for (const group of ["theme","glass","music"]) {
+    assert.match(page, new RegExp(`\\{t\\("appearance\\.group\\.${group}"\\)\\}</SectionHeading>\\{skinLocked && <SkinLockNote />\\}`));
+  }
+  const chooser = fs.readFileSync("src/components/SkinChooser.tsx","utf8");
+  // The titlebar eyebrow is English small caps in every theme, like "NOW PLAYING".
+  assert.match(chooser,/return copy\["en-US"\]\[families\.indexOf\(family\) \+ 1\]\.toUpperCase\(\);/);
+  assert.match(chooser,/"en-US": \["Interface theme","Original","Black Gold",/);
+});
+
 test("only a raised paw band hides the native outline and restores it on failure or navigation", () => {
   const {attachPawOutline}=load("electron/pawOutline.ts", {}, {process:{platform:"win32"}});
   const events = new (require("node:events").EventEmitter)();

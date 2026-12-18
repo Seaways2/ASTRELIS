@@ -22,21 +22,14 @@
   & .meters .eyebrow, & .sidebar nav button { font-weight:650; }
   & .meter-track { --led-off:#cedeef; --led-off-gap:white; --led-frame:#c8d8ec; --led-lit-gap:#fffa; }
 
-  /* Keep the ridge in the gap between the song title and VST. */
-  @media (min-width:1000px) {
-    &:not(.compact-mode) .now-status-copy { max-width:clamp(90px, 39vw - 315px, 400px); }
-    &:not(.compact-mode) .titlebar::before {
-      display:block; inset:0 0 0 40%; width:calc(60% - 370px); max-width:800px;
-      background:var(--snow-bank) left -6px bottom -3px / clamp(192px,46%,300px) auto no-repeat,
-        var(--snow-drift) right bottom -3px / 53% auto no-repeat,
-        var(--snow-peaks) right bottom -6px / min(64%,390px) auto no-repeat;
-      filter:drop-shadow(0 2px 1px #28589055);
-    }
-    &:not(.compact-mode) .titlebar::after {
-      display:block; width:16px; height:16px; left:min(65% - 159px,40% + 330px); top:62%;
-      background:conic-gradient(#d7fbff,#148fe5,#ccf9ff,#0d75c2,#d7fbff);
-      border:2px solid white; transform:rotate(45deg); box-shadow:0 0 0 1px #80b6e5,2px 2px 4px #305a91aa;
-    }
+  /* The ridge fills the gap between the song title and VST (skins.css lays
+     out the flex item); past 800 px it keeps to the VST side. */
+  &:not(.compact-mode) .now-status::after {
+    max-width:800px; margin-left:auto;
+    background:var(--snow-bank) left -6px bottom -3px / clamp(192px,46%,300px) auto no-repeat,
+      var(--snow-drift) right bottom -3px / 53% auto no-repeat,
+      var(--snow-peaks) right bottom -6px / min(64%,390px) auto no-repeat;
+    filter:drop-shadow(0 2px 1px #28589055);
   }
   /* Carry the scenery across the navigation gutter to the inner frame.
      Keep the buttons on the normal content grid. */

@@ -276,7 +276,8 @@ export function createFieldScene(canvas: VisualizerSurface, initial: VisualizerS
           g.blendFunc(g.ONE,g.ONE);
           g.drawArrays(g.POINTS,0,n);
         }
-        light.finish(.46*Math.min(2,options.glowStrength ?? 1));
+        // A softer halo keeps the flower nearer the other light scenes' brightness.
+        light.finish(.36*Math.min(2,options.glowStrength ?? 1));
       } else {
         const count = reduced ? 54500 : 109000;
         g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE);

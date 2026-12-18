@@ -1,5 +1,5 @@
 import { useSkin } from "../stores/skinStore";
-import { SkinChooser } from "./SkinChooser";
+import { SkinChooser, SkinLockNote } from "./SkinChooser";
 import { SectionHeading } from "./SectionHeading";
 import { Hint } from "./Hint";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -481,7 +481,7 @@ export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, 
   if (page === "appearance") return <Page title={t("page.appearance")} code="INTERFACE SYSTEM" icon={<Palette />}>
     <div className="appearance-layout">
     <SkinChooser />
-    <section className="appearance-section panel"><SectionHeading icon={Palette}>{t("appearance.group.theme")}</SectionHeading>
+    <section className="appearance-section panel"><SectionHeading icon={Palette}>{t("appearance.group.theme")}</SectionHeading>{skinLocked && <SkinLockNote />}
     <div className="appearance-controls" {...lock}>
       <label><span><span className="setting-title"><b>{t("appearance.colorMode")}</b><Hint>{t("appearance.colorModeHint")}</Hint></span></span><select value={state.uiSettings.colorMode} onChange={(event) => state.setUiSetting("colorMode", event.target.value as "dark" | "light" | "system")}><option value="dark">{t("appearance.dark")}</option><option value="light">{t("appearance.light")}</option><option value="system">{t("appearance.system")}</option></select></label></div>
     <div className="appearance-controls"><UiScaleSetting /></div>
@@ -535,7 +535,7 @@ export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, 
       </div>
     </div></details>
     </section>
-    <section className="appearance-section panel"><SectionHeading icon={Layers}>{t("appearance.group.glass")}</SectionHeading>
+    <section className="appearance-section panel"><SectionHeading icon={Layers}>{t("appearance.group.glass")}</SectionHeading>{skinLocked && <SkinLockNote />}
     <div className="appearance-controls">
       <label {...lock}><span><span className="setting-title"><b>{t("appearance.glass")}</b><Hint>{t("appearance.glassHint")}</Hint></span></span><select value={state.uiSettings.glassMaterial} onChange={(event) => state.setUiSetting("glassMaterial", event.target.value as "mica" | "acrylic" | "none")}><option value="mica">{t("appearance.mica")}</option><option value="acrylic">{t("appearance.acrylic")}</option><option value="none">{t("appearance.transparent")}</option></select></label>
       <label {...lock}><span><span className="setting-title"><b>{t("appearance.opacity")}</b><Hint>{t("appearance.opacityHint")}</Hint></span></span><input type="range" min=".20" max="1" step=".01" value={state.uiSettings.windowOpacity} onDoubleClick={() => state.setUiSetting("windowOpacity", .94)} onChange={(event) => state.setUiSetting("windowOpacity", Number(event.target.value))} /><em>{Math.round(state.uiSettings.windowOpacity * 100)}%</em></label>
@@ -543,7 +543,7 @@ export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, 
     </div>
     <AtmosphereSettings section="glass" lowPerformance={lowPerformanceMode} />
     </section>
-    <section className="appearance-section panel"><SectionHeading icon={Music2}>{t("appearance.group.music")}</SectionHeading>
+    <section className="appearance-section panel"><SectionHeading icon={Music2}>{t("appearance.group.music")}</SectionHeading>{skinLocked && <SkinLockNote />}
     <AtmosphereSettings section="music" lowPerformance={lowPerformanceMode} />
     <div className="appearance-effects visual-reaction-sliders"><VisualReactionSliders variant="appearance" /><FullVisualTuningButton /></div>
     </section>

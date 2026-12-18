@@ -224,6 +224,29 @@ for(const fps of [30,60])test("music box plucks only fresh attacks, limits chord
   assert.equal(count(),first);assert.equal(comb.phase,phase);
   assert.ok(comb.age.every(x=>x>1.5));
 });
+test("the music box barrel winds with the section loudness and its lamp swells and fades slowly",()=>{
+  const { Reeds } = load("src/visualizers/physical/motion.ts", () => ({ MusicDynamics }));
+  const options={mode:"musicBox",playing:true,settings:{...defaultSettings}};
+  const run=energy=>{
+    const reeds=new Reeds(), quiet=new Uint8Array(256);
+    for(let i=0;i<180;i++) reeds.advance(quiet,48000,options,1/60,false,false,energy);
+    return reeds;
+  };
+  const loud=run(1), soft=run(0);
+  // .97 against .45 rad/s once the lamp has risen (it starts from zero here).
+  assert.ok(loud.phase>soft.phase*1.8, `loud ${loud.phase} soft ${soft.phase}`);
+  // A middling level keeps the old constant pace of .71 rad/s.
+  assert.ok(Math.abs(run(.5).phase-.71*3)<.2);
+  assert.ok(loud.swell>.95 && soft.swell===0);
+  // Half a second of loudness reaches only part of the lamp; it fades over seconds.
+  const reeds=new Reeds();
+  for(let i=0;i<15;i++) reeds.advance(new Uint8Array(256),48000,options,1/60,false,false,1);
+  assert.ok(reeds.swell>.3 && reeds.swell<.5, String(reeds.swell));
+  const lit=reeds.swell;
+  for(let i=0;i<30;i++) reeds.advance(new Uint8Array(256),48000,options,1/60,false,false,0);
+  assert.ok(reeds.swell>lit*.6, String(reeds.swell));
+});
+
 test("20 Hz packets keep selecting different reeds under sustained bass with equal energy band swaps",()=>{
   const events=[];
   for(const fps of [30,60]){

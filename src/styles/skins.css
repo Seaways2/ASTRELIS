@@ -11,7 +11,16 @@
   color:var(--accent); border-color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,transparent); }
 .skin-colours label { display:flex; align-items:center; gap:6px; }
 .theme-chooser small { font-size:12px; color:var(--ink-secondary); }
-.theme-chooser button:disabled,.appearance-layout [inert],.appearance-layout .custom-background-tile:disabled { opacity:.58; }
+.theme-chooser button:disabled,.appearance-layout .custom-background-tile:disabled { opacity:.58; }
+/* Theme-locked controls read as switched off: grey, faint, and headed by a lock note. */
+.appearance-layout [inert] { opacity:.4; filter:grayscale(1); }
+.skin-lock-note { display:flex; align-items:center; gap:6px; margin:-2px 0 10px; font-size:11px; line-height:1.35; color:var(--ink-secondary); }
+.skin-lock-note svg { width:13px; height:13px; flex:none; color:var(--accent); }
+/* An empty cover well on a light theme is a light well, not a black square. */
+#root .app-shell.theme-light[data-theme-family]:not([data-theme-family=classic]) .transport-art {
+  background:radial-gradient(circle,color-mix(in srgb,var(--skin-accent) 16%,var(--skin-panel)),var(--skin-base));
+  border-color:color-mix(in srgb,var(--skin-accent) 35%,transparent);
+}
 
 #root .app-shell[data-theme-family]:not([data-theme-family=classic]) {
   --accent:var(--skin-accent) !important;
@@ -455,8 +464,6 @@
     content:""; position:absolute; left:7%; bottom:min(72cqw,82cqh); width:86%; aspect-ratio:8;
     mask:url("../assets/season-scroll.svg") center/contain no-repeat; background:var(--trim);
   }
-  & .titlebar::before { background:url("../assets/holiday-spruce.svg") center 4px/auto 87% repeat-x; mask:linear-gradient(90deg,transparent,black 7% 93%,transparent); }
-  & .titlebar::after { background-position:50% 100%; transform:none; height:215%; left:55%; translate:-50% -46%; }
   & .sidebar nav button.active, & .controls button, & .import-button { border-color:var(--skin-accent) !important; }
   & .sidebar .import-button { background:linear-gradient(#133928,#051d13) !important; color:var(--skin-text) !important; }
   & .meters .panel { background:linear-gradient(120deg,#0c2c20,#031912) !important; box-shadow:inset 0 0 0 2px #0c271b,inset 0 0 0 3px #b4904347,0 2px 4px #020a06a6 !important; }
@@ -467,7 +474,26 @@
   & .cd-disc .disc-hole { background:#571011 !important; border-color:#f8d686; }
   & .disc-hole::after { color:#ffe19b; }
   & .meter-track { --led-off:#28402a; --led-off-gap:#071709; --led-frame:#24482a; --led-lit-gap:#071d16; }
-  &[data-skin-motion=on] .titlebar::before { animation:fir-lights 4s ease-in-out infinite alternate; }
+}
+/* Seasonal titlebar scenery is a flex item after the song title: it fills only
+   the gap up to VST, so a long title pushes it aside instead of hiding under it.
+   The title keeps at least 240 px of scenery free on its right. */
+#root .app-shell:is([data-theme-family=snow],[data-theme-family=christmas])[data-decor=on]:not(.compact-mode) {
+  & .titlebar::before, & .titlebar::after { display:none; }
+  & .now-status-copy { max-width:calc(100% - 240px); }
+  & .now-status::after { content:""; flex:1 1 0; min-width:0; align-self:stretch; margin-right:-12px; pointer-events:none; }
+  @media (max-width:1250px),(max-height:680px) {
+    & .now-status::after { display:none; }
+    & .now-status-copy { max-width:100%; }
+  }
+}
+#root .app-shell[data-theme-family=christmas][data-decor=on]:not(.compact-mode) {
+  & .now-status::after {
+    background:url("../assets/holiday-bells.webp") center 52% / auto 84% no-repeat,
+      url("../assets/holiday-spruce.svg") center 4px / auto 87% repeat-x;
+    mask:linear-gradient(90deg,transparent,black 9% 91%,transparent);
+  }
+  &[data-skin-motion=on] .now-status::after { animation:fir-lights 4s ease-in-out infinite alternate; }
 }
 .paw-band { position:fixed; inset:0 0 auto; pointer-events:none; overflow:hidden; }
 .paw-band i { position:absolute; left:15%; bottom:-28%; height:129%; aspect-ratio:1;

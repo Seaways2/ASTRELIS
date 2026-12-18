@@ -1,10 +1,11 @@
+import { Lock } from "lucide-react";
 import { useI18n } from "../i18n";
 import { useSkin } from "../stores/skinStore";
 import { families, goldFinishes, palettes, resolveSkin, type Skin } from "../utils/skin";
 
 const copy = {
   "zh-CN": ["界面主题","原版","黑金典藏","猫爪物语","瑞雪","圣诞夜","午后猫咖","樱花猫咖","海盐猫咖","显示猫耳","应用主题","取消预览","切回原版后恢复明暗、取色、背景和玻璃设置。「跟随主题」使用专属配色，手动色板不变。","装饰载入失败，重试","预览中"],
-  "en-US": ["Interface theme","Original","Reference","Paw Café","First Snow","Christmas Eve","Cream","Sakura","Aqua","Cat ears","Apply theme","Cancel preview","Return to Original to restore colour, background and glass controls. Only visualizers set to follow the theme use its palette.","Artwork unavailable. Retry","Preview"],
+  "en-US": ["Interface theme","Original","Black Gold","Paw Café","First Snow","Christmas Eve","Cream","Sakura","Aqua","Cat ears","Apply theme","Cancel preview","Return to Original to restore colour, background and glass controls. Only visualizers set to follow the theme use its palette.","Artwork unavailable. Retry","Preview"],
   "ja-JP": ["画面テーマ","オリジナル","ブラックゴールド","猫カフェ","初雪","聖夜","クリーム","桜","アクア","猫耳を表示","適用","プレビューを取消","配色、背景、ガラス設定はオリジナルに戻すと復元されます。テーマに追従する表示だけに専用色が適用されます。","装飾の再読み込み","プレビュー中"]
 };
 
@@ -14,10 +15,22 @@ const finishCopy = {
   "ja-JP": { title:"背景の質感", brushed:"ヘアライン", titanium:"マットチタン", ebony:"黒檀仕上げ", marble:"金脈大理石", nappa:"ナッパレザー" }
 };
 
-export function skinCaption(family: Skin["themeFamily"], language: keyof typeof copy) {
-  if (family === "reference") return "REFERENCE";
-  if (family === "pawCafe") return "PAW CAFÉ";
-  return copy[language][families.indexOf(family) + 1];
+const lockCopy = {
+  "zh-CN": "由当前界面主题决定，切回「原版」后可调整",
+  "en-US": "Set by the interface theme. Return to Original to change.",
+  "ja-JP": "画面テーマで固定中。「オリジナル」に戻すと変更できます"
+};
+
+/** Heads a settings card whose controls a theme has locked (they stay inert). */
+export function SkinLockNote() {
+  const {resolvedLanguage}=useI18n();
+  return <p className="skin-lock-note"><Lock aria-hidden="true" />{lockCopy[resolvedLanguage]}</p>;
+}
+
+// The titlebar eyebrow stays an English small-caps label in every theme and
+// language, like the Original theme's "NOW PLAYING".
+export function skinCaption(family: Skin["themeFamily"]) {
+  return copy["en-US"][families.indexOf(family) + 1].toUpperCase();
 }
 
 export function SkinChooser() {

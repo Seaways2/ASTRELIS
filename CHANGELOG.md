@@ -9,7 +9,7 @@ Development notes in Chinese, newest first. For user-facing release notes in Eng
 - 三处都改成：只有场景正在静止、或超过 `RESTART_AFTER_MS`（250 毫秒，新放在 `framePacing.ts`）没画过（停用、窗口隐藏、上下文丢失）时才重置计时；运行中收到消息只重置静止倒计时。流光极光和主可视化（银河、黑洞、星空、频谱等）原来就是这样写的，不受影响。
 - 预览页实测（每画一帧前都模拟一次指针消息，比较相邻帧的画面变化）：旧写法的脉冲星 59 帧全部不动；新写法下脉冲星、星云风暴、光之花、极光山脉、液态镜面、悬浮磁流体、声波沙画都没有停住的帧，画面变化量和不动鼠标时一致。新测试 `visualizer-wake.test.cjs`。
 
-（只更新源码，未打安装包。）第 1 级测试：tsc、相关 eslint、可视化相关的 10 个测试文件（81 个）、版本一致测试。
+已打安装包 `ASTRELIS-2.20.34-Setup-x64.exe`（211,397,321 字节，SHA-256 `DA223D07D541BC6611F280C1F066AB23FA9B08D072A4DBA8AA3E353DF358F081`，未签名，含 2.20.33）。`pnpm release` 全过：lint；renderer 862（861 + 1 跳过）；electron 566；原生自检全过（nativeHostVersion 2.16.3）。
 
 ## 2.20.33 脉冲星光束整圈旋转、界面主题选中即记住
 

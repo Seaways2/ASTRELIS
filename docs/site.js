@@ -1,4 +1,4 @@
-// ASTRELIS site: language switch, starfield, release info read from GitHub, screenshot viewer.
+// ASTRELIS site: language switch, starfield, release info read from GitHub, film and screenshot viewers.
 // No cookies and no analytics; the chosen language is kept in localStorage.
 (() => {
   "use strict";
@@ -21,6 +21,11 @@
     "zh-CN": {
       "doc.title": "ASTRELIS · Windows 音乐与视频播放器 · 实时可视化 · VST3 插件机架",
       skip: "跳到正文",
+      "nav.films": "宣传片",
+      "films.info": "每支 30 秒 · 英文字幕",
+      "films.landscape": "播放横屏版", "films.portrait": "播放竖屏版",
+      "films.loading": "正在载入影片", "films.retry": "重试",
+      "films.error": "影片暂时无法播放。", "films.download": "下载 MP4",
       "nav.features": "功能", "nav.screens": "截图", "nav.changes": "更新日志", "nav.faq": "常见问题",
       "hero.eyebrow": "Windows 本地音乐与视频播放器",
       "hero.title": "让音乐被看见",
@@ -69,6 +74,11 @@
     ja: {
       "doc.title": "ASTRELIS · Windows 向け音楽・動画プレーヤー · リアルタイムビジュアライザー · VST3 プラグインラック",
       skip: "本文へ移動",
+      "nav.films": "紹介映像",
+      "films.info": "各30秒 · 英語字幕",
+      "films.landscape": "横向きで再生", "films.portrait": "縦向きで再生",
+      "films.loading": "動画を読み込み中", "films.retry": "再試行",
+      "films.error": "動画を再生できませんでした。", "films.download": "MP4 をダウンロード",
       "nav.features": "機能", "nav.screens": "スクリーンショット", "nav.changes": "更新履歴", "nav.faq": "よくある質問",
       "hero.eyebrow": "Windows 向けローカル音楽・動画プレーヤー",
       "hero.title": "音楽を、目で聴く。",
@@ -117,6 +127,11 @@
     en: {
       "doc.title": "ASTRELIS · Music and video player for Windows · Real-time visualizers · VST3 plugin rack",
       skip: "Skip to content",
+      "nav.films": "Films",
+      "films.info": "30 seconds each · English captions",
+      "films.landscape": "Play landscape", "films.portrait": "Play portrait",
+      "films.loading": "Loading film", "films.retry": "Try again",
+      "films.error": "This film couldn’t play.", "films.download": "Download MP4",
       "nav.features": "Features", "nav.screens": "Screenshots", "nav.changes": "Changelog", "nav.faq": "FAQ",
       "hero.eyebrow": "Local music & video player for Windows",
       "hero.title": "See your music.",
@@ -437,6 +452,121 @@
     still.addEventListener("change", start);
   }
 
+  // ---- Films ------------------------------------------------------------------
+
+  function filmViewer() {
+    const dialog = document.getElementById("film-dialog");
+    if (!dialog || typeof dialog.showModal !== "function") return;
+    const video = dialog.querySelector("video");
+    const error = dialog.querySelector(".film-error");
+    const title = dialog.querySelector("#film-title");
+    const save = dialog.querySelector(".film-save");
+    const loading = dialog.querySelector(".film-loading");
+    const progress = loading.querySelector("progress");
+    const links = Array.from(document.querySelectorAll(".film-link"));
+    let active, request, objectUrl;
+
+    // Each film is one fast-start MP4 stored in 32 ordered parts. Only the
+    // requested film is loaded. Limit parallel requests and cancel on close.
+    async function readFilm(id, signal) {
+      const parts = new Array(progress.max);
+      let next = 0;
+      async function worker() {
+        while (next < parts.length) {
+          const i = next++;
+          const url = "films/" + id + "/" + String(i).padStart(2, "0") + ".part";
+          const response = await fetch(url, { signal });
+          if (!response.ok) throw new Error("Film unavailable");
+          parts[i] = await response.arrayBuffer();
+          if (signal.aborted) return;
+          progress.value++;
+        }
+      }
+      await Promise.all(Array.from({ length: 6 }, worker));
+      return new Blob(parts, { type: "video/mp4" });
+    }
+
+    function release() {
+      if (request) request.abort();
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      save.hidden = true;
+      save.removeAttribute("href");
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = null;
+    }
+
+    async function openFilm(link, play) {
+      release();
+      active = link;
+      request = new AbortController();
+      const { signal } = request;
+      const portrait = link.dataset.format === "portrait";
+      const name = link.closest(".film").querySelector("h3").textContent;
+      const id = link.dataset.film;
+      title.textContent = name + (portrait ? " · 9:16" : " · 16:9");
+      dialog.classList.toggle("portrait", portrait);
+      error.hidden = true;
+      loading.hidden = false;
+      progress.value = 0;
+      if (!dialog.open) dialog.showModal();
+      try {
+        const file = await readFilm(id, signal);
+        if (signal.aborted) return;
+        if (file.size !== Number(link.dataset.bytes)) throw new Error("Incomplete film");
+        objectUrl = URL.createObjectURL(file);
+        save.href = objectUrl;
+        save.download = "ASTRELIS-" + id + "-EN.mp4";
+        save.hidden = false;
+        // WebKit may fail to decode a second seek on a blob URL. Give the
+        // player a contiguous data URL and keep the original blob for saving.
+        const reader = new FileReader();
+        await new Promise((resolve, reject) => {
+          reader.onload = resolve;
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        if (signal.aborted) return;
+        loading.hidden = true;
+        video.src = reader.result;
+        if (play) video.play().catch(() => { /* Keep the native play button available. */ });
+      } catch {
+        if (signal.aborted) return;
+        request.abort();
+        loading.hidden = true;
+        error.hidden = false;
+      }
+    }
+
+    for (const link of links) {
+      link.addEventListener("click", event => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        openFilm(link, true);
+      });
+    }
+    video.addEventListener("error", () => {
+      if (dialog.open && objectUrl) error.hidden = false;
+    });
+    error.querySelector("button").addEventListener("click", () => openFilm(active, true));
+    dialog.querySelector(".film-close").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener("close", () => {
+      if (dialog.open) return;
+      release();
+      const url = new URL(location.href);
+      if (url.searchParams.has("film")) {
+        url.searchParams.delete("film");
+        history.replaceState(null, "", url);
+        active.focus({ preventScroll: true });
+      }
+    });
+    const selected = new URLSearchParams(location.search).get("film");
+    const linked = links.find(link => link.dataset.film === selected);
+    if (linked) openFilm(linked, false);
+  }
+
   // ---- Screenshot viewer ------------------------------------------------------
 
   function viewer() {
@@ -467,6 +597,7 @@
     });
   }
   applyLanguage(pickLanguage(), false);
+  filmViewer();
   viewer();
   loadReleases();
   // Decoration last: if the starfield fails, the page still works.

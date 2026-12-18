@@ -2,7 +2,7 @@ import { floating } from "./floating";
 import { Suspension } from "./suspension";
 import { fluid } from "./fluid";
 import type { VisualizerLayout, VisualizerPanelArt, VisualizerScene, VisualizerSceneOptions, VisualizerSurface } from "../visualizerScene";
-import { frameIsDue, nextFrameDue } from "../framePacing";
+import { frameIsDue, nextFrameDue, RESTART_AFTER_MS } from "../framePacing";
 import { Device, type Render } from "./device";
 import { musicBox } from "./musicBox";
 import { mechanical } from "./mechanical";
@@ -19,7 +19,12 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
   let disposed = false, rest = false, lost = false, checked = false;
   let lostAt = 0, last = 0, due = 0, paused = 0, frames = 0, since = 0, pressure = 0, slow = false;
   const events = canvas as EventTarget;
-  const wake = () => { rest = false; last = due = paused = frames = since = 0; };
+  // A running scene keeps its clock and frame pacing (as fieldScene): only a
+  // scene that has not drawn for a while restarts them when woken.
+  const wake = () => {
+    if (rest || performance.now() - last > RESTART_AFTER_MS) last = due = frames = since = 0;
+    rest = false; paused = 0;
+  };
   const onLost = (e: Event) => { e.preventDefault(); lost = true; lostAt = performance.now(); render = device = undefined; };
   const onRestore = () => { lost = false; build(); wake(); };
   const fail = (e: unknown) => { error = String(e); device?.dispose(); render = device = undefined; };

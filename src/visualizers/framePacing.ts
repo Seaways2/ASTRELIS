@@ -2,6 +2,13 @@
 // target on a 60 Hz display randomly waits an extra frame.
 export const FRAME_PACING_SLACK_MS = 2;
 
+/**
+ * A scene that has not drawn for this long (at rest, stopped, context lost)
+ * restarts its clock when woken. A running scene keeps it: messages such as
+ * each pointer move wake it too, and a restart would freeze it meanwhile.
+ */
+export const RESTART_AFTER_MS = 250;
+
 export function frameIsDue(now: number, nextDue: number) {
   return now - nextDue >= -FRAME_PACING_SLACK_MS;
 }

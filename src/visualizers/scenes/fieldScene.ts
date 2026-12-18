@@ -1,7 +1,7 @@
 import { createParticleLight, POINT_FRAGMENT } from "../gl/particleLight";
 import { Gradient } from "../auroraPalette";
 import { createProgram, FULLSCREEN_VERTEX, type Program } from "../gl/program";
-import { frameIsDue, nextFrameDue } from "../framePacing";
+import { frameIsDue, nextFrameDue, RESTART_AFTER_MS } from "../framePacing";
 import { MusicDynamics, sectionPace } from "../musicDynamics";
 import type { VisualizerScene, VisualizerSurface, VisualizerSceneOptions, VisualizerLayout } from "../visualizerScene";
 import { blossom, veilVertex, veilFragment, tunnel, sprite, ridgeVertex, ridgeFragment, uniformNames } from "./lightFields";
@@ -142,7 +142,13 @@ export function createFieldScene(canvas: VisualizerSurface, initial: VisualizerS
       checked = false;
     } catch (e) { error = String(e); }
   }
-  function wake() { resting = false; previous = due = paused = frames = since = 0; }
+  // Messages also reach a running scene: every pointer move over the canvas,
+  // option and layout changes. Restarting the clock on each one gave that
+  // frame no time, so the scene froze while the mouse moved over it.
+  function wake() {
+    if (resting || performance.now() - previous > RESTART_AFTER_MS) previous = due = frames = since = 0;
+    resting = false; paused = 0;
+  }
   function resize(next: VisualizerLayout) {
     layout = next;
     const scale = fieldResolution(mode, next.width * next.height, tier());

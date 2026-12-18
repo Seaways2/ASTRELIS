@@ -1,6 +1,6 @@
 import { Gradient, gradientShader, gradientUniforms } from "../auroraPalette";
 import { createProgram, createTarget, deleteTarget, FULLSCREEN_VERTEX, type GL, type Program, type RenderTarget } from "../gl/program";
-import { frameIsDue, nextFrameDue, spectrumRise } from "../framePacing";
+import { frameIsDue, nextFrameDue, RESTART_AFTER_MS, spectrumRise } from "../framePacing";
 import { MusicDynamics } from "../musicDynamics";
 import type { BarSpectrumState, VisualizerSceneOptions, VisualizerScene, VisualizerSurface, visualizerTargetFps, barSpectrumLevels } from "../visualizerScene";
 
@@ -127,7 +127,12 @@ export function createLiquidMirrorScene(canvas: VisualizerSurface, initial: Visu
   const rows = new Float32Array(256*6);
   let due=0, last=0, clock=0, pause=0, frames=0, start=0, count=0;
   let disposed=false;
-  const wake = () => { pause=0; last=due=frames=start=0; };
+  // A running scene keeps its clock and frame pacing (as fieldScene): only a
+  // scene that has not drawn for a while restarts them when woken.
+  const wake = () => {
+    if (pause>=3 || performance.now()-last>RESTART_AFTER_MS) last=due=frames=start=0;
+    pause=0;
+  };
   try {
     if (!gl) throw Error("WebGL2 unavailable");
     events.addEventListener?.("webglcontextlost",lost);

@@ -1,7 +1,7 @@
 import { Lock } from "lucide-react";
 import { useI18n } from "../i18n";
 import { useSkin } from "../stores/skinStore";
-import { families, goldFinishes, palettes, resolveSkin, type Skin } from "../utils/skin";
+import { families, goldFinishes, MIN_SKIN_BRIGHTNESS, palettes, resolveSkin, SKIN_BRIGHTNESS_STEP, skinBrightness, type Skin } from "../utils/skin";
 
 const copy = {
   "zh-CN": ["界面主题","原版","黑金典藏","猫爪物语","瑞雪","圣诞夜","午后猫咖","樱花猫咖","海盐猫咖","显示猫耳","切回原版后恢复明暗、取色、背景和玻璃设置。「跟随主题」使用专属配色，手动色板不变。","装饰载入失败，重试"],
@@ -13,6 +13,12 @@ const finishCopy = {
   "zh-CN": { title:"背景材质", brushed:"经典拉丝", titanium:"微砂黑钛", ebony:"乌木钢琴漆", marble:"金脉墨石", nappa:"细纹纳帕皮" },
   "en-US": { title:"Background finish", brushed:"Brushed", titanium:"Satin titanium", ebony:"Piano ebony", marble:"Gold-vein marble", nappa:"Nappa leather" },
   "ja-JP": { title:"背景の質感", brushed:"ヘアライン", titanium:"マットチタン", ebony:"黒檀仕上げ", marble:"金脈大理石", nappa:"ナッパレザー" }
+};
+
+const brightnessCopy = {
+  "zh-CN": { title:"主题亮度", hint:"整个窗口一起调暗，每个主题分别记住。双击滑块恢复 100%。" },
+  "en-US": { title:"Theme brightness", hint:"Dims the whole window. Each theme keeps its own setting. Double-click the slider for 100%." },
+  "ja-JP": { title:"テーマの明るさ", hint:"ウィンドウ全体を暗くします。テーマごとに記憶されます。スライダーをダブルクリックで 100%。" }
 };
 
 const lockCopy = {
@@ -41,6 +47,13 @@ export function SkinChooser() {
   const {active,choose:remember,pending,failed}=useSkin();
   const current=pending ?? active;
   const choose=(patch:Partial<Skin>)=>void remember({...current,...patch});
+  const dim=brightnessCopy[resolvedLanguage];
+  const brightness=skinBrightness(current);
+  const setBrightness=(value:number)=>{
+    const next={...current.brightness};
+    if (value >= 1) delete next[current.themeFamily]; else next[current.themeFamily]=value;
+    choose({brightness:next});
+  };
   return <section className="theme-chooser panel" aria-label={labels[0]} aria-busy={!!pending}>
     <div className="skin-bar">
       <strong>{labels[0]}</strong>
@@ -70,6 +83,12 @@ export function SkinChooser() {
         aria-pressed={current.pawPalette===pawPalette} onClick={()=>choose({pawPalette})}>{labels[i+6]}</button>)}
       <label><input type="checkbox" checked={current.pawEars} onChange={e=>choose({pawEars:e.target.checked})}/>{labels[9]}</label>
     </div>}
+    {current.themeFamily!=="classic" && <label className="skin-brightness" title={dim.hint}>
+      <span>{dim.title}</span>
+      <input type="range" aria-label={dim.title} min={MIN_SKIN_BRIGHTNESS} max={1} step={SKIN_BRIGHTNESS_STEP} value={brightness}
+        onDoubleClick={()=>setBrightness(1)} onChange={e=>setBrightness(Number(e.target.value))}/>
+      <output>{Math.round(brightness*100)}%</output>
+    </label>}
     {active.themeFamily!=="classic" && <small>{labels[10]}</small>}
   </section>;
 }

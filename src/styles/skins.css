@@ -11,6 +11,13 @@
   color:var(--accent); border-color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,transparent); }
 .skin-colours label { display:flex; align-items:center; gap:6px; }
 .theme-chooser small { font-size:12px; color:var(--ink-secondary); }
+.skin-brightness { display:grid; grid-template-columns:auto minmax(120px,1fr) 4ch; align-items:center; gap:12px; font-size:13px; }
+.skin-brightness input { width:100%; accent-color:var(--accent); }
+.skin-brightness output { text-align:right; font-variant-numeric:tabular-nums; color:var(--ink-secondary); }
+/* A theme's brightness: a black veil over the whole opaque shell, menus and dialogs
+   included (they are portalled into the shell). Not a filter: that would make the shell
+   the containing block of fixed menus and redraw the window under every visualizer frame. */
+.skin-dimmer { position:absolute; inset:0; z-index:2147483647; pointer-events:none; background:#000; border-radius:inherit; }
 .theme-chooser button:disabled,.appearance-layout .custom-background-tile:disabled { opacity:.58; }
 /* Theme-locked controls read as switched off: grey, faint, and headed by a lock note. */
 .appearance-layout [inert] { opacity:.4; filter:grayscale(1); }

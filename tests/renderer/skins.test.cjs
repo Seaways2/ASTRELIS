@@ -21,7 +21,7 @@ const variants = names.map(id => skin.palettes.includes(id)
 
 test("missing and malformed skin fields default independently", () => {
   for (const raw of ["", null, "null", "{", "[]", '{"themeFamily":"invalid","pawEars":0}']) {
-    assert.deepEqual(skin.readSkin(raw), { themeFamily:"classic", goldFinish:"brushed", pawPalette:"cream", pawEars:true });
+    assert.deepEqual(skin.readSkin(raw), { themeFamily:"classic", goldFinish:"brushed", pawPalette:"cream", pawEars:true, brightness:{} });
   }
   assert.equal(skin.resolveSkin(base), null);
   assert.equal(skin.readSkin('{"themeFamily":"snow","pawPalette":4}').themeFamily,"snow");
@@ -86,6 +86,30 @@ test("a chosen theme is remembered across restarts; races, failure and reset kee
   assert.deepEqual(state().active,base);
   assert.deepEqual(boot()().active,base);
   assert.deepEqual([...data],original);
+});
+
+test("each fixed theme keeps its own brightness, clamped to 60–100% in 5% steps", async () => {
+  const read = brightness => skin.readSkin(JSON.stringify({ themeFamily:"snow", brightness })).brightness;
+  assert.deepEqual(read({ snow:.8, pawCafe:.73, reference:1, classic:.7, bogus:.7 }), { snow:.8, pawCafe:.75 });
+  assert.deepEqual(read({ snow:.1, christmas:"dark", reference:NaN }), { snow:.6 });
+  for (const raw of [null, 4, "x", []]) assert.deepEqual(read(raw), {});
+  const s = skin.readSkin('{"themeFamily":"snow","brightness":{"snow":0.85,"pawCafe":0.7}}');
+  assert.equal(skin.skinBrightness(s), .85);
+  assert.equal(skin.skinBrightness({ ...s, themeFamily:"pawCafe" }), .7);
+  assert.equal(skin.skinBrightness({ ...s, themeFamily:"reference" }), 1);
+  assert.equal(skin.skinBrightness({ ...s, themeFamily:"classic", brightness:{ classic:.6 } }), 1);
+  // Remembered with the theme, across restarts.
+  const {boot}=harness();
+  const state=boot();
+  await state().choose({ ...variants[0], brightness:{ reference:.9 } });
+  assert.equal(skin.skinBrightness(boot()().active), .9);
+  // The shell draws a veil, not a filter, and only below 100%.
+  const app = fs.readFileSync("src/App.tsx","utf8");
+  assert.match(app,/const shellDim = shell \? skinBrightness\(skin\) : 1;/);
+  assert.match(app,/\{shellDim < 1 && <div className="skin-dimmer" aria-hidden="true" style=\{\{ opacity: 1 - shellDim \}\} \/>\}\s*<\/main>/);
+  const css = fs.readFileSync("src/styles/skins.css","utf8");
+  assert.match(css,/\.skin-dimmer \{[^}]*position:absolute; inset:0;[^}]*pointer-events:none; background:#000;/);
+  assert.doesNotMatch(css,/\.app-shell[^{]*\{[^}]*filter:brightness\(var\(--skin/);
 });
 
 test("the theme chooser has no separate apply or cancel step", () => {

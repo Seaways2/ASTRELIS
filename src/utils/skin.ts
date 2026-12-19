@@ -8,6 +8,31 @@ export interface Skin {
   goldFinish: typeof goldFinishes[number];
   pawPalette: PawPalette;
   pawEars: boolean;
+  /** Each fixed theme's own brightness (MIN_SKIN_BRIGHTNESS..1); a missing entry is 1. */
+  brightness: Partial<Record<Family, number>>;
+}
+
+export const MIN_SKIN_BRIGHTNESS = .6;
+export const SKIN_BRIGHTNESS_STEP = .05;
+/** Keeps a brightness on the slider's 5% steps between MIN_SKIN_BRIGHTNESS and 1. */
+export function clampSkinBrightness(value: unknown) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 1;
+  const steps = Math.round(Math.min(1, Math.max(MIN_SKIN_BRIGHTNESS, value)) / SKIN_BRIGHTNESS_STEP);
+  return Math.round(steps * SKIN_BRIGHTNESS_STEP * 100) / 100;
+}
+/** The brightness the shell is drawn at: the Original theme is never dimmed. */
+export function skinBrightness(s: Skin) {
+  return s.themeFamily === "classic" ? 1 : clampSkinBrightness(s.brightness[s.themeFamily] ?? 1);
+}
+
+function readBrightness(raw: unknown) {
+  const out: Skin["brightness"] = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const family of families) {
+    const value = (raw as Record<string, unknown>)[family];
+    if (family !== "classic" && value !== undefined && clampSkinBrightness(value) < 1) out[family] = clampSkinBrightness(value);
+  }
+  return out;
 }
 
 export function readSkin(raw: string | null): Skin {
@@ -17,7 +42,8 @@ export function readSkin(raw: string | null): Skin {
     themeFamily: families.find(x => x === s.themeFamily) ?? "classic",
     goldFinish: goldFinishes.find(x => x === s.goldFinish) ?? "brushed",
     pawPalette: palettes.find(x => x === s.pawPalette) ?? "cream",
-    pawEars: typeof s.pawEars === "boolean" ? s.pawEars : true
+    pawEars: typeof s.pawEars === "boolean" ? s.pawEars : true,
+    brightness: readBrightness(s.brightness)
   };
 }
 

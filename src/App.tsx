@@ -3,7 +3,7 @@ import { usePawBand } from "./app/usePawBand";
 import { CafeSilhouette } from "./components/CafeSilhouette";
 import { useSkin } from "./stores/skinStore";
 import { skinCaption } from "./components/SkinChooser";
-import { resolveSkin } from "./utils/skin";
+import { resolveSkin, skinBrightness } from "./utils/skin";
 import { useStudio } from "./app/StudioControls";
 import { useStarfieldBackend } from "./app/StarfieldBackend";
 import { useAurora } from "./app/AuroraControls";
@@ -293,6 +293,9 @@ export default function App() {
   const shellLight = shell?.light ?? lightTheme;
   const chromeAccent = shell?.accent ?? interfaceAccent;
   const fixedShell = !!shell;
+  // A fixed theme's own brightness: a black veil over the opaque shell (no filter, which
+  // would move fixed menus under the raised paw band and re-render the window each frame).
+  const shellDim = shell ? skinBrightness(skin) : 1;
   // A fixed theme hides the wallpaper (skins.css), so nothing may still show or sample it.
   const wallpaperShown = customBackgroundActive && !fixedShell;
   useEffect(()=>{
@@ -1713,7 +1716,7 @@ export default function App() {
       playing={playbackActive} disabled={fixedShell || videoActive || lowPerformanceMode || state.obsMode || compactMode || immersiveMode}
       motion={motionEnabled} visible={visualsVisible} />
 
-    {ears && band > 0 && createPortal(<div className="paw-band" aria-hidden="true" style={{height:band * 100 + "vh"}}
+    {ears && band > 0 && createPortal(<div className="paw-band" aria-hidden="true" style={{height:band * 100 + "vh", filter:shellDim < 1 ? `brightness(${shellDim})` : undefined}}
       data-paw-palette={skin.pawPalette} data-playing={playbackActive}
       data-motion={motionEnabled && !lowPerformanceMode && !reducedMotion && pageVisible && !windowBackgrounded}>
       <i/><i/>
@@ -2000,5 +2003,6 @@ export default function App() {
     </ToastStack>
     {dragging && !immersiveMode && <div className="drop-overlay"><div><Zap /><b>{t("drop.releaseImport")}</b><span>{t("drop.addToQueue")}</span></div></div>}
     <LibraryMatchTaskHost/>
+    {shellDim < 1 && <div className="skin-dimmer" aria-hidden="true" style={{ opacity: 1 - shellDim }} />}
   </main>;
 }

@@ -9,7 +9,7 @@ Development notes in Chinese, newest first. For user-facing release notes in Eng
 - 改成遮罩挂在列表外面一层不滚动的 `.netease-results-frame` 上，列表在里面滚动、自己留出 56 像素底部空白；`trackScrollbarWidth` 加了第二个参数，把滚动条宽度变量写到这层框上（列表从它继承）。用户在源码版里确认：不黑了，底部渐隐还在。媒体中心的 `.page-content` 也是遮罩挂在滚动元素上，用户没遇到过黑块，这次没动。
 - 第 1 级测试：相关 21 个测试文件 154 个全过（`high-dpi-library-layout.test.cjs` 改成新结构，并断言旧的「遮罩挂在列表上」的选择器不再出现），tsc、eslint 通过。
 
-（只更新源码，未打安装包。）
+已打安装包 `ASTRELIS-2.20.35-Setup-x64.exe`（211,396,936 字节，SHA-256 `BCF1654D571F45CCD3B8BD8FBFC75611D5153DFC2276FF0CC7E0BD3FBF50D6AF`，未签名）。`pnpm release` 全过：lint；renderer 862（861 + 1 跳过）；electron 566；原生自检全过（nativeHostVersion 2.16.3）。
 
 ## 2.20.34 鼠标在可视化上移动时画面不再停住
 

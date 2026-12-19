@@ -383,12 +383,14 @@ export function createVisualizerScene(
   canvas: VisualizerSurface,
   initialOptions: VisualizerSceneOptions,
   onFps?: (fps: number) => void,
-  carried?: VisualizerSceneCarry
+  carried?: VisualizerSceneCarry,
+  /** A rare event worth the application log (a lost context, a quality step, a slow repaint). */
+  onNote?: (message: string) => void
 ): VisualizerScene {
   // Scenes with their own drawing are picked before any context is taken from the canvas.
   if (FIELD_MODES.includes(initialOptions.mode))
     return createFieldScene(canvas,initialOptions,onFps);
-  if (initialOptions.mode === "musicBox" || initialOptions.mode === "mechanicalSpectrum" || initialOptions.mode === "cymatics" || initialOptions.mode === "ferrofluid" || initialOptions.mode === "floatingFerrofluid") return createPhysicalScene(canvas, initialOptions, onFps);
+  if (initialOptions.mode === "musicBox" || initialOptions.mode === "mechanicalSpectrum" || initialOptions.mode === "cymatics" || initialOptions.mode === "ferrofluid" || initialOptions.mode === "floatingFerrofluid") return createPhysicalScene(canvas, initialOptions, onFps, onNote);
   if (initialOptions.mode === "mirror" && initialOptions.aurora?.liquid) {
     return createLiquidMirrorScene(canvas, initialOptions, { visualizerTargetFps, barSpectrumLevels }, onFps);
   }

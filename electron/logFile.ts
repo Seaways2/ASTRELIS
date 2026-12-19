@@ -104,18 +104,22 @@ export class RateLimitedLog {
 
 /** Marks a renderer console line that reports a file the player could not play. */
 export const PLAYBACK_CONSOLE_PREFIX = "[playback]";
+/** Marks a renderer console line about a visualizer: a scene that cannot draw, a lost context, a quality step (2.20.37). */
+export const VISUALIZER_CONSOLE_PREFIX = "[visualizer]";
 
 /**
- * The renderer has no log channel of its own; it reports playback failures on
- * its console as "[playback] cannot play <path>: MediaError <code> <message>".
- * This forwards those lines, and nothing else from the console, to the log:
- * one line each, cut to a sane length, and at most `limit` per interval so a
- * queue of broken files skipping one after another cannot flood the file.
+ * The renderer has no log channel of its own; it reports what belongs in the
+ * log on its console, behind a prefix. This forwards the lines with one prefix,
+ * and nothing else from the console, to the log: one line each, cut to a sane
+ * length, and at most `limit` per interval so a loop cannot flood the file.
  */
-export class RendererPlaybackLog {
+export class RendererConsoleLog {
   private readonly limited: RateLimitedLog;
 
   constructor(
+    private readonly prefix: string,
+    /** What the lines are, for "N more <noun> line(s) were not logged". */
+    noun: string,
     write: (message: string) => void,
     limit = 3,
     intervalMs = 1000,
@@ -123,8 +127,8 @@ export class RendererPlaybackLog {
     private readonly maxLength = 1000,
     schedule?: (run: () => void, delayMs: number) => void
   ) {
-    this.limited = new RateLimitedLog(write, count => `${count} more playback failure line(s) were not logged`,
-      `${PLAYBACK_CONSOLE_PREFIX} `, limit, intervalMs, now, schedule);
+    this.limited = new RateLimitedLog(write, count => `${count} more ${noun} line(s) were not logged`,
+      `${prefix} `, limit, intervalMs, now, schedule);
   }
 
   /** Writes the number of lines left out, if any, on a line of its own. */
@@ -134,9 +138,27 @@ export class RendererPlaybackLog {
 
   /** Returns whether the message was written. */
   accept(message: unknown) {
-    if (typeof message !== "string" || !message.startsWith(PLAYBACK_CONSOLE_PREFIX)) return false;
+    if (typeof message !== "string" || !message.startsWith(this.prefix)) return false;
     let line = message.replace(/[\r\n]+/g, " ").trim();
     if (line.length > this.maxLength) line = `${line.slice(0, this.maxLength)}…`;
     return this.limited.accept(line);
+  }
+}
+
+/**
+ * Playback failures, reported on the console as
+ * "[playback] cannot play <path>: MediaError <code> <message>"; a queue of
+ * broken files skipping one after another stays at a few lines a second.
+ */
+export class RendererPlaybackLog extends RendererConsoleLog {
+  constructor(
+    write: (message: string) => void,
+    limit = 3,
+    intervalMs = 1000,
+    now: () => number = Date.now,
+    maxLength = 1000,
+    schedule?: (run: () => void, delayMs: number) => void
+  ) {
+    super(PLAYBACK_CONSOLE_PREFIX, "playback failure", write, limit, intervalMs, now, maxLength, schedule);
   }
 }

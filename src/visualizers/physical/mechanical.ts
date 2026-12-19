@@ -141,10 +141,12 @@ export function mechanical(canvas: HTMLCanvasElement | OffscreenCanvas, n: numbe
     x:pistonLayout(n,i).x, rod:rods[Math.round(i*(rods.length-1)/(n-1))]
   }));
 
+  // Frames follow the canvas's current size: a resize draws the layers scaled until the scene repaints them.
   return (motion: PhysicalMotion) => {
+    const s = Math.min(canvas.width/1200, canvas.height/660);
     c.setTransform(1,0,0,1,0,0);
     c.clearRect(0,0,canvas.width,canvas.height);
-    c.setTransform(k,0,0,k,(canvas.width-1200*k)/2,(canvas.height-660*k)/2);
+    c.setTransform(s,0,0,s,(canvas.width-1200*s)/2,(canvas.height-660*s)/2);
     c.drawImage(bg.canvas,0,0,1200,660);
     const pos=motion.pistons.position;
     for (let i=0;i<n;i++) {

@@ -29,4 +29,6 @@ export type VisualizerWorkerEvent =
   | { type: "fps"; id: number; fps: number }
   | { type: "rest"; id: number; resting: boolean }
   /** The scene cannot draw on this canvas (a GL scene without a usable context); the page shows another mode on a new one. */
-  | { type: "failed"; id: number; reason: string };
+  | { type: "failed"; id: number; reason: string }
+  /** A rare scene event for the application log; the page writes it to its console as "[visualizer] …". */
+  | { type: "note"; id: number; message: string };

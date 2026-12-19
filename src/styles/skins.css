@@ -111,7 +111,11 @@
   /* Isolate the very first frame as well, before the atmosphere effect tears down. */
   & :is(.cd-ticks,.cd-flow,.disc-ring,.laser-spark,.cd-surface > img),
   & .cd-scene::before, & .laser-arm::before, & .cd-surface::after { display:none; }
-  & .meters, & .page-content:has(> .appearance-layout) { mask-image:none; }
+  /* Under a theme, Chromium 130 (Electron 33) can paint a scroller's gradient mask itself: the
+     opaque part of the mask turns into a black sheet over the content and only the fade shows
+     (the appearance pane over its controls; 2.20.37, user: every theme's online playlist,
+     while the original look stayed clear). Themed pages and lists end on a hard edge instead. */
+  & .meters, & .page-content, & .netease-results-frame { mask-image:none; -webkit-mask-image:none; }
   & .meters { grid-template-rows:repeat(5,max-content); }
   & .meter-card { container-type:inline-size; }
   @container (max-width:208px) {

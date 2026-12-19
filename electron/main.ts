@@ -44,7 +44,7 @@ import { LocalMediaAccessPolicy, safeExternalUrl, sameOriginNavigation } from ".
 import { removeDevelopmentSwitches } from "./security/DevelopmentSwitches";
 import { ExternalOpenThrottle, applyOnlineSessionPolicy, onlineNavigationAllowed } from "./security/OnlineViewPolicy";
 import { ScannedPluginPolicy } from "./security/PluginPathPolicy";
-import { RateLimitedLog, RendererPlaybackLog, RotatingLogFile } from "./logFile";
+import { RateLimitedLog, RendererConsoleLog, RendererPlaybackLog, RotatingLogFile, VISUALIZER_CONSOLE_PREFIX } from "./logFile";
 import { AuthorizedFileStore } from "./security/AuthorizedFileStore";
 import { DesktopMediaKeys, DesktopPreferenceService, defaultDesktopPreferences } from "./desktopPreferences";
 import { AUDIO_EXTENSIONS, externalAudioPaths } from "./externalOpenPaths";
@@ -273,6 +273,9 @@ function writeLog(level: string, message: string) {
 // The page reports files it cannot play on its console ("[playback] …");
 // only those lines reach the log, a few per second at most.
 const rendererPlaybackLog = new RendererPlaybackLog(message => writeLog("AUDIO", message));
+// The visualizers report what the log cannot otherwise see (they draw in a
+// worker): a scene that cannot draw, a lost canvas context, a quality step.
+const rendererVisualizerLog = new RendererConsoleLog(VISUALIZER_CONSOLE_PREFIX, "visualizer", message => writeLog("VISUAL", message));
 
 /** Sends to the main window's page unless it is already gone (e.g. while quitting). */
 function sendToMainWindow(channel: string, ...args: unknown[]) {
@@ -917,7 +920,9 @@ function createWindow() {
   mainWindow.on("closed", () => windowResize.end());
   mainWindow.webContents.on("did-start-loading", () => windowResize.end());
   mainWindow.webContents.on("render-process-gone", () => windowResize.end());
-  mainWindow.webContents.on("console-message", (_event, _level, message) => { rendererPlaybackLog.accept(message); });
+  mainWindow.webContents.on("console-message", (_event, _level, message) => {
+    if (!rendererPlaybackLog.accept(message)) rendererVisualizerLog.accept(message);
+  });
   refreshWindowOutline();
   // DWM rounds the floating window; a screen-filling window must be square.
   const syncWindowOutline = () => {

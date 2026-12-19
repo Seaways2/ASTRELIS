@@ -95,6 +95,8 @@ function visualizerWorker() {
       else if (data.type === "rest") restListeners.get(data.id)?.(data.resting);
       else if (data.type === "ready") readyListeners.get(data.id)?.();
       else if (data.type === "failed") failureListeners.get(data.id)?.(data.reason);
+      // The main process copies "[visualizer]" console lines into the application log.
+      else if (data.type === "note") console.warn(`[visualizer] ${data.message}`);
     };
     worker.onerror = event => {
       if (worker !== sharedWorker) return;
@@ -192,7 +194,8 @@ export class VisualizerHost {
     else if (!this.scene?.update(options)) {
       const carried = this.scene?.carry();
       this.scene?.dispose?.();
-      this.scene = createVisualizerScene(this.canvas, options, fps => this.onFps?.(fps), carried);
+      this.scene = createVisualizerScene(this.canvas, options, fps => this.onFps?.(fps), carried,
+        message => console.warn(`[visualizer] ${message}`));
       this.scene.setLensImage(this.lens);
       this.scene.setLensFocus(this.lensFocus.x, this.lensFocus.y);
       this.scene.setLogo?.(this.logo, this.finishes);

@@ -268,6 +268,8 @@ function bridge(c: Paint, finishes?: ImageBitmap, satin = false) {
 export function musicBox(canvas: VisualizerSurface, get: () => VisualizerSceneOptions, logo?: ImageBitmap, finishes?: ImageBitmap, panel?: ImageBitmap, accent = "#7fbaff") {
   const c = canvas.getContext("2d") as Paint;
   if (!c) throw Error("Canvas unavailable");
+  // The detail the layers are painted at. Frames follow the canvas's current
+  // size, so a resize draws these layers scaled until the scene repaints them.
   const k = Math.min(canvas.width / 1200, canvas.height / 660);
   const ratio = Math.min(2.5, Math.max(1.5, k)), back = layer(ratio), front = layer(ratio);
   // Ignore old or partial atlases. Both branches share one audio-driven mechanism.
@@ -357,8 +359,9 @@ export function musicBox(canvas: VisualizerSurface, get: () => VisualizerSceneOp
     if (!reeds) return;
     const { phase, age, strikes, pins } = reeds;
     const options = get(), duration = options.settings.reedSeconds ?? .7;
+    const s = Math.min(canvas.width / 1200, canvas.height / 660);
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height);
-    c.setTransform(k, 0, 0, k, (canvas.width - 1200 * k) / 2, (canvas.height - 660 * k) / 2);
+    c.setTransform(s, 0, 0, s, (canvas.width - 1200 * s) / 2, (canvas.height - 660 * s) / 2);
     c.drawImage(back.canvas, 0, 0, 1200, 660);
     for (let i = 0; i < 40; i++) {
       const x = tine(i), t = age[i];

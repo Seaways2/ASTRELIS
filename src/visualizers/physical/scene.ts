@@ -9,7 +9,26 @@ import { mechanical } from "./mechanical";
 import { PhysicalMotion, quality, sizes } from "./motion";
 import { sand } from "./sand";
 
-export function createPhysicalScene(canvas: VisualizerSurface, initial: VisualizerSceneOptions, onFps?: (fps: number) => void): VisualizerScene {
+/**
+ * The 2-D instruments (music box, mechanical spectrum) paint their static parts
+ * once into cached layers, 180–350 ms in the worker. A resize keeps those layers
+ * and draws them scaled; they are painted again only once the size has rested
+ * this long (2.20.37: dragging the window between maximized and restored repainted
+ * the music box on every step, queued seconds of repaints in the shared worker
+ * and took the quality tiers down with them).
+ */
+export const FLAT_SETTLE_MS = 300;
+/** The scale the instruments' layers are painted at: the 1200 × 660 design space on the canvas, capped as the layers cap it. */
+export function flatDetail(width: number, height: number) {
+  return Math.min(2.5, width / 1200, height / 660);
+}
+/** Layers painted for `built` still serve `next` within 10% either way. */
+export function flatNeedsRepaint(built: number, next: number) {
+  return !(built > 0 && next > 0) || Math.max(built, next) / Math.min(built, next) > 1.1;
+}
+
+export function createPhysicalScene(canvas: VisualizerSurface, initial: VisualizerSceneOptions, onFps?: (fps: number) => void,
+  onNote?: (message: string) => void): VisualizerScene {
   let options = initial, tier = quality(options), motion = new PhysicalMotion(tier);
   let suspension: Suspension | undefined;
   let logo: ImageBitmap | undefined, finishes: ImageBitmap | undefined;
@@ -18,7 +37,12 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
   let gl: WebGL2RenderingContext | null = null, error: string | undefined;
   let disposed = false, rest = false, lost = false, checked = false;
   let lostAt = 0, last = 0, due = 0, paused = 0, frames = 0, since = 0, pressure = 0, slow = false;
+  const flat = initial.mode === "musicBox" || initial.mode === "mechanicalSpectrum";
+  // The detail the current layers were painted for, and when a resize may repaint
+  // them (-1: start the clock on the next frame, in the frames' own time).
+  let painted = 0, settleAt = 0;
   const events = canvas as EventTarget;
+  const note = (message: string) => onNote?.(`${initial.mode}: ${message}`);
   // A running scene keeps its clock and frame pacing (as fieldScene): only a
   // scene that has not drawn for a while restarts them when woken.
   const wake = () => {
@@ -27,7 +51,16 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
   };
   const onLost = (e: Event) => { e.preventDefault(); lost = true; lostAt = performance.now(); render = device = undefined; };
   const onRestore = () => { lost = false; build(); wake(); };
-  const fail = (e: unknown) => { error = String(e); device?.dispose(); render = device = undefined; };
+  // A 2-D canvas restores its own context unless the event is cancelled (the
+  // opposite of WebGL), so these never call preventDefault. Its cached layers are
+  // CPU canvases and survive; the instrument is painted again on the new context.
+  const onFlatLost = () => { lost = true; lostAt = performance.now(); note("2D context lost"); };
+  const onFlatRestored = () => { lost = false; note("2D context restored"); build(); wake(); };
+  if (flat) {
+    events.addEventListener?.("contextlost", onFlatLost);
+    events.addEventListener?.("contextrestored", onFlatRestored);
+  }
+  const fail = (e: unknown) => { error = String(e); device?.dispose(); render = device = undefined; note("failed: " + error); };
   function build(resizing = false) {
     if (!size || disposed || lost || error) return;
     try {
@@ -42,6 +75,10 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
       if (resizing && device) { device.resize(); return; }
+      // The next frames draw the old layers at the new size (the transform follows the canvas).
+      if (resizing && flat && render) { settleAt = -1; return; }
+      settleAt = 0;
+      const started = performance.now();
       device?.dispose(); device = undefined;
       const color = /^#[0-9a-f]{6}$/i.test(options.accent) ? options.accent : "#70baff";
       if (options.mode === "musicBox") {
@@ -64,6 +101,13 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
         }
         checked = false;
       }
+      if (flat) {
+        painted = flatDetail(w, h);
+        const took = performance.now() - started;
+        if (took >= 250) note(`painted ${w}x${h} in ${Math.round(took)} ms`);
+      }
+      // A rebuild stalls the worker once; that is not the load the quality tiers answer.
+      frames = since = 0;
     } catch (e) { fail(e); }
   }
   function resize(next: VisualizerLayout) {
@@ -113,8 +157,15 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
       wake(); return true;
     },
     draw(now, audio) {
-      if (lost && !disposed && !error && performance.now() - lostAt > 2500) fail("WebGL2 context lost");
+      // A 2-D context restores itself within about two seconds; past that, the page shows another mode instead of a blank panel.
+      if (lost && !disposed && !error && performance.now() - lostAt > (flat ? 4000 : 2500)) fail(flat ? "Canvas 2D context lost" : "WebGL2 context lost");
       if (disposed || rest || error || !render || lost) return;
+      if (settleAt < 0) settleAt = now + FLAT_SETTLE_MS;
+      else if (settleAt && now >= settleAt) {
+        settleAt = 0;
+        if (flatNeedsRepaint(painted, flatDetail(canvas.width, canvas.height))) build();
+        if (error || !render) return;
+      }
       const playing = options.playing ?? options.playbackActive;
       const interval = 1000 / (slow ? 20 : tier === 0 ? 30 : 60);
       if (!frameIsDue(now, due)) return;
@@ -146,7 +197,8 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
         else if (ratio > .95) pressure = Math.max(0, pressure) + 1;
         else pressure = 0;
         if (pressure <= -3) {
-          if (tier > 0) { tier--; build(true); } else slow = true;
+          if (tier > 0) { tier--; note(`quality ${tier + 1} -> ${tier} at ${Math.round(fps)} fps`); build(true); }
+          else if (!slow) { slow = true; note(`20 fps at ${Math.round(fps)} fps`); }
           recoverySeconds = Math.min(96, recoverySeconds * 2);
           pressure = 0;
         } else if (pressure >= recoverySeconds) {
@@ -160,6 +212,8 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
       disposed = true;
       events.removeEventListener?.("webglcontextlost", onLost);
       events.removeEventListener?.("webglcontextrestored", onRestore);
+      events.removeEventListener?.("contextlost", onFlatLost);
+      events.removeEventListener?.("contextrestored", onFlatRestored);
       device?.dispose(); render = device = undefined;
     },
     releaseContext() { gl?.getExtension("WEBGL_lose_context")?.loseContext(); gl = null; }

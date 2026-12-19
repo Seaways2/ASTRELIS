@@ -184,6 +184,61 @@ test("automatic resolution changes preserve the running mechanism and band count
   scene.dispose();
 });
 
+// 2.20.37: dragging the window between maximized and restored repainted the
+// music box (180–350 ms each) on every size, queued seconds of repaints in the
+// shared worker and took the quality tiers down with them.
+test("a 2-D instrument keeps its painted layers through a resize and repaints once the size rests",()=>{
+  const motion=load("src/visualizers/physical/motion.ts",()=>load("src/visualizers/musicDynamics.ts"));
+  const pacing=load("src/visualizers/framePacing.ts");
+  const builds=[], frames=[], notes=[], listeners={};
+  const modules={"./motion":motion,"../framePacing":pacing,
+    "./musicBox":{musicBox:canvas=>{builds.push(canvas.width);return ()=>frames.push(canvas.width);}}};
+  const {createPhysicalScene,flatDetail,flatNeedsRepaint,FLAT_SETTLE_MS}=load("src/visualizers/physical/scene.ts",name=>modules[name]);
+  const canvas={addEventListener:(type,fn)=>{listeners[type]=fn;},removeEventListener:type=>{delete listeners[type];}};
+  const scene=createPhysicalScene(canvas,{mode:"musicBox",playing:true,playbackActive:true,
+    accent:"#ccaa00",settings:defaultSettings,budget:{particleScale:1.5}},undefined,message=>notes.push(message));
+  const data=new Uint8Array(256).fill(160);
+  const audio={getFrequencyData:()=>data,meters:()=>({sampleRate:48000,left:.4,right:.4})};
+  let now=100;
+  const run=ms=>{for(const end=now+ms;now<end;now+=16)scene.draw(now,audio);};
+  scene.resize({width:1000,height:560,cssWidth:1000});
+  assert.equal(builds.length,1);
+  run(100);
+  for(const [width,height] of [[1600,860],[640,483],[1683,912],[1000,560],[1401,708],[1683,912]]){
+    scene.resize({width,height,cssWidth:width});
+    run(32);
+    assert.equal(frames.at(-1),canvas.width,"frames go on at the new size with the old layers");
+  }
+  assert.equal(builds.length,1,"no repaint while the size keeps changing");
+  run(FLAT_SETTLE_MS+50);
+  assert.equal(builds.length,2,"one repaint once the size has rested");
+  assert.equal(builds[1],canvas.width);
+  // Back to nearly the same size: the layers still fit.
+  scene.resize({width:1690,height:915,cssWidth:1690});
+  run(FLAT_SETTLE_MS+50);
+  assert.equal(builds.length,2);
+  assert.equal(flatNeedsRepaint(flatDetail(2000,1100),flatDetail(2100,1150)),false);
+  assert.equal(flatNeedsRepaint(flatDetail(2000,1100),flatDetail(3000,1650)),true);
+  assert.equal(flatNeedsRepaint(0,1),true);
+  assert.equal(flatDetail(6000,3300),2.5,"capped as the layers are");
+  // A lost 2-D context is left to restore itself (never cancelled), stops the
+  // frames meanwhile and paints the instrument again on the new context.
+  let cancelled=false;
+  listeners.contextlost({preventDefault:()=>{cancelled=true;}});
+  assert.equal(cancelled,false);
+  const drawn=frames.length;
+  run(100);
+  assert.equal(frames.length,drawn);
+  listeners.contextrestored();
+  assert.equal(builds.length,3);
+  run(50);
+  assert.ok(frames.length>drawn);
+  assert.equal(scene.failure(),undefined);
+  assert.deepEqual(notes,["musicBox: 2D context lost","musicBox: 2D context restored"]);
+  scene.dispose();
+  assert.equal(listeners.contextlost,undefined);
+});
+
 test("VU waits only for its own art, never blocks other surfaces or a missing image",t=>{
   const old=new Map(["onmessage","postMessage","requestAnimationFrame"].map(k=>[k,globalThis[k]]));
   t.after(()=>{for(const [k,v] of old) {

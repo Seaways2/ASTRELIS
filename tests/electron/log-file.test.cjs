@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { RateLimitedLog, RendererPlaybackLog, RotatingLogFile } = require("../../dist-electron/logFile.js");
+const { RateLimitedLog, RendererConsoleLog, RendererPlaybackLog, RotatingLogFile } = require("../../dist-electron/logFile.js");
 
 const temporaryDirectory = t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "astrelis-log-"));
@@ -127,13 +127,29 @@ test("the default timer does not keep the process alive", () => {
   assert.match(source, /setTimeout\(run, delayMs\)\.unref\?\.\(\)/);
 });
 
-test("main forwards the main window's console through the playback filter", () => {
+test("main forwards the main window's console through the playback and visualizer filters", () => {
   const main = fs.readFileSync(path.resolve(__dirname, "../../electron/main.ts"), "utf8");
   assert.match(main, /const rendererPlaybackLog = new RendererPlaybackLog\(message => writeLog\("AUDIO", message\)\);/);
+  assert.match(main, /const rendererVisualizerLog = new RendererConsoleLog\(VISUALIZER_CONSOLE_PREFIX, "visualizer", message => writeLog\("VISUAL", message\)\);/);
   const create = main.slice(main.indexOf("function createWindow()"), main.indexOf("function showMainWindow()"));
-  assert.match(create, /mainWindow\.webContents\.on\("console-message", \(_event, _level, message\) => \{ rendererPlaybackLog\.accept\(message\); \}\);/);
+  assert.match(create, /mainWindow\.webContents\.on\("console-message", \(_event, _level, message\) => \{\s*if \(!rendererPlaybackLog\.accept\(message\)\) rendererVisualizerLog\.accept\(message\);\s*\}\);/);
   assert.equal(main.match(/"console-message"/g).length, 1, "one listener, on the only main window");
-  // The page keeps writing the prefix the filter looks for.
+  // The page keeps writing the prefixes the filters look for.
   const app = fs.readFileSync(path.resolve(__dirname, "../../src/App.tsx"), "utf8");
   assert.match(app, /console\.error\(`\[playback\] cannot play /);
+  const host = fs.readFileSync(path.resolve(__dirname, "../../src/visualizers/visualizerHost.ts"), "utf8");
+  assert.match(host, /data\.type === "note"\) console\.warn\(`\[visualizer\] \$\{data\.message\}`\)/);
+  assert.match(host, /console\.warn\("\[visualizer\] scene cannot draw here:", reason\)/);
+});
+
+test("visualizer lines reach the log on their own prefix, limited like playback lines", () => {
+  const written = [];
+  const log = new RendererConsoleLog("[visualizer]", "visualizer", line => written.push(line), 2, 1000, () => 0, 1000, () => {});
+  assert.equal(log.accept("[playback] cannot play x"), false);
+  assert.equal(log.accept("[visualizer] musicBox: 2D context lost"), true);
+  assert.equal(log.accept("[visualizer] musicBox: 2D\ncontext restored"), true);
+  assert.equal(log.accept("[visualizer] musicBox: quality 2 -> 1 at 18 fps"), false);
+  assert.deepEqual(written, ["[visualizer] musicBox: 2D context lost", "[visualizer] musicBox: 2D context restored"]);
+  log.flush();
+  assert.equal(written.at(-1), "[visualizer] 1 more visualizer line(s) were not logged");
 });

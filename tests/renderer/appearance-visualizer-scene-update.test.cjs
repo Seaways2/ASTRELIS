@@ -182,9 +182,10 @@ test("the page and the worker update the running scene and rebuild it only after
   assert.match(worker, /else if \(surface\.scene\.update\(data\.options\)\) \{/);
   assert.match(worker, /surface\.rebuild = setTimeout\(\(\) => \{ if \(surfaces\.get\(id\) === surface\) buildScene\(surface, id\); \}, REBUILD_DELAY_MS\);/);
   // The old scene hands over its state, then frees what it holds (GL objects for Particle Bloom).
-  assert.match(worker, /const carried = previous\?\.carry\(\) \?\? \(inherit \? old\.scene\?\.carry\(\) : undefined\);\s*previous\?\.dispose\?\.\(\);\s*surface\.scene = createVisualizerScene\(surface\.canvas, surface\.options,\s*fps => scope\.postMessage\(\{ type: "fps", id, fps \}\), carried\)/);
+  // 2.20.37: the scene's rare events (a lost context, a quality step) go on to the log as notes.
+  assert.match(worker, /const carried = previous\?\.carry\(\) \?\? \(inherit \? old\.scene\?\.carry\(\) : undefined\);\s*previous\?\.dispose\?\.\(\);\s*surface\.scene = createVisualizerScene\(surface\.canvas, surface\.options,\s*fps => scope\.postMessage\(\{ type: "fps", id, fps \}\), carried,\s*message => scope\.postMessage\(\{ type: "note", id, message \}\)\)/);
   const host = read("src/visualizers/visualizerHost.ts");
-  assert.match(host, /else if \(!this\.scene\?\.update\(options\)\) \{\s*const carried = this\.scene\?\.carry\(\);\s*this\.scene\?\.dispose\?\.\(\);\s*this\.scene = createVisualizerScene\(this\.canvas, options, fps => this\.onFps\?\.\(fps\), carried\);/);
+  assert.match(host, /else if \(!this\.scene\?\.update\(options\)\) \{\s*const carried = this\.scene\?\.carry\(\);\s*this\.scene\?\.dispose\?\.\(\);\s*this\.scene = createVisualizerScene\(this\.canvas, options, fps => this\.onFps\?\.\(fps\), carried,\s*message => console\.warn\(`\[visualizer\] \$\{message\}`\)\);/);
   // Stopping (hidden, or between two configures) keeps the scene to continue from.
   const stop = host.slice(host.indexOf("  stop() {"), host.indexOf("  /** The pointer over the canvas"));
   assert.doesNotMatch(stop, /this\.scene = undefined/);

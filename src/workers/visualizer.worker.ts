@@ -127,7 +127,8 @@ const buildScene = (surface: Surface, id: number, previousStars?: number) => {
   const carried = previous?.carry() ?? (inherit ? old.scene?.carry() : undefined);
   previous?.dispose?.();
   surface.scene = createVisualizerScene(surface.canvas, surface.options,
-    fps => scope.postMessage({ type: "fps", id, fps }), carried);
+    fps => scope.postMessage({ type: "fps", id, fps }), carried,
+    message => scope.postMessage({ type: "note", id, message }));
   reportFailure(surface, id);
   if (surface.layout) surface.scene.resize(surface.layout);
   surface.scene.setLensImage(surface.lens);

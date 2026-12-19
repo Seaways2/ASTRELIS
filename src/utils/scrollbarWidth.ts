@@ -8,17 +8,19 @@
  * anchored at the border box's right and bottom edges.
  * A ResizeObserver reports the content box, which shrinks when a scrollbar
  * appears, so it also catches the list growing past one screen.
+ * `holder` takes the variables when the mask is on a frame around the
+ * scroller (the online list, 2.20.35); the scroller inherits them from it.
  * Returns the cleanup.
  */
-export function trackScrollbarWidth(scroller: HTMLElement): () => void {
+export function trackScrollbarWidth(scroller: HTMLElement, holder: HTMLElement = scroller): () => void {
   const update = () => {
     const style = getComputedStyle(scroller);
     const across = (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.borderRightWidth) || 0);
     const down = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
     const width = Math.max(0, scroller.offsetWidth - scroller.clientWidth - across);
     const height = Math.max(0, scroller.offsetHeight - scroller.clientHeight - down);
-    scroller.style.setProperty("--scrollbar-width", `${width}px`);
-    scroller.style.setProperty("--scrollbar-height", `${height}px`);
+    holder.style.setProperty("--scrollbar-width", `${width}px`);
+    holder.style.setProperty("--scrollbar-height", `${height}px`);
   };
   update();
   if (typeof ResizeObserver !== "function") return () => undefined;

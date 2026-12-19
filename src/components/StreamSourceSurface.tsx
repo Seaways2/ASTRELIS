@@ -155,9 +155,11 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
 
   // The list fades out over its last 56px (workspace-modules.css); the scrollbar keeps out of that
   // fade, which needs its width. The list mounts once the account is read and no login gate shows.
+  // The fade's mask is on the list's frame, so the width goes there (the list inherits it).
   useEffect(() => {
     const list = resultsRef.current;
-    return list ? trackScrollbarWidth(list) : undefined;
+    const frame = list?.parentElement;
+    return list && frame ? trackScrollbarWidth(list, frame) : undefined;
   }, [accountLoading, account.loggedIn, ownLogin]);
 
   useLayoutEffect(() => {
@@ -375,6 +377,9 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
       </>}
     </div>}
     {errorBanner}
+    {/* The fade mask is on this frame, not on the scrolling list: Electron 33 drew the masked scroller
+        of a long playlist as a black block, only the fade showing (2.20.35, user's 4K screen). */}
+    <div className="netease-results-frame">
     <div className="netease-results" ref={resultsRef} onScroll={event => { memory.scrollTop = event.currentTarget.scrollTop; markScrolled(event.currentTarget); }}>
       {!skeleton && view === "playlists" && playlists.length > 0 && (() => {
         // The media centre's 3D cover flow with square covers; only the cards near the selected one mount.
@@ -432,6 +437,7 @@ export function StreamSourceSurface({ provider, capabilities, embeddedActions, e
       {!loading && view !== "playlists" && !songs.length && !error && <div className="netease-empty"><Cloud /><b>{t("source.search.emptyTitle", { name })}</b><span>{t("source.search.empty")}</span></div>}
       {!loading && view === "playlists" && !playlists.length && !error && <div className="netease-empty"><ListMusic /><b>{t("appearanceLibrary.playlistsEmpty")}</b><span>{t("appearanceLibrary.playlistsEmptyHint", { name })}</span></div>}
       </>}
+    </div>
     </div>
   </div>;
 }

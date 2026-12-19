@@ -949,6 +949,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .netease-qr-close { position: absolute; right: 8px; top: 7px; width: 24px; height: 24px; color: #6f8388; background: transparent; font-size: 17px; }
 .netease-qr-close:hover { color: #fff; }
 .netease-error { margin: 5px 12px 0; padding: 7px 9px; color: #f1a2a7; border: 1px solid rgba(239,119,127,.25); background: rgba(90,20,26,.16); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+/* The frame holds the list's fade mask (workspace-modules.css); the list scrolls inside it. */
+.netease-results-frame { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .netease-results { flex: 1; min-height: 0; margin-top: 5px; padding: 0 12px 12px; overflow: auto; }
 .netease-results article { min-height: 52px; display: grid; grid-template-columns: 25px 38px minmax(0, 1fr) 50px 28px 32px; align-items: center; gap: 8px; border-bottom: 1px solid rgba(126,169,176,.1); color: var(--ink-secondary); }
 .netease-results article:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent); }

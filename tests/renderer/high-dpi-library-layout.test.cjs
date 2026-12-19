@@ -294,7 +294,8 @@ test("a stuck bar is frosted glass that follows the window opacity, in the media
 // list does the same over 56px. The scrollbar keeps out of the mask.
 test("scrolling lists fade out at the bottom without a second edge, the scrollbar left whole", () => {
   const css = stripComments(read("src/styles/workspace-modules.css"));
-  const lists = String.raw`:is\(\.page-content:has\(> \.music-library:not\(\.library-flow-layout\)\), \.netease-provider:not\(\.netease-login-gate\) \.netease-results:not\(:has\(> \.online-flow\)\)\)`;
+  const onlineFrame = String.raw`\.netease-provider:not\(\.netease-login-gate\) \.netease-results-frame:not\(:has\(> \.netease-results > \.online-flow\)\)`;
+  const lists = String.raw`:is\(\.page-content:has\(> \.music-library:not\(\.library-flow-layout\)\), ${onlineFrame}\)`;
   // The media centre's page loses the workspace's bottom padding, so it ends at the transport.
   assert.match(css, /\.app-shell \.workspace-page:has\(> \.page-content > \.music-library:not\(\.library-flow-layout\)\) \{ padding-bottom: 0; \}/);
   const rule = css.match(new RegExp(`${lists} \\{([^}]*)\\}`));
@@ -314,6 +315,13 @@ test("scrolling lists fade out at the bottom without a second edge, the scrollba
   assert.match(body, new RegExp(`(^|[^-])mask-size: ${size}`));
   assert.match(body, /(^|[^-])mask-position: left top, right top, left bottom;/);
   assert.match(body, /(^|[^-])mask-repeat: no-repeat;/);
+  // 2.20.35: the online list's mask is on a frame around it, never on the list that scrolls (Electron 33
+  // drew a long masked playlist as a black block with only the fade showing). The frame takes no padding;
+  // the list inside it clears the fade.
+  assert.match(css, new RegExp(`${onlineFrame} \\{ padding-bottom: 0; \\}`));
+  assert.match(css, new RegExp(`${onlineFrame} > \\.netease-results \\{ padding-bottom: var\\(--fade-bottom\\); \\}`));
+  assert.doesNotMatch(css, /\.netease-results:not\(:has\(> \.online-flow\)\)/, "the old rule masked the scrolling list itself");
+  assert.match(read("src/styles/global.css"), /\.netease-results-frame \{ flex: 1; min-height: 0; display: flex; flex-direction: column; \}/);
   // The media centre keeps its 22px top fade under the heading (the stuck bar's glass relies on it) and fades over 72px.
   assert.match(css, /\.app-shell \.page-content:has\(> \.music-library:not\(\.library-flow-layout\)\) \{ --fade-top: 22px; --fade-bottom: 72px; \}/);
   // The cover flows fill the page and keep no fade.
@@ -323,8 +331,10 @@ test("scrolling lists fade out at the bottom without a second edge, the scrollba
   const util = read("src/utils/scrollbarWidth.ts");
   assert.match(util, /scroller\.offsetWidth - scroller\.clientWidth - across/);
   assert.match(util, /scroller\.offsetHeight - scroller\.clientHeight - down/);
-  assert.match(util, /scroller\.style\.setProperty\("--scrollbar-width", `\$\{width\}px`\)/);
-  assert.match(util, /scroller\.style\.setProperty\("--scrollbar-height", `\$\{height\}px`\)/);
+  // On the scroller, or on the frame that holds the mask (the online list).
+  assert.match(util, /export function trackScrollbarWidth\(scroller: HTMLElement, holder: HTMLElement = scroller\)/);
+  assert.match(util, /holder\.style\.setProperty\("--scrollbar-width", `\$\{width\}px`\)/);
+  assert.match(util, /holder\.style\.setProperty\("--scrollbar-height", `\$\{height\}px`\)/);
   // The masked lists have no fill or outline of their own for the fade to dissolve: in the light theme the
   // online list is rows on the online panel's glass, as in the dark theme (review).
   const global = stripComments(read("src/styles/global.css"));
@@ -337,5 +347,7 @@ test("scrolling lists fade out at the bottom without a second edge, the scrollba
   const library = read("src/components/MusicLibrary.tsx");
   assert.match(library, /const scroller = libraryRootRef\.current\?\.closest<HTMLElement>\("\.page-content"\);\s*return scroller \? trackScrollbarWidth\(scroller\) : undefined;\s*\}, \[protection\.state\.ready\]\);/);
   const surface = read("src/components/StreamSourceSurface.tsx");
-  assert.match(surface, /const list = resultsRef\.current;\s*return list \? trackScrollbarWidth\(list\) : undefined;\s*\}, \[accountLoading, account\.loggedIn, ownLogin\]\);/);
+  assert.match(surface, /const list = resultsRef\.current;\s*const frame = list\?\.parentElement;\s*return list && frame \? trackScrollbarWidth\(list, frame\) : undefined;\s*\}, \[accountLoading, account\.loggedIn, ownLogin\]\);/);
+  // The frame is the list's parent (the mask's scrollbar strips sit at its right and bottom edges).
+  assert.match(surface, /<div className="netease-results-frame">\s*<div className="netease-results" ref=\{resultsRef\}/);
 });

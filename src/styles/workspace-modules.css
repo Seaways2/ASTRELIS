@@ -347,9 +347,13 @@
    sideways on a page narrower than its 900px of columns). These lists have no border of their own: in the
    light theme the online list was a filled, outlined card inside the online panel, and the fade dissolved
    its fill and outline (review), so it is now rows on the panel's glass, as in the dark theme (global.css).
-   Not the cover flows: they fill the page and have no fade (MediaFlow.css, OnlineCovers.css). */
+   Not the cover flows: they fill the page and have no fade (MediaFlow.css, OnlineCovers.css).
+   2.20.35: the online list's mask is on its frame (.netease-results-frame), not on the list that scrolls:
+   Electron 33 drew a long online playlist under the mask as a black block with only the fade showing
+   (user's 4K screen, QQ and NetEase; gone with the mask off). The frame takes no padding; the list in it
+   clears the fade instead (below). */
 .app-shell .workspace-page:has(> .page-content > .music-library:not(.library-flow-layout)) { padding-bottom: 0; }
-:is(.page-content:has(> .music-library:not(.library-flow-layout)), .netease-provider:not(.netease-login-gate) .netease-results:not(:has(> .online-flow))) {
+:is(.page-content:has(> .music-library:not(.library-flow-layout)), .netease-provider:not(.netease-login-gate) .netease-results-frame:not(:has(> .netease-results > .online-flow))) {
   --fade-bottom: 56px;
   padding-bottom: var(--fade-bottom);
   -webkit-mask-image: linear-gradient(transparent 0, #000 var(--fade-top, 0px), #000 calc(100% - var(--fade-bottom)), rgba(0,0,0,.86) calc(100% - var(--fade-bottom) * .83), rgba(0,0,0,.6) calc(100% - var(--fade-bottom) * .61), rgba(0,0,0,.3) calc(100% - var(--fade-bottom) * .36), rgba(0,0,0,.1) calc(100% - var(--fade-bottom) * .14), transparent), linear-gradient(#000, #000), linear-gradient(#000, #000);
@@ -361,6 +365,8 @@
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
 }
+.netease-provider:not(.netease-login-gate) .netease-results-frame:not(:has(> .netease-results > .online-flow)) { padding-bottom: 0; }
+.netease-provider:not(.netease-login-gate) .netease-results-frame:not(:has(> .netease-results > .online-flow)) > .netease-results { padding-bottom: var(--fade-bottom); }
 /* The play queue's page keeps the plain 22px fades at both ends, but its scrollbar (2.18.53, menu-theme.css)
    stays out of the mask like the media centre's, so the thumb is whole at the top and bottom of the list. */
 .app-shell .page-content:has(> .playlist-section) {

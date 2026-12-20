@@ -522,6 +522,8 @@ declare global {
     sourceBlockSize?: number;
     sourceDiscontinuities?: number;
     nativeFrequency?: number[];
+    nativeBandLeft?: number[];
+    nativeBandRight?: number[];
     nativeLeft?: number[];
     nativeRight?: number[];
     nativePeak?: number;

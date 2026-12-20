@@ -145,7 +145,7 @@ test("visualizer panels expose only the controls for their own scene", () => {
   assert.deepEqual(using("vuReference"), ["studioVu"]);
   assert.deepEqual(using("auroraCurl"), ["liquidAurora"]);
   assert.deepEqual(using("glintAmount"), ["waveform", "particles", "pulse", "particleBloom"]);
-  assert.deepEqual(using("peakHoldMs"), ["spectrum", "mirror", "radial", "studioVu"]);
+  assert.deepEqual(using("peakHoldMs"), ["spectrum", "mirror", "radial"]);
 });
 
 test("panel reset preserves unlisted settings after restart", () => {

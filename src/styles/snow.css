@@ -94,7 +94,7 @@
     }
   }
   @media (1120px <= width <= 1250px) and (min-height:640px) {
-    & .workspace:not(.workspace-focus) { grid-template-columns:150px minmax(0,1fr) 230px; }
+    &:not(.immersive-mode) .workspace:not(.workspace-focus) { grid-template-columns:150px minmax(0,1fr) 230px; }
   }
   @media (max-height:820px) {
     & .workspace {

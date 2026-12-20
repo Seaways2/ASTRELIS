@@ -21,12 +21,40 @@ test("physical presets retain old profiles, validate tuning and only reset their
     assert.equal(state.visualizer,mode);
     assert.deepEqual([state.visualSettings.mechanicalDamping,state.visualSettings.sandScatter,state.visualSettings.fluidSharpness],[1.2,0,1.6]);
     const keys=visualControlsFor(mode);
-    assert.equal(keys.length, mode === "mechanicalSpectrum" ? 6 : mode === "musicBox" ? 4 : 5);
+    assert.equal(keys.length, mode === "mechanicalSpectrum" ? 6 : mode === "musicBox" ? 4 : mode === "studioVu" ? 3 : 5);
     assert.equal(keys.includes("mechanicalDecaySpeed"), mode === "mechanicalSpectrum");
     state.resetVisualSettings(keys);
     assert.equal(store.getState().visualSettings.lineWidth,3);
     assert.equal(store.getState().visualSettings.sandScatter,mode==="cymatics"?1:0);
   }
+});
+
+test("CY-02 keeps the live sand simulation through resizing and cover changes on track switches", () => {
+  let builds = 0, resizes = 0, disposed = 0;
+  const accents = [];
+  class Device {
+    resize() { resizes++; }
+    setAccent(color) { accents.push(color); }
+    dispose() { disposed++; }
+  }
+  const modules = {
+    "./motion": load("src/visualizers/physical/motion.ts", () => ({ MusicDynamics })),
+    "../framePacing": load("src/visualizers/framePacing.ts"),
+    "./device": { Device },
+    "./sand": { sand() { builds++; return () => {}; } }
+  };
+  const { createPhysicalScene } = load("src/visualizers/physical/scene.ts", id => modules[id]);
+  const initial = { ...options("cymatics"), sourceKey: "intro" };
+  const scene = createPhysicalScene({ getContext: () => ({}) }, initial);
+  for (const width of [1200, 480, 1920]) scene.resize({ width, height: 660 });
+  assert.equal(scene.update({ ...initial, sourceKey: "next" }), true);
+  assert.equal(scene.update({ ...initial, sourceKey: "third", accent: "#e5ab63" }), true);
+  assert.equal(scene.update(options("musicBox")), false);
+  assert.equal(scene.failure(), undefined);
+  assert.deepEqual([builds, resizes, disposed], [1, 2, 0]);
+  assert.deepEqual(accents, ["#e5ab63"]);
+  scene.dispose();
+  assert.equal(disposed, 1);
 });
 
 test("mechanical decay persists and resets independently of the ordinary bars", () => {
@@ -331,125 +359,203 @@ test("the four visualizer groups list every wheel destination exactly once in sw
   assert.deepEqual(visualizerGroups.at(-1).modes, physicalModes);
 });
 
-test("music box reuses its brushed steel atlas and keeps reed feet fixed during a strike", () => {
-  const blades = [];
-  const brush = () => new Proxy({
-    canvas: {},
-    createLinearGradient: () => ({ addColorStop() {} }),
-    createRadialGradient: () => ({ addColorStop() {} })
-  }, {get: (target,key) => target[key] ?? (()=>{})});
-  const materials = {...load("src/visualizers/physical/materials.ts"), layer: brush};
-  const {musicBox} = load("src/visualizers/physical/musicBox.ts",
-    name => name === "./materials" ? materials : {gearTrain: () => () => {}});
-  const c = brush();
-  c.drawImage = (...args) => { if (args.length === 9) blades.push(args); };
-  const render = musicBox({width:1200,height:660,getContext:()=>c},()=>options("musicBox"));
-  const reeds = {age:Array(40).fill(3),strikes:Array(40).fill(1),pins:Array(720).fill(-10),phase:0};
-  render({reeds});
-  reeds.age[5] = .054;
-  render({reeds});
-  assert.equal(blades.length,80);
-  const sources = new Set();
-  for (let i=0; i<40; i++) {
-    const a = blades[i], b = blades[i+40];
-    sources.add(a[1]+","+a[2]);
-    assert.equal(a[0],b[0]);
-    assert.deepEqual(a.slice(1,6),b.slice(1,6));
-    assert.ok(Math.abs(a[6]+a[8]-b[6]-b[8]) < 1e-6);
-    assert.equal(b[6] !== a[6],i === 5);
+const mb = load("src/visualizers/physical/motion.ts",()=>({MusicDynamics}));
+const drive = load("src/visualizers/physical/boxDrive.ts");
+const turn = Math.PI * 2;
+function mbHarness(panel, metals) {
+  const parts=[], samples=[], calls=[];
+  const brush=(k,w,h)=>new Proxy({
+    canvas:{width:Math.ceil(k*w),height:Math.ceil(k*h)},createLinearGradient:()=>({addColorStop(){}}), createRadialGradient:()=>({addColorStop(){}}),
+    drawImage(source,...args){
+      if(panel && source===panel) parts.push(args);
+      if(metals && source===metals) samples.push(args);
+    }
+  },{get:(o,k)=>o[k]??(()=>{})});
+  const materials={...load("src/visualizers/physical/materials.ts"), layer:brush};
+  const modules={"./motion":mb,"./materials":materials};
+  for(const file of ["boxDrive","boxFrame","musicBox"]) {
+    modules["./"+file]=load("src/visualizers/physical/"+file+".ts",name=>modules[name]);
   }
-  assert.equal(sources.size,40);
-  // The resampled atlas needs clear space between rows to keep the next
-  // tine's tip out of the heel when the source rectangle is stretched.
-  const rows = [...new Set(blades.map(a => a[2]))].sort((a,b) => a-b);
-  assert.ok(rows[0] >= 1);
-  for (let i=1; i<rows.length; i++) {
-    assert.ok(rows[i]-rows[i-1] >= blades[0][4]+2);
+  const ctx=brush();
+  for(const method of ["translate","rotate","setTransform","bezierCurveTo","moveTo","lineTo"])
+    ctx[method]=(...args)=>calls.push([method,...args]);
+  ctx.drawImage=(src,...args)=>{assert.notEqual(src,panel);assert.notEqual(src,metals);calls.push(["image",...args]);};
+  const canvas={width:1774,height:887,getContext:()=>ctx};
+  const draw=modules["./musicBox"].musicBox(canvas,()=>options("musicBox"),undefined,undefined,panel,undefined,metals);
+  return {parts,samples,canvas,render(reeds){calls.length=0;draw({reeds});return calls;}};
+}
+
+test("MB-05 only samples its detail kit at build time, with equal travel and framing on fallback",()=>{
+  const kit={width:2160,height:1672};
+  const a=mbHarness(kit),b=mbHarness(),invalid=mbHarness({width:123,height:234});
+  const n=a.parts.length;
+  assert.equal(a.parts.filter(x=>x[0]===1808).length,40);
+  assert.equal(invalid.parts.length,0);
+  const reeds=new mb.Reeds();
+  for(const [width,height] of [[390,423],[1040,590],[1424,740],[1920,1080],[3440,1440]]){
+    for(const scene of [a,b,invalid])Object.assign(scene.canvas,{width,height});
+    reeds.sweep(reeds.phase+.156,.16);
+    const calls=a.render(reeds);
+    assert.deepEqual(calls,b.render(reeds));
+    assert.deepEqual(calls,invalid.render(reeds));
+    const [,k,, ,ky,x,y]=calls[1];
+    assert.equal(k,ky);assert.ok(x>=-1e-9 && y>=-1e-9);
+    assert.ok(Math.abs(1774*k+2*x-width)<1e-6 && Math.abs(887*k+2*y-height)<1e-6);
+    for(const entry of calls) assert.ok(entry.slice(1).every(Number.isFinite),entry.join());
   }
-  for (const blade of blades) {
-    assert.equal(blade[0],blades[0][0]);
-    assert.ok(blade.slice(1,5).every(Number.isInteger));
-  }
+  assert.equal(n,a.parts.length);
 });
 
-test("MB-05 kit keeps the original gear pivots, pins and reed travel, including pause and fallback", () => {
-  const kit = {width:2160,height:1672};
-  const parts = [];
-  const brush = () => new Proxy({
-    canvas: {},
-    drawImage(source,...args) { if (source === kit) parts.push(args); },
-    createLinearGradient: () => ({addColorStop() {}}),
-    createRadialGradient: () => ({addColorStop() {}})
-  }, {get: (target,key) => target[key] ?? (()=>{})});
-  const materials = {...load("src/visualizers/physical/materials.ts"), layer: brush};
-  const gears = load("src/visualizers/physical/musicBoxGears.ts",()=>materials);
-  const { musicBox } = load("src/visualizers/physical/musicBox.ts",
-    name => name === "./materials" ? materials : gears);
-  const opts = options("musicBox");
-  function instrument(panel) {
-    const trace = [], c = brush();
-    c.drawImage = (source,...args) => {
-      assert.notEqual(source,kit, "source art must only be sampled at build time");
-      trace.push(args);
-    };
-    c.translate = (...args) => trace.push(args);
-    c.rotate = angle => trace.push(angle);
-    const draw = musicBox({width:1200,height:660,getContext:()=>c},()=>opts,undefined,undefined,panel);
-    return motion => { trace.length=0; draw(motion); return trace; };
+test("MB-05 four metal swatches stay inside their lanes, cached and independent of the mechanism",()=>{
+  const kit={width:2160,height:1672};
+  const box=mbHarness(kit,{width:1536,height:1024});
+  const fallback=mbHarness(kit,{width:1536,height:512});
+  assert.equal(fallback.samples.length,0);
+  const rows=[0,0,0,0];
+  for(const [x,y,w,h] of box.samples){
+    const lane=Math.floor(y/256);
+    assert.ok(x>=0 && x+w<=1536 && y>=lane*256+4 && y+h<=(lane+1)*256-4);
+    rows[lane]++;
   }
-  const classic = instrument(undefined);
-  const invalid = instrument({width:1024,height:1024});
-  const textured = instrument(kit);
-  assert.deepEqual(parts.filter(a=>a[1]===1216 && a[2]===a[3]).map(a=>a.slice(0,4)),
-    [[448,1216,336,336],[792,1216,272,272],[0,1216,440,440]]);
-  assert.equal(parts.filter(a=>a[0]===1808).length,40);
-  const count = parts.length;
-  const { Reeds } = load("src/visualizers/physical/motion.ts",()=>({ MusicDynamics }));
-  const reeds = new Reeds();
-  for (let n=0; n<100; n++) {
-    opts.playing = n<55 || n>=75;
-    const phase = reeds.phase;
-    const pins = reeds.pins.slice();
-    reeds.advance(n%4===0 ? bins(1+n%28) : new Uint8Array(256),48000,opts,1/60,true,n===0);
-    if (!opts.playing) {
-      assert.equal(reeds.phase,phase);
-      assert.deepEqual(reeds.pins,pins);
-    }
-    const expected = classic({reeds});
-    assert.deepEqual(textured({reeds}),expected);
-    assert.deepEqual(invalid({reeds}),expected);
+  assert.ok(rows[0] && rows[1] && rows[3]);
+  assert.equal(rows[2],40);
+  const count=box.samples.length;
+  const reeds=new mb.Reeds();
+  for(const phase of [.4,1.7,4.1,6.29]){
+    reeds.sweep(phase,.14);
+    assert.deepEqual(box.render(reeds),fallback.render(reeds));
   }
-  assert.ok(reeds.pins.some(v=>v>0));
-  assert.equal(parts.length,count);
+  assert.equal(box.samples.length,count);
 });
 
-test("music box gears mesh at their pitch circles and rotate without stretching", () => {
-  const { train, gearTrain } = load("src/visualizers/physical/musicBoxGears.ts", () => ({
-    layer: () => brush, glow() {}, grad() {}, oval() {}
-  }));
-  assert.equal(train.length, 3);
-  const [first, middle, last] = train;
-  assert.ok(Math.hypot(last.x - first.x, last.y - first.y) > last.tip + first.tip);
-  for (const [a,b] of [[first,middle], [middle,last]]) {
-    const direction = Math.atan2(b.y - a.y, b.x - a.x);
-    assert.ok(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - a.pitch - b.pitch) < 1e-8);
-    assert.ok(Math.abs(a.rate * a.teeth + b.rate * b.teeth) < 1e-8);
-    for (const t of [0, .42, 3, 19, 530]) {
-      const p = (direction - a.offset - a.rate * t) * a.teeth;
-      const q = (direction + Math.PI - b.offset - b.rate * t) * b.teeth;
-      assert.ok(Math.abs(Math.cos(p + q) + 1) < 1e-8, "tooth meets gap");
-    }
-  }
-
-  const brush = new Proxy({}, {get: () => () => {}});
-  const paint = gearTrain(brush);
-  let draws = 0;
-  const ctx = {
-    save() {}, restore() {}, translate() {}, rotate() {},
-    drawImage(_sprite, _x, _y, w, h) { assert.equal(w, h); draws++; }
+test("MB-05 the clamped root and its tangent stay fixed, rest blades reuse one atlas",()=>{
+  const r=new mb.Reeds(), scene=mbHarness();
+  const images=scene.render(r).filter(row=>row.length===9);
+  assert.equal(images.length,40);
+  assert.equal(new Set(images.map(x=>x[1]+","+x[2])).size,40);
+  const curve=depth=>{
+    r.bend[6]=depth;
+    return scene.render(r).filter(x=>x[0]==="bezierCurveTo")[0];
   };
-  for (const phase of [0, .77, 3]) paint(ctx, phase);
-  assert.ok(draws >= 9);
+  const a=curve(-3),b=curve(9);
+  assert.deepEqual(a.slice(1,3),b.slice(1,3));
+  assert.equal(b[4]-a[4],6);
+  assert.equal(b[6]-a[6],12);
+  assert.equal(b[6],437);
+  assert.equal(mb.flex(0),0);assert.equal(mb.flex(1),1);
+});
+
+test("MB-05 gear pitch, tooth/gap alignment and direction hold over ten full turns",()=>{
+  const {middle,idle,lower,upper,compound,fast}=drive.train;
+  assert.equal(upper.rate,compound.rate);
+  assert.equal(upper.x,compound.x);assert.equal(upper.y,compound.y);
+  assert.ok(Math.abs(drive.governorRate+28/9)<1e-9);
+  assert.deepEqual([middle, idle, lower, upper, compound, fast].map(g=>g.teeth),[28,22,38,18,24,12]);
+  assert.ok(lower.y+drive.pitch(lower)+4.7<646);
+  for(const [a,b] of [[middle,idle],[idle,lower],[middle,upper],[compound,fast]]){
+    const angle=Math.atan2(b.y-a.y,b.x-a.x);
+    assert.ok(Math.abs(Math.hypot(b.x-a.x,b.y-a.y)-drive.pitch(a)-drive.pitch(b))<1e-7);
+    assert.ok(Math.abs(a.rate*a.teeth+b.rate*b.teeth)<1e-7);
+    for(let i=0;i<=3600;i++){
+      const phase=i*turn/360;
+      const p=(angle-a.offset-phase*a.rate)*a.teeth;
+      const q=(angle+Math.PI-b.offset-phase*b.rate)*b.teeth;
+      assert.ok(Math.abs(Math.cos(p+q)+1)<1e-9);
+    }
+  }
+  const a={x:0,y:0,teeth:48,rate:1,offset:0};
+  const b=drive.mesh(a,16,.4);
+  assert.equal(b.rate,-3);assert.equal(drive.mesh({...b,teeth:40},20,.2).rate,6);
+});
+
+test("MB-05 actual front and rear tooth profiles clear their mates throughout one pitch",()=>{
+  const { middle,idle,lower,upper,compound,fast }=drive.train;
+  function near(g,angle,x) {
+    const step=turn/g.teeth, teeth=[];
+    for(let i=-2;i<=2;i++){
+      const a=angle+step*i, cos=Math.cos(a),sin=Math.sin(a);
+      for(const [u,v] of drive.toothProfile(g))teeth.push([x+u*cos-v*sin,u*sin+v*cos]);
+    }
+    return teeth;
+  }
+  function side(a,b,c){return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);}
+  for(const [a,b] of [[middle,idle],[idle,lower],[middle,upper],[compound,fast]]){
+    for(let i=0;i<=96;i++){
+      const phi=turn*(i/96-.5);
+      const p=near(a,phi/a.teeth,0);
+      const q=near(b,Math.PI+(Math.PI-phi)/b.teeth,drive.pitch(a)+drive.pitch(b));
+      for(let u=1;u<p.length;u++)for(let v=1;v<q.length;v++){
+        const A=p[u-1],B=p[u],C=q[v-1],D=q[v];
+        if(side(A,B,C)*side(A,B,D)<0 && side(C,D,A)*side(C,D,B)<0)
+          assert.fail(a.teeth+" / "+b.teeth+" overlap at "+i+"/96");
+      }
+    }
+  }
+});
+
+test("MB-05 speed ramps preserve release count and shaft phase across display rates",()=>{
+  const traces=[];
+  for(const fps of [30,60,120]){
+    const r=new mb.Reeds(),o=options("musicBox");
+    const data=bins(20);
+    for(let i=0;i<fps*10;i++){
+      o.playing=i<5*fps || i>=6*fps;
+      r.advance(data,48000,o,1/fps,true,false,i<4*fps ? .8 : .37);
+    }
+    traces.push({angle:r.phase,counts:[...r.releases]});
+  }
+  for(const trace of traces){
+    assert.ok(Math.abs(trace.angle-traces[0].angle)<.00001);
+    assert.deepEqual(trace.counts,traces[0].counts);
+  }
+});
+
+test("MB-05 a single approaching pin loads only its own tine, releases once and rings down",()=>{
+  const r=new mb.Reeds();
+  r.pins.fill(4);r.pins[0]=1;r.speed=1;
+  r.sweep(.88,.88);assert.equal(r.bend[0],0);
+  for(let i=0;i<60;i++){
+    const t=.94+i*.001;
+    r.sweep(t,t-r.phase);
+    const a=mb.releaseAngle+t-1, u=1-(126*Math.cos(a)-80)/210;
+    assert.ok(r.held[0]);assert.equal(r.bend[1],0);
+    assert.ok(Math.abs(88+(1-u)*80+mb.flex(u)*r.bend[0]-126*Math.sin(a))<1e-7);
+  }
+  r.sweep(.999999,.000999);
+  const v=r.velocity[0],y=r.bend[0];
+  r.sweep(1,.000001);
+  assert.equal(r.releases[0],1);assert.equal(r.held[0],0);
+  assert.ok(Math.abs(y-r.bend[0])<.001 && Math.abs(v-r.velocity[0])<.01);
+  r.sweep(1.11,.11);assert.ok(r.bend[0]<0);
+  r.sweep(1.65,.54);assert.ok(Math.abs(r.bend[0])<.02);
+  assert.equal(r.releases[0],1);assert.equal(r.releases[1],0);
+});
+
+test("MB-05 chords, repeated pins, zero crossing and frame gaps never lose or double count a release",()=>{
+  for(const dt of [1/30,1/60,1/120,.239,.71,turn]){
+    const r=new mb.Reeds();
+    r.pins.set([.01,.23,2.4,turn-.001,.01,.26,1.67,turn-.01]);
+    const end=turn*10+.02;
+    while(r.phase<end){const next=Math.min(end,r.phase+dt);r.sweep(next,next-r.phase);}
+    assert.deepEqual([...r.releases],[41,41,...Array(38).fill(40)]);
+    assert.ok(Math.abs(r.age[0]-.01)<1e-9);
+    assert.ok(r.bend[0]>0 && r.bend[1]>0);
+  }
+});
+
+test("MB-05 pauses under load, finishes free decay and resumes without stale attacks",()=>{
+  const r=new mb.Reeds(),o=options("musicBox"),zero=new Uint8Array(256);
+  r.pins.fill(4);r.pins[0]=1;r.pins[4]=.9;r.speed=.6;
+  r.sweep(.94,.94);o.playing=false;
+  for(let i=0;i<100;i++)r.advance(zero,48000,o,1/60,false,false);
+  assert.equal(r.held[0],1);assert.ok(Math.abs(r.bend[1])<.001);
+  const phase=r.phase,hold=r.bend[0];
+  r.advance(zero,48000,o,.2,false,false);
+  assert.equal(r.phase,phase);assert.equal(hold,r.bend[0]);
+  o.playing=true;r.advance(bins(3),48000,o,.2,true,true,.8);
+  assert.equal(r.releases[0],1);assert.ok(r.strength.every(v=>v===0));
+  const replacement=new PhysicalMotion(1);replacement.carryLamp({reeds:r});
+  assert.equal(replacement.reeds.phase,0);assert.ok(replacement.reeds.releases.every(v=>v===0));
 });
 
 test("physical cabinets reuse the full brand mask without stretching or applying text fonts", t => {

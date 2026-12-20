@@ -33,6 +33,10 @@ if ($fileVersion -ne $manifest.nativeHostVersion) {
 Write-Output "Native build compatibility: PASS"
 Write-Output ($buildInfo | ConvertTo-Json -Compress)
 
+& $exe --tube-bands-self-test
+if ($LASTEXITCODE -ne 0) { throw "Native VT-06 channel isolation test failed" }
+Write-Output "VT-06 native bands and stereo isolation: PASS"
+
 $directTestText = & $exe --hdmi-direct-self-test
 if ($LASTEXITCODE -ne 0) { throw "HDMI direct self-test failed: $directTestText" }
 Write-Output $directTestText

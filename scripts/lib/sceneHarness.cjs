@@ -22,12 +22,17 @@ const modules = {
 };
 // Studio VU (picked by createVisualizerScene before it takes a 2D context).
 const vuBallistics = load("src/visualizers/vuBallistics.ts");
+const lidMaterials = load("src/visualizers/physical/materials.ts");
 const color = load("src/utils/color.ts");
+const loadVtPainter = (ballistics = vuBallistics) => load("src/visualizers/scenes/vt06Painter.ts", dep => ({
+  "../physical/materials": lidMaterials, "../vuBallistics": ballistics, "../../utils/color": color
+})[dep]);
 modules["../utils/color"] = color;
 const studioVu = load("src/visualizers/scenes/studioVu.ts", name => ({ "../vuBallistics": vuBallistics, "../../utils/color": color })[name]);
 modules["./scenes/studioVuScene"] = load("src/visualizers/scenes/studioVuScene.ts", name => ({
-  "../physical/materials": load("src/visualizers/physical/materials.ts"),
   "../framePacing": modules["./framePacing"], "../vuBallistics": vuBallistics, "./studioVu": studioVu,
+  "./vt06Painter": loadVtPainter(),
+  "./tubeDrive": load("src/visualizers/scenes/tubeDrive.ts"),
   "./studioVuSpectrum": load("src/visualizers/scenes/studioVuSpectrum.ts")
 })[name]);
 // Particle Bloom (WebGL2; also picked before any 2D context).
@@ -56,7 +61,7 @@ modules["./scenes/liquidAurora"] = load("src/visualizers/scenes/liquidAurora.ts"
   "../musicDynamics": modules["./musicDynamics"], "./auroraShader": load("src/visualizers/scenes/auroraShader.ts", name => glModules[name])
 })[name]);
 const physical = { "../gl/program": glProgram, "../framePacing": modules["./framePacing"], "../musicDynamics": modules["./musicDynamics"] };
-for (const file of ["motion","materials","device","vessel","sand","fluid","suspension","floating","musicBoxGears","mechanical","musicBox","scene"]) {
+for (const file of ["motion","materials","device","vessel","sandFrame","sand","fluid","suspension","floating","musicBoxGears","mechanical","boxDrive","boxFrame","musicBox","scene"]) {
   physical["./" + file] = load("src/visualizers/physical/" + file + ".ts", name => physical[name]);
 }
 modules["./physical/scene"] = physical["./scene"];
@@ -170,6 +175,6 @@ function runScene(mode, frames, { seconds = 34, settings = defaultSettings, widt
 
 module.exports = {
   liquidAurora: modules["./scenes/liquidAurora"], bloomDrive, glProgram, particleBloom: modules["./scenes/particleBloom"], color,
-  load, palette, createVisualizerScene, visualizerTargetFps, smoothFrequencyFrame, MusicDynamics,
+  load, loadVtPainter, palette, createVisualizerScene, visualizerTargetFps, smoothFrequencyFrame, MusicDynamics,
   defaultSettings, layoutOf, lightCanvas, installCanvasGlobals, song, songSections, runScene, clamp
 };

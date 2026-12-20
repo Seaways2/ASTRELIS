@@ -177,6 +177,46 @@ export function fastener(c: Paint, x: number, y: number, r: number, atlas?: Imag
 // the bottom where the metal bed casts its shadow, clear at eye level.
 export const lidStops = "#24222025 #2925200c #271e1840 #110d0acc";
 
+// MB-05 and VT-06 share a clear cover. Map the 1098 × 379 rim at (51,91)
+// to the instrument's deck, keeping the rear tint separate from reflections.
+export function clearLidBacking(c: Paint, accent: string) {
+  // Confine the glass tint to the inside of the lid, including in OBS.
+  c.save();
+  c.beginPath();
+  // The glass has elliptical shoulders. Inset the backing by 5 design
+  // pixels so its corners never peek through the outer reflection.
+  const shoulder = {x:111, y:137};
+  c.roundRect(56, 95, 1088, 376, [shoulder, shoulder, 6, 6]);
+  c.clip();
+  c.fillStyle=grad(c,0,95,0,376,lidStops); c.fillRect(56,95,1088,376);
+  glow(c,560,311,545,244,accent+"23 "+accent+"0a #0000");
+  glow(c,510,232,385,106,"#ffce8828 #df923d10 #0000");
+  c.restore();
+}
+
+export function clearLidLights(front: Paint, accent: string) {
+  // Match the other instruments' cold edge lights and two overhead lamps
+  // on this lid's own outline, without drawing a second glass enclosure.
+  front.save();
+  front.beginPath();
+  const shoulder = {x:116,y:142};
+  front.roundRect(51,91,1098,379,[shoulder,shoulder,7,7]);
+  front.lineWidth=1.55;
+  front.strokeStyle=grad(front,0,91,0,375,"#e5b070db "+accent+"99 #e4f3ffbc "+accent+"b3 #eba662a8");
+  front.stroke();
+  front.clip();
+  for (const side of [-1,1]) {
+    const x=600+540*side;
+    glow(front,x,247,22,98,accent+"9b "+accent+"38 #0000");
+    glow(front,x,245,4,64,"#fafdff "+accent+"85 #0000");
+    glow(front,x,447,30,52,"#ffc2736b #eead5924 #0000");
+    glow(front,600+side*334,99,266,10,"#fff6ddba #ffb45765 #0000");
+    glow(front,600+side*360,110,223,24,"#ffd08e37 #e88e4411 #0000");
+  }
+  front.restore();
+  for (const x of [108,280,930,1091]) glow(front,x,474,84,5,"#fff2d6b8 #ffbe6984 #0000");
+}
+
 // Both passes meet the flat deck. Rounding the lower corners exposes a
 // crescent of the background between the tinted pane and its vertical rim.
 function lidPath(c: Paint, top: number, base: number, inset = 0) {

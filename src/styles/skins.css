@@ -117,6 +117,22 @@
      while the original look stayed clear). Themed pages and lists end on a hard edge instead. */
   & .meters, & .page-content, & .netease-results-frame { mask-image:none; -webkit-mask-image:none; }
   & .meters { grid-template-rows:repeat(5,max-content); }
+  /* In immersive mode both overlays can cross bright or dark scene pixels. */
+  &.immersive-mode {
+    & .np-caption, & .immersive-actions button:not(.locked) {
+      color:var(--skin-text) !important;
+      background:color-mix(in srgb,var(--skin-panel) 94%,transparent) !important;
+      border-color:var(--edge);
+    }
+    & .np-caption-art { background:var(--tint); }
+    & .np-caption-copy > span { color:var(--skin-accent) !important; }
+    & .np-caption-copy small { color:var(--skin-muted) !important; }
+    & .immersive-actions button:not(.locked):is(.active,:hover) {
+      color:var(--skin-panel) !important;
+      background:var(--skin-accent) !important;
+      border-color:var(--skin-accent);
+    }
+  }
   & .meter-card { container-type:inline-size; }
   @container (max-width:208px) {
     & .meter-card .scale span:nth-child(even) { display:none; }

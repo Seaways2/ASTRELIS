@@ -1,4 +1,5 @@
 #include "HdmiDirectOutput.h"
+#include "TubeBands.h"
 #include "AuralisVersion.h"
 #include <windows.h>
 #include <initguid.h>
@@ -246,6 +247,7 @@ juce::var HdmiDirectOutput::status(const juce::String& token, bool analysis) con
     }
     object->setProperty("analysisSampleRate", analysisReader ? analysisReader->sampleRate : rate);
     object->setProperty("analysisSource", analysisReader ? "decoded-sidecar" : codec.startsWith("pcm") ? "direct-pcm" : "unavailable");
+    std::array<float,fftSize> tubeLeft {}, tubeRight {};
     std::array<std::complex<double>, fftSize> spectrum {};
     for (size_t i = 0; i < left.size(); ++i) {
         float a = playing ? left[i].load() : 0, b = playing ? right[i].load() : 0;
@@ -261,6 +263,7 @@ juce::var HdmiDirectOutput::status(const juce::String& token, bool analysis) con
             const float scale = 1.0f / (1.0f + std::max(0, count - 2) * 0.5f);
             a *= scale; b *= scale;
         }
+        tubeLeft[i]=a;tubeRight[i]=b;
         if ((i & 1) == 0) { l.add(a); r.add(b); }
         spectrum[i] = (a + b) * 0.5 * (0.5 - 0.5 * std::cos(juce::MathConstants<double>::twoPi * static_cast<double>(i) / (fftSize - 1)));
         peak = std::max({peak, std::abs(a), std::abs(b)}); energy += (a*a+b*b)*0.5; }
@@ -288,6 +291,7 @@ juce::var HdmiDirectOutput::status(const juce::String& token, bool analysis) con
         const double db = 20.0 * std::log10(std::max(1.0e-8, magnitude));
         frequency.add(static_cast<int>(255 * juce::jlimit(0.0, 1.0, (db + 90.0) / 80.0)));
     }
+    publishTubeBands(*object,tubeLeft,tubeRight,analysisReader?analysisReader->sampleRate:rate);
     object->setProperty("nativeLeft", l); object->setProperty("nativeRight", r); object->setProperty("nativeFrequency", frequency);
     object->setProperty("nativePeak", peak); object->setProperty("nativeRms", std::sqrt(energy / fftSize));
     return juce::var(object.release());

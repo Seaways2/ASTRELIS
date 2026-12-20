@@ -151,7 +151,11 @@ export interface Track {
   };
 }
 
+/** Independent L/R low (20–250), mid (250–4000), high (4000–16000 Hz). */
+export interface StereoBandLevels { left: [number,number,number]; right: [number,number,number]; }
 export interface MeterSnapshot {
+  tubeBands?: StereoBandLevels;
+  stopped?: boolean;
   left: number;
   right: number;
   peak: number;

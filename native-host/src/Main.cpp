@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "PlaybackEngine.h"
+#include "TubeBands.h"
 #include "AuralisVersion.h"
 #include "AudioSessionProbe.h"
 #include "DryPathIsolationProbe.h"
@@ -525,6 +526,34 @@ int main(int argc, char* argv[])
         return printAudioEngineInfo();
     if (argc >= 2 && juce::String(argv[1]) == "--build-info")
         return printBuildInfo();
+    if (argc >= 2 && juce::String(argv[1]) == "--tube-bands-self-test") {
+        constexpr double hz[] = {80, 1000, 8000};
+        for (const auto rate : {44100.0, 48000.0, 96000.0}) {
+            for (size_t band=0; band<3; ++band) {
+                std::array<float, 512> signal {}, silence {};
+                for (size_t i=0; i<signal.size(); ++i)
+                    signal[i] = static_cast<float>(.4 * std::sin(juce::MathConstants<double>::twoPi * hz[band] * i / rate));
+                for (const bool swap : {true, false}) {
+                    juce::DynamicObject result;
+                    publishTubeBands(result, swap ? signal : silence, swap ? silence : signal, rate);
+                    const auto* active = result.getProperty(swap ? "nativeBandLeft" : "nativeBandRight").getArray();
+                    const auto* quiet = result.getProperty(swap ? "nativeBandRight" : "nativeBandLeft").getArray();
+                    if (!active || !quiet || active->size()!=3 || quiet->size()!=3) return 1;
+                    const double peak = (*active)[static_cast<int>(band)];
+                    if (peak < .1) return 1;
+                    for (int j=0;j<3;++j)
+                        if (static_cast<double>((*quiet)[j]) != 0 ||
+                            (static_cast<size_t>(j) != band && static_cast<double>((*active)[j]) >= peak*.5)) return 1;
+                }
+            }
+        }
+        std::array<float, 4096> highRate {};
+        for (size_t i=0; i<highRate.size(); ++i)
+            highRate[i] = static_cast<float>(.4 * std::sin(juce::MathConstants<double>::twoPi * 80 * i / 192000.0));
+        const auto result = tubeBands(highRate, 192000);
+        if (result[0] < .25 || result[1] > .01 || result[2] > .01) return 1;
+        return 0;
+    }
     if (argc >= 2 && juce::String(argv[1]) == "--playback-lifecycle-self-test")
         return PlaybackEngine::runLifecycleSelfTest();
     if (argc >= 2 && juce::String(argv[1]) == "--hdmi-direct-self-test")

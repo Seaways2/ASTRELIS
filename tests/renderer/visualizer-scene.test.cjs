@@ -98,7 +98,7 @@ test("the page hands the canvas to one shared worker and posts paced analyser fr
   assert.match(host, /new Worker\(new URL\("\.\.\/workers\/visualizer\.worker\.ts", import\.meta\.url\), \{ type: "module" \}\)/);
   assert.match(host, /if \(sharedWorker !== undefined\) return sharedWorker;/);
   assert.match(host, /canvas\.transferControlToOffscreen\(\)/);
-  assert.match(host, /const frequency = audioEngine\.getFrequencyData\(\)\.slice\(\);\s*this\.post\(\{ type: "audio", frequency, frameId: audioEngine\.frameId\(\), meters: audioEngine\.meters\(\) \}, \[frequency\.buffer\]\);/);
+  assert.match(host, /const frequency = audioEngine\.getFrequencyData\(\)\.slice\(\);\s*this\.post\(\{ type: "audio", frequency, frameId: audioEngine\.frameId\(\), meters: audioEngine\.meters\(tubes\) \}, \[frequency\.buffer\]\);/);
   // Without OffscreenCanvas the same scene draws on the page.
   assert.match(host, /this\.scene\?\.draw\(now, audioEngine\);/);
   // The worker keeps animating on its own clock with the latest frame.

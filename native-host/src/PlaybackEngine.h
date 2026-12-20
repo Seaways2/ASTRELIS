@@ -109,7 +109,7 @@ private:
     bool ready = false;
     bool onlineMode = false;
     juce::String localPlaybackToken;
-    static constexpr size_t analysisCapacity = 1024;
+    static constexpr size_t analysisCapacity = 8192;
     std::array<std::atomic<float>, analysisCapacity> analysisLeft {};
     std::array<std::atomic<float>, analysisCapacity> analysisRight {};
     std::atomic<uint64_t> analysisWritePosition { 0 };

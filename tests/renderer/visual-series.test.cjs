@@ -6,7 +6,7 @@ const { normalizeVisualizerMode, visualizerGroups, VISUALIZER_MODES } = load("sr
 const { visualControlsFor } = load("src/utils/visualizerSettings.ts");
 const { appearanceVisualizerMessages } = load("src/i18n/appearance/visualizer.ts");
 const { RidgeHistory, FieldResponse, fieldResolution } = load("src/visualizers/scenes/fieldScene.ts");
-const { projectPlate } = load("src/visualizers/physical/sand.ts",()=>({sizes:[]}));
+const { projectPlate, project, camera, tray, plinth, bolt, sandHeight } = load("src/visualizers/physical/sandFrame.ts");
 const gpu = ["auroraMountains","luminousBloom","particleTunnel","nebulaStorm","pulsar"];
 
 test("all 18 menu destinations, group order, wheel keys and retired alias",()=>{
@@ -41,34 +41,59 @@ test("an old saved tank opens the suspended model without leaking its viscosity 
   assert.equal(next.visualizer,"pulsar");
   assert.equal(next.visualSettings.beamGain,.55);
 });
-test("plate plane and GPU projection agree at the corners and centre in CSS pixels",()=>{
-  for(const dpr of [1,1.25,1.5,2])for(const [w,h]of [[681,425],[1920,1080],[3840,2160]]){
-    const k=Math.min(w/1200,h/660);
-    const fitX=Math.fround(1200*k/w),fitY=Math.fround(660*k/h);
-    for(const [u,v] of [[0,0],[1,0],[0,1],[1,1],[.5,.5],[.032,.079],[.968,.921]]){
-      const [x,y]=projectPlate(u,v);
-      // Independent homography from the two measured widths. Check the
-      // physical rim as well as the GPU conversion to clip space.
-      const t = v*858 / (1012*(1-v)+858*v);
-      const gpuX=Math.fround((u-.5)*(858+154*t)/600)*fitX*w/2;
-      const gpuY=Math.fround((153+285*t)/330-1)*fitY*h/2;
-      assert.ok(Math.hypot(gpuX-k*(x-600),gpuY-k*(y-330))/dpr<.01);
+test("CY-02 projects the same surface and lifted grains in CSS pixels at every scale",()=>{
+  const angle = 22.3*Math.PI/180, sin = Math.sin(angle), cos = Math.cos(angle);
+  for(const dpr of [1,1.25,1.5,2])for(const [w,h]of [[380,310],[791,309],[1424,744],[1920,1080],[3840,2160]]){
+    const k=Math.min(w*dpr/1200,h*dpr/sandHeight);
+    const fitX=Math.fround(1200*k/(w*dpr)), fitY=Math.fround(660*k/(h*dpr));
+    for(const [u,v,height] of [[0,0,0],[1,0,0],[0,1,0],[1,1,0],[.5,.5,12],[.032,.079,19],[.968,.921,3]]){
+      const [x,y]=projectPlate(u,v,height);
+      const d=(1-v)*714, z=1+(d*cos-height*sin)/1790;
+      const gpuX=Math.fround((u-.5)*996/z/600)*fitX*w/2;
+      const gpuY=Math.fround(((36-d*sin-height*cos)/z-20)/330)*fitY*h/2;
+      assert.ok(Math.hypot(gpuX-(x-600)*k/dpr,gpuY-(y-330)*k/dpr)<.001);
     }
   }
 });
-test("sand tray standoffs share the plate projection and meet the plinth",()=>{
-  for(const v of [.079,.921]) {
-    const left = [-49,0,19].map(h=>projectPlate(.032,v,h));
-    const right = [-49,0,19].map(h=>projectPlate(.968,v,h));
+
+test("CY-02 tray, bevel, brass mounts and walnut deck share one vanishing point",()=>{
+  const { half, rim, depth, thickness }=tray;
+  const vp = camera.centerY + camera.dy/camera.dz;
+  for(const [x,h] of [[half,0],[half+rim,-thickness],[plinth.half,plinth.top],[bolt.x,bolt.height]]){
+    for(const sign of [-1,1]){
+      const [a,b]=project(x*sign,plinth.near,h), [c,d]=project(x*sign,plinth.far,h);
+      assert.ok(Math.abs(b+(600-a)*(d-b)/(c-a)-vp)<1e-6);
+    }
+  }
+  const [,front,k1]=project(0,0,0), [,back,k2]=project(0,depth,0);
+  assert.ok(Math.abs((front-back)/(2*half)-.208)<.001);
+  assert.ok(k2/k1>.72 && k2/k1<.74);
+  const lip = project(0,-rim,-thickness)[1]-project(0,-rim,0)[1];
+  assert.ok(lip>11 && lip<12);
+  assert.ok(Math.abs(sandHeight-866*1200/1817)<1e-6);
+});
+
+test("CY-02 mounts taper with distance, align vertically and leave room for the feet",()=>{
+  const sizes = [];
+  for(const d of [bolt.inset,tray.depth-bolt.inset]){
+    const left = [plinth.top,0,bolt.height].map(h=>project(-bolt.x,d,h));
+    const right = [plinth.top,0,bolt.height].map(h=>project(bolt.x,d,h));
     for(let i=0;i<3;i++){
       assert.ok(Math.abs(left[i][0]+right[i][0]-1200)<1e-6);
       assert.equal(left[i][1],right[i][1]);
     }
-    const [[bx,by],[x,y],[tx,ty]]=left;
-    assert.ok(ty<y && y<by && by<482);
-    assert.ok(Math.abs((bx-x)*(ty-y)-(tx-x)*(by-y))<1e-6, "no kink at the tray");
-    assert.ok(x>94 && y>153 && y<438);
+    const [[bx,by],[x,y],[tx,ty,k]]=left;
+    assert.ok(ty<y && y<by);
+    assert.ok(Math.abs((bx-x)*(ty-y)-(tx-x)*(by-y))<1e-6);
+    const diameter=2*bolt.radius*k;
+    const topDepth=project(bolt.x,d-bolt.radius,bolt.height)[1]-project(bolt.x,d+bolt.radius,bolt.height)[1];
+    sizes.push([diameter,y-ty,topDepth/diameter]);
   }
+  assert.ok(sizes[0].every((n,i)=>n>sizes[1][i]));
+  const top=project(-bolt.x,tray.depth-bolt.inset+bolt.radius,bolt.height)[1];
+  const bottom=project(0,plinth.near,plinth.bottom-39)[1];
+  assert.ok(top>330-sandHeight/2 && bottom<330+sandHeight/2);
+  assert.ok(Math.abs((top+bottom)/2-330)<10);
 });
 for (const fps of [30,60])test("one 20 Hz drum packet leaves one peak and expires at 10 seconds at "+fps+" fps",()=>{
   const h=new RidgeHistory(),input=new Uint8Array(256);

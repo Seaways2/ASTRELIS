@@ -1818,7 +1818,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 
 /* Preserve the fixed tuning surface in immersive and transparent output.
    Main-window floating panels use the shared material in surfaces.css. */
-.app-shell.immersive-mode .visual-settings-panel,
+.app-shell.immersive-mode[data-theme-family=classic] .visual-settings-panel,
 .app-shell.obs-mode .visual-settings-panel {
   background: rgb(8 16 19) !important;
   background-color: rgb(8 16 19) !important;
@@ -1829,7 +1829,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   backdrop-filter: blur(12px) !important;
   -webkit-backdrop-filter: blur(12px) !important;
 }
-.app-shell:is(.immersive-mode, .obs-mode) .visual-settings-panel select {
+.app-shell[data-theme-family=classic]:is(.immersive-mode, .obs-mode) .visual-settings-panel select {
   color: #b8c7ca;
   background: #101b1f;
 }
@@ -3673,12 +3673,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 ) { color: #ff789d !important; }
 
 /* Fixed dark tuning surfaces retain their foreground in immersive/OBS mode. */
-.app-shell.theme-light:is(.immersive-mode, .obs-mode) .visual-settings-panel,
-.app-shell.theme-light:is(.immersive-mode, .obs-mode) .visual-settings-panel * { color: #dbe5e8 !important; }
-.app-shell.theme-light:is(.immersive-mode, .obs-mode) .visual-settings-panel label { color: #829398 !important; }
-.app-shell.theme-light:is(.immersive-mode, .obs-mode) .visual-settings-panel label b { color: var(--accent) !important; }
-.app-shell.theme-light:is(.immersive-mode, .obs-mode) .visual-settings-panel select { color: #b8c7ca !important; }
-.app-shell.theme-light:is(.immersive-mode, .obs-mode) .visual-settings-panel .visual-settings-title button { color: #718287 !important; }
+.app-shell.theme-light[data-theme-family=classic]:is(.immersive-mode, .obs-mode) .visual-settings-panel,
+.app-shell.theme-light[data-theme-family=classic]:is(.immersive-mode, .obs-mode) .visual-settings-panel * { color: #dbe5e8 !important; }
+.app-shell.theme-light[data-theme-family=classic]:is(.immersive-mode, .obs-mode) .visual-settings-panel label { color: #829398 !important; }
+.app-shell.theme-light[data-theme-family=classic]:is(.immersive-mode, .obs-mode) .visual-settings-panel label b { color: var(--accent) !important; }
+.app-shell.theme-light[data-theme-family=classic]:is(.immersive-mode, .obs-mode) .visual-settings-panel select { color: #b8c7ca !important; }
+.app-shell.theme-light[data-theme-family=classic]:is(.immersive-mode, .obs-mode) .visual-settings-panel .visual-settings-title button { color: #718287 !important; }
 
 /* 2.8.1: fit the complete optical assembly against both available dimensions. */
 .cd-stage { container-type: size; }

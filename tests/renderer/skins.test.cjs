@@ -228,6 +228,21 @@ test("the paw title bar resizes northward in DIP without moving the opposite edg
   }
 });
 
+test("immersive and fullscreen keep the active material, visual palette and dimmer without reserving a paw band", () => {
+  const app = fs.readFileSync("src/App.tsx","utf8");
+  assert.match(app, /const shell = state\.obsMode \? null : resolveSkin\(skin\);/);
+  assert.match(app, /const ears = !immersiveMode && fixedShell &&/);
+  assert.ok(app.includes('data-theme-family={shell ? skin.themeFamily : "classic"}'));
+  assert.ok(app.includes('data-gold-finish={shell && skin.themeFamily === "reference" ? skin.goldFinish : undefined}'));
+  assert.ok(app.includes('const visualTheme = shell?.visual ?? accentTarget;'));
+  assert.ok(app.includes('const shellDim = shell ? skinBrightness(skin) : 1;'));
+  const css = fs.readFileSync("src/styles/global.css","utf8");
+  const snow = fs.readFileSync("src/styles/snow.css","utf8");
+  assert.ok(snow.includes("&:not(.immersive-mode) .workspace:not(.workspace-focus) { grid-template-columns:150px"));
+  assert.ok(css.includes(".app-shell.immersive-mode[data-theme-family=classic] .visual-settings-panel,"));
+  assert.ok(!css.includes(".theme-light:is(.immersive-mode, .obs-mode) .visual-settings-panel"));
+});
+
 test("a previous light preference cannot put a navy rectangle behind a themed machine", () => {
   const css=fs.readFileSync("src/styles/workspace-modules.css","utf8");
   const backdrops=css.split("\n").filter(line=>line.includes("visualizer-transition-layer:has") && line.includes("::before"));

@@ -80,51 +80,153 @@ export class Pistons {
   }
 }
 
-export const shapes = [[2, 3, 1], [3, 5, -1], [3, 7, 1], [3, 5, 1], [4, 7, 1], [4, 7, -1], [6, 9, -1], [7, 10, 1]];
-// A live analyser cannot predict a note. Pins appear under the comb at
-// contact, then leave it on the same rotating cylinder as the earlier pins.
+// Third component zero selects the CY-02 crossing and closed-loop mode.
+export const shapes = [[2, 3, 1], [3, 5, -1], [3, 3, 0], [3, 5, 1], [4, 7, 1], [4, 7, -1], [6, 9, -1], [7, 10, 1]];
+// MB-05 side section, in reference pixels. z points towards the player.
+// A rounded pin drives the free end until its outside edge clears the comb.
+export const barrel = { y: 340, radius: 110, tip: 126, depth: 80, rest: 88, tracks: 40, slots: 4 };
+export const releaseAngle = Math.acos(barrel.depth / barrel.tip);
+// Projected free length is 80, physical depth along the comb is 210.
+const reach = 210;
+export const flex = (u: number) => u*u*(3-u)/2;
+export function contactAt(a: number) {
+  const u = 1 - (barrel.tip * Math.cos(a) - barrel.depth) / reach;
+  return (barrel.tip * Math.sin(a) - barrel.rest - (1-u)*80) / flex(u);
+}
+const lift = barrel.tip * Math.sin(releaseAngle) - barrel.rest;
+const releaseSlope = barrel.depth + (barrel.rest+lift) * (80 - 1.5*lift) / reach;
+const turn = 2 * Math.PI;
+export const trackX = (i: number) => 456 + i * (695 / (barrel.tracks - 1));
+
+// Stagger the notes of each revolution. Pairs and chords share some edges,
+// but one track never has two pins close enough to hit the same free end.
+function pinScore() {
+  const { tracks, slots } = barrel;
+  const score = new Float64Array(tracks * slots);
+  for (let i = 0; i < tracks; i++) for (let j = 0; j < slots; j++) {
+    const group = i % 10 === 1 && j % 2 === 0 ? i - 1 : i;
+    const scatter = Math.sin((group + 1) * 177.73 + j * 32.71) * 4931.7;
+    score[i * slots + j] = (j + .11 + .78 * (scatter - Math.floor(scatter))) * turn / slots;
+  }
+  return score;
+}
+
 export class Reeds {
-  readonly bands = new Pistons(40);
-  private previous = new Float32Array(40);
-  readonly age = new Float32Array(40).fill(12);
-  readonly strikes = new Float32Array(40);
-  readonly pins = new Float32Array(40*18).fill(-10);
-  private slot = new Uint32Array(40);
+  readonly bands = new Pistons(barrel.tracks);
+  private previous = new Float32Array(barrel.tracks);
+  readonly attackAge = new Float64Array(barrel.tracks).fill(12);
+  readonly strength = new Float32Array(barrel.tracks);
+  readonly age = new Float64Array(barrel.tracks).fill(12);
+  readonly strikes = new Float32Array(barrel.tracks);
+  readonly pins = pinScore();
+  readonly bend = new Float64Array(barrel.tracks);
+  readonly velocity = new Float64Array(barrel.tracks);
+  readonly held = new Uint8Array(barrel.tracks);
+  readonly releases = new Uint32Array(barrel.tracks);
+  private readonly kick = new Float64Array(barrel.tracks);
+  private readonly decay = new Float64Array(barrel.tracks);
   phase = 0;
-  /** Section loudness for the lamp under the comb: rises over ~.5 s, fades over ~1.6 s. */
+  speed = 0;
   swell = 0;
-  advance(data: Uint8Array, rate: number, options: VisualizerSceneOptions, dt: number, fresh: boolean, prime: boolean, energy = 0) {
-    for (let i=0;i<40;i++) this.age[i]+=dt;
-    const playing = Boolean(options.playing ?? options.playbackActive);
-    const target = playing ? clamp(energy) : 0;
-    // Paused, the lamp goes out within the ~1.65 s before the scene rests
-    // (it would otherwise freeze at about a third of its brightness).
-    this.swell = smooth(this.swell, target, dt, target > this.swell ? .5 : playing ? 1.6 : .33);
-    if (!playing) return;
-    // The barrel winds faster through a loud chorus and slows in a quiet verse:
-    // .45–.97 rad/s, .71 at a middling level (the pace of musicDynamics' sectionPace).
-    this.phase+=dt*.71*(.6+.7*this.swell*(options.calm ? .7 : 1))/.95;
-    if(!fresh)return;
-    const s=options.settings;
+
+  private listen(data: Uint8Array, rate: number, options: VisualizerSceneOptions, prime: boolean) {
     this.bands.measure(data, rate, 1);
-    const levels=this.bands.target;
-    let capacity=5;
-    for(let i=0;i<40;i++)if(this.age[i]<.115)capacity--;
-    for(let n=0;!prime && n<Math.min(3,capacity);n++){
-      // A smaller rise plucks a tine: a pop chorus plays more notes than the
-      // old .027 threshold allowed, which left the comb idle most of the time.
-      let best=-1, score=.02;
-      for(let i=0;i<40;i++){
-        const level=levels[i], rise=(level-this.previous[i])*(s.reedGain??1)*s.sensitivity;
-        if(this.age[i]<.18 || level<.072 || level<(levels[i-1]??0) || level<(levels[i+1]??0))continue;
-        if(rise>score){score=rise;best=i;}
+    const levels = this.bands.target;
+    const gain = (options.settings.reedGain ?? 1) * options.settings.sensitivity;
+    let capacity = 5;
+    for (const t of this.attackAge) if (t < .115) capacity--;
+    for (let n = 0; !prime && n < Math.min(3, capacity); n++) {
+      let best = -1, score = .02;
+      for (let i = 0; i < levels.length; i++) {
+        const level = levels[i], rise = (level - this.previous[i]) * gain;
+        if (this.attackAge[i] < .18 || level < .072 || level < (levels[i-1] ?? 0) || level < (levels[i+1] ?? 0)) continue;
+        if (rise > score) { score = rise; best = i; }
       }
-      if(best<0)break;
-      this.age[best]=0;
-      this.strikes[best]=Math.min(1,.34+score*3);
-      this.pins[best*18+(this.slot[best]++%18)]=this.phase;
+      if (best < 0) break;
+      this.attackAge[best] = 0;
+      this.strength[best] = Math.min(1, .34 + score * 3);
     }
     this.previous.set(levels);
+  }
+
+  // Match a recent attack to the next real release in its band. An attack
+  // can illuminate a strike but cannot create a pin or move an idle tine.
+  private release(i: number, speed: number, duration: number, calm: boolean) {
+    let accent = 0;
+    for (let j = Math.max(0, i - 4); j <= Math.min(i + 4, barrel.tracks - 1); j++) {
+      const weight = Math.exp(-7 * this.attackAge[j] - .22 * Math.abs(j - i));
+      accent = Math.max(accent, this.strength[j] * weight);
+    }
+    this.strikes[i] = (calm ? .38 : 1) * clamp(.08 + accent + .32 * this.bands.target[i]);
+    this.kick[i] = speed * releaseSlope;
+    this.decay[i] = (12 + .18 * i) / (.46 + .77 * duration + .28 * accent);
+  }
+
+  // The phase is never wrapped. Visit every release in (start,end], then
+  // evaluate the terminal constraint or exact damped solution at frame time.
+  sweep(end: number, dt: number, duration = .7, calm = false, motor?: (t: number) => number) {
+    const start = this.phase, span = end - start;
+    for (let i = 0; i < barrel.tracks; i++) {
+      this.age[i] += dt;
+      let next = Infinity, latest = start;
+      for (let j = i * barrel.slots; j < (i+1) * barrel.slots; j++) {
+        const pin = this.pins[j];
+        let cycle = Math.floor((start - pin) / turn);
+        let edge = pin + cycle * turn;
+        if (edge <= start) edge = pin + ++cycle * turn;
+        for (; edge <= end; edge = pin + ++cycle * turn) {
+          this.releases[i]++;
+          latest = Math.max(latest, edge);
+        }
+        next = Math.min(next, edge - end);
+      }
+      // Several pins may cross zero in one frame. The last physical
+      // release wins regardless of the order of the slots in the score.
+      if (latest > start) {
+        const eventTime = dt * (latest - start) / span;
+        this.release(i, motor ? motor(eventTime) : dt ? span / dt : 0, duration, calm);
+        this.age[i] = dt - eventTime;
+      }
+      const w = 32 + .61 * i, d = this.decay[i], age = this.age[i];
+      let y = 0, v = 0;
+      if (age < 2) {
+        const env = Math.exp(-d * age), b = (this.kick[i] + d * lift) / w;
+        const cos = Math.cos(w * age), sin = Math.sin(w * age);
+        y = env * (lift * cos + b * sin);
+        v = env * w * (b * cos - lift * sin) - d * y;
+      }
+      const a = releaseAngle - next;
+      const tip = a > .45 ? contactAt(a) : -Infinity;
+      this.held[i] = +(a > 0 && tip >= y);
+      this.bend[i] = this.held[i] ? tip : y;
+      this.velocity[i] = this.held[i] ? (contactAt(a + .00001) - contactAt(a - .00001)) * 50000 * this.speed : v;
+    }
+    this.phase = end;
+  }
+
+  advance(data: Uint8Array, rate: number, options: VisualizerSceneOptions, dt: number, fresh: boolean, prime: boolean, energy = 0) {
+    const playing = Boolean(options.playing ?? options.playbackActive);
+    const target = playing ? clamp(energy) : 0;
+    const tau = target > this.swell ? .5 : playing ? 1.6 : .33;
+    const prev = this.swell;
+    this.swell = smooth(prev, target, dt, tau);
+    for (let i = 0; i < barrel.tracks; i++) this.attackAge[i] += dt;
+    if (playing && fresh) this.listen(data, rate, options, prime);
+    // Integrate the section envelope and motor analytically, including the
+    // short coast into pause. Silence eventually parks the cylinder.
+    const run = playing && (energy > .001 || data.some(x => x > 22));
+    const base = run ? .71 / .95 : 0;
+    const gain = base * .7 * (options.calm ? .7 : 1);
+    const speed = .6 * base + gain * target;
+    const transient = gain * (prev - target);
+    const motor = run ? .095 : .045;
+    const before = this.speed;
+    const speedAt = (t: number) => smooth(before, speed, t, motor)
+      + transient * tau / (tau - motor) * (Math.exp(-t / tau) - Math.exp(-t / motor));
+    this.speed = speedAt(dt);
+    const travel = dt * speed + tau * gain * (prev - this.swell) + motor * (before - this.speed);
+    if (!run && this.speed < .0001) this.speed = 0;
+    this.sweep(this.phase + Math.max(0, travel), dt, options.settings.reedSeconds, !!options.calm, speedAt);
   }
 }
 
@@ -191,7 +293,7 @@ export class PhysicalMotion {
     music.update(data, rate, this.audioTime, dt, false);
     if (options.mode==="musicBox") {
       this.reeds??=new Reeds();
-      this.reeds.advance(data, rate, options, dt, music.fresh, music.priming, this.open ? music.energy : 0);
+      this.reeds.advance(data, rate, options, Math.max(0, elapsed), music.fresh, music.priming, this.open ? music.energy : 0);
       return;
     }
     const level = this.open ? clamp((peak - 22) / 225 * s.sensitivity) : 0;

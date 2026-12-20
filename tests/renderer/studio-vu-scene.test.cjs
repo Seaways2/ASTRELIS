@@ -1,4 +1,4 @@
-// Studio VU (录音室双表) wired into the player: the mode is listed and named,
+// Studio VU (真空管 VU 表) wired into the player: the mode is listed and named,
 // createVisualizerScene hands it to its own scene before taking a 2D context,
 // the needles follow each channel's RMS at the chosen reference, a pause lets
 // them fall and the scene rest, and the lockup bitmap reaches the worker.
@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { load, createVisualizerScene, defaultSettings, layoutOf } = require("../../scripts/lib/sceneHarness.cjs");
+const { load, loadVtPainter, createVisualizerScene, defaultSettings, layoutOf } = require("../../scripts/lib/sceneHarness.cjs");
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
@@ -14,10 +14,11 @@ const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
 
 /** A 2D context that does nothing but remembers what it was asked to write. */
 function fakeContext(log) {
-  const gradient = { addColorStop() {} };
+  const gradient = { addColorStop(_, color) { log.stops.push(color); } };
   const imageData = (width, height) => ({ width, height, data: new Uint8ClampedArray(Math.max(1, width * height * 4)) });
   const methods = {
     lineTo: (x, y) => { if (y < 0) log.tips.push([x, y]); },
+    ellipse: (...args) => log.arcs.push(args),
     arc: (...args) => log.arcs.push(args),
     rotate: angle => log.rotations.push(angle),
     translate: (x, y) => log.origins.push([x, y]),
@@ -44,7 +45,7 @@ function fakeCanvas(log) {
   const context = fakeContext(log);
   return { width: 300, height: 150, getContext: kind => { log.contexts.push(kind); return context; } };
 }
-const newLog = () => ({ panels: [], text: [], images: 0, contexts: [], art: [], arcs: [], tips: [], rotations: [], origins: [] });
+const newLog = () => ({ stops: [], panels: [], text: [], images: 0, contexts: [], art: [], arcs: [], tips: [], rotations: [], origins: [] });
 /** Every layer the painter makes, with what was drawn on it. */
 const layers = [];
 globalThis.OffscreenCanvas = class { constructor(width, height) { const log = newLog(); layers.push(log); Object.assign(this, fakeCanvas(log), { width, height }); } };
@@ -66,7 +67,10 @@ test("Studio VU is listed, named in three languages and keeps its own colours in
   for (const language of ["zh-CN", "en-US", "ja-JP"]) {
     for (const key of ["mode.studioVu", "visual.vuReference", "visual.vuReferenceHint"]) assert.ok(appearanceVisualizerMessages[language][key], `${language} ${key}`);
   }
-  assert.equal(appearanceVisualizerMessages["zh-CN"]["mode.studioVu"], "录音室双表");
+  for (const [locale, name] of Object.entries({ "zh-CN": "真空管 VU 表", "en-US": "Vacuum Tube VU Meter", "ja-JP": "真空管VUメーター" })) {
+    assert.equal(appearanceVisualizerMessages[locale]["mode.studioVu"], name);
+    assert.ok(appearanceVisualizerMessages[locale]["visual.vuReferenceHint"].includes(name));
+  }
   // The light theme inverts the other visualizers into ink; not the hardware panel.
   assert.match(read("src/styles/workspace-modules.css"), /\.visualizer-transition-layer:not\(\.visual-mode-studioVu\):not\(\.visual-mode-liquidAurora\) \.visualizer-canvas:not\(\[data-aurora="true"\]\) \{\s*filter: invert\(1\)/);
 });
@@ -111,7 +115,8 @@ test("the needles follow each channel's RMS at the chosen reference and fall whe
   const framePacing = load("src/visualizers/framePacing.ts");
   const painter = load("src/visualizers/scenes/studioVu.ts", name => ({ "../vuBallistics": ballistics, "../../utils/color": load("src/utils/color.ts") })[name]);
   const { createStudioVuScene } = load("src/visualizers/scenes/studioVuScene.ts", name => ({
-    "../physical/materials":load("src/visualizers/physical/materials.ts"),
+    "./vt06Painter":loadVtPainter(spied),
+    "./tubeDrive":load("src/visualizers/scenes/tubeDrive.ts"),
     "../framePacing": framePacing, "../vuBallistics": spied, "./studioVu": painter, "./studioVuSpectrum": load("src/visualizers/scenes/studioVuSpectrum.ts")
   })[name]);
   const harness = load("src/visualizers/visualizerScene.ts", () => ({}));
@@ -149,7 +154,7 @@ test("the lockup mask is decoded on the page and owned by the worker", () => {
   const host = read("src/visualizers/visualizerHost.ts");
   assert.match(host, /import lockupMaskUrl from "\.\.\/assets\/astrelis-lockup-mask\.png";/);
   assert.ok(host.includes("physicalModes.includes(options.mode)"));
-  assert.ok(host.includes('options.mode === "studioVu" ? this.requestPanelArt()'));
+  assert.ok(host.includes('options.mode === "studioVu" ? this.requestPanelArt(vt06Art)'));
   assert.ok(!host.includes("physical-parts.webp"), "MS-03 no longer loads the stretched parts sheet");
   assert.ok(host.includes('this.post({ type: "logo", id: this.id, image: bitmap, finishes }, transfer)'));
   const worker = read("src/workers/visualizer.worker.ts");
@@ -198,25 +203,21 @@ test("the spectrum: octaves evenly spaced from 20 Hz to 20 kHz, dB heights, the 
   assert.equal(spectrum.studioSpectrumBands(1000, 580), 64);
   assert.equal(spectrum.studioSpectrumBands(400, 240), 27);
 });
-test("VU panel preserves its native aspect and centres inside the cabinet after texture arrival", () => {
-  for (const [width,height] of [[410,360],[1696,594],[2020,1111]]) {
-    const log = newLog(), scene = createVisualizerScene(fakeCanvas(log),options());
-    const start = layers.length;
+test("VT-06 keeps a single native plate through continuous resize; the whole device fits", () => {
+  const {vtFit} = loadVtPainter();
+  const log = newLog(), scene = createVisualizerScene(fakeCanvas(log),options());
+  const start = layers.length;
+  scene.setPanelArt({panel:{art:"panel", width:1672,height:941}});
+  let now = 1000;
+  for (const [width,height] of [[410,360],[1696,594],[2020,1111],[3840,2160],[300,900]]) {
+    const {scale,x,y}=vtFit(width,height);
+    assert.ok(x>=-1e-6 && y>=-1e-6 && scale>0);
+    assert.ok(Math.abs(x*2+1672*scale-width)<1e-6);
+    assert.ok(Math.abs(y*2+941*scale-height)<1e-6);
     scene.resize(layoutOf(width,height));
-    scene.setPanelArt({ panel: { art: "panel", width:3072, height:2048 } });
-    scene.draw(1000,audioOf({leftRms:.25,rightRms:.1}));
-    scene.setLogo(undefined,{ width:2048,height:1024 });
-    scene.draw(1200,audioOf({leftRms:.25,rightRms:.1}));
-    const panels = layers.slice(start).flatMap(l=>l.panels);
-    assert.ok(panels.length);
-    const [x,y,w,h] = panels[0];
-    for (const panel of panels) assert.deepEqual(panel,panels[0]);
-    const k = Math.min(width/1250,height/764);
-    assert.ok(Math.abs(w-1.5*h)<=1.5);
-    assert.ok(Math.abs(x+w/2-570*k)<=1.5);
-    assert.ok(Math.abs(y+h/2-297.5*k)<=1.5);
-    scene.dispose?.();
+    scene.draw(now+=100,audioOf({leftRms:.25,rightRms:.1}));
   }
+  assert.deepEqual(layers.slice(start).flatMap(l=>l.panels),[[0,0,1672,941]]);
 });
 
 test("with the painted panel the scene draws the art, then prints the scale and the needles on it", () => {
@@ -228,33 +229,27 @@ test("with the painted panel the scene draws the art, then prints the scale and 
   assert.ok(!log.art.length, "no art yet: the panel is drawn in code");
   // The cached layers are canvases of their own; look at what is drawn on them after the art arrives.
   for (const layer of layers) { layer.art.length = 0; layer.text.length = 0; }
-  scene.setPanelArt({ panel: { art: "panel", width: 3072, height: 2048 }, cap: { art: "cap", width: 512, height: 256 } });
+  scene.setPanelArt({ panel: { art: "panel", width: 1672, height: 941 } });
   draw(2000);
   const art = layers.flatMap(layer => layer.art);
   const text = layers.flatMap(layer => layer.text);
   assert.ok(art.includes("panel"), "the base layer is the painted panel");
-  assert.ok(art.includes("cap"), "the painted cap lies over the needles");
-  for (const label of ["VU", "LEFT", "RIGHT", "0", "+3", "−20", "20 Hz", "20K"]) assert.ok(text.includes(label), label);
-  // The positions measured on the art place the faces and the glass inside the picture.
-  const studioVu = read("src/visualizers/scenes/studioVu.ts");
-  assert.match(studioVu, /const ART_SIZE = \{ w: 3072, h: 2048 \};/);
-  assert.match(studioVu, /const ART_FACES = \[\[193, 242, 1456, 857\], \[1613, 242, 2881, 857\]\] as const;/);
+  for (const label of ["VU","LEFT","RIGHT","0","+3","−20","VT-06"]) assert.ok(text.includes(label),label);
+  assert.ok(!text.includes("20 Hz") && !text.includes("20K"));
+  assert.equal(log.tips.length,log.rotations.length*2);
 });
 
-test("the panel art is decoded on the page, sized to the canvas and owned by the worker", () => {
+test("the VT-06 material is owned by the worker", () => {
   const host = read("src/visualizers/visualizerHost.ts");
-  assert.match(host, /import panelArtUrl from "\.\.\/assets\/studio-vu-panel\.webp";/);
-  assert.match(host, /import panelArtLargeUrl from "\.\.\/assets\/studio-vu-panel@2x\.webp";/);
-  assert.match(host, /import capArtUrl from "\.\.\/assets\/studio-vu-cap\.webp";/);
-  assert.match(host, /canvasPixels > 1600 \? panelArtLargeUrl : panelArtUrl/);
+  assert.ok(host.includes('import vt06Art from "../assets/vt06.webp"'));
   assert.match(host, /this\.post\(\{ type: "panelArt", id: this\.id, panel, cap \}, cap \? \[panel, cap\] : \[panel\]\)/);
   const worker = read("src/workers/visualizer.worker.ts");
   assert.match(worker, /case "panelArt":\s*closeArt\(surface\.panelArt\);/);
   assert.match(worker, /surface\.scene\.setPanelArt\?\.\(surface\.panelArt\);/);
   assert.match(worker, /surface\.logo\?\.close\(\);\s*surface\.finishes\?\.close\(\);\s*closeArt\(surface\.panelArt\);\s*surfaces\.delete/);
-  for (const file of ["studio-vu-panel.webp", "studio-vu-panel@2x.webp", "studio-vu-cap.webp"]) {
+  for (const file of ["vt06.webp"]) {
     const size = fs.statSync(path.join(root, "src/assets", file)).size;
-    assert.ok(size > 10000 && size < 700000, `${file}: ${size} bytes`);
+    assert.ok(size > 10000 && size < 2000000, `${file}: ${size} bytes`);
   }
 });
 test("the LEDs keep the accent's perceived hue: Neon Purple stays purple instead of turning blue", () => {
@@ -311,40 +306,107 @@ test("the pivot sits below the face while the painted cap stays on the lower bez
   assert.match(studioVu, /const capX = meter\.pivotX, capY = meter\.y \+ meter\.h;/);
 });
 
-test("the rigid VU needle reaches the scale throughout its sweep, including 0 and +3", () => {
-  const log = newLog();
-  const scene = createVisualizerScene(fakeCanvas(log), options());
-  scene.resize(layoutOf(1070, 706));
-  const firstLayer = layers.length;
-  scene.setPanelArt({ panel: { art: "panel", width: 3072, height: 2048 }, cap: { art: "cap", width: 512, height: 256 } });
+test("VT-06 needles meet the printed scale at 0 and +3, and stay inside the bezel on overload", () => {
+  const log = newLog(), scene = createVisualizerScene(fakeCanvas(log),options());
+  scene.resize(layoutOf(1672,941));
+  const start=layers.length;
   const audio = audioOf({ leftRms: 10 ** (-12 / 20), rightRms: 10 ** (-9 / 20) });
-  for (let i = 0; i < 120; i++) scene.draw(1000 + i * 20, audio);
-  const scales = layers.slice(firstLayer).flatMap(layer => layer.arcs).filter(a => a[2] > 150 && a[3] < -Math.PI / 2 + 1 && a[4] < 0).slice(-4);
-  assert.equal(scales.length, 4);
-  for (const channel of [0, 1]) {
-    const [cx, cy, radius, start] = scales[2 * channel];
-    const end = scales[2 * channel + 1][4];
-    const riseOverWidth = (1 + Math.sin(start)) / (Math.cos(end) - Math.cos(start));
-    assert.ok(riseOverWidth > .09 && riseOverWidth < .115, "wide, shallow printed scale");
-    const mark = channel ? end : scales[0][4];
-    const [px, py] = log.origins.at(-4 + 2 * channel);
-    const reach = -log.tips.at(-1)[1];
-    const faceHeight = radius / 1.76;
-    const bottom = cy - radius + .64 * faceHeight;
-    assert.ok(py > bottom + .3 * faceHeight && py < bottom + .34 * faceHeight);
-    for (let i = 0; i <= 100; i++) {
-      const a = start + (end - start) * i / 100;
-      const distance = Math.hypot(cx + radius * Math.cos(a) - px, py - cy - radius * Math.sin(a));
-      assert.ok(reach >= distance && reach - distance < faceHeight * .13, "tip reaches the scale without covering numbers");
-    }
-    const expected = Math.atan2(cx + radius * Math.cos(mark) - px, py - cy - radius * Math.sin(mark));
-    assert.ok(Math.abs(log.rotations.at(-4 + 2 * channel) - expected) < .001);
+  for (let i=0;i<120;i++) scene.draw(1000+i*20,audio);
+  const scales=layers.slice(start).flatMap(l=>l.arcs).filter(a=>a[2]===330 && a[3]===144);
+  assert.equal(scales.length,4);
+  for (const ch of [0,1]) {
+    const mark=scales[ch][6]+Math.PI/2;
+    const [px,py]=log.origins.at(-2+ch);
+    const angle=log.rotations.at(-2+ch);
+    const markX=(ch?1137:535)+330*Math.sin(mark);
+    const markY=718-144*Math.cos(mark);
+    assert.equal(py,708);
+    assert.ok(Math.abs(px+134*Math.sin(angle)-markX)<.001);
+    assert.ok(Math.abs(py-134*Math.cos(angle)-markY)<.001);
   }
-  const fullScale = log.rotations.at(-1);
-  const overload = audioOf({ leftRms: 1, rightRms: 1 });
-  for (let i = 0; i < 60; i++) scene.draw(3400 + i * 20, overload);
-  assert.ok(log.tips.length > 100);
-  assert.equal(new Set(log.tips.map(([, y]) => y)).size, 1, "the needle never stretches between rest and overload");
-  const extra = log.rotations.at(-1) - fullScale;
-  assert.ok(extra > 0 && extra < .03, "the overloaded needle stays close to the red endpoint");
+  const full=log.rotations.at(-1);
+  for(let i=0;i<60;i++) scene.draw(3400+i*20,audioOf({leftRms:1,rightRms:1}));
+  const extra=log.rotations.at(-1)-full;
+  assert.ok(extra>0 && extra<.03);
+});
+
+test("VT-06 follows the accent on both light layers of each tube size and reuses them across frames", () => {
+  const { createVtPainter } = loadVtPainter();
+  const painter = createVtPainter((w,h) => new globalThis.OffscreenCanvas(w,h));
+  const ctx = fakeContext(newLog());
+  painter.resize(960,540);
+  const render = accent => {
+    const start = layers.length;
+    painter.setAccent(accent);
+    painter.paint(ctx,.5,.5,true,new Float32Array(6).fill(.45));
+    return layers.slice(start);
+  };
+  for (const [accent,channel] of [["#337cd1",2],["#de487e",0],["#45e397",1]]) {
+    const built = render(accent);
+    assert.equal(built.length,7); // three sizes × glow and core, plus the chassis
+    for (const lamp of built.slice(0,6)) {
+      const rgb = lamp.stops[0].slice(1).match(/../g).map(v => parseInt(v,16));
+      assert.ok(rgb.every((v,i) => i === channel || v < rgb[channel]),accent);
+    }
+    assert.equal(render(accent.toUpperCase()).length,0);
+  }
+  const neutral = render("#888888");
+  for (const lamp of neutral.slice(0,6)) assert.match(lamp.stops[0],/^#([a-f0-9]{2})\1\1$/);
+});
+
+test("VT-06 shares the clear glass and refreshes cached reflections only on accent change", () => {
+  const { lidStops } = load("src/visualizers/physical/materials.ts");
+  const scene = createVisualizerScene(fakeCanvas(newLog()), options());
+  scene.resize(layoutOf(960, 540));
+  scene.draw(1000, audioOf({}));
+  const base = layers.at(-1);
+  assert.ok(base.stops.join(" ").includes(lidStops));
+  assert.ok(base.stops.includes("#38d3e199"));
+  scene.update(options());
+  scene.draw(1100, audioOf({}));
+  assert.equal(layers.at(-1), base);
+  scene.update(options({ accent: "#dda050" }));
+  scene.draw(1200, audioOf({}));
+  assert.ok(layers.at(-1).stops.includes("#dda05099"));
+});
+
+test("VT-06 holds the visible length after canvas transforms across the whole sweep", () => {
+  const { createVtPainter } = loadVtPainter();
+  const painter = createVtPainter((w,h)=>new globalThis.OffscreenCanvas(w,h));
+  const c=fakeContext(newLog()), stack=[], points=[];
+  // Track the actual drawing transform. Checking only lineTo coordinates
+  // would miss the old vertical compression applied before rotate().
+  let m;
+  c.setTransform=(...args)=>{m=args;};
+  c.save=()=>stack.push(m);
+  c.restore=()=>{m=stack.pop();};
+  const point=(x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
+  c.translate=(x,y)=>{m=[...m.slice(0,4),...point(x,y)];};
+  c.scale=(x,y)=>{m=[m[0]*x,m[1]*x,m[2]*y,m[3]*y,m[4],m[5]];};
+  c.rotate=a=>{
+    const cos=Math.cos(a),sin=Math.sin(a);
+    m=[m[0]*cos+m[2]*sin,m[1]*cos+m[3]*sin,m[2]*cos-m[0]*sin,m[3]*cos-m[1]*sin,m[4],m[5]];
+  };
+  c.moveTo=c.lineTo=(x,y)=>points.push(point(x,y));
+  const middle=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  for (const [width,height] of [[1672,941],[420,380],[1820,516],[2560,1440]]) {
+    painter.resize(width,height);
+    const k=Math.min(width/1672,height/941), bottom=(height-941*k)/2+708*k;
+    let previous=-Infinity;
+    for (let i=0;i<=106;i++) {
+      points.length=0;
+      painter.paint(c,i/100,1-i/106,true,new Float32Array(6));
+      assert.equal(points.length,8);
+      for (const index of [0,4]) {
+        const [a,b,d,e]=points.slice(index,index+4);
+        const [x,y]=middle(b,d), [baseX,baseY]=middle(a,e);
+        const foot=x+(baseX-x)*(bottom-y)/(baseY-y);
+        assert.ok(Math.abs(Math.hypot(foot-x,bottom-y)/k-146)<1e-6);
+        if (!index) {
+          assert.ok(foot>=previous-1e-6);
+          previous=foot;
+        }
+      }
+    }
+  }
 });

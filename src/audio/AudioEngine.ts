@@ -1,4 +1,5 @@
-import type { MeterSnapshot, OutputDevice } from "../types/audio";
+import type { MeterSnapshot, OutputDevice, StereoBandLevels } from "../types/audio";
+import { stereoBands, readNativeBands } from "./stereoBands";
 import { smoothFrequencyFrame } from "../utils/frequencySmoothing";
 
 type Listener = () => void;
@@ -71,6 +72,7 @@ class AudioEngine {
   private nativeFrequency = new Uint8Array(256);
   private nativeTimeLeft = new Float32Array(256);
   private nativeTimeRight = new Float32Array(256);
+  private nativeBands?: StereoBandLevels;
   private nativePeak = 0;
   private nativeRms = 0;
   private nativeSampleRate = 0;
@@ -226,6 +228,7 @@ class AudioEngine {
     this.onlineTimeLeft.fill(0);
     this.onlineTimeRight.fill(0);
     this.cachedWaveform?.fill(128);
+    this.nativeBands = undefined;
     this.nativeFrequency.fill(0);
     this.nativeTimeLeft.fill(0);
     this.nativeTimeRight.fill(0);
@@ -453,21 +456,28 @@ class AudioEngine {
     return normalized;
   }
 
-  meters(): MeterSnapshot {
+  meters(includeTubeBands = false): MeterSnapshot {
     this.ensureGraph();
     const sampleRate = this.analysisSampleRate || this.context!.sampleRate;
     const revision = this.analysisStopped ? "stopped" : this.analysisSource === "native"
       ? this.nativeAnalysisRevision : this.analysisSource === "online"
         ? this.onlineAnalysisRevision : Math.floor(performance.now() / 16);
     const key = `${this.analysisSource}:${sampleRate}:${revision}`;
-    if (this.cachedMeter && this.meterCacheKey === key) return this.cachedMeter;
-    this.meterCacheKey = key;
-    this.cachedMeter = this.readMeters(sampleRate);
+    if (!this.cachedMeter || this.meterCacheKey !== key) {
+      this.meterCacheKey = key;
+      this.cachedMeter = this.readMeters(sampleRate);
+    }
+    // Reuse this frame's channel reads. Only VT-06 needs the two extra transforms.
+    if (includeTubeBands && !this.cachedMeter.stopped && !this.cachedMeter.tubeBands) {
+      this.cachedMeter.tubeBands = this.analysisSource === "native" ? this.nativeBands
+        : this.analysisSource === "online" ? stereoBands(this.onlineTimeLeft, this.onlineTimeRight, sampleRate)
+        : stereoBands(this.timeLeft!, this.timeRight!, sampleRate);
+    }
     return this.cachedMeter;
   }
 
   private readMeters(sampleRate: number): MeterSnapshot {
-    if (this.analysisStopped) return { left: 0, right: 0, peak: 0, rms: 0, low: 0, mid: 0, high: 0, sampleRate, leftRms: 0, rightRms: 0 };
+    if (this.analysisStopped) return { left: 0, right: 0, peak: 0, rms: 0, low: 0, mid: 0, high: 0, sampleRate, leftRms: 0, rightRms: 0, stopped: true };
     // Channel meters follow short peaks as well as average energy. A pure RMS
     // display barely moves on mastered material and hides drum transients.
     const channelMeterLevel = ({ rms, peak }: { rms: number; peak: number }) =>
@@ -592,6 +602,7 @@ class AudioEngine {
     if (typeof sampleRate === "number" && Number.isFinite(sampleRate) && sampleRate > 0 && sampleRate <= 768000)
       this.nativeSampleRate = sampleRate;
     this.nativeAnalysisRevision++;
+    this.nativeBands = readNativeBands(status.nativeBandLeft, status.nativeBandRight);
     if (status.nativeFrequency?.length) {
       this.nativeFrequency = Uint8Array.from(status.nativeFrequency);
       this.nativeFrequencyRevision++;

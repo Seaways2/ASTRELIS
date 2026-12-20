@@ -12,7 +12,7 @@ function engineFixture() {
   let now = 100;
   const exports = {};
   Function("exports", "require", "Audio", "window", "performance", code)(
-    exports, () => ({ smoothFrequencyFrame: input => input }),
+    exports, name => name === "./stereoBands" ? require("../../scripts/lib/sceneHarness.cjs").load("src/audio/stereoBands.ts") : ({ smoothFrequencyFrame: input => input }),
     class { addEventListener() {} }, { addEventListener() {} }, { now: () => now }
   );
   const engine = exports.audioEngine;
@@ -129,4 +129,16 @@ test("analysis demand disconnects only the analysis taps and resumes without rec
   engine.setAnalysisDemand(true);
   assert.equal(connected.size,3);
   assert.ok(connected.has(audible));
+});
+
+test("VT-06 uses the native stereo packet, does not mistake pause for stop or replay stale bands", () => {
+  const {engine}=engineFixture();
+  const left=[.22,.1,0], right=[0,.05,.1];
+  engine.setNativeAnalysis({nativeBandLeft:left,nativeBandRight:right,sourceState:"stopped"});
+  assert.deepEqual(engine.meters(true).tubeBands,{left,right});
+  assert.ok(!engine.meters(true).stopped);
+  engine.resetAnalysis();
+  assert.equal(engine.meters(true).stopped,true);
+  engine.resumeAnalysis();
+  assert.equal(engine.meters(true).tubeBands,undefined);
 });

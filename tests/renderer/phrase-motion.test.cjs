@@ -213,16 +213,16 @@ for(const fps of [30,60])test("music box plucks only fresh attacks, limits chord
   step(bins,0);
   bins[3]=bins[37]=bins[90]=bins[164]=244;
   step(bins,1);
-  const comb=m.reeds, count=()=>comb.pins.filter(v=>v>=0).length;
+  const comb=m.reeds, count=()=>comb.attackAge.filter(v=>v<.04).length;
   assert.ok(count()>0&&count()<=3);
-  const first=count();
+  const fixed=comb.pins.slice();
   for(let i=0;i<fps;i++)step(bins,1);
-  assert.equal(count(),first);
+  assert.equal(count(),0);assert.deepEqual(comb.pins,fixed);
   const phase=comb.phase;
   options.playing=false;
   for(let i=0;i<fps*2;i++)step(bins,i+2);
-  assert.equal(count(),first);assert.equal(comb.phase,phase);
-  assert.ok(comb.age.every(x=>x>1.5));
+  assert.equal(count(),0);assert.ok(comb.phase>=phase && comb.phase-phase<.06);assert.equal(comb.speed,0);assert.deepEqual(comb.pins,fixed);
+  assert.ok(comb.attackAge.every(x=>x>1.5));
 });
 test("the music box barrel winds with the section loudness and its lamp swells and fades slowly",()=>{
   const { Reeds } = load("src/visualizers/physical/motion.ts", () => ({ MusicDynamics }));
@@ -232,12 +232,13 @@ test("the music box barrel winds with the section loudness and its lamp swells a
     for(let i=0;i<180;i++) reeds.advance(quiet,48000,options,1/60,false,false,energy);
     return reeds;
   };
-  const loud=run(1), soft=run(0);
+  const loud=run(1), soft=run(.01);
+  assert.equal(run(0).phase,0);
   // .97 against .45 rad/s once the lamp has risen (it starts from zero here).
   assert.ok(loud.phase>soft.phase*1.8, `loud ${loud.phase} soft ${soft.phase}`);
   // A middling level keeps the old constant pace of .71 rad/s.
   assert.ok(Math.abs(run(.5).phase-.71*3)<.2);
-  assert.ok(loud.swell>.95 && soft.swell===0);
+  assert.ok(loud.swell>.95 && soft.swell<.011);
   // Half a second of loudness reaches only part of the lamp; it fades over seconds.
   const reeds=new Reeds();
   for(let i=0;i<15;i++) reeds.advance(new Uint8Array(256),48000,options,1/60,false,false,1);
@@ -269,7 +270,7 @@ test("20 Hz packets keep selecting different reeds under sustained bass with equ
       const frame=Math.floor(i*20/fps);
       bins.fill(0);bins[1]=244;bins[Math.floor(frame/10)%2?11:74]=190;
       step(bins,frame);
-      m.reeds.age.forEach((t,j)=>{if(t===0){picks.add(j);strikes++;}});
+      m.reeds.attackAge.forEach((t,j)=>{if(t===0){picks.add(j);strikes++;}});
     }
     assert.ok(picks.size>=2&&strikes>=68);events.push(strikes);
   }

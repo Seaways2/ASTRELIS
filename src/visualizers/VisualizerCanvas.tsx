@@ -17,6 +17,7 @@ export { PARTICLE_EFFECT_UNIT_CAP } from "./visualizerScene";
 export interface VisualizerCanvasProps {
   onFirstFrame?: () => void;
   sourceKey?: string;
+  stopped?: boolean;
   studio?: StudioLook;
   gpuStars?: boolean;
   starDepth?: StarDepth;
@@ -55,7 +56,7 @@ const FALLBACK_MODE: VisualizerMode = "spectrum";
 
 /** The scene itself lives in visualizerScene.ts and normally draws in a worker (see VisualizerHost). */
 export function VisualizerCanvas({
-  sourceKey, studio,
+  sourceKey, stopped, studio,
   gpuStars = false,
   starDepth,
   onStarsReady, onFirstFrame,
@@ -166,7 +167,7 @@ export function VisualizerCanvas({
     const current = host.current;
     if (!current || !visible) return;
     current.configure({
-      sourceKey, studio, gpuStars, starDepth, aurora: shownMode === mode ? aurora : undefined, mode: shownMode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
+      sourceKey, stopped, studio, gpuStars, starDepth, aurora: shownMode === mode ? aurora : undefined, mode: shownMode, accent, glowStrength, playbackActive, backgroundBrightness, backgroundOpacity, interactive, ink,
       settings: { smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
         historySeconds, ridgeHeight, petalOpening, pollenGain, tunnelSpeed, tunnelTwist,
         cloudMotion, cloudDust, spinRate, beamGain, reedSeconds, reedGain,
@@ -179,7 +180,7 @@ export function VisualizerCanvas({
     if (interactive && shownMode !== "waveform") current.pointer({ ...pointerState.current, pressed: false });
     return () => current.stop();
   }, [
-    sourceKey, mode, studio, gpuStars, starDepth, aurora, shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
+    sourceKey, stopped, mode, studio, gpuStars, starDepth, aurora, shownMode, accent, glowStrength, backgroundBrightness, backgroundOpacity, playbackActive, visible, interactive, ink,
     smoothing, sensitivity, barCount, barOpacity, lineWidth, animationSpeed, decaySpeed, peakHoldMs, lowPerformance,
     historySeconds, ridgeHeight, petalOpening, pollenGain, tunnelSpeed, tunnelTwist,
     cloudMotion, cloudDust, spinRate, beamGain, reedSeconds, reedGain,

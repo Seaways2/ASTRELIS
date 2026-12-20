@@ -25,13 +25,13 @@ export class Device {
   readonly plate: Program;
   readonly fit = new Float32Array(2);
   scale = 1;
-  constructor(readonly gl: GL, readonly tier: number, readonly accent: string, private readonly designWidth = 1200, private logo?: ImageBitmap, private finishes?: ImageBitmap) {
+  constructor(readonly gl: GL, readonly tier: number, public accent: string, private readonly designWidth = 1200, private logo?: ImageBitmap, private finishes?: ImageBitmap, private readonly designHeight = 660) {
     this.resize();
     this.plate = this.program(plane, surface, ["fit", "plate"]);
   }
   resize() {
     const { drawingBufferWidth: w, drawingBufferHeight: h } = this.gl;
-    this.scale = Math.min(w / this.designWidth, h / 660);
+    this.scale = Math.min(w / this.designWidth, h / this.designHeight);
     this.fit.set([1200 * this.scale / w, 660 * this.scale / h]);
   }
   keep<T>(item: T | null, release: (item: T) => void): T {
@@ -46,6 +46,11 @@ export class Device {
   buffer() { const g = this.gl; return this.keep(g.createBuffer(), b => g.deleteBuffer(b)); }
   vao() { const g = this.gl; return this.keep(g.createVertexArray(), v => g.deleteVertexArray(v)); }
   private readonly repaintCabinet: (() => void)[] = [];
+  setAccent(accent: string) {
+    if (accent === this.accent) return;
+    this.accent = accent;
+    for (const upload of this.repaintCabinet) upload();
+  }
   setLogo(logo?: ImageBitmap, finishes?: ImageBitmap) {
     this.logo = logo; this.finishes = finishes;
     for (const upload of this.repaintCabinet) upload();

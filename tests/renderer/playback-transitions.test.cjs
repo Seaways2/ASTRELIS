@@ -14,7 +14,7 @@ function load(relative, globals = {}) {
   const module = { exports: {} };
   const names = Object.keys(globals);
   Function("exports", "module", "require", ...names, transpile(fs.readFileSync(path.join(root, relative), "utf8")))(
-    module.exports, module, name => name === "../utils/frequencySmoothing" ? load("src/utils/frequencySmoothing.ts") : require(name),
+    module.exports, module, name => name === "./stereoBands" ? load("src/audio/stereoBands.ts") : name === "../utils/frequencySmoothing" ? load("src/utils/frequencySmoothing.ts") : require(name),
     ...names.map(name => globals[name]));
   return module.exports;
 }

@@ -2,11 +2,11 @@ import { audioEngine } from "../audio/AudioEngine";
 import { physicalModes } from "../utils/visualizerMode";
 import finishesUrl from "../assets/physical-finishes.webp";
 import lockupMaskUrl from "../assets/astrelis-lockup-mask.png";
-import panelArtUrl from "../assets/studio-vu-panel.webp";
-import panelArtLargeUrl from "../assets/studio-vu-panel@2x.webp";
+import sandArt from "../assets/cy02.png";
+import vt06Art from "../assets/vt06.webp";
 import musicBoxArt from "../assets/mb05.webp";
+import musicBoxMetals from "../assets/mb05-metals.webp";
 import vesselArt from "../assets/physical-fluid.webp";
-import capArtUrl from "../assets/studio-vu-cap.webp";
 import { frameIsDue, nextFrameDue } from "./framePacing";
 import type { VisualizerWorkerEvent, VisualizerWorkerRequest } from "./visualizerProtocol";
 import {
@@ -77,12 +77,6 @@ const loadPicture = (url: string) => {
   return picture;
 };
 const loadLockupMask = () => loadPicture(lockupMaskUrl);
-/**
- * Studio VU's painted panel: the 1536×1024 picture, or the 3072×2048 one for
- * a canvas wider than 1600 device pixels. Without it the scene draws the
- * panel in code.
- */
-const panelArtUrlFor = (canvasPixels: number) => canvasPixels > 1600 ? panelArtLargeUrl : panelArtUrl;
 /** Scenes that show the lockup. */
 const showsLogo = (options: VisualizerSceneOptions) => physicalModes.includes(options.mode) || options.mode === "ferrofluid";
 
@@ -207,8 +201,9 @@ export class VisualizerHost {
     // Avoid showing a procedural placeholder for a frame and rebuilding the
     // entire device when the two bitmap transfers arrive a little later.
     if (showsLogo(options) && !this.logoRequested) {
-      const art = options.mode === "studioVu" ? this.requestPanelArt()
-        : options.mode === "musicBox" ? this.requestPanelArt(musicBoxArt)
+      const art = options.mode === "studioVu" ? this.requestPanelArt(vt06Art)
+        : options.mode === "cymatics" ? this.requestPanelArt(sandArt)
+        : options.mode === "musicBox" ? this.requestPanelArt(musicBoxArt, musicBoxMetals)
         : options.mode === "ferrofluid" ? this.requestPanelArt(vesselArt) : undefined;
       const start = () => {
         if (this.artworkTimer === undefined) return;
@@ -307,17 +302,13 @@ export class VisualizerHost {
     this.onFailed?.(reason);
   }
 
-  private requestPanelArt(surfaceUrl?: string, partsUrl?: string) {
+  private requestPanelArt(surfaceUrl: string, partsUrl?: string) {
     if (this.panelArtRequested) return;
     this.panelArtRequested = true;
-    // The canvas may not be laid out yet; then the screen's width decides.
-    const dpr = window.devicePixelRatio || 1;
-    const canvasPixels = this.layout?.width || (this.canvas.clientWidth || window.screen?.width || 0) * dpr;
-    const secondary = surfaceUrl ? partsUrl : capArtUrl;
-    return Promise.all([loadPicture(surfaceUrl ?? panelArtUrlFor(canvasPixels)), secondary ? loadPicture(secondary) : undefined])
+    return Promise.all([loadPicture(surfaceUrl), partsUrl ? loadPicture(partsUrl) : undefined])
       .then(([panel, cap]) => Promise.all([
-        panel ? createImageBitmap(panel) : undefined,
-        cap ? createImageBitmap(cap) : undefined
+        panel ? createImageBitmap(panel).catch(() => undefined) : undefined,
+        cap ? createImageBitmap(cap).catch(() => undefined) : undefined
       ]))
       .then(([panel, cap]) => {
         if (!panel) { cap?.close(); return; }
@@ -338,7 +329,7 @@ export class VisualizerHost {
     // Share one transfer and one static repaint. Either image may fail independently.
     const decode = (picture: Promise<HTMLImageElement | undefined>) =>
       picture.then(image => image ? createImageBitmap(image) : undefined).catch(() => undefined);
-    return Promise.all([decode(loadLockupMask()), decode(loadPicture(finishesUrl))])
+    return Promise.all([decode(loadLockupMask()), this.options?.mode === "studioVu" ? undefined : decode(loadPicture(finishesUrl))])
       .then(([bitmap, finishes]) => {
         const transfer = [bitmap, finishes].filter((b): b is ImageBitmap => !!b);
         if (!transfer.length) return;
@@ -408,10 +399,11 @@ export class VisualizerHost {
     if (!frameIsDue(now, this.nextDue)) return;
     this.nextDue = nextFrameDue(now, this.nextDue, frameInterval);
     // During a mode transition two canvases run; the worker shares one frame.
-    if (now === lastAudioPost) return;
+    const tubes = this.options.mode === "studioVu";
+    if (now === lastAudioPost && !tubes) return;
     lastAudioPost = now;
     const frequency = audioEngine.getFrequencyData().slice();
-    this.post({ type: "audio", frequency, frameId: audioEngine.frameId(), meters: audioEngine.meters() }, [frequency.buffer]);
+    this.post({ type: "audio", frequency, frameId: audioEngine.frameId(), meters: audioEngine.meters(tubes) }, [frequency.buffer]);
   };
 
   private scheduleLayout = () => {

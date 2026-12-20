@@ -31,6 +31,7 @@ export type VisualizerSceneSettings = Pick<VisualizerRenderSettings,
 
 export interface VisualizerSceneOptions {
   sourceKey?: string;
+  stopped?: boolean;
   aurora?: AuroraOptions;
   studio?: StudioLook;
   gpuStars?: boolean;
@@ -135,7 +136,7 @@ export interface VisualizerLayout {
 export interface VisualizerAudioSource {
   frameId?(): number;
   getFrequencyData(): Uint8Array;
-  meters(): MeterSnapshot;
+  meters(includeTubeBands?: boolean): MeterSnapshot;
 }
 
 export type VisualizerSurface = HTMLCanvasElement | OffscreenCanvas;
@@ -395,7 +396,7 @@ export function createVisualizerScene(
     return createLiquidMirrorScene(canvas, initialOptions, { visualizerTargetFps, barSpectrumLevels }, onFps);
   }
   if (initialOptions.mode === "studioVu") {
-    return createStudioVuScene(canvas, initialOptions, { visualizerTargetFps, visualizerSceneStructure, parseAccent }, onFps);
+    return createStudioVuScene(canvas, initialOptions, { visualizerTargetFps, visualizerSceneStructure }, onFps);
   }
   if (initialOptions.mode === "liquidAurora") {
     return createLiquidAuroraScene(canvas, initialOptions, { visualizerTargetFps, visualizerSceneStructure, parseAccent }, onFps);

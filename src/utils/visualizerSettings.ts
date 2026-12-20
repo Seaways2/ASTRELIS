@@ -34,7 +34,7 @@ const modeControls = {
   spectrum: bars,
   mirror: bars,
   radial: ["lineWidth", ...bars],
-  studioVu: ["vuReference", "decaySpeed", "peakHoldMs"],
+  studioVu: ["vuReference"],
   particleBloom: ["lineWidth", "animationSpeed", "decaySpeed", "flashStrength", "glintAmount"],
   mechanicalSpectrum: ["animationSpeed", "mechanicalDecaySpeed", "mechanicalDamping", "mechanicalStroke"],
   cymatics: ["animationSpeed", "sandGather", "sandScatter"],

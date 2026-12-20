@@ -1,4 +1,5 @@
 #include "PlaybackEngine.h"
+#include "TubeBands.h"
 #include "PluginWindowStyle.h"
 #include "AuralisVersion.h"
 #if JUCE_WINDOWS
@@ -1203,6 +1204,22 @@ juce::var PlaybackEngine::makeStatus(bool ok, const juce::String& error, bool an
         else if (hz < 4000.0) { midPower += magnitude * magnitude; ++midBins; }
         else if (hz < 16000.0) { highPower += magnitude * magnitude; ++highBins; }
     }
+    // Retain about 21 ms even for high-resolution files. The 512-point
+    // display spectrum and its decimated waveform above remain unchanged.
+    const auto publish = [&](auto size) {
+        constexpr size_t n = decltype(size)::value;
+        std::array<float, n> l {}, r {};
+        const auto count = std::min<uint64_t>(end, n);
+        for (size_t i = 0; i < count; ++i) {
+            const auto index = static_cast<size_t>((end - count + i) % analysisCapacity);
+            l[n - count + i] = analysisLeft[index].load(std::memory_order_relaxed);
+            r[n - count + i] = analysisRight[index].load(std::memory_order_relaxed);
+        }
+        publishTubeBands(*object, l, r, sampleRate);
+    };
+    if (sampleRate > 96000) publish(std::integral_constant<size_t, 4096>{});
+    else if (sampleRate > 48000) publish(std::integral_constant<size_t, 2048>{});
+    else publish(std::integral_constant<size_t, 1024>{});
     object->setProperty("nativeFrequency", frequency);
     object->setProperty("nativeLeft", leftWaveform);
     object->setProperty("nativeRight", rightWaveform);

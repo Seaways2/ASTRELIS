@@ -7,7 +7,7 @@ import { Device, type Render } from "./device";
 import { musicBox } from "./musicBox";
 import { mechanical } from "./mechanical";
 import { PhysicalMotion, quality, sizes } from "./motion";
-import { sand } from "./sand";
+import { sand, sandHeight } from "./sand";
 
 /**
  * The 2-D instruments (music box, mechanical spectrum) paint their static parts
@@ -82,7 +82,7 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
       device?.dispose(); device = undefined;
       const color = /^#[0-9a-f]{6}$/i.test(options.accent) ? options.accent : "#70baff";
       if (options.mode === "musicBox") {
-        render = musicBox(canvas, () => options, logo, finishes, art?.panel, color);
+        render = musicBox(canvas, () => options, logo, finishes, art?.panel, color, art?.cap);
       } else if (options.mode === "mechanicalSpectrum") {
         render = mechanical(canvas, motion.pistons.target.length, color, logo, finishes);
       } else {
@@ -92,7 +92,7 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
           events.addEventListener?.("webglcontextlost", onLost);
           events.addEventListener?.("webglcontextrestored", onRestore);
         }
-        device = new Device(gl, quality(options), color, 1200, logo, finishes);
+        device = new Device(gl, quality(options), color, 1200, logo, finishes, options.mode === "cymatics" ? sandHeight : 660);
         if (options.mode === "floatingFerrofluid") {
           suspension ??= new Suspension();
           render = floating(device, () => options, suspension);
@@ -145,15 +145,21 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
     update(next) {
       if (next.mode !== initial.mode) return false;
       const rebuild = quality(next) !== quality(options), color = next.accent !== options.accent;
-      const reset = next.sourceKey !== options.sourceKey;
+      const reset = next.sourceKey !== options.sourceKey && next.mode !== "cymatics";
       options = next;
+      // A source change must not replace the live grains or reset their resonant field.
       if (reset) {
         const previous = motion;
         motion = new PhysicalMotion(quality(next)); suspension = undefined;
         motion.carryLamp(previous);
       }
       if (rebuild) { slow = false; pressure = 0; recoverySeconds = 12; setTier(quality(next)); }
-      else if (color || (reset && options.mode !== "musicBox")) build();
+      else if (color && next.mode === "cymatics" && device) {
+        // Cover-derived colours can change on the same frame as the track.
+        // Only refresh the cached plate lighting, preserving both GPU buffers.
+        const accent = /^#[0-9a-f]{6}$/i.test(next.accent) ? next.accent : "#70baff";
+        try { device.setAccent(accent); } catch (e) { fail(e); }
+      } else if (color || (reset && options.mode !== "musicBox")) build();
       wake(); return true;
     },
     draw(now, audio) {
@@ -170,7 +176,8 @@ export function createPhysicalScene(canvas: VisualizerSurface, initial: Visualiz
       const interval = 1000 / (slow ? 20 : tier === 0 ? 30 : 60);
       if (!frameIsDue(now, due)) return;
       due = nextFrameDue(now, due, interval);
-      const dt = last ? Math.min(.05, Math.max(0, (now - last) * .001)) : 1 / 60;
+      const elapsed = last ? Math.max(0, (now - last) * .001) : 1 / 60;
+      const dt = options.mode === "musicBox" ? Math.min(.25, elapsed) : Math.min(.05, elapsed);
       last = now;
       try {
         motion.advance(audio.getFrequencyData(), audio.meters(), options, dt, audio.frameId?.());

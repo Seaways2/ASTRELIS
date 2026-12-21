@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -26,6 +27,11 @@ export default defineConfig({
   build: {
     outDir: "dist",
     rollupOptions: {
+      // live.html: the OBS output page (src/live), served by main's LiveOutputServer.
+      input: {
+        index: fileURLToPath(new URL("./index.html", import.meta.url)),
+        live: fileURLToPath(new URL("./live.html", import.meta.url))
+      },
       output: {
         // Third-party code changes rarely; keeping it apart from the app code
         // keeps the app chunk small. Only what startup loads anyway goes into

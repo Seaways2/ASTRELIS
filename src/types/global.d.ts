@@ -20,6 +20,9 @@ declare global {
   interface FileAssociationKindState { registered: boolean; total: number; default: number; choice: boolean | null }
   type FileAssociationState = { available: false } | { available: true; audio: FileAssociationKindState; video: FileAssociationKindState };
   type FileAssociationResult = { ok: true; state: FileAssociationState } | { ok: false; error: string; state?: FileAssociationState };
+  type LiveOutputError = "PORT_IN_USE" | "LISTEN_FAILED" | "SAVE_FAILED" | "INVALID" | "READ_FAILED";
+  /** electron/liveOutput/liveOutputIpc.ts LiveOutputState. */
+  interface LiveOutputState { enabled: boolean; port: number; listening: boolean; clients: number; error?: LiveOutputError }
   interface DesktopPreferencesResult {
     ok: boolean;
     preferences: DesktopPreferences;
@@ -67,6 +70,15 @@ declare global {
         register(kind: FileAssociationKind): Promise<FileAssociationResult>;
         unregister(kind: FileAssociationKind): Promise<FileAssociationResult>;
         openSettings(kind: FileAssociationKind): Promise<boolean>;
+      };
+      /** Live output for OBS (electron/liveOutput): the page server's state, its switch, and the feed. */
+      liveOutput?: {
+        state(): Promise<LiveOutputState | null>;
+        configure(patch: { enabled?: boolean; port?: number }): Promise<{ ok: boolean; error?: LiveOutputError; state?: LiveOutputState }>;
+        onState(listener: (state: LiveOutputState) => void): () => void;
+        /** The visualizer options as JSON text (src/live/liveScene.ts). */
+        pushScene(scene: string): void;
+        pushFrame(frame: { frequency: Uint8Array; frameId: number; meters: import("./audio").MeterSnapshot }): void;
       };
       setCompact(enabled: boolean): void;
       setClickThrough(enabled: boolean): void;

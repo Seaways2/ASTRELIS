@@ -48,6 +48,8 @@ import { WithDisplayTime } from "./app/WithDisplayTime";
 import { useImmersiveMode } from "./app/useImmersiveMode";
 import { useVolumeRouting } from "./app/useVolumeRouting";
 import { useWindowPresence } from "./app/useWindowPresence";
+import { useLiveOutputFeed, useLiveOutputState } from "./app/useLiveOutput";
+import { encodeLiveScene } from "./live/liveScene";
 import { readMetersShown, writeMetersShown } from "./utils/metersShown";
 import { toNativeRackPayload, useVstRackStore } from "./stores/vstRackStore";
 import type { OutputDevice, Track, VisualizerMode } from "./types/audio";
@@ -310,9 +312,13 @@ export default function App() {
   }, [videoActive, renderedPage, compactMode]);
   const atmosphereNeedsAudio = !compactMode && !immersiveMode && !state.obsMode && motionEnabled
     && atmosphere.intensity > 0 && atmosphere.glassEdges && atmosphere.response > 0;
-  const analysisNeeded = visualsVisible && playbackActive && (
+  // An OBS page is connected to live output: it draws the visualizer, so the
+  // player stops its own and keeps analysing, also minimized or in the tray.
+  const liveOutput = useLiveOutputState();
+  const liveOutputActive = liveOutput.listening && liveOutput.clients > 0;
+  const analysisNeeded = playbackActive && (liveOutputActive || (visualsVisible && (
     (!compactMode && (renderedPage === "nowPlaying" || showMeters)) || channelStripOpen || atmosphereNeedsAudio
-  );
+  )));
   const nativeVstEnabled = useVstRackStore(store => store.nativeEnabled);
   const videoRackItems = useVstRackStore(store => store.videoRack);
   const playbackBackend = useRef<{ trackId?: string; native: boolean; playbackToken?: string; format?: string; onlineSource?: Track["onlineSource"] }>({ native: false });
@@ -1645,6 +1651,17 @@ export default function App() {
   // windows have their own backing, so keep its normal alpha output.
   const visualizerInk = shellLight && aurora.palette.preset === "theme" && !studio.options
     && (fixedShell ? displayedVisualizer !== "liquidAurora" : !customBackgroundActive) && !state.obsMode;
+  const visualSourceKey = `${onlineSession ? state.onlineMedia?.trackId : current?.id}:${onlineSession}:${nativePlayback}:${state.localPlayRequest}:${visualSeek}`;
+  // The OBS page draws the visualizer as shown here (always the dark version, no pointer effects).
+  const liveScene = liveOutput.listening ? encodeLiveScene({
+    mode: displayedVisualizer, accent: visualizerAccent, sourceKey: visualSourceKey,
+    stopped: displayedVisualizer === "studioVu" && visualStopped,
+    studio: studio.options, gpuStars: stars.enabled, starDepth: stars.enabled ? stars.depth : undefined, aurora: aurora.options,
+    settings: effectiveVisualSettings, glowStrength: effectiveGlowStrength,
+    playbackActive: lowPerformanceMode ? false : playbackActive, playing: playbackActive,
+    calm: visualizerCalmed, budget: visualizerBudget
+  }) : "";
+  useLiveOutputFeed(liveOutput, liveScene, displayedVisualizer === "studioVu", playbackActive);
   return <main
     ref={shellRef}
     data-theme-family={shell ? skin.themeFamily : "classic"}
@@ -1814,10 +1831,11 @@ export default function App() {
             <button className="visual-tune-toggle" title={`${t(videoActive ? "video.fullscreen" : "visual.immersive")}（F11）`} onClick={() => { setVisualSettingsOpen(false); if (videoActive) void detachVideo(); else setImmersiveMode(true); }}><Expand /></button>
           </div>
         </div>
-        <div className={`visual-area visual-mode-${displayedVisualizer} visual-transition-${state.uiSettings.visualTransition} ${visualStopped && displayedVisualizer !== "studioVu" ? "visual-stopped" : ""}`}>
+        <div className={`visual-area visual-mode-${displayedVisualizer} visual-transition-${state.uiSettings.visualTransition} ${visualStopped && displayedVisualizer !== "studioVu" ? "visual-stopped" : ""} ${liveOutputActive ? "visual-live-output" : ""}`}>
           {videoLanding ? <div className="video-empty-mode"><Film /><h2>{t("video.title")}</h2><p>{t("video.empty")}</p><div><button className="import-button" onClick={() => fileRef.current?.click()}><Import />{t("common.importFiles")}</button><button onClick={() => { setVideoLanding(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("nowPlaying"); }}>{t("video.return")}</button></div></div> : videoActive ? <VideoView preparing={videoPreparing} onFullscreen={()=>void detachVideo()} windowBusy={videoWindowBusy} onBack={() => { if (current) setLastVideoId(current.id); state.setPlaying(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("library"); }} state={videoState} direct={videoDirect} setDirect={setVideoDirect} rackEnabled={videoRackEnabled} setRackEnabled={setVideoRack} visible={pageVisible && !windowBackgrounded && !channelStripOpen && !dragging && !compactMode} /> : <VisualizerTransition id={`${displayedVisualizer}-${immersiveMode}`} duration={motionEnabled && !reducedMotion ? visualTransitionTimings[state.uiSettings.visualTransition].in : 0}>
-            <VisualizerCanvas mode={displayedVisualizer} onFallback={showGlFallbackNote} accent={visualizerAccent} stopped={displayedVisualizer === "studioVu" && visualStopped} sourceKey={`${onlineSession ? state.onlineMedia?.trackId : current?.id}:${onlineSession}:${nativePlayback}:${state.localPlayRequest}:${visualSeek}`} gpuStars={stars.enabled} starDepth={stars.enabled ? stars.depth : undefined} onStarsReady={stars.onReady} studio={studio.options} onBackendFailure={stars.enabled ? stars.fail : studio.fail} key={aurora.options?.liquid ? "liquid" : "standard"} aurora={aurora.options} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible} backgroundUrl={wallpaperShown && customBackground.url ? customBackground.url : undefined} backgroundFocusX={customBackground.position.x} backgroundFocusY={customBackground.position.y} backgroundBrightness={1} backgroundOpacity={state.uiSettings.backgroundOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
+            <VisualizerCanvas mode={displayedVisualizer} onFallback={showGlFallbackNote} accent={visualizerAccent} audioSource={audioEngine} stopped={displayedVisualizer === "studioVu" && visualStopped} sourceKey={visualSourceKey} gpuStars={stars.enabled} starDepth={stars.enabled ? stars.depth : undefined} onStarsReady={stars.onReady} studio={studio.options} onBackendFailure={stars.enabled ? stars.fail : studio.fail} key={aurora.options?.liquid ? "liquid" : "standard"} aurora={aurora.options} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible && !liveOutputActive} backgroundUrl={wallpaperShown && customBackground.url ? customBackground.url : undefined} backgroundFocusX={customBackground.position.x} backgroundFocusY={customBackground.position.y} backgroundBrightness={1} backgroundOpacity={state.uiSettings.backgroundOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
           </VisualizerTransition>}
+          {!videoActive && !videoLanding && liveOutputActive && <div className="visual-live-note" role="status">{t("liveOutput.drawingInObs", { count: liveOutput.clients })}</div>}
           {!videoActive && glFallbackNote === displayedVisualizer && (glFallbackNote !== "mirror" || mirrorFailed) && <div className="visual-gl-note" role="status">{mirrorFailed ? t("aurora.fallback") : t("visual.glFailed")}</div>}
           {!videoActive && visualSettingsOpen && <VisualTuningPanel studio={studio} stars={stars} aurora={aurora} key={displayedVisualizer} mode={displayedVisualizer} onClose={() => setVisualSettingsOpen(false)} />}
           {/* Synced lyrics of the current queue entry (not for videos, the YouTube web player or OBS output). */}

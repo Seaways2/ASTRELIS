@@ -3,6 +3,12 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 2.20.46 直播输出：OBS 可视化页面（LO-1）
+
+「设置 → 直播输出」新增开关，默认关闭。打开后播放器在本机 127.0.0.1:41800 提供透明的可视化页面，在 OBS 里添加浏览器源，填入 http://127.0.0.1:41800/live/visualizer 即可。页面沿用播放器当前的可视化模式和设置，频谱和电平由播放器持续推送。有页面连上时，播放器里的可视化暂停并显示提示，断开后恢复。主窗口最小化或收进托盘时推送不停。开关关闭、端口被占用或退出程序后，不监听任何端口。开关保存在用户数据目录的 live-output.json。
+
+（只更新源码，未打安装包。）
+
 ## 2.20.45 机械八音盒传动与拨簧
 
 MB-05 增加左侧镂空发条盒、右侧复合齿轮和双球调速器。各轴共用滚筒转角，固定拨针带动对应簧片弯曲、脱离和衰减。实时频谱用于调节滚筒速度、分频段的拨弦反光与余振。沿用已有配置，不改变音频播放。

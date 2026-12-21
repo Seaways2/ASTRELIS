@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { VisualizerMode, VisualizerRenderSettings } from "../types/audio";
 import { bindGalaxyClick } from "./galaxyClick";
 import { acquireVisualizerHost, releaseVisualizerHost, type VisualizerHost } from "./visualizerHost";
-import { FIELD_MODES, GL_VISUALIZER_MODES, DEFAULT_VISUALIZER_BUDGET, type VisualizerBudget, type VisualizerPointer } from "./visualizerScene";
+import { FIELD_MODES, GL_VISUALIZER_MODES, DEFAULT_VISUALIZER_BUDGET, type VisualizerAudioSource, type VisualizerBudget, type VisualizerPointer } from "./visualizerScene";
 
 // Light theme: like the field scenes, these keep their light on the dark stage.
 // Inverted into ink, the particle ring's overlapping glow turned to grey smudges.
@@ -49,6 +49,8 @@ export interface VisualizerCanvasProps {
   ink?: boolean;
   /** The chosen mode could not draw here (a GL mode without WebGL2); the bar spectrum is shown instead. */
   onFallback?: (mode: VisualizerMode, reason: string) => void;
+  /** The analysis frames: audioEngine in the player, the received stream on the OBS output page. */
+  audioSource: Required<VisualizerAudioSource>;
 }
 
 /** What a GL mode that cannot draw shows instead. */
@@ -79,7 +81,8 @@ export function VisualizerCanvas({
   backgroundFocusY = 50,
   interactive = false,
   ink = false,
-  onFallback
+  onFallback,
+  audioSource
 }: VisualizerCanvasProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const host = useRef<VisualizerHost>();
@@ -109,7 +112,7 @@ export function VisualizerCanvas({
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const current = acquireVisualizerHost(canvas);
+    const current = acquireVisualizerHost(canvas, audioSource);
     if (!current) {
       if (enhanced) { backendFailure.current?.("Canvas transfer failed"); return; }
       if (liquid) { fallbackListener.current?.("mirror", "Canvas transfer failed"); return; }
@@ -138,7 +141,7 @@ export function VisualizerCanvas({
       host.current = undefined;
       releaseVisualizerHost(canvas);
     };
-  }, [canvasGeneration, enhanced, liquid, gpuStars, attempt]);
+  }, [canvasGeneration, enhanced, liquid, gpuStars, attempt, audioSource]);
 
   // Let the compositor receive the worker bitmap before starting the fade.
   useEffect(() => {

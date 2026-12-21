@@ -24,7 +24,6 @@ const host = {};
   const source = read("src/visualizers/visualizerHost.ts").replace(/import\.meta\.url/g, '"file:///visualizer-host"');
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   Function("exports", "require", output)(host, name => ({
-    "../audio/AudioEngine": { audioEngine: {} },
     "./framePacing": modules["./framePacing"],
     "./visualizerScene": sceneModule
   })[name]);

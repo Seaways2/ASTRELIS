@@ -18,6 +18,16 @@
 /* GL modes (Particle Bloom) without GPU acceleration: listed but greyed, the reason in the tooltip. */
 .mode-tabs button.mode-unavailable { opacity: .42; cursor: not-allowed; }
 .mode-tabs button.mode-unavailable:hover { color: inherit; background: transparent; }
+/* Live output: an OBS page draws the visualizer; the stopped canvas here is hidden, a note says where it went. */
+.visual-area.visual-live-output .visualizer-canvas { opacity: 0; transition-duration: .24s; }
+.visual-live-note {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4;
+  max-width: min(520px, 80%); padding: 8px 14px; border-radius: 5px;
+  background: rgba(8, 14, 17, .62); color: var(--ink-secondary, #8a9da1); font-size: 12px; text-align: center;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  pointer-events: none;
+}
+.app-shell.theme-light:not(.immersive-mode):not(.obs-mode) .visual-live-note { background: rgba(255, 255, 255, .72); color: #35505a; }
 /* A GL mode could not start: a short note while the bar spectrum stands in. */
 .visual-gl-note {
   position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 4;

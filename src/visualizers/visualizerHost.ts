@@ -1,4 +1,3 @@
-import { audioEngine } from "../audio/AudioEngine";
 import { physicalModes } from "../utils/visualizerMode";
 import finishesUrl from "../assets/physical-finishes.webp";
 import lockupMaskUrl from "../assets/astrelis-lockup-mask.png";
@@ -11,7 +10,7 @@ import { frameIsDue, nextFrameDue } from "./framePacing";
 import type { VisualizerWorkerEvent, VisualizerWorkerRequest } from "./visualizerProtocol";
 import {
   createVisualizerScene, DEFAULT_VISUALIZER_BUDGET, visualizerTargetFps,
-  type VisualizerBudget, type VisualizerLayout, type VisualizerPanelArt, type VisualizerPointer, type VisualizerScene, type VisualizerSceneOptions
+  type VisualizerAudioSource, type VisualizerBudget, type VisualizerLayout, type VisualizerPanelArt, type VisualizerPointer, type VisualizerScene, type VisualizerSceneOptions
 } from "./visualizerScene";
 
 // The canvas size comes from ResizeObserver; this periodic re-read is only a
@@ -158,7 +157,11 @@ export class VisualizerHost {
   private stopped = true;
   private readonly observer: ResizeObserver;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  /**
+   * audio: where the analysis frames come from. The player passes audioEngine;
+   * the OBS output page (src/live) passes the frames it receives from the player.
+   */
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly audio: Required<VisualizerAudioSource>) {
     // CSS owns the backdrop so wallpaper and OBS stay transparent.
     const worker = typeof canvas.transferControlToOffscreen === "function" ? visualizerWorker() : null;
     if (worker) {
@@ -379,7 +382,7 @@ export class VisualizerHost {
     }
     if (!this.worker) {
       if (!this.layout) return;
-      this.scene?.draw(now, audioEngine);
+      this.scene?.draw(now, this.audio);
       const reason = this.scene?.failure?.();
       if (reason) { this.pauseTick(); this.fail(reason); return; }
       if (this.scene) this.markReady();
@@ -402,8 +405,8 @@ export class VisualizerHost {
     const tubes = this.options.mode === "studioVu";
     if (now === lastAudioPost && !tubes) return;
     lastAudioPost = now;
-    const frequency = audioEngine.getFrequencyData().slice();
-    this.post({ type: "audio", frequency, frameId: audioEngine.frameId(), meters: audioEngine.meters(tubes) }, [frequency.buffer]);
+    const frequency = this.audio.getFrequencyData().slice();
+    this.post({ type: "audio", frequency, frameId: this.audio.frameId(), meters: this.audio.meters(tubes) }, [frequency.buffer]);
   };
 
   private scheduleLayout = () => {
@@ -457,7 +460,7 @@ const hosts = new WeakMap<HTMLCanvasElement, { host: VisualizerHost; release?: n
  * over again. Returns undefined when this element already was (a hot-reloaded
  * module lost track of it); the caller then mounts a fresh canvas.
  */
-export function acquireVisualizerHost(canvas: HTMLCanvasElement) {
+export function acquireVisualizerHost(canvas: HTMLCanvasElement, audio: Required<VisualizerAudioSource>) {
   const entry = hosts.get(canvas);
   if (entry) {
     window.clearTimeout(entry.release);
@@ -465,7 +468,7 @@ export function acquireVisualizerHost(canvas: HTMLCanvasElement) {
     return entry.host;
   }
   let host: VisualizerHost;
-  try { host = new VisualizerHost(canvas); }
+  try { host = new VisualizerHost(canvas, audio); }
   catch (error) {
     console.warn("[visualizer] canvas unavailable, remounting:", error);
     return undefined;

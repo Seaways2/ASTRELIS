@@ -26,7 +26,8 @@ test('preload subscriptions forward only payloads and unsubscribe independently'
     [desktop.browser.onState,'browser:state'],
     [desktop.browser.onMedia,'browser:media'],
     [desktop.browser.onSignedIn,'browser:signed-in'],
-    [desktop.browser.onAccountChanged,'browser:account-changed']
+    [desktop.browser.onAccountChanged,'browser:account-changed'],
+    [desktop.liveOutput.onState,'live-output:state']
   ];
   for (const [subscribe,channel] of subscriptions) {
     const received=[], peer=[];

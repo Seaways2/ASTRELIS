@@ -98,9 +98,11 @@ test("the page hands the canvas to one shared worker and posts paced analyser fr
   assert.match(host, /new Worker\(new URL\("\.\.\/workers\/visualizer\.worker\.ts", import\.meta\.url\), \{ type: "module" \}\)/);
   assert.match(host, /if \(sharedWorker !== undefined\) return sharedWorker;/);
   assert.match(host, /canvas\.transferControlToOffscreen\(\)/);
-  assert.match(host, /const frequency = audioEngine\.getFrequencyData\(\)\.slice\(\);\s*this\.post\(\{ type: "audio", frequency, frameId: audioEngine\.frameId\(\), meters: audioEngine\.meters\(tubes\) \}, \[frequency\.buffer\]\);/);
+  // The frames come from the injected source: audioEngine in the player, the stream on the OBS page.
+  assert.match(host, /const frequency = this\.audio\.getFrequencyData\(\)\.slice\(\);\s*this\.post\(\{ type: "audio", frequency, frameId: this\.audio\.frameId\(\), meters: this\.audio\.meters\(tubes\) \}, \[frequency\.buffer\]\);/);
+  assert.doesNotMatch(host, /from "\.\.\/audio\/AudioEngine"|audioEngine\./);
   // Without OffscreenCanvas the same scene draws on the page.
-  assert.match(host, /this\.scene\?\.draw\(now, audioEngine\);/);
+  assert.match(host, /this\.scene\?\.draw\(now, this\.audio\);/);
   // The worker keeps animating on its own clock with the latest frame.
   assert.match(worker, /scope\.requestAnimationFrame\(tick\)/);
   assert.match(worker, /surface\.scene\.draw\(now, audio\)/);

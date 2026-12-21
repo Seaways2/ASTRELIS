@@ -70,6 +70,7 @@ import { registerSystemAccentIpc } from "./ipc/systemAccentIpc";
 import { registerFileAssociationIpc } from "./ipc/fileAssociationIpc";
 import { currentPluginWindowAppearance, pluginWindowEditorArgument, registerPluginWindowAppearanceIpc } from "./ipc/pluginWindowAppearanceIpc";
 import { registerQueueIpc } from "./ipc/queueIpc";
+import { registerLiveOutput, type LiveOutputHandle } from "./liveOutput/liveOutputIpc";
 import { QueueStore } from "./queue/QueueStore";
 import { registerMediaProtocols } from "./mediaProtocols";
 import {
@@ -162,6 +163,8 @@ const YOUTUBE_SIGN_IN_URL = `https://accounts.google.com/ServiceLogin?service=yo
 const youtubeSignedIn = async () => (await session.fromPartition(ONLINE_PARTITION).cookies.get({ domain: "youtube.com", name: "SAPISID" })).length > 0;
 /** The YouTube stream source's network session and sandbox page; created on its first use only. */
 let youtubeStreamHost: YouTubeStreamHost | undefined;
+/** The OBS output page server (liveOutput/): off unless the user turned it on. */
+let liveOutput: LiveOutputHandle | undefined;
 
 let clickThrough = false;
 let compactPreviousTop = false;
@@ -2299,6 +2302,15 @@ app.whenReady().then(async () => {
   });
   // The plugin windows follow the player's dark/light mode and theme accent (open ones live).
   registerPluginWindowAppearanceIpc({ getMainWindow: () => mainWindow, onChange: appearance => pushPluginWindowStyle({ ...appearance }) });
+  // Live output for OBS (LIVE-OUTPUT-PLAN.md): a 127.0.0.1-only page server, off by default.
+  liveOutput = registerLiveOutput({
+    getMainWindow: () => mainWindow,
+    settingsFile: path.join(app.getPath("userData"), "live-output.json"),
+    distDir: path.join(__dirname, "../dist"),
+    devUrl: app.isPackaged ? undefined : process.env.VITE_DEV_SERVER_URL,
+    log: message => writeLog("LIVE", message)
+  });
+  liveOutput.start();
   ipcMain.on("window:display-language", (event, language: unknown) => {
     if (event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) return;
     if (language !== "zh-CN" && language !== "en-US" && language !== "ja-JP") return;
@@ -2583,6 +2595,8 @@ app.on("will-quit", () => {
   videoPlayer?.dispose();
   // The hidden sandbox page of the YouTube stream source goes with the app.
   youtubeStreamHost?.dispose();
+  // The OBS pages lose their stream and the port closes with the app.
+  void liveOutput?.dispose();
   localWaveformService?.cancel();
   globalShortcut.unregisterAll();
   pcmDiagnostics?.stop();

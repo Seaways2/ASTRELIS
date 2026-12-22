@@ -6,6 +6,7 @@ import { disambiguateMediaIds, toTrackRecord } from "../domain/LibraryDomain";
 import { cacheArtwork, legacyArtworkUrl } from "../media/ArtworkCache";
 import { libraryPathKey, libraryPathWithin } from "../libraryPaths";
 import { needsDecodedAudio } from "../media/audioFormats";
+import type { MetadataReader } from "../media/metadataProtocol";
 import type {
   LibraryScanResult,
   RootScanResult,
@@ -25,7 +26,7 @@ export interface LibraryScanProgress {
 export interface LibraryScannerOptions {
   artworkDirectory: string;
   mediaUrl: (filePath: string) => string;
-  metadataLoader: () => Promise<typeof import("music-metadata")>;
+  metadataLoader: () => Promise<MetadataReader>;
   audioExtensions: ReadonlySet<string>;
   videoExtensions?: ReadonlySet<string>;
   probeVideo?: (file: string) => Promise<{ duration?: number; coverUrl?: string; videoInfo?: string }>;
@@ -282,7 +283,7 @@ export class LibraryScanner {
       if (observation.status === "offline" || observation.status === "permissionDenied" || observation.status === "cancelled") continue;
 
       onProgress?.({ phase: "metadata", completed: 0, total: observation.files.length, current: rootPath });
-      let metadataModule: typeof import("music-metadata") | undefined;
+      let metadataModule: MetadataReader | undefined;
       try {
         metadataModule = await this.options.metadataLoader();
       } catch (error) {

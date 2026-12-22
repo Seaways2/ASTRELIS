@@ -16,6 +16,7 @@ import type { FolderVisibility } from "../FolderVisibility";
 import type { LibraryDerivedIndexCache } from "../library/derived/LibraryDerivedIndexCache";
 import type { LibraryService } from "../library/LibraryService";
 import type { VideoLibraryProbe } from "../library/media/VideoLibraryProbe";
+import type { MetadataReader } from "../library/media/metadataProtocol";
 import type { LibraryScanner } from "../library/scanner/LibraryScanner";
 import type { AudioCacheMaintenance } from "../audioCacheMaintenance";
 
@@ -28,7 +29,7 @@ export interface LibraryIpcDeps {
   libraryDerivedIndexCache: LibraryDerivedIndexCache;
   videoLibraryProbe: VideoLibraryProbe;
   audioCache: AudioCacheMaintenance;
-  importMusicMetadata(): Promise<typeof import("music-metadata")>;
+  importMusicMetadata(): Promise<MetadataReader>;
   trustedCacheRequest(event: IpcMainInvokeEvent): boolean;
   authorisedAudio(input: unknown): Promise<string>;
   prepareLocalSource(source: string): Promise<string>;
@@ -86,18 +87,6 @@ export function registerLibraryIpc({
         localMediaAccess?.authorizeFile(filePath);
     } catch { /* Ignore forged or stale drag payloads. */ }
   });
-  const scanCompatibilityResult = async (event: Electron.IpcMainInvokeEvent, roots: string[]) => {
-    roots.forEach(root => localMediaAccess?.registerRoot(root));
-    const scan = await libraryScanner.scanRoots(roots, progress => event.sender.send("library:scan-progress", progress));
-    const root = scan.roots[0];
-    return {
-      ...scan,
-      folder: root?.path || roots[0] || "",
-      skipped: root?.skippedFiles || 0,
-      errors: scan.failures.slice(0, 50).map(item => `${path.basename(item.path)}: ${item.message}`),
-      metadataFailures: scan.failures.filter(item => item.stage === "metadata").length
-    };
-  };
   const activeLibraryScans = new Map<string, { senderId: number; controller: AbortController }>();
   const scanAndCommit = async (
     event: Electron.IpcMainInvokeEvent,
@@ -144,9 +133,6 @@ export function registerLibraryIpc({
     const requestedRoots = sanitizeLibraryRoots([...(current.snapshot?.folders || []), selectedRoot]);
     return scanAndCommit(event, [selectedRoot], requestedRoots, safeMeta);
   });
-  ipcMain.handle("library:scan", async (event, folder: unknown) =>
-    scanCompatibilityResult(event, [parseAbsolutePath(folder, "scan folder")])
-  );
   ipcMain.handle("library:remove-folder", async (_, folder: unknown, meta: unknown) => {
     const root = parseAbsolutePath(libraryFolderArgument(folder), "library folder");
     const command = parseCommandMeta(meta);
@@ -350,13 +336,6 @@ export function registerLibraryIpc({
   ipcMain.handle("library:derived-index-save", async (_, revision: unknown, snapshot: unknown) => {
     if (!Number.isSafeInteger(revision) || Number(revision) < 0) return { ok: false };
     return libraryDerivedIndexCache.save(Number(revision), snapshot);
-  });
-  ipcMain.handle("library:save", async (_, payload: unknown) => {
-    const value = parseLegacyMutation(payload);
-    return libraryService.commitLegacySnapshot(
-      { tracks: value.tracks, folders: value.folders },
-      value.meta
-    );
   });
   ipcMain.handle("library:import-legacy-state", async (_, payload: unknown) => {
     const value = parseLegacyMutation(payload);

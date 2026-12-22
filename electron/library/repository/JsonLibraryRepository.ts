@@ -32,6 +32,9 @@ export interface JsonLibraryRepositoryOptions {
 }
 
 const revisionPattern = /^(\d{10})\.json$/;
+const temporaryPattern = /^\d{10}\.json\.tmp\.[0-9a-f-]{36}$/;
+/** Older than any write that could still be running. */
+const abandonedTemporaryMs = 60 * 60 * 1000;
 
 function snapshotFrom(revision: PersistedLibraryRevision): LibrarySnapshot {
   const schemaVersion = "schemaVersion" in revision.payload && revision.payload.schemaVersion === 2 ? 2 : 1;
@@ -208,6 +211,17 @@ export class JsonLibraryRepository implements LibraryRepository {
     return undefined;
   }
 
+  /** Half-written revisions a crash left behind. */
+  private async removeAbandonedTemporaries() {
+    const entries = await fs.promises.readdir(this.revisionsDirectory).catch(() => [] as string[]);
+    await Promise.all(entries.filter(entry => temporaryPattern.test(entry)).map(async entry => {
+      const file = path.join(this.revisionsDirectory, entry);
+      try {
+        if (Date.now() - (await fs.promises.stat(file)).mtimeMs > abandonedTemporaryMs) await fs.promises.unlink(file);
+      } catch { /* Cleanup must never invalidate an already committed revision. */ }
+    }));
+  }
+
   private async pruneOldValidRevisions() {
     const valid = await this.listValidRevisions();
     const obsolete = valid.slice(0, Math.max(0, valid.length - this.retentionCount));
@@ -302,8 +316,11 @@ export class JsonLibraryRepository implements LibraryRepository {
       const verified = await this.readRevision(nextRevision);
       await this.failpoint?.("after-readback", nextRevision);
       await this.pruneOldValidRevisions();
+      await this.removeAbandonedTemporaries();
       return { status: "committed", revision: verified.revision, requestId };
     } catch (error) {
+      // Gone already when the rename succeeded; a failed write must not leave it.
+      await fs.promises.rm(temporaryPath, { force: true }).catch(() => undefined);
       if (error instanceof LibraryOperationError) throw error;
       throw new LibraryOperationError(
         "LIBRARY_WRITE_FAILED",

@@ -17,7 +17,7 @@ import { matchingBrowserOutputDevice, type BrowserOutputDevice } from "./outputD
 import { applyNativeWindowOutline, setNativeAccentAcrylic, restoreNativeTransparency } from "./nativeWindowOutline";
 import { onlineVolumeScript } from "./onlineVolume";
 import { onlinePlayerTimelineScript, onlinePlayerSeekScript } from "./onlinePlayerTimeline";
-import { app, BrowserWindow, safeStorage, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, screen, session, shell, Tray, WebContentsView, type Display, type IpcMainEvent, type WebContents } from "electron";
+import { app, BrowserWindow, safeStorage, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, screen, session, shell, Tray, utilityProcess, WebContentsView, type Display, type IpcMainEvent, type WebContents } from "electron";
 import { DisplayLogScheduler, describeDisplays, describeGpuDevices, describeGpuFeatureStatus } from "./displayDiagnostics";
 import { configureNeteaseSession } from "./neteaseApi";
 import fs from "node:fs";
@@ -86,12 +86,18 @@ import {
   stopPlaybackEngine
 } from "./nativePlaybackEngine";
 import { mediaUrl } from "./mediaUrls";
+import { MetadataProcess } from "./library/media/MetadataProcess";
+import type { MetadataReader } from "./library/media/metadataProtocol";
+import { guardIpcSenders } from "./security/ipcSenderGuard";
 
 const execFileAsync = promisify(execFile);
-// TypeScript rewrites import() to require() in this CommonJS main process,
-// while music-metadata v11 is ESM-only. Constructing the native importer keeps
-// Node's ESM loader intact in the emitted Electron bundle.
-const importMusicMetadata = new Function("return import('music-metadata')") as () => Promise<typeof import("music-metadata")>;
+// Audio tags are parsed in a separate process: some damaged files can end the
+// process that reads them, and that must not be the app.
+const metadataProcess = new MetadataProcess({
+  spawn: () => utilityProcess.fork(path.join(__dirname, "library", "media", "metadataWorker.js"), [], { serviceName: "ASTRELIS Tag Reader" }),
+  log: message => writeLog("LIBRARY", message)
+});
+const importMusicMetadata = async (): Promise<MetadataReader> => metadataProcess;
 protocol.registerSchemesAsPrivileged([
   { scheme: "auralis-media", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
   { scheme: "auralis-online", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
@@ -1293,6 +1299,12 @@ app.whenReady().then(async () => {
   const folderVisibility = new FolderVisibility(path.join(app.getPath("userData"), "folder-visibility.bin"),
     text => { if (!safeStorage.isEncryptionAvailable()) throw Error("系统密码保护不可用"); return safeStorage.encryptString(text); }, bytes => safeStorage.decryptString(bytes));
   localMediaAccess.blocked = file => folderVisibility.blocked(file);
+  // Before the first channel is registered: it covers those registered after it.
+  guardIpcSenders(ipcMain, {
+    getMainContents: () => mainWindow?.webContents,
+    getEmbeddedContents: () => onlineView?.webContents,
+    onRejected: channel => writeLog("SECURITY", `Refused ${channel} from a page that is not the app window`)
+  });
   let visibilityQueue: Promise<unknown> = Promise.resolve();
   ipcMain.handle("library:visibility", (event, request: Record<string, unknown>) => {
     if (!trustedCacheRequest(event)) return {ok:false,error:"UNTRUSTED_SENDER"};
@@ -2584,6 +2596,7 @@ app.on("will-quit", () => {
   // The hidden sandbox page of the YouTube stream source goes with the app.
   youtubeStreamHost?.dispose();
   localWaveformService?.cancel();
+  metadataProcess.dispose();
   globalShortcut.unregisterAll();
   pcmDiagnostics?.stop();
   pcmDiagnostics = null;

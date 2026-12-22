@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
 type ModuleInfo = { isEntry: boolean; importers: readonly string[] } | null;
@@ -20,8 +20,37 @@ function loadedAtStartup(id: string, getModuleInfo: GetModuleInfo, visiting = ne
   return eager;
 }
 
+/**
+ * What the app window may load. Only in the built page: the dev server needs
+ * inline scripts and a websocket for hot reload.
+ */
+const contentSecurityPolicy = [
+  "default-src 'none'",
+  // blob: is the audio worklet AudioEngine builds from source text.
+  "script-src 'self' blob:",
+  "worker-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  // https: is online covers and avatars, which come from each service's own image hosts.
+  "img-src 'self' data: blob: auralis-media: https:",
+  "media-src 'self' data: blob: auralis-media: auralis-online: auralis-netease:",
+  "connect-src 'self' data: blob: auralis-media: auralis-online: auralis-netease: https:",
+  "base-uri 'none'",
+  "form-action 'none'"
+].join("; ");
+
+const contentSecurityPolicyTag: Plugin = {
+  name: "astrelis-content-security-policy",
+  apply: "build",
+  transformIndexHtml: () => [{
+    tag: "meta",
+    attrs: { "http-equiv": "Content-Security-Policy", content: contentSecurityPolicy },
+    injectTo: "head-prepend"
+  }]
+};
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), contentSecurityPolicyTag],
   base: "./",
   build: {
     outDir: "dist",

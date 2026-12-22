@@ -21,7 +21,7 @@ Status: engineering inventory; final legal notices remain a release gate
 ## JUCE
 
 - Bundled version: 8.0.8.
-- Source location: `native-host/third_party/JUCE`.
+- Source location: `native-host/third_party/JUCE` (not in the repository; `scripts/setup-juce.ps1` restores the pinned upstream commit `d6181bde38d858c283c3b7bf699ce6340c050b5d`).
 - File count used for deterministic inventory: 4,244.
 - Deterministic tree SHA-256: `732140FD8EE6F8039E28BFED39E746E238B802CC64449DFDEBDFE8358854C4C3`.
 - Bundled licence text: `native-host/third_party/JUCE/LICENSE.md`.
@@ -52,7 +52,7 @@ Resolved production packages at the 2.6.3 pre-review baseline:
 - `@neteasecloudmusicapienhanced/api` 4.36.2 — MIT.
 - `fuse.js` 7.5.0 — Apache-2.0.
 - `lucide-react` 0.468.0 — ISC.
-- `music-metadata` 11.14.0 — MIT.
+- `music-metadata` 11.16.1 — MIT.
 - `zustand` 5.0.14 — MIT.
 
 The complete production graph contains 203 package records across MIT, ISC,

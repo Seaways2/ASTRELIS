@@ -2,13 +2,14 @@ import path from "node:path";
 import { ipcMain, type BrowserWindow } from "electron";
 import { AUDIO_EXTENSIONS } from "../externalOpenPaths";
 import { readLocalLyrics } from "../library/media/localLyrics";
+import type { MetadataReader } from "../library/media/metadataProtocol";
 import { parseAbsolutePath } from "../library/validation/LibraryIpcValidator";
 import type { LocalMediaAccessPolicy } from "../security/ElectronSecurity";
 
 export interface LyricsIpcDeps {
   getMainWindow(): BrowserWindow | null;
   getLocalMediaAccess(): LocalMediaAccessPolicy | undefined;
-  importMusicMetadata(): Promise<typeof import("music-metadata")>;
+  importMusicMetadata(): Promise<MetadataReader>;
 }
 
 /**

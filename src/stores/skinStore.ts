@@ -1,5 +1,12 @@
 import { create } from "zustand";
 import artwork from "../assets/skin-ornaments.webp";
+import lambAsleep from "../assets/lamb-asleep.webp";
+import lambAwake from "../assets/lamb-awake.webp";
+import lambEar from "../assets/lamb-ear.webp";
+import lambMeadowLeft from "../assets/lamb-meadow-left.webp";
+import lambMeadowRight from "../assets/lamb-meadow-right.webp";
+import lambOrnaments from "../assets/lamb-ornaments.webp";
+import lambTurntable from "../assets/lamb-turntable.webp";
 import { readSkin, type Skin } from "../utils/skin";
 
 // A separate versioned preference keeps the theme out of the player's device,
@@ -15,8 +22,19 @@ function remember(s: Skin) {
   try { localStorage.setItem(key, JSON.stringify(s)); } catch { /* not persisted */ }
 }
 const saved = loadSkin();
-let decoded = false;
-const needsArt = (s: Skin) => s.themeFamily !== "classic" && s.themeFamily !== "reference";
+// Both faces of the lamb are decoded up front, so the first pause does not flash.
+const lambArt = [lambOrnaments, lambAwake, lambAsleep, lambMeadowLeft, lambMeadowRight, lambTurntable, lambEar];
+const decoded = new Set<string>();
+function artOf(s: Skin): readonly string[] {
+  if (s.themeFamily === "classic" || s.themeFamily === "reference") return [];
+  return s.themeFamily === "lamb" ? lambArt : [artwork];
+}
+async function decodeArt(src: string) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  decoded.add(src);
+}
 interface SkinState {
   active: Skin;
   pending?: Skin;
@@ -31,11 +49,10 @@ export const useSkin = create<SkinState>((set,get) => ({
   active:saved, artReady:false,
   async choose(next) {
     const id = ++request;
-    if (needsArt(next) && !decoded) {
+    const missing = artOf(next).filter(src => !decoded.has(src));
+    if (missing.length) {
       set({pending:next,failed:undefined});
-      const img = new Image();
-      img.src = artwork;
-      try { await img.decode(); decoded = true; }
+      try { await Promise.all(missing.map(decodeArt)); }
       catch {
         // Keep the theme that is showing; the chooser offers a retry.
         if (id === request) set({pending:undefined, failed:next, artReady:false});
@@ -44,7 +61,7 @@ export const useSkin = create<SkinState>((set,get) => ({
     }
     if (id !== request) return;
     if (next !== get().active) remember(next);
-    set({active:next,artReady:needsArt(next),pending:undefined,failed:undefined});
+    set({active:next,artReady:artOf(next).length > 0,pending:undefined,failed:undefined});
   },
   reset() {
     request++;
@@ -53,4 +70,4 @@ export const useSkin = create<SkinState>((set,get) => ({
   }
 }));
 // A remembered theme shows at once; its artwork follows when decoded.
-if (needsArt(saved)) void useSkin.getState().choose(saved);
+if (artOf(saved).length) void useSkin.getState().choose(saved);

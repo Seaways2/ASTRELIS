@@ -25,7 +25,8 @@ test("Level 1 await guarantees remain while Level 2 uses Main-side scan commands
   assert.match(store, /libraryRevision: number/);
   assert.match(store, /await window\.desktop\.library\.rescan\(folders, meta/);
   assert.match(store, /const meta = libraryCommandMeta\(get\(\)\.libraryRevision\)/);
-  assert.match(store, /await window\.desktop\.library\.chooseFolder\(libraryCommandMeta/);
+  assert.match(store, /const meta = libraryCommandMeta\(state\.libraryRevision\)/);
+  assert.match(store, /await window\.desktop\.library\.chooseFolder\(meta\)/);
   assert.match(store, /result\.mutation\.status === "conflict"/);
   assert.doesNotMatch(store, /window\.desktop\.library\.save/);
   assert.doesNotMatch(store, /void window\.desktop\?\.library\.save/);

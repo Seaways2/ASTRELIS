@@ -30,9 +30,16 @@ const click=async selector=>{
  await app.whenReady();await until(()=>{win=BrowserWindow.getAllWindows()[0];return win&&!win.webContents.isLoading()},'window');
  await until(()=>js(`Boolean(document.querySelector('.sidebar nav button[title="媒体中心"]'))`),'ready');
  await click('.sidebar nav button[title="媒体中心"]');await until(()=>js(`Boolean(document.querySelector('.scan-action'))`),'library');
+ // The first scan of an added folder can be cancelled too: the folder is not added.
+ await click('.library-management .library-menu-trigger');await click('.scan-action');
+ await until(()=>metadataCalls>0,'first scan in flight');await click('.library-scan-cancel');
+ await until(()=>js(`!document.querySelector('.library-scan-cancel')&&!document.querySelector('.scan-action').disabled`),'first scan cancelled');
+ const empty=await js('window.desktop.library.load()');assert.equal(empty.tracks.length,0);assert.equal(empty.folders.length,0,'cancelled folder is not added');
+ assert.ok(metadataCalls<30,'queued metadata work of the first scan stops');
+ assert.ok(await js(`document.querySelector('.library-status').textContent.includes('扫描已取消')`),'first scan cancellation status');
  await click('.library-management .library-menu-trigger');await click('.scan-action');
  await until(()=>js(`!document.querySelector('.scan-action').disabled&&Boolean(document.querySelector('.library-folder-entry'))`),'initial scan');
- const before=await js('window.desktop.library.load()');assert.equal(before.tracks.length,30);
+ const before=await js('window.desktop.library.load()');assert.equal(before.tracks.length,30);metadataCalls=0;
  await click('.library-management .library-menu-trigger');
  assert.ok(await js(`(()=>{const b=[...document.querySelectorAll('.library-management .library-menu-popup button')].map(e=>getComputedStyle(e));return b.every(c=>c.color===b[0].color&&c.backgroundColor===b[0].backgroundColor&&c.borderColor===b[0].borderColor)})()`),'uniform button palette');
  await click('.library-management .icon-action');await until(()=>metadataCalls>0,'metadata in flight');
@@ -43,10 +50,10 @@ const click=async selector=>{
  await click('.library-scan-cancel');
  await until(()=>js(`!document.querySelector('.library-scan-cancel')&&!document.querySelector('.scan-action').disabled`),'cancel settled');
  const after=await js('window.desktop.library.load()');assert.equal(after.revision,before.revision,'cancel does not commit');assert.deepEqual(after.tracks,before.tracks,'cancel preserves media');
- assert.ok(metadataCalls<30,'queued metadata work stops');
+ assert.ok(metadataCalls<30,'queued metadata work stops: '+metadataCalls);
  assert.ok(await js(`document.querySelector('.library-status').textContent.includes('扫描已取消')`),'localized cancellation status');
  await click('.library-management .library-menu-trigger');await click('.library-management .icon-action');
  await until(()=>js(`!document.querySelector('.scan-action').disabled&&!document.querySelector('.library-scan-cancel')`),'restart completed');
  assert.equal((await js('window.desktop.library.load()')).tracks.length,30);
- console.log('PASS actual rescan cancellation, stale request rejection, no commit/data loss, pending work stopped, restart, button palette');app.exit(0);
+ console.log('PASS first scan and rescan cancellation, stale request rejection, no commit/data loss, pending work stopped, restart, button palette');app.exit(0);
 })().catch(async e=>{console.error(e);if(win)fs.writeFileSync(path.join(profile,'failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1)});

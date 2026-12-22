@@ -3,6 +3,15 @@
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+## 未发布 界面主题「绵绵小羊」
+
+（只更新源码，版本号未改，未打安装包。）
+
+- 「外观设置 → 界面主题」新增「绵绵小羊」（英文 Fluffy Lamb，日文 もこもこ羊），配置里的编号是 `lamb`。素材来自用户提供的接入包，图片原样放进 `src/assets/lamb-*.webp`，共约 660 KB。
+- 侧栏小羊播放时醒着、暂停时睡着，两张图都解码完才显示主题，第一次暂停不会闪白。播放键是羊毛圈，进度指针是走路的小羊，没有封面时显示小羊头像，唱盘换成木质底座和小羊圆贴，标题栏的草坡只占歌名到 VST 之间的空位。
+- 窗口顶部的羊耳可以单独关掉（`lambEars`，和猫耳的开关互不影响）。沿用猫耳的窗口外轮廓，没有改主进程。
+- 界面动画、系统「减少动态效果」和低性能模式照旧控制浮动与走路动画。样式都限定在 `[data-theme-family=lamb]` 里（`src/styles/lamb.css`），其他主题不受影响。
+
 ## 2.20.45 机械八音盒传动与拨簧
 
 MB-05 增加左侧镂空发条盒、右侧复合齿轮和双球调速器。各轴共用滚筒转角，固定拨针带动对应簧片弯曲、脱离和衰减。实时频谱用于调节滚筒速度、分频段的拨弦反光与余振。沿用已有配置，不改变音频播放。

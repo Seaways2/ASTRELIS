@@ -46,7 +46,8 @@ void writeAudioFixture(const juce::File& target, juce::AudioFormat& format)
 
 class SnapshotTestPlugin final : public juce::AudioPluginInstance {
 public:
-    explicit SnapshotTestPlugin(std::atomic<bool>& captured) : snapshotCaptured(captured) {}
+    SnapshotTestPlugin(std::atomic<bool>& captured, std::atomic<int>& callbacks, std::atomic<int>& duringCapture)
+        : snapshotCaptured(captured), audioCallbacks(callbacks), callbacksDuringCapture(duringCapture) {}
     const juce::String getName() const override { return "Lifecycle snapshot test"; }
     void fillInPluginDescription(juce::PluginDescription& description) const override { description.name = getName(); }
     void prepareToPlay(double, int) override {}
@@ -63,14 +64,20 @@ public:
     const juce::String getProgramName(int) override { return {}; }
     void changeProgramName(int, const juce::String&) override {}
     void getStateInformation(juce::MemoryBlock& state) override {
-        // Large but below the supported 64 MiB limit. Snapshot capture remains
-        // on the calling message thread; subsequent hash/IO must allow audio.
+        // A slow plugin: audio must keep running while it describes itself.
+        const auto before = audioCallbacks.load();
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        callbacksDuringCapture.store(audioCallbacks.load() - before);
+        // Large but below the supported 64 MiB limit, so that the hash/IO after
+        // the capture takes long enough to show whether it allows audio.
         state.setSize(48u * 1024u * 1024u, true);
         snapshotCaptured.store(true, std::memory_order_release);
     }
     void setStateInformation(const void*, int) override {}
 private:
     std::atomic<bool>& snapshotCaptured;
+    std::atomic<int>& audioCallbacks;
+    std::atomic<int>& callbacksDuringCapture;
 };
 }
 
@@ -87,6 +94,8 @@ int PlaybackEngine::runLifecycleSelfTest()
         std::atomic<float> lastSample { 0 };
         std::atomic<bool> snapshotCaptured { false };
         std::atomic<int> postSnapshotCallbacks { 0 };
+        std::atomic<int> audioCallbacks { 0 };
+        std::atomic<int> callbacksDuringCapture { 0 };
         auto engine = std::unique_ptr<PlaybackEngine>(new PlaybackEngine(false));
         engine->sampleRate = 48000;
         engine->blockSize = 128;
@@ -98,6 +107,7 @@ int PlaybackEngine::runLifecycleSelfTest()
             while (!stop.stop_requested()) {
                 engine->audioDeviceIOCallbackWithContext(nullptr, 0, output.getArrayOfWritePointers(), 2, 128, {});
                 lastSample.store(output.getSample(0, 127), std::memory_order_relaxed);
+                ++audioCallbacks;
                 if (snapshotCaptured.load(std::memory_order_acquire)) ++postSnapshotCallbacks;
                 std::this_thread::sleep_for(std::chrono::milliseconds(2));
             }
@@ -183,12 +193,13 @@ int PlaybackEngine::runLifecycleSelfTest()
 
         {
             const juce::ScopedLock lock(engine->processLock);
-            engine->plugins.push_back({ "snapshot-test", std::make_unique<SnapshotTestPlugin>(snapshotCaptured) });
+            engine->plugins.push_back({ "snapshot-test", std::make_unique<SnapshotTestPlugin>(snapshotCaptured, audioCallbacks, callbacksDuringCapture) });
         }
         command("play");
         const auto saved = engine->savePluginStates(fixtures.directory.getFullPathName());
         const auto concurrentCallbacks = postSnapshotCallbacks.load();
         require(static_cast<int>(saved.getProperty("saved", 0)) == 1, "Plugin state snapshot was not saved");
+        require(callbacksDuringCapture.load() >= 3, "A slow plugin state snapshot blocked audio callbacks");
         require(concurrentCallbacks >= 3, "State hash/IO still blocked audio callbacks after snapshot capture");
         const auto unchanged = engine->savePluginStates();
         require(static_cast<int>(unchanged.getProperty("unchanged", 0)) == 1, "Unchanged plugin state was rewritten");

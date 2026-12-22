@@ -1,0 +1,159 @@
+/* Fluffy Lamb. The shell stays opaque under the visualizer; every ornament is
+   a non-interactive layer inside its own control. lamb-ornaments.webp is a
+   3×3 atlas: wool ring, record label, face / walking lamb, daisy, clover /
+   heart, yarn, bell. */
+#root .app-shell[data-theme-family=lamb][data-decor=on] {
+  --art:url("../assets/lamb-ornaments.webp");
+  --cap:100% 0%;
+  --rim:#cfdbc1;
+  --menu-field:#f4f7e9;
+  --blush:linear-gradient(152deg,#ffd3e0,#f5a5bf);
+  --skin-face:linear-gradient(180deg,#e6f5fc,#f9fbf1 43%,#edf6df) !important;
+  --key-face:linear-gradient(160deg,#fffefa,#f3f1e6) !important;
+  --key-shadow:inset 0 1px 1px #fff,0 1px 3px #78604530 !important;
+  --pressed:var(--blush) !important;
+  --pressed-ink:#562c37 !important;
+  --vinyl:repeating-radial-gradient(circle,transparent 0 2px,#ffffff15 2px 2.7px),
+    conic-gradient(#221e24,#3f393e 11%,#26242a 20%,#121219 35%,#56545a 43%,#1f1f25 52%,#38343a 59%,#16171a 74%,#515159 94%,#221e24);
+  box-shadow:inset 0 0 0 1px var(--rim);
+  &[data-ear-mode=raised] { margin-top:var(--ear-band); height:calc(100% - var(--ear-band)); }
+  &[data-ear-mode=raised]:not(.maximized) { border-radius:15px; }
+  &[data-ear-mode=raised] .channel-strip-popover { min-height:0; max-height:calc(100vh - var(--ear-band) - 18px); }
+  & .titlebar { box-shadow:inset 0 -1px var(--rim) !important; }
+  &:not(.compact-mode) > .transport { box-shadow:inset 0 1px var(--rim) !important; background:#fffffc88 !important; }
+
+  /* Small ears beside the title, for a window that cannot raise them. */
+  & .skin-ears { margin-left:auto; align-self:flex-end; display:flex; gap:6px; pointer-events:none; }
+  & .skin-ears i { height:25px; aspect-ratio:1; flex:none; background:url("../assets/lamb-ear.webp") bottom/contain no-repeat; }
+  & .skin-ears i+i { scale:-1 1; }
+  &.compact-mode .skin-ears i { height:18px; }
+  &.compact-mode .now-status-copy { flex:1; }
+
+  /* The meadow is the seasonal flex item of skins.css: only the free space
+     between the song title and VST, on the VST side past 800 px. */
+  &:not(.compact-mode) .now-status::after {
+    max-width:800px; margin-left:auto; margin-right:0;
+    background:url("../assets/lamb-meadow-right.webp") right bottom / 50% auto no-repeat,
+      url("../assets/lamb-meadow-left.webp") left bottom / 53% auto no-repeat;
+    mask:linear-gradient(90deg,transparent,black 6% 94%,transparent);
+  }
+
+  & :is(.sidebar nav button.active,.import-button) { border-radius:10px; }
+  & .sidebar nav button.active { border-color:#e88fae !important; font-weight:600; }
+  & .sidebar nav button.active::after, & .visual-head > div:first-child b::after, & .meters .eyebrow::before {
+    content:""; display:inline-block; flex:none; width:18px; height:18px; pointer-events:none;
+    background:var(--art) var(--ornament,50% 50%)/300% 300% no-repeat;
+  }
+  & .sidebar nav button.active::after { margin-left:auto; }
+  & .visual-head > div:first-child b::after { --ornament:100% 50%; margin-left:.4em; vertical-align:-.2em; }
+  & .meters .eyebrow::before { margin-right:.4em; vertical-align:-.42em; }
+  & .meters .cd-deck .eyebrow::before { --ornament:100% 100%; }
+  & .meters .meter-card .eyebrow::before { --ornament:50% 100%; }
+  & .meters .energy-panel .eyebrow::before { --ornament:0% 100%; }
+  & .meters .data-panel .eyebrow::before { --ornament:100% 50%; }
+
+  /* The lamb is awake while music plays. Both faces share one outline. */
+  & .lamb-figure { position:absolute; left:50%; bottom:2%; width:min(94cqw,96cqh,156px); aspect-ratio:1; translate:-50%; }
+  & .lamb-figure img { position:absolute; inset:0; width:100%; height:100%; }
+  & .lamb-figure b { position:absolute; top:4%; right:12%; color:var(--skin-accent) !important; font:700 15px/1 Georgia,serif; letter-spacing:3px; rotate:8deg; }
+  &[data-skin-playing=on] .lamb-asleep, &:not([data-skin-playing=on]) .lamb-awake { visibility:hidden; }
+  &[data-skin-motion=on][data-skin-playing=on] .lamb-figure b { animation:lamb-note 2.5s ease-in-out infinite; }
+
+  /* As in snow.css: use the full rail when the window has room for the lamb. */
+  @media (min-width:1120px) and (min-height:640px) {
+    & .workspace {
+      & .sidebar { padding:14px 12px 10px; gap:0; }
+      & .sidebar nav { flex:none; gap:3px; grid-auto-rows:auto; }
+      & .sidebar nav button { height:clamp(30px,5vh,45px); justify-content:flex-start; padding-inline:10px; gap:9px; }
+      & .sidebar nav button span { font-size:13px; }
+      & .sidebar-bottom { display:grid; gap:7px; }
+      & .sidebar .import-button {
+        width:100%; height:clamp(30px,5vh,42px); margin:0; gap:8px; padding:0 4px;
+        font-size:12px !important; letter-spacing:normal;
+      }
+      & .skin-figure { display:block; }
+    }
+  }
+  @media (1120px <= width <= 1250px) and (min-height:640px) {
+    &:not(.immersive-mode) .workspace:not(.workspace-focus) { grid-template-columns:150px minmax(0,1fr) 230px; }
+  }
+  /* The narrow rail shows icons only: no room for the daisy. */
+  @media (max-width:1119px),(max-height:639px) {
+    & .sidebar nav button.active::after { display:none; }
+  }
+
+  & .meters .panel {
+    border:1px solid var(--rim) !important; border-radius:13px;
+    background:#fffdf6dc !important; box-shadow:0 1px 3px #78604518 !important;
+  }
+  & .cd-deck.playing .cd-deck-head b, & .energy-panel .panel-head > span:last-child { color:#47752a; }
+  & .meter-track { border-color:var(--rim); }
+  & :is(.meter-track,.channel-meter) { --accent:#689d42; --meter-warning:#d4bc65; --meter-danger:#ed93a5; --meter-clip:#d8456d;
+    --led-frame:#e8e3d8; --led-off:#d9d4c9; --led-off-gap:#f6f3ea; --led-lit-gap:#fffdf699; }
+  & .energy-ring { --ring:#689d42; background:conic-gradient(var(--ring) var(--level),#e4dfd4 0); box-shadow:0 1px 3px #78604530; }
+  & .energy:nth-child(2) .energy-ring { --ring:#f0b967; }
+  & .energy:nth-child(3) .energy-ring { --ring:#f4a3bd; }
+  & .energy-ring::after { background:#fbfbf3; box-shadow:none; }
+  & .energy-ring span { background:none !important; font-weight:600; }
+
+  /* The wooden base stays still. CdDeck continues to drive the record and arm. */
+  & .cd-stage::before {
+    content:""; position:absolute; pointer-events:none; width:min(98cqw,146cqh); aspect-ratio:3/2;
+    background:url("../assets/lamb-turntable.webp") center/contain no-repeat;
+    filter:drop-shadow(0 3px 3px #78604533);
+  }
+  & .cd-scene .cd-disc { width:78%; padding:1px; background:#121519 !important; box-shadow:0 2px 4px #23190255; }
+  & .cd-disc .disc-hole {
+    width:44%; height:44%; border:0; box-shadow:none !important;
+    background:var(--art) 50% 0%/300% 300% no-repeat !important;
+  }
+  & .cd-scene .laser-arm { top:20%; right:3%; width:40%; background:linear-gradient(#fff8ec,#efdfbf 60%,#a08a6c); box-shadow:0 1px 2px #160f0f88; }
+  & .laser-arm i { border-color:#f1e8dc; background:radial-gradient(circle at 35% 30%,#e6c6a2,#b78b69 60%,#7d5b41); }
+  & .laser-arm::after { border-color:#efdfbf; background:#5a4941; }
+
+  /* Wool ring with the pink felt centre; the icon stays the app's own. */
+  &.app-shell .transport .controls .play {
+    position:relative; overflow:visible; color:#983755 !important;
+    border-color:transparent !important; background:none !important; box-shadow:none !important;
+  }
+  & .transport .controls .play::before {
+    content:""; position:absolute; inset:-3px; pointer-events:none;
+    background:var(--art) 0% 0%/300% 300% no-repeat; filter:drop-shadow(0 2px 2px #78604540);
+  }
+  & .transport .controls .play svg { position:relative; width:34%; height:34%; fill:currentColor; }
+  & .transport .controls .play:hover:enabled { scale:1.06; }
+  & .transport .controls .play:active:enabled { scale:.96; }
+
+  /* An empty cover well shows the lamb's face. */
+  &.app-shell .transport .transport-art:has(> svg) { background:var(--art) 100% 0%/300% 300% no-repeat; border-color:transparent; }
+  & .transport-art > svg { display:none; }
+
+  & .skin-cursor { background:var(--skin-wave); }
+  & .skin-cursor > span { height:26px; top:-13px; filter:drop-shadow(0 1px 1px #78604555); }
+  & .lamb-walk { display:block; width:26px; height:26px; background:var(--art) 0% 50%/300% 300% no-repeat; }
+  &.compact-mode .skin-cursor > span { top:-9px; height:20px; }
+  &.compact-mode .lamb-walk { width:20px; height:20px; margin-inline:3px; }
+  &[data-skin-motion=on][data-skin-playing=on] .lamb-walk { animation:lamb-step .55s ease-in-out infinite; }
+
+  & .channel-strip-popover { border-radius:20px; border-color:var(--rim) !important; }
+  & .channel-fader-track::before { border-color:var(--rim); background:linear-gradient(90deg,#cfc8ba,#ebe6da); box-shadow:inset 0 1px 3px #78604555,0 0 0 1px var(--rim); }
+  & .channel-fader-section .channel-meter { border-color:var(--rim); background:#f6f3ea; box-shadow:none; }
+  & .channel-fader-fill { background:var(--skin-wave); }
+  & .channel-strip-popover .channel-fader-cap::after { width:48px; height:48px; left:-9px; top:-16px; filter:drop-shadow(0 1px 2px #78604566); }
+  & .compact-volume input { background:linear-gradient(90deg,var(--skin-wave) var(--volume-fill),#d9d4c9 var(--volume-fill)); }
+  & .compact-volume input::-webkit-slider-thumb { width:22px; height:22px; background-color:transparent; box-shadow:none; }
+}
+
+/* The ears sit inside the paw outline that already shapes the window
+   (electron/pawOutline.ts): same centres, same outward lean. */
+.paw-band[data-theme-family=lamb] {
+  & i { left:15%; bottom:0; height:125%; background:url("../assets/lamb-ear.webp") bottom/contain no-repeat; transform:none; }
+  & i:first-child { scale:none; }
+  & i+i { left:85%; scale:-1 1; }
+}
+.paw-band[data-theme-family=lamb][data-motion=true][data-playing=false] i { transform:translateY(12%); }
+@keyframes lamb-note { 0%,100% { translate:0 0; } 55% { translate:4px -8px; } }
+@keyframes lamb-step { 50% { translate:0 -2px; } }
+@media (prefers-reduced-motion:reduce) {
+  .lamb-figure b, .lamb-walk { animation:none !important; }
+}

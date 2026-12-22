@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Lint, build and test
+    # The build scripts ask CMake for Visual Studio 2022, which this image has.
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build
+      - run: pnpm test:renderer
+      - name: Install FFmpeg for the decoding tests
+        shell: pwsh
+        run: |
+          choco install ffmpeg --yes --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Where a source checkout keeps it; one test looks nowhere else.
+          New-Item -ItemType Directory -Force ffmpeg | Out-Null
+          Copy-Item "$env:ChocolateyInstall/lib/ffmpeg/tools/ffmpeg/bin/ffmpeg.exe" ffmpeg/ffmpeg.exe
+      # video-overlay.test.cjs needs mpv.exe, which is neither in the repository
+      # nor still offered at the address pinned in video-engine/runtime.json.
+      - name: Electron tests
+        shell: pwsh
+        run: |
+          # The runner's own temp path is an 8.3 short one (RUNNER~1), which some
+          # tests compare with the full path; it must stay on the system drive.
+          $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Force "$env:SystemDrive\ci-temp").FullName
+          $tests = Get-ChildItem tests/electron/*.test.cjs | Where-Object Name -ne 'video-overlay.test.cjs' | ForEach-Object FullName
+          node --test $tests
+
+  native-host:
+    name: Native audio host
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: native-host/third_party/JUCE
+          key: juce-${{ hashFiles('scripts/setup-juce.ps1') }}
+      - name: Restore JUCE
+        shell: powershell
+        run: ./scripts/setup-juce.ps1
+      - name: Build
+        shell: powershell
+        run: ./scripts/build-native.ps1
+      - name: Test
+        shell: powershell
+        run: ./scripts/test-native.ps1

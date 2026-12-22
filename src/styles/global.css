@@ -1964,7 +1964,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 /* Console fader cap: brushed silver bands from a darker top bevel to a dark brown
    lower lip, one dark index groove across the middle, a 1 px graded frame and a
    short drop shadow. 30 x 63 px, the 17 x 36 reference at 1.75x; each band below
-   is one reference row (34 rows inside the frame). Same in light and dark themes. */
+   is one reference row (34 rows inside the frame). Same in light and dark themes;
+   --cap-tint colours the metal (Black Gold: the same cap in gold). */
 .channel-fader-cap {
   left: 2px;
   width: 30px;
@@ -1982,6 +1983,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   border: 1px solid transparent;
   border-radius: 1.5px;
   background:
+    var(--cap-tint, linear-gradient(#fff, #fff)) border-box,
     linear-gradient(to bottom,
       #41444a 0 2.94%,
       #55585e 2.94% 5.88%,
@@ -2017,6 +2019,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
       #342423 94.12% 97.06%,
       #3b3131 97.06% 100%) padding-box,
     linear-gradient(to bottom, #0e0f10 0, #131414 3%, #2c2c2c 14%, #191919 18%, #2e2e2e 30%, #4f4f4f 47%, #525252 56%, #3f4142 74%, #494a4a 80%, #454545 85%, #242323 87%, #272827 97%, #252525 100%) border-box;
+  background-blend-mode: multiply, normal, normal;
   box-shadow: 0 0 0 1px rgba(0,0,0,.12), 0 2px 2px rgba(0,0,0,.35), 0 3px 5px rgba(0,0,0,.25);
 }
 .channel-fader-cap::after { content: none; }
@@ -3571,7 +3574,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   .netease-login-qr small,
   .theme-card small, .appearance-controls span small, .appearance-effect-row small,
   .appearance-effects p, .settings-list small, .device-card span,
-  .system-settings-intro, .system-setting-row small,
+  .system-settings-intro, .system-setting-row small, .live-output-status,
   .system-runtime-info > summary, .system-runtime-info > p,
   .native-overview-intro, .native-overview-status > small, .native-overview-status > em:not(.ready),
   .native-mode-options button > small,

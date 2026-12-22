@@ -97,6 +97,12 @@ This binary also contains FFmpeg/libplacebo and other upstream dependencies. Pub
 - The Latin and Latin Extended subsets of the weights the interface uses are bundled into the renderer instead of loading from Google Fonts.
 - Projects: https://github.com/rsms/inter, https://github.com/JetBrains/JetBrainsMono, packaging https://fontsource.org. The installer carries both licence texts in `resources/licenses/fonts`.
 
+## Spout2 SDK (Spout output, 2.20.50)
+
+- Project: https://github.com/leadedge/Spout2 — BSD 2-Clause (Copyright (c) 2020, Lynn Jarvis). Source files of commit `2bd42d21cd1825b2fd61224d914c555e59545ab5`, unmodified, in `native-window/third_party/spout2`: the frame counter, sender names, shared memory and utilities only.
+- Compiled into `native-window/spout_output.node`, the module behind the Spout2 switches in the settings (`native-window/spout_output.cpp` is ASTRELIS code). Added with the project owner's approval on 2026-12-22.
+- The installer carries the licence text in `resources/licenses/spout2`.
+
 ## folia-major (YouTube Music stream source)
 
 - Project: https://github.com/chthollyphile/folia-major — AGPL-3.0 (the same licence as ASTRELIS, see `LICENSE`).

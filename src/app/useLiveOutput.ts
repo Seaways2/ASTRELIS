@@ -6,7 +6,7 @@ import { DARK_THEME_SURFACE, parseColor, readableAccent } from "../utils/color";
 import { playbackClock } from "./playbackClock";
 
 // The player's side of live output (LIVE-OUTPUT-PLAN.md 4.4): main's state,
-// what the OBS pages show (scene, song, lyrics, clock, colours), and the
+// what the output pages (OBS and Spout) show (scene, song, lyrics, clock, colours), and the
 // analysis feed while a visualizer page is connected.
 
 /** While playing, read and send the analysis this often: a timer, not rAF, so a minimized or tray window keeps feeding OBS. */
@@ -16,9 +16,15 @@ export const LIVE_IDLE_FRAME_MS = 100;
 /** A cover goes to the page at most this large (longest edge, CSS px of a big OBS card at 2x). */
 export const LIVE_COVER_EDGE = 640;
 
-const offline: LiveOutputState = { enabled: false, port: LIVE_OUTPUT_DEFAULT_PORT, listening: false, clients: 0, pages: { visualizer: 0, lyrics: 0, nowplaying: 0 } };
+const NO_PAGES = { visualizer: 0, lyrics: 0, nowplaying: 0 };
+const offline: LiveOutputState = {
+  enabled: false, port: LIVE_OUTPUT_DEFAULT_PORT, listening: false, clients: 0, pages: NO_PAGES,
+  spout: { visualizer: false, lyrics: false, nowplaying: false },
+  senders: { visualizer: { status: "off" }, lyrics: { status: "off" }, nowplaying: { status: "off" } },
+  feed: { on: false, pages: NO_PAGES, visualizerShown: false }
+};
 
-/** Whether main is serving the OBS pages and how many are connected (the switch is in the settings). */
+/** What main outputs and how many pages are connected (the switches are in the settings). */
 export function useLiveOutputState(): LiveOutputState {
   const [state, setState] = useState<LiveOutputState>(offline);
   useEffect(() => {
@@ -33,21 +39,23 @@ export function useLiveOutputState(): LiveOutputState {
   return state;
 }
 
-/** Whether a visualizer page is connected: it draws instead of the player, which then needs the analysis. */
-export const liveVisualizerShown = (state: LiveOutputState) => state.listening && state.pages.visualizer > 0;
+/** Whether a visualizer page is connected: it needs the player's analysis. */
+export const liveVisualizerFed = (state: LiveOutputState) => state.feed.on && state.feed.pages.visualizer > 0;
+/** Whether an output really shows the visualizer (not a Spout sender that fails): the player stops its own. */
+export const liveVisualizerShown = (state: LiveOutputState) => state.feed.on && state.feed.visualizerShown;
 
 /**
  * Sends the scene (encodeLiveScene text, "" for none) whenever it changes while
- * main listens, and the analysis frames while a visualizer page is connected.
+ * an output runs, and the analysis frames while a visualizer page is connected.
  * Nothing is sent with live output off. Only new frames go out (the native
  * host gives one about every 50 ms, a web source up to one per 16 ms).
  */
 export function useLiveOutputFeed(state: LiveOutputState, scene: string, tubes: boolean, playing: boolean) {
   useEffect(() => {
-    if (state.listening && scene) window.desktop?.liveOutput?.pushScene(scene);
-  }, [state.listening, scene]);
+    if (state.feed.on && scene) window.desktop?.liveOutput?.pushScene(scene);
+  }, [state.feed.on, scene]);
 
-  const sending = liveVisualizerShown(state);
+  const sending = liveVisualizerFed(state);
   useEffect(() => {
     const api = window.desktop?.liveOutput;
     if (!sending || !api) return;
@@ -106,15 +114,15 @@ export async function liveCoverBytes(url: string): Promise<Uint8Array> {
 }
 
 /**
- * Feeds the lyrics and song card pages while main listens: the colours, the
+ * Feeds the lyrics and song card pages while an output runs: the colours, the
  * song (and its cover image when a song card page is connected), the lyrics
  * (only while a lyrics page is connected) and the playback clock. The OBS
  * lyrics follow the same clock as the player's own lyrics.
  */
 export function useLiveOutputInfo(state: LiveOutputState, track: LiveTrack, accent: string) {
-  const listening = state.listening;
-  const lyricsShown = listening && state.pages.lyrics > 0;
-  const cardShown = listening && state.pages.nowplaying > 0;
+  const { on, pages } = state.feed;
+  const lyricsShown = on && pages.lyrics > 0;
+  const cardShown = on && pages.nowplaying > 0;
   const { key, title, artist, album, cover, lyricsKey } = track;
   const coverUrl = isLiveCoverUrl(cover) ? cover : undefined;
   // A cover that could not be read: the card shows its placeholder instead of waiting for it.
@@ -125,12 +133,12 @@ export function useLiveOutputInfo(state: LiveOutputState, track: LiveTrack, acce
   const coverId = useMemo(() => cover ? crypto.randomUUID() : undefined, [cover]);
 
   useEffect(() => {
-    if (listening) window.desktop?.liveOutput?.pushStyle({ accent });
-  }, [listening, accent]);
+    if (on) window.desktop?.liveOutput?.pushStyle({ accent });
+  }, [on, accent]);
 
   useEffect(() => {
-    if (listening) window.desktop?.liveOutput?.pushTrack({ key, title, artist, album, coverUrl, coverPending, coverId });
-  }, [listening, key, title, artist, album, coverUrl, coverPending, coverId]);
+    if (on) window.desktop?.liveOutput?.pushTrack({ key, title, artist, album, coverUrl, coverPending, coverId });
+  }, [on, key, title, artist, album, coverUrl, coverPending, coverId]);
 
   // The cover image, once per picture while a song card page is connected.
   useEffect(() => {

@@ -610,16 +610,22 @@
 
 /* System settings: three narrow cards per row. Every row, the fade slider and
    the run mode included, is title left and control right. */
-.app-shell .system-setting-row { min-height: 44px; padding-block: 5px; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+/* The control gives way to the longest word of its title ("Performance"), not the other way round. */
+.app-shell .system-setting-row { min-height: 44px; padding-block: 5px; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto); gap: 12px; }
 /* At least 168px, wider when an option needs it ("Minimize to system tray"). */
 .app-shell .system-setting-control select { width: auto; min-width: 168px; max-width: 100%; }
 .app-shell .system-setting-control input[type="range"] { flex: 0 0 120px; }
 .app-shell .system-setting-control output { min-width: 52px; }
+/* Three narrow cards: a select only as wide as its options and a shorter slider, so no title runs under them. */
+@media (min-width: 1301px) and (max-width: 1500px) {
+  .app-shell .system-setting-control select { min-width: 0; }
+  .app-shell .system-setting-control input[type="range"] { flex-shrink: 1; }
+}
 .app-shell .settings-layout > .settings-section { padding: 16px 18px; }
 .app-shell .settings-layout > .settings-section > h3 { margin-bottom: 12px; }
 @media (min-width: 1301px) {
   .app-shell .settings-layout { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
-  /* Performance sits under General; the audio cache fills the two columns beside it. */
+  /* Three even cards, live output across, then the audio cache beside the default player. */
   .app-shell .settings-layout > .cache-settings { grid-column: span 2; }
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "astrelis",
   "productName": "ASTRELIS",
-  "version": "2.20.49",
+  "version": "2.20.50",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Professional futuristic audio workstation and music visualizer for Windows",
@@ -93,6 +93,14 @@
       {
         "from": "native-window/build/Release/window_outline.node",
         "to": "native-window/window_outline.node"
+      },
+      {
+        "from": "native-window/build/Release/spout_output.node",
+        "to": "native-window/spout_output.node"
+      },
+      {
+        "from": "native-window/third_party/spout2/LICENSE",
+        "to": "licenses/spout2/LICENSE"
       },
       {
         "from": "native-window/NODE-GYP-LICENSE",

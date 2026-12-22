@@ -139,7 +139,8 @@
   & .channel-fader-track::before { border-color:var(--rim); background:linear-gradient(90deg,#cfc8ba,#ebe6da); box-shadow:inset 0 1px 3px #78604555,0 0 0 1px var(--rim); }
   & .channel-fader-section .channel-meter { border-color:var(--rim); background:#f6f3ea; box-shadow:none; }
   & .channel-fader-fill { background:var(--skin-wave); }
-  & .channel-strip-popover .channel-fader-cap::after { width:48px; height:48px; left:-9px; top:-16px; filter:drop-shadow(0 1px 2px #78604566); }
+  --cap-fill:1.13;
+  & .channel-fader-cap::after { filter:drop-shadow(0 1px 2px #78604566); }
   & .compact-volume input { background:linear-gradient(90deg,var(--skin-wave) var(--volume-fill),#d9d4c9 var(--volume-fill)); }
   & .compact-volume input::-webkit-slider-thumb { width:22px; height:22px; background-color:transparent; box-shadow:none; }
 }

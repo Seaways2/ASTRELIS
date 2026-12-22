@@ -345,6 +345,26 @@ test("square atlas cells keep their proportions, including the compact title and
   assert.doesNotMatch(fs.readFileSync("src/styles/global.css","utf8"), /\.now-status i\s*\{/);
 });
 
+// 2.20.50: the rounded cap and its index line showed behind the paw, snowman, gingerbread and lamb.
+test("themed faders show only their ornament, all as large as the paw; Black Gold keeps the original cap in gold", () => {
+  const css = fs.readFileSync("src/styles/skins.css","utf8");
+  const lamb = fs.readFileSync("src/styles/lamb.css","utf8");
+  const cafe = fs.readFileSync("src/styles/cafe.css","utf8");
+  const global = fs.readFileSync("src/styles/global.css","utf8");
+  const ornament = css.match(/& \.channel-fader-cap::after \{[^}]*\}/)[0];
+  assert.match(ornament,/width:calc\(var\(--cap-size,60px\)\*var\(--cap-fill,1\)\); aspect-ratio:1; translate:-50% -50%;/);
+  // Not the video drawer: there the fader would lie over the mute button in a low window.
+  assert.match(css,/& \.channel-fader-section:not\(\.video-channel-fader-section\) \{ min-height:190px; \}/);
+  // Wider than the 34px track: all of it drags, and in the video drawer the scale keeps clear of it.
+  assert.match(ornament,/pointer-events:auto;/);
+  assert.match(css,/& \.video-sidebar-strip \.channel-fader-section \{ position:relative; column-gap:22px; \}/);
+  assert.match(css,/@media \(max-height:550px\) \{ --cap-size:48px; \}/);
+  assert.match(css,/& \.channel-fader-cap(?:::before|:is\([^)]*\)| i|, & \.channel-fader-cap (?:i|::before))[^{]*\{[^}]*display:none/);
+  for (const [name, sheet] of [["cafe", cafe], ["lamb", lamb]]) assert.doesNotMatch(sheet,/\.channel-fader-cap::after \{[^}]*\b(?:width|height|scale):/,name);
+  assert.match(css,/--cap-tint:linear-gradient\(90deg,#d9a24a,/);
+  assert.match(global,/var\(--cap-tint, linear-gradient\(#fff, #fff\)\) border-box,/);
+});
+
 test("seasonal titlebar scenery follows the song title instead of covering it", () => {
   const css = fs.readFileSync("src/styles/skins.css","utf8");
   const snow = fs.readFileSync("src/styles/snow.css","utf8");

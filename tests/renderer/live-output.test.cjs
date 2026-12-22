@@ -223,12 +223,12 @@ test("the built OBS page may open its stream on a host name of its own; the play
 test("with an OBS visualizer page connected the player stops its own visualizer and keeps analysing, also minimized", () => {
   const app = readAppSource();
   assert.match(app, /const liveOutputActive = liveVisualizerShown\(liveOutput\);/);
-  assert.match(app, /const analysisNeeded = playbackActive && \(liveOutputActive \|\| \(visualsVisible && \(/);
+  assert.match(app, /const analysisNeeded = playbackActive && \(liveVisualizerFed\(liveOutput\) \|\| \(visualsVisible && \(/);
   assert.match(app, /visible=\{visualsVisible && !liveOutputActive\}/);
   assert.match(app, /audioSource=\{audioEngine\}/);
   assert.match(app, /\$\{liveOutputActive \? "visual-live-output" : ""\}/);
-  assert.match(app, /liveOutputActive && <div className="visual-live-note" role="status">\{t\("liveOutput\.drawingInObs", \{ count: liveOutput\.pages\.visualizer \}\)\}<\/div>/);
-  assert.match(app, /const liveScene = liveOutput\.listening \? encodeLiveScene\(\{/);
+  assert.match(app, /liveOutputActive && <div className="visual-live-note" role="status">\{t\("liveOutput\.drawingElsewhere"\)\}<\/div>/);
+  assert.match(app, /const liveScene = liveOutput\.feed\.on \? encodeLiveScene\(\{/);
   assert.match(app, /useLiveOutputFeed\(liveOutput, liveScene, displayedVisualizer === "studioVu", playbackActive\);/);
   const css = read("src/styles/appearance/visualizer.css");
   assert.match(css, /\.visual-area\.visual-live-output \.visualizer-canvas \{ opacity: 0;/);
@@ -238,29 +238,38 @@ test("the feed runs on a timer (not rAF), sends only new frames and nothing whil
   const hook = read("src/app/useLiveOutput.ts");
   assert.match(hook, /export const LIVE_FRAME_MS = 16;/);
   // Lyrics and song card pages leave the player's own visualizer running.
-  assert.match(hook, /export const liveVisualizerShown = \(state: LiveOutputState\) => state\.listening && state\.pages\.visualizer > 0;/);
-  assert.match(hook, /const sending = liveVisualizerShown\(state\);/);
+  assert.match(hook, /export const liveVisualizerShown = \(state: LiveOutputState\) => state\.feed\.on && state\.feed\.visualizerShown;/);
+  // A Spout page that cannot be sent yet is fed all the same.
+  assert.match(hook, /export const liveVisualizerFed = \(state: LiveOutputState\) => state\.feed\.on && state\.feed\.pages\.visualizer > 0;/);
+  assert.match(hook, /const sending = liveVisualizerFed\(state\);/);
   assert.match(hook, /window\.setInterval\(/);
   assert.doesNotMatch(hook, /requestAnimationFrame/);
   assert.match(hook, /const frequency = audioEngine\.getFrequencyData\(\);\s*const frameId = audioEngine\.frameId\(\);\s*if \(frameId === lastId\) return;/);
   assert.match(hook, /api\.pushFrame\(\{ frequency: frequency\.slice\(\), frameId, meters: audioEngine\.meters\(tubes\) \}\);/);
-  assert.match(hook, /if \(state\.listening && scene\) window\.desktop\?\.liveOutput\?\.pushScene\(scene\);/);
+  assert.match(hook, /if \(state\.feed\.on && scene\) window\.desktop\?\.liveOutput\?\.pushScene\(scene\);/);
 });
 
-test("settings: the live output card sits before the cache card", () => {
+test("settings: the live output card sits before the cache card, a column per output with its link and Spout switch", () => {
   const settings = read("src/components/SystemSettings.tsx");
   assert.match(settings, /<LiveOutputSettings \/>\n\s*<CacheSettings \/>\n\s*<DefaultPlayerSettings \/>/);
   const card = read("src/components/LiveOutputSettings.tsx");
-  assert.match(card, /api\.configure\(\{ enabled \}\)/);
+  assert.match(card, /configure\(\{ enabled: event\.target\.checked \}\)/);
+  assert.match(card, /configure\(\{ spout: \{ \[page\]: on \} \}\)/);
+  // It spans the row (the cards below fill theirs), its columns by its own width.
+  const css = read("src/styles/settings.css");
+  assert.match(css, /\.live-output-settings \{ grid-column: 1 \/ -1; container: live-output \/ inline-size; \}/);
+  assert.match(css, /\.live-output-pages \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
+  assert.match(css, /@container live-output \(max-width: 860px\) \{\s*\.live-output-pages \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   // StrictMode remounts (source build): the switch must not stay busy after its first use.
   assert.match(card, /useEffect\(\(\) => \{ mounted\.current = true; return \(\) => \{ mounted\.current = false; \}; \}, \[\]\);/);
-  assert.match(card, /LIVE_PAGES\.map\(page => <LiveLink key=\{page\} page=\{page\} port=\{state\.port\}/);
+  assert.match(card, /LIVE_PAGES\.map\(page => <LiveOutputPage key=\{page\} page=\{page\} port=\{state\.port\}/);
   const { LIVE_PAGES, livePageUrl } = load("src/live/liveConstants.ts");
   assert.deepEqual(LIVE_PAGES.map(page => livePageUrl(41800, page)),
     ["http://127.0.0.1:41800/live/visualizer", "http://127.0.0.1:41800/live/lyrics", "http://127.0.0.1:41800/live/nowplaying"]);
   const { liveOutputMessages } = load("src/i18n/liveOutput.ts");
   for (const [language, messages] of Object.entries(liveOutputMessages)) {
     assert.deepEqual(Object.keys(messages), Object.keys(liveOutputMessages["zh-CN"]), language);
-    for (const page of LIVE_PAGES) assert.ok(messages[`liveOutput.link.${page}`] && messages[`liveOutput.linkHint.${page}`], `${language} ${page}`);
+    for (const page of LIVE_PAGES) for (const kind of ["link", "linkHint", "spoutHint"]) assert.ok(messages[`liveOutput.${kind}.${page}`], `${language} ${kind} ${page}`);
+    for (const code of ["MODULE", "NO_GPU", "LIST", "FAILED"]) assert.ok(messages[`liveOutput.spoutError.${code}`], `${language} ${code}`);
   }
 });

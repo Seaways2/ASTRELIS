@@ -253,13 +253,7 @@
     box-shadow:inset 1px 2px 4px #642d08,0 0 0 2px var(--foam),0 0 0 3px var(--rim); }
   & .channel-fader-fill { opacity:0; }
   & .channel-fader-ticks { opacity:.32; }
-  & .channel-strip-popover .channel-fader-cap::before {
-    inset:1px -5px 1px; border-radius:19px; background:var(--satin),linear-gradient(95deg,var(--glaze),var(--skin-panel) 43%,var(--soft));
-    box-shadow:inset 0 -2px 2px #fff8ec,0 2px 2px #bd784a77,0 4px 9px #86471c5c;
-  }
-  & .channel-strip-popover .channel-fader-cap::after {
-    width:60px; height:60px; top:-31px; left:-15px; filter:brightness(1.06) saturate(1.18) drop-shadow(0 3px 3px #84451b60);
-  }
+  & .channel-fader-cap::after { filter:brightness(1.06) saturate(1.18) drop-shadow(0 3px 3px #84451b60); }
   & .channel-fader-section .channel-meter {
     grid-template-columns:repeat(2,17px); gap:14px; padding:0; width:48px;
     border:none; box-shadow:none; background:none; --led-off:#eacaa2; --led-off-gap:#ba8d60;
@@ -272,7 +266,6 @@
   & .channel-strip-popover .channel-mute { max-width:128px; border-radius:12px; }
   @media (max-height:550px) {
     & .channel-strip-popover:has(.native-output-required) .channel-fader-section { padding-block:52px 26px; }
-    & .channel-strip-popover .channel-fader-cap::after { width:48px; height:48px; top:-22px; left:-9px; }
   }
   & .channel-strip-popover footer { border-color:var(--edge); padding:0 11px; }
   & .channel-strip-popover footer > div { padding-right:23px; position:relative; }

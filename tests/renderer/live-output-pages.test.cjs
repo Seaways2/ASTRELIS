@@ -394,8 +394,8 @@ test("the player sends lyrics and cover images only to pages that show them, and
   assert.match(app, /const liveMedia = onlinePlaybackSession \? state\.onlineMedia : undefined;/);
   assert.match(app, /lyricsKey: liveMedia \? "" : lyricsKeyOf\(current\)/);
   const hook = read("src/app/useLiveOutput.ts");
-  assert.match(hook, /const lyricsShown = listening && state\.pages\.lyrics > 0;/);
-  assert.match(hook, /const cardShown = listening && state\.pages\.nowplaying > 0;/);
+  assert.match(hook, /const lyricsShown = on && pages\.lyrics > 0;/);
+  assert.match(hook, /const cardShown = on && pages\.nowplaying > 0;/);
   assert.match(hook, /useTrackLyrics\(lyricsShown \? lyricsKey : ""\)/);
   assert.match(hook, /if \(!cardShown \|\| !coverPending \|\| !cover \|\| !coverId\) return;/);
   // A picture has a random name, the same for each song that shows it; its URL stays here.

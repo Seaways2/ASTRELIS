@@ -1,10 +1,10 @@
-// Live output for OBS (LIVE-OUTPUT-PLAN.md, stages LO-1 and LO-2): the settings
-// switch, a link per page (visualizer, lyrics, song card) and the note in place
+// Live output (LIVE-OUTPUT-PLAN.md): the switch of the OBS pages, a link and a
+// Spout2 switch per page (visualizer, lyrics, song card), and the note in place
 // of the stopped visualizer. Keep all three languages.
 export const liveOutputMessages: Record<"zh-CN" | "en-US" | "ja-JP", Record<string, string>> = {
   "zh-CN": {
     "settings.group.liveOutput": "直播输出",
-    "liveOutput.enable": "输出到 OBS 浏览器源",
+    "liveOutput.enable": "OBS 浏览器源",
     "liveOutput.enableHint": "在本机 127.0.0.1 上提供透明的可视化、歌词和歌曲信息页面，在 OBS 里添加「浏览器源」并填入下面的链接即可。只有本机能访问。有可视化页面连上时，播放器里的可视化会暂停，由 OBS 来画，最小化或收进托盘也不会停。",
     "liveOutput.link.visualizer": "可视化",
     "liveOutput.link.lyrics": "歌词",
@@ -25,11 +25,23 @@ export const liveOutputMessages: Record<"zh-CN" | "en-US" | "ja-JP", Record<stri
     "liveOutput.error.INVALID": "设置无效",
     "liveOutput.error.READ_FAILED": "设置文件读取失败，已使用默认值",
     "liveOutput.unavailable": "源码预览中不可用",
-    "liveOutput.drawingInObs": "可视化正在 OBS 里显示（{count} 个页面），这里暂停绘制"
+    "liveOutput.drawingElsewhere": "可视化正在由直播输出显示，这里暂停绘制",
+    "liveOutput.browserLink": "浏览器源链接",
+    "liveOutput.spout": "Spout2",
+    "liveOutput.spoutHint.visualizer": "通过显卡把可视化直接发给本机的其他软件：TouchDesigner、Resolume，或装了 Spout2 插件的 OBS。1920×1080、60 帧、背景透明；在 OBS 里把合成模式选成「Premultiplied Alpha」。不需要打开 OBS 浏览器源。打开时播放器里的可视化会暂停，不用时请关掉以节省显卡。",
+    "liveOutput.spoutHint.lyrics": "通过显卡把歌词直接发给本机的其他软件，1280×360、背景透明。不需要打开 OBS 浏览器源。",
+    "liveOutput.spoutHint.nowplaying": "通过显卡把歌曲信息直接发给本机的其他软件，800×200、背景透明。不需要打开 OBS 浏览器源。",
+    "liveOutput.spoutOff": "未开启",
+    "liveOutput.spoutStarting": "正在启动",
+    "liveOutput.spoutSending": "发送中：{name}",
+    "liveOutput.spoutError.MODULE": "缺少 Spout 组件，请重新安装",
+    "liveOutput.spoutError.NO_GPU": "没有使用显卡加速，无法发送",
+    "liveOutput.spoutError.LIST": "进不了 Spout 列表：可能有别的程序（如 OBS）以管理员身份运行",
+    "liveOutput.spoutError.FAILED": "发送失败，正在重试"
   },
   "en-US": {
     "settings.group.liveOutput": "Live output",
-    "liveOutput.enable": "Output to an OBS browser source",
+    "liveOutput.enable": "OBS browser source",
     "liveOutput.enableHint": "Serves transparent visualizer, lyrics and song card pages on this computer (127.0.0.1 only). Add a Browser source in OBS with a link below. While a visualizer page is connected the player stops drawing its own visualizer and OBS draws it; minimized or in the tray it keeps going.",
     "liveOutput.link.visualizer": "Visualizer",
     "liveOutput.link.lyrics": "Lyrics",
@@ -50,11 +62,23 @@ export const liveOutputMessages: Record<"zh-CN" | "en-US" | "ja-JP", Record<stri
     "liveOutput.error.INVALID": "Invalid setting",
     "liveOutput.error.READ_FAILED": "The settings file could not be read; defaults are in use",
     "liveOutput.unavailable": "Not available in the source preview",
-    "liveOutput.drawingInObs": "The visualizer is showing in OBS ({count} page(s)); drawing here is paused"
+    "liveOutput.drawingElsewhere": "The visualizer is showing in the live output; drawing here is paused",
+    "liveOutput.browserLink": "Browser source link",
+    "liveOutput.spout": "Spout2",
+    "liveOutput.spoutHint.visualizer": "Sends the visualizer straight from the graphics card to other programs on this computer: TouchDesigner, Resolume, or OBS with the Spout2 plugin. 1920×1080 at 60 fps, transparent; in OBS set the composite mode to Premultiplied Alpha. The OBS browser source need not be on. While it is on the player stops drawing its own visualizer; turn it off when unused to spare the graphics card.",
+    "liveOutput.spoutHint.lyrics": "Sends the lyrics straight from the graphics card to other programs on this computer, 1280×360, transparent. The OBS browser source need not be on.",
+    "liveOutput.spoutHint.nowplaying": "Sends the song card straight from the graphics card to other programs on this computer, 800×200, transparent. The OBS browser source need not be on.",
+    "liveOutput.spoutOff": "Off",
+    "liveOutput.spoutStarting": "Starting",
+    "liveOutput.spoutSending": "Sending: {name}",
+    "liveOutput.spoutError.MODULE": "The Spout component is missing; reinstall ASTRELIS",
+    "liveOutput.spoutError.NO_GPU": "Not using graphics acceleration; cannot send",
+    "liveOutput.spoutError.LIST": "Not in the Spout list: another program (such as OBS) may be running as administrator",
+    "liveOutput.spoutError.FAILED": "Sending failed; retrying"
   },
   "ja-JP": {
     "settings.group.liveOutput": "配信出力",
-    "liveOutput.enable": "OBS のブラウザソースに出力",
+    "liveOutput.enable": "OBS ブラウザソース",
     "liveOutput.enableHint": "このパソコン（127.0.0.1 のみ）で透過のビジュアライザー・歌詞・曲情報ページを提供します。OBS で「ブラウザ」ソースを追加し、下のリンクを入力してください。ビジュアライザーのページが接続している間はプレイヤー内のビジュアライザーを止め、OBS 側で描画します。最小化やトレイに入れても止まりません。",
     "liveOutput.link.visualizer": "ビジュアライザー",
     "liveOutput.link.lyrics": "歌詞",
@@ -75,6 +99,18 @@ export const liveOutputMessages: Record<"zh-CN" | "en-US" | "ja-JP", Record<stri
     "liveOutput.error.INVALID": "設定が無効です",
     "liveOutput.error.READ_FAILED": "設定ファイルを読み込めないため、既定値を使用しています",
     "liveOutput.unavailable": "ソースのプレビューでは使用できません",
-    "liveOutput.drawingInObs": "ビジュアライザーは OBS に表示中です（{count} ページ）。ここでの描画は一時停止しています"
+    "liveOutput.drawingElsewhere": "ビジュアライザーは配信出力に表示中です。ここでの描画は一時停止しています",
+    "liveOutput.browserLink": "ブラウザソースのリンク",
+    "liveOutput.spout": "Spout2",
+    "liveOutput.spoutHint.visualizer": "ビジュアライザーをグラフィックボードから直接、このパソコンのほかのソフト（TouchDesigner、Resolume、Spout2 プラグイン入りの OBS）へ送ります。1920×1080・60 fps・透過です。OBS では合成モードを「Premultiplied Alpha」にしてください。OBS ブラウザソースをオンにする必要はありません。オンの間はプレイヤー内のビジュアライザーが止まります。使わないときはオフにすると GPU の負荷を減らせます。",
+    "liveOutput.spoutHint.lyrics": "歌詞をグラフィックボードから直接、このパソコンのほかのソフトへ送ります。1280×360・透過です。OBS ブラウザソースをオンにする必要はありません。",
+    "liveOutput.spoutHint.nowplaying": "曲情報をグラフィックボードから直接、このパソコンのほかのソフトへ送ります。800×200・透過です。OBS ブラウザソースをオンにする必要はありません。",
+    "liveOutput.spoutOff": "オフ",
+    "liveOutput.spoutStarting": "起動中",
+    "liveOutput.spoutSending": "送信中：{name}",
+    "liveOutput.spoutError.MODULE": "Spout コンポーネントがありません。再インストールしてください",
+    "liveOutput.spoutError.NO_GPU": "グラフィックアクセラレーションが使われていないため送信できません",
+    "liveOutput.spoutError.LIST": "Spout の一覧に登録できません。ほかのソフト（OBS など）が管理者として実行されている可能性があります",
+    "liveOutput.spoutError.FAILED": "送信に失敗しました。再試行しています"
   }
 };

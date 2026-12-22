@@ -1,8 +1,9 @@
 # ASTRELIS 直播输出（Live Output）升级方案
 
-> 状态：**LO-1 已在 2.20.46 源码中实现**（2026-12-22，`feat/webgl-starfield` 分支），**LO-2 已在 2.20.47 实现**，两者的 OBS 实机验收都还没做；LO-3 及以后尚未开发。本文写于 2026-12-21，对应 `main` 上的 2.20.45 源码。
+> 状态：**LO-1 已在 2.20.46 源码中实现**（2026-12-22，`feat/webgl-starfield` 分支），**LO-2 已在 2.20.47 实现**，**LO-5（Spout2）已在 2.20.50 实现**（用户 2026-12-22 同意重写并引入 Spout2 SDK），三者在真实 OBS / TouchDesigner 里的验收都还没做；LO-3、LO-4、LO-6 尚未开发。本文写于 2026-12-21，对应 `main` 上的 2.20.45 源码。
 > LO-1 与本文的差异：开关和端口单独存在 `userData/live-output.json`，没有放进 desktopPreferences（监听是异步的，可能失败，失败时不应回滚已保存的选择）；设置页只有开关、链接和复制按钮，端口暂时不能改（留给 LO-3）。
 > LO-2 与本文的差异：三个页面共用 `live.html`，按路径（源码版按 `?page=`）加载各自的代码，数据流用 `?page=` 声明页面、只收自己用得到的事件；时间基准是播放器里的 `PlaybackClock`（`src/app/playbackClock.ts`），播放器自己的歌词也跟它走；歌曲信息页没有进度条（7.3 已推迟）；OBS 歌词不跟随播放器里的歌词开关；每个页面用自己的主机名（`live-<随机>.localhost`，连不上时退回 127.0.0.1）连数据流，因为浏览器对同一主机名最多开 6 条连接。
+> LO-5 与本文的差异：见第 6 节末尾的「实现记录」。
 > 读这份文档的 Claude：先通读本文，再对照下面列出的源码核实（行号会漂移，以符号名为准）。
 > **未经用户确认，不进入正式开发、不做大规模重构、不改音频引擎、不引入新依赖。** 第 7 节列出了需要用户拍板的事项。
 
@@ -11,7 +12,7 @@
 把 ASTRELIS 的音乐可视化、动态歌词、歌曲信息以**透明画面**送进直播软件：
 
 - **OBS / 直播伴侣等**：通过「浏览器源」加载 ASTRELIS 在本机提供的网页链接。
-- **TouchDesigner / Resolume / OBS Spout2 Capture**：通过 Spout2（见第 6 节，实现方式待定）。
+- **TouchDesigner / Resolume / OBS Spout2 Capture**：通过 Spout2（见第 6 节）。
 - **有输出端连上时，播放器里的本地可视化自动停止绘制**，断开后恢复；音频分析不停。
 
 第一版只做三路：**可视化、歌词、歌曲信息**。不做音频输出（不建虚拟声卡、不改 WASAPI/ASIO/VST 路由）。
@@ -115,7 +116,7 @@ OBS 浏览器源（CEF，原生支持透明）      Spout2 发送端（第 6 节
 - 修改：`vite.config.ts`（多入口）、`electron/main.ts`（启动 / 关闭服务、IPC）、`electron/preload.ts`、`src/types/global.d.ts`、`src/visualizers/visualizerHost.ts`（数据源可注入）、`src/audio/AudioEngine.ts`（只加转发出口，不改 FFT）、`src/App.tsx`（`analysisNeeded`、停止本地可视化、提示）、设置页挂载处、`package.json` 的 `build.files`（确保 `live.html` 打进包）
 - 不动：`native-host/` 音频引擎、VST 链、输出设备路由
 
-## 6. Spout2 这一路（待用户决定）
+## 6. Spout2 这一路（已按选项 2 实现，2.20.50）
 
 用户以前在另一台电脑上让 Claude 写过一个「网页转 Spout2」的脚本，原计划直接打包进来；那个脚本**不在这台电脑上，也不在 GitHub 上**。两个选项：
 
@@ -127,9 +128,20 @@ OBS 浏览器源（CEF，原生支持透明）      Spout2 发送端（第 6 节
    - 新依赖：Spout2 SDK（BSD 2-Clause，兼容 AGPL-3.0，需在 `THIRD-PARTY-NOTICES.md` 补声明）。**需用户确认后才能引入。**
    - 发送端名称固定：`ASTRELIS - Visualizer` / `ASTRELIS - Lyrics` / `ASTRELIS - Now Playing`，方便 OBS 场景自动重连。
 
+实现记录（2.20.50）：
+
+- 代码：`electron/liveOutput/SpoutOutputs.ts`（三个发送端的状态机，不依赖 Electron）、`spoutPage.ts`（离屏窗口）、`native-window/spout_output.cpp`（原生模块 `spout_output.node`，是 `native-window` CMake 工程的第二个目标，`pnpm build:window` 一起编）。没有用 SpoutDX，只用了 SDK 的共享内存 / 发送端列表 / 帧计数，DirectX 11 部分自己写。
+- Spout 的离屏页面用单独的 `LiveOutputServer`（随机端口），OBS 的固定端口、连接数和错误状态不受影响。播放器按 `state.feed.pages`（两边页面的总和）决定推不推帧，按 `state.feed.visualizerShown`（有 OBS 页面连着，或 Spout 真的在发送）决定停不停自己的可视化。
+- 发送端名字进不了共享列表时（别的程序以管理员身份先建了列表、列表忙或已满）算发送失败（`LIST`），每一帧重试；SDK 的 `CreateSender` 在这种情况下仍返回成功，所以建完要用 `FindSenderName` 再查一次。发送端自己的共享内存被拒时 SDK 会多解一次锁、之后谁也登记不了，所以先用一个临时的 `SpoutSharedMemory` 试建，不行就不调用 `CreateSender`。
+- 没有显卡加速（`NO_GPU`）时关掉隐藏窗口，30 秒后再试；其他失败窗口留着，每帧重试。
+- 窗口大小按显示缩放换算、页面缩放取倒数，输出始终是一比一的 1920×1080 / 1280×360 / 800×200。Windows 会把窗口放大几个像素，多出的部分裁掉；尺寸差太多时向页面问真实缩放再排一次。
+- `webContents.invalidate()` 在共享纹理模式下给的是没有纹理的位图帧，要重画只能 `stopPainting()` + `startPainting()`。
+- 接收端只在帧计数前进时才取画面，所以画面静止时每 250 毫秒重新通知最后一帧，否则后打开的接收端是空的。
+- 预乘 Alpha 已在接收到的像素上确认；OBS Spout2 Capture 里的选项名还没实测。双显卡：原生模块逐块显卡尝试打开 Chromium 的纹理，在能打开的那块上建发送端；没有双显卡电脑可测。
+
 ## 7. 需要用户确认的事项
 
-1. Spout2 选第 6 节的哪个选项（重写需要同意新增 Spout2 SDK 和一个原生模块）。
+1. ~~Spout2 选第 6 节的哪个选项~~（2026-12-22 用户选了重写，已实现）。
 2. 默认端口号。
 3. 「组合画面」「封面」「黑胶」「进度条」「透明窗口模式」都不在第一版内，是否同意延后。
 
@@ -141,7 +153,7 @@ OBS 浏览器源（CEF，原生支持透明）      Spout2 发送端（第 6 节
 | LO-2 | 歌词页、歌曲信息页、时间基准 | 换歌、暂停、拖进度后歌词和信息同步，误差 ≤ 1 帧（按 60 FPS 算） |
 | LO-3 | 设置页、i18n、持久化 | 复制链接可直接粘进 OBS；开关 100 次无端口残留、无内存增长 |
 | LO-4 | 可视化逐个透明化适配（4.6） | 每个模式黑 / 白 / 棋盘格截图对比，播放器内画面不变 |
-| LO-5 | Spout2（按第 6 节的决定） | OBS Spout2 Capture、TouchDesigner 能收到并随时重连；接收端关闭不影响播放 |
+| LO-5（已实现，2.20.50，实机未验收） | Spout2（按第 6 节的决定） | OBS Spout2 Capture、TouchDesigner 能收到并随时重连；接收端关闭不影响播放 |
 
 **每一阶段单独验收，验收通过再进入下一阶段。**
 

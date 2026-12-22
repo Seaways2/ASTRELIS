@@ -34,9 +34,10 @@ Copy-Item -LiteralPath (Join-Path $root 'native-host/src') -Destination (Join-Pa
 New-Item -ItemType Directory -Path (Join-Path $source 'native-host/third_party') | Out-Null
 Copy-Item -LiteralPath (Join-Path $root 'native-host/third_party/JUCE') -Destination (Join-Path $source 'native-host/third_party/JUCE') -Recurse
 New-Item -ItemType Directory -Path (Join-Path $source 'native-window') | Out-Null
-foreach ($name in @('CMakeLists.txt','NODE-GYP-LICENSE','outline.cpp','win_delay_load_hook.cc')) {
+foreach ($name in @('CMakeLists.txt','NODE-GYP-LICENSE','outline.cpp','spout_output.cpp','win_delay_load_hook.cc')) {
   Copy-Item -LiteralPath (Join-Path $root "native-window/$name") -Destination (Join-Path $source "native-window/$name")
 }
+Copy-Item -LiteralPath (Join-Path $root 'native-window/third_party') -Destination (Join-Path $source 'native-window/third_party') -Recurse
 New-Item -ItemType Directory -Path (Join-Path $source 'video-engine') | Out-Null
 foreach ($name in @('astrelis-controls.lua','astrelis-input.lua','LICENSE-Copyright','LICENSE.GPL','README.md','runtime.json')) {
   Copy-Item -LiteralPath (Join-Path $root "video-engine/$name") -Destination (Join-Path $source "video-engine/$name")

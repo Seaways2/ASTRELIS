@@ -84,7 +84,7 @@ test("settings use compact, aligned rows and fill wide windows", () => {
   assert.match(modules, /\.page-content:has\(> \.appearance-layout\) \{ container: appearance-page \/ inline-size; \}/);
   assert.match(modules, /@container appearance-page \(min-width: 1000px\) \{\s*\.app-shell \.appearance-layout \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); align-items: stretch; \}/);
   assert.doesNotMatch(modules, /@media \(min-width: 1280px\) \{\s*\.app-shell \.appearance-layout/);
-  // System settings: three narrow cards; the audio cache fills the two columns beside performance.
+  // System settings: three narrow cards; the audio cache fills the two columns beside the default player.
   assert.match(modules, /\.settings-layout \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); align-items: stretch; \}/);
   assert.match(modules, /\.settings-layout > \.cache-settings \{ grid-column: span 2; \}/);
   // Cache: sizes grouped, actions on the same row.

@@ -21,11 +21,20 @@ declare global {
   type FileAssociationState = { available: false } | { available: true; audio: FileAssociationKindState; video: FileAssociationKindState };
   type FileAssociationResult = { ok: true; state: FileAssociationState } | { ok: false; error: string; state?: FileAssociationState };
   type LiveOutputError = "PORT_IN_USE" | "LISTEN_FAILED" | "SAVE_FAILED" | "INVALID" | "READ_FAILED";
+  /** By output page: /live/visualizer, /live/lyrics, /live/nowplaying. */
+  interface LiveOutputPages<T> { visualizer: T; lyrics: T; nowplaying: T }
+  /** electron/liveOutput/SpoutOutputs.ts SpoutState; name: as receivers list the sender. */
+  interface SpoutSenderState { status: "off" | "starting" | "sending" | "failed"; name?: string; error?: "MODULE" | "NO_GPU" | "LIST" | "FAILED" }
   /** electron/liveOutput/liveOutputIpc.ts LiveOutputState. */
   interface LiveOutputState {
+    /** The OBS pages: the switch, whether they are served, and how many are connected. */
     enabled: boolean; port: number; listening: boolean; clients: number;
-    /** Connected pages by kind (/live/visualizer, /live/lyrics, /live/nowplaying). */
-    pages: { visualizer: number; lyrics: number; nowplaying: number };
+    pages: LiveOutputPages<number>;
+    /** The Spout2 switches and their senders. */
+    spout: LiveOutputPages<boolean>;
+    senders: LiveOutputPages<SpoutSenderState>;
+    /** What the player prepares: whether any output runs, every connected page (OBS and Spout), and whether one shows the visualizer. */
+    feed: { on: boolean; pages: LiveOutputPages<number>; visualizerShown: boolean };
     error?: LiveOutputError;
   }
   interface DesktopPreferencesResult {
@@ -76,10 +85,10 @@ declare global {
         unregister(kind: FileAssociationKind): Promise<FileAssociationResult>;
         openSettings(kind: FileAssociationKind): Promise<boolean>;
       };
-      /** Live output for OBS (electron/liveOutput): the page server's state, its switch, and the feed. */
+      /** Live output (electron/liveOutput): the state of the OBS pages and Spout2 senders, their switches, and the feed. */
       liveOutput?: {
         state(): Promise<LiveOutputState | null>;
-        configure(patch: { enabled?: boolean; port?: number }): Promise<{ ok: boolean; error?: LiveOutputError; state?: LiveOutputState }>;
+        configure(patch: { enabled?: boolean; port?: number; spout?: Partial<LiveOutputPages<boolean>> }): Promise<{ ok: boolean; error?: LiveOutputError; state?: LiveOutputState }>;
         onState(listener: (state: LiveOutputState) => void): () => void;
         /** The visualizer options as JSON text (src/live/liveScene.ts). */
         pushScene(scene: string): void;

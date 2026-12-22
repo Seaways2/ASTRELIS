@@ -236,22 +236,33 @@ test("a scene must be one JSON object naming a mode; it goes out on one line", (
     assert.equal(liveSceneData(bad), undefined);
 });
 
-test("the switch is off by default, saved with its port, and refuses anything else", t => {
-  assert.deepEqual(defaultLiveOutputSettings, { enabled: false, port: LIVE_OUTPUT_DEFAULT_PORT });
+const NO_SPOUT = { visualizer: false, lyrics: false, nowplaying: false };
+
+test("every switch is off by default, saved with the port, and refuses anything else", t => {
+  assert.deepEqual(defaultLiveOutputSettings, { enabled: false, port: LIVE_OUTPUT_DEFAULT_PORT, spout: NO_SPOUT });
   assert.equal(LIVE_OUTPUT_DEFAULT_PORT, 41800);
-  assert.deepEqual(normalizeLiveOutputSettings({ enabled: "true", port: 80 }), defaultLiveOutputSettings);
+  assert.deepEqual(normalizeLiveOutputSettings({ enabled: "true", port: 80, spout: { visualizer: 1, other: true } }), defaultLiveOutputSettings);
+  // A file from before Spout: its switches start off.
+  assert.deepEqual(normalizeLiveOutputSettings({ enabled: true, port: 41801 }), { enabled: true, port: 41801, spout: NO_SPOUT });
   const file = path.join(tempDirectory(t, "astrelis-live-settings-"), "live-output.json");
   const settings = new LiveOutputSettingsFile(file);
   assert.deepEqual(settings.get(), defaultLiveOutputSettings);
   assert.equal(fs.existsSync(file), false);
-  assert.deepEqual(settings.update({ enabled: true, port: 41801 }), { enabled: true, port: 41801 });
+  assert.deepEqual(settings.update({ enabled: true, port: 41801 }), { enabled: true, port: 41801, spout: NO_SPOUT });
+  // One Spout switch at a time: the others and the OBS choice stay.
+  settings.update({ spout: { visualizer: true, lyrics: true } });
+  const saved = { enabled: true, port: 41801, spout: { visualizer: true, lyrics: false, nowplaying: false } };
+  assert.deepEqual(settings.update({ spout: { lyrics: false } }), saved);
+  settings.get().spout.nowplaying = true;
+  assert.deepEqual(settings.get(), saved);
   const original = fs.readFileSync(file, "utf8");
-  for (const patch of [null, [], { enabled: 1 }, { port: 1023 }, { port: 65536 }, { port: 41800.5 }, { other: true }, JSON.parse('{"__proto__":{}}')]) {
+  for (const patch of [null, [], { enabled: 1 }, { port: 1023 }, { port: 65536 }, { port: 41800.5 }, { other: true }, JSON.parse('{"__proto__":{}}'),
+    { spout: true }, { spout: null }, { spout: [] }, { spout: { visualizer: 1 } }, { spout: { other: true } }]) {
     assert.throws(() => validateLiveOutputPatch(patch), /INVALID/);
     assert.throws(() => settings.update(patch), /INVALID/);
     assert.equal(fs.readFileSync(file, "utf8"), original);
   }
-  assert.deepEqual(new LiveOutputSettingsFile(file).get(), { enabled: true, port: 41801 });
+  assert.deepEqual(new LiveOutputSettingsFile(file).get(), saved);
   assert.equal(fs.existsSync(`${file}.tmp`), false);
   fs.writeFileSync(file, "{broken");
   const broken = new LiveOutputSettingsFile(file);
@@ -267,7 +278,14 @@ async function freePort() {
   return port;
 }
 
-function loadIpc(t) {
+/** The state with nothing on, and what a test expects instead. */
+const stateWith = (parts = {}) => ({
+  enabled: false, port: 41800, listening: false, clients: 0, pages: NO_PAGES, spout: NO_SPOUT,
+  feed: { on: false, pages: NO_PAGES, visualizerShown: false }, senders: { visualizer: { status: "off" }, lyrics: { status: "off" }, nowplaying: { status: "off" } }, ...parts
+});
+const noSpout = { load: () => { throw new Error("not built"); }, openPage: () => { throw new Error("no window"); } };
+
+function loadIpc(t, spout = noSpout) {
   const handlers = new Map(), listeners = new Map(), sent = [], logs = [];
   const mainFrame = {};
   const window = { isDestroyed: () => false, webContents: { mainFrame, isDestroyed: () => false, send: (channel, payload) => sent.push([channel, payload]) } };
@@ -282,6 +300,7 @@ function loadIpc(t) {
       getMainWindow: () => window,
       settingsFile: path.join(tempDirectory(t, "astrelis-live-ipc-"), "live-output.json"),
       distDir: distFixture(t),
+      spout,
       log: message => logs.push(message)
     });
   } finally { Module._load = originalLoad; }
@@ -296,14 +315,14 @@ test("only the player window's page may switch output and feed it; frames go out
   const foreign = { sender: {}, senderFrame: {} }, childFrame = { sender: window.webContents, senderFrame: {} };
   assert.equal(await handlers.get("live-output:state")(foreign), null);
   assert.equal(await handlers.get("live-output:state")(childFrame), null);
-  assert.deepEqual(await handlers.get("live-output:state")(trusted), { enabled: false, port: 41800, listening: false, clients: 0, pages: NO_PAGES });
+  assert.deepEqual(await handlers.get("live-output:state")(trusted), stateWith());
   assert.equal((await handlers.get("live-output:configure")(foreign, { enabled: true })).ok, false);
   assert.deepEqual((await handlers.get("live-output:configure")(trusted, { enabled: "yes" })).error, "INVALID");
 
   const port = await freePort();
   const on = await handlers.get("live-output:configure")(trusted, { enabled: true, port });
   assert.equal(on.ok, true);
-  assert.deepEqual(on.state, { enabled: true, port, listening: true, clients: 0, pages: NO_PAGES });
+  assert.deepEqual(on.state, stateWith({ enabled: true, port, listening: true, feed: { on: true, pages: NO_PAGES, visualizerShown: false } }));
   assert.deepEqual(sent.at(-1), ["live-output:state", on.state]);
 
   listeners.get("live-output:scene")(foreign, JSON.stringify({ mode: "pulse" }));
@@ -330,7 +349,7 @@ test("only the player window's page may switch output and feed it; frames go out
   assert.equal(JSON.parse(later.events[0].data).mode, "spectrum");
 
   const off = await handlers.get("live-output:configure")(trusted, { enabled: false });
-  assert.deepEqual(off.state, { enabled: false, port: moved, listening: false, clients: 0, pages: NO_PAGES });
+  assert.deepEqual(off.state, stateWith({ port: moved }));
   await until(() => later.ended, "the page to be cut off");
   await assert.rejects(request(moved, "/live/visualizer"), /ECONNREFUSED/);
 });
@@ -344,7 +363,7 @@ test("a taken port is reported to the window and the saved choice stays on for t
   const result = await handlers.get("live-output:configure")(trusted, { enabled: true, port: rival.address().port });
   assert.equal(result.ok, false);
   assert.equal(result.error, "PORT_IN_USE");
-  assert.deepEqual(result.state, { enabled: true, port: rival.address().port, listening: false, clients: 0, pages: NO_PAGES, error: "PORT_IN_USE" });
+  assert.deepEqual(result.state, stateWith({ enabled: true, port: rival.address().port, error: "PORT_IN_USE" }));
   assert.equal(sent.at(-1)[1].error, "PORT_IN_USE");
   const off = await handlers.get("live-output:configure")(trusted, { enabled: false });
   assert.equal(off.ok, true);

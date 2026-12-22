@@ -4,7 +4,7 @@ import { CacheSettings } from "./CacheSettings";
 import { DefaultPlayerSettings } from "./DefaultPlayerSettings";
 import { LiveOutputSettings } from "./LiveOutputSettings";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AppWindow, ArrowUpRight, Gauge, Languages, Music2 } from "lucide-react";
+import { AppWindow, ArrowUpRight, Languages, Music2 } from "lucide-react";
 import { usePlayerStore, type StartupPage } from "../stores/playerStore";
 import { useI18n, type Language } from "../i18n";
 
@@ -88,6 +88,12 @@ export function SystemSettings() {
             {(["nowPlaying", "playlist", "library", "online"] as const).map(page => <option value={page} key={page}>{t(`nav.${page}`)}</option>)}
           </select>
         </SettingRow>
+        <SettingRow id="system-performance" title={t("settings.performanceMode")} hint={t("settings.performanceModeHint")}>
+          <select {...control("system-performance")} value={state.uiSettings.lowPerformanceMode ? "eco" : "full"} onChange={event => state.setUiSetting("lowPerformanceMode", event.target.value === "eco")}>
+            <option value="full">{t("settings.performance.full")}</option><option value="eco">{t("settings.performance.eco")}</option>
+          </select>
+        </SettingRow>
+        <button type="button" className="system-settings-link" onClick={() => state.setActivePage("appearance")}>{t("settings.visualOptions")}<ArrowUpRight /></button>
       </section>
       <section className="settings-section panel" aria-busy={busy}>
         <SectionHeading icon={AppWindow}>{t("settings.group.window")}</SectionHeading>
@@ -117,15 +123,6 @@ export function SystemSettings() {
           <input {...control("system-online-rack-demo")} type="checkbox" checked={state.uiSettings.onlineRackDemo} onChange={event => state.setUiSetting("onlineRackDemo", event.target.checked)} />
         </SettingRow>
         <button type="button" className="system-settings-link" onClick={() => state.setActivePage("devices")}>{t("settings.outputOptions")}<ArrowUpRight /></button>
-      </section>
-      <section className="settings-section panel">
-        <SectionHeading icon={Gauge}>{t("settings.group.performance")}</SectionHeading>
-        <SettingRow id="system-performance" title={t("settings.performanceMode")} hint={t("settings.performanceModeHint")}>
-          <select {...control("system-performance")} value={state.uiSettings.lowPerformanceMode ? "eco" : "full"} onChange={event => state.setUiSetting("lowPerformanceMode", event.target.value === "eco")}>
-            <option value="full">{t("settings.performance.full")}</option><option value="eco">{t("settings.performance.eco")}</option>
-          </select>
-        </SettingRow>
-        <button type="button" className="system-settings-link" onClick={() => state.setActivePage("appearance")}>{t("settings.visualOptions")}<ArrowUpRight /></button>
       </section>
       <LiveOutputSettings />
       <CacheSettings />

@@ -49,7 +49,7 @@ contextBridge.exposeInMainWorld("desktop", {
   },
   liveOutput: {
     state: () => ipcRenderer.invoke("live-output:state"),
-    configure: (patch: { enabled?: boolean; port?: number }) => ipcRenderer.invoke("live-output:configure", patch),
+    configure: (patch: { enabled?: boolean; port?: number; spout?: { visualizer?: boolean; lyrics?: boolean; nowplaying?: boolean } }) => ipcRenderer.invoke("live-output:configure", patch),
     onState: (listener: (state: unknown) => void) => subscribe("live-output:state", listener),
     pushScene: (scene: string) => ipcRenderer.send("live-output:scene", scene),
     pushFrame: (frame: { frequency: Uint8Array; frameId: number; meters: unknown }) => ipcRenderer.send("live-output:frame", frame),

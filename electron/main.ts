@@ -71,6 +71,7 @@ import { registerFileAssociationIpc } from "./ipc/fileAssociationIpc";
 import { currentPluginWindowAppearance, pluginWindowEditorArgument, registerPluginWindowAppearanceIpc } from "./ipc/pluginWindowAppearanceIpc";
 import { registerQueueIpc } from "./ipc/queueIpc";
 import { registerLiveOutput, type LiveOutputHandle } from "./liveOutput/liveOutputIpc";
+import { loadSpoutModule, openSpoutPage } from "./liveOutput/spoutPage";
 import { QueueStore } from "./queue/QueueStore";
 import { registerMediaProtocols } from "./mediaProtocols";
 import {
@@ -170,7 +171,7 @@ const YOUTUBE_SIGN_IN_URL = `https://accounts.google.com/ServiceLogin?service=yo
 const youtubeSignedIn = async () => (await session.fromPartition(ONLINE_PARTITION).cookies.get({ domain: "youtube.com", name: "SAPISID" })).length > 0;
 /** The YouTube stream source's network session and sandbox page; created on its first use only. */
 let youtubeStreamHost: YouTubeStreamHost | undefined;
-/** The OBS output page server (liveOutput/): off unless the user turned it on. */
+/** The OBS pages and Spout senders (liveOutput/): off unless the user turned them on. */
 let liveOutput: LiveOutputHandle | undefined;
 
 let clickThrough = false;
@@ -2315,12 +2316,13 @@ app.whenReady().then(async () => {
   });
   // The plugin windows follow the player's dark/light mode and theme accent (open ones live).
   registerPluginWindowAppearanceIpc({ getMainWindow: () => mainWindow, onChange: appearance => pushPluginWindowStyle({ ...appearance }) });
-  // Live output for OBS (LIVE-OUTPUT-PLAN.md): a 127.0.0.1-only page server, off by default.
+  // Live output (LIVE-OUTPUT-PLAN.md): 127.0.0.1-only pages for OBS and Spout2 senders, off by default.
   liveOutput = registerLiveOutput({
     getMainWindow: () => mainWindow,
     settingsFile: path.join(app.getPath("userData"), "live-output.json"),
     distDir: path.join(__dirname, "../dist"),
     devUrl: app.isPackaged ? undefined : process.env.VITE_DEV_SERVER_URL,
+    spout: { load: loadSpoutModule, openPage: openSpoutPage },
     log: message => writeLog("LIVE", message)
   });
   liveOutput.start();
@@ -2608,7 +2610,7 @@ app.on("will-quit", () => {
   videoPlayer?.dispose();
   // The hidden sandbox page of the YouTube stream source goes with the app.
   youtubeStreamHost?.dispose();
-  // The OBS pages lose their stream and the port closes with the app.
+  // The OBS pages lose their stream, the Spout senders leave the receivers' lists and the ports close with the app.
   void liveOutput?.dispose();
   localWaveformService?.cancel();
   metadataProcess.dispose();

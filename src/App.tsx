@@ -1026,12 +1026,9 @@ export default function App() {
           localWebSourceToken.current = playbackToken;
           audioEngine.load(current.url);
           webSeekTarget.current = resumePosition;
-          if (resumePosition > 0) {
-            // The element is shared: if this source is replaced before its
-            // metadata arrives, the next source must not jump to this position.
-            const restorePosition = () => { if (!backendSuperseded()) audioEngine.seek(resumePosition); };
-            audioEngine.element.addEventListener("loadedmetadata", restorePosition, { once: true });
-          }
+          // Waits in the engine for the metadata: a seek or Stop meanwhile, or
+          // the next source, replaces it.
+          if (resumePosition > 0) audioEngine.seek(resumePosition);
           if (usePlayerStore.getState().playing) {
             try { await playExclusive(false); }
             catch (error) { if (!backendSuperseded()) handleWebPlayRejection(error); }

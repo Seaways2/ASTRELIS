@@ -30,7 +30,9 @@ class FakeAudio extends EventTarget {
   queue(type) { setImmediate(() => this.dispatchEvent(new Event(type))); }
   play() { if (this.paused) { this.paused = false; this.queue("play"); } return Promise.resolve(); }
   pause() { if (!this.paused) { this.paused = true; this.queue("pause"); } }
-  load() { this.loads.push(this.src); this.paused = true; this.ended = false; this.currentTime = 0; }
+  load() { this.loads.push(this.src); this.paused = true; this.ended = false; this.currentTime = 0; this.readyState = 0; this.duration = NaN; }
+  // The source's metadata arrives: seeking is possible from here on.
+  metadata(duration = 200) { this.readyState = 1; this.duration = duration; this.dispatchEvent(new Event("loadedmetadata")); }
 }
 const param = () => ({ value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} });
 const node = extra => ({ connect: target => target, disconnect() {}, ...extra });
@@ -121,6 +123,73 @@ test("AudioEngine forwards the element's error event", () => {
   engine.on("error", () => failures++);
   engine.element.dispatchEvent(new Event("error"));
   assert.equal(failures, 1);
+});
+
+test("a seek while a source loads belongs to that source: the next one starts at 0", () => {
+  const engine = loadAudioEngine();
+  engine.load("A");
+  engine.seek(90);
+  engine.load("B");
+  engine.element.metadata();
+  assert.equal(engine.element.src, "B");
+  assert.equal(engine.element.currentTime, 0);
+});
+
+test("Stop drops a seek that still waits for the metadata", () => {
+  const engine = loadAudioEngine();
+  engine.load("A");
+  engine.seek(90);
+  engine.stop();
+  engine.element.metadata();
+  assert.equal(engine.element.currentTime, 0);
+  // The source stays loaded, and a seek after Stop is a new one.
+  engine.load("A");
+  engine.seek(90);
+  engine.stop();
+  engine.seek(30);
+  engine.element.metadata();
+  assert.equal(engine.element.currentTime, 30);
+});
+
+test("a seek while the source loads is applied once, before the position is reported", () => {
+  const engine = loadAudioEngine();
+  const reported = [];
+  engine.on("loadedmetadata", () => reported.push(engine.element.currentTime));
+  engine.load("A");
+  engine.seek(90);
+  assert.equal(engine.element.currentTime, 0, "nothing to seek in yet");
+  engine.element.metadata();
+  assert.equal(engine.element.currentTime, 90);
+  assert.deepEqual(reported, [90], "the player never sees the 0 from before the seek");
+  // Past the end: the real duration limits it.
+  engine.load("B");
+  engine.seek(500);
+  engine.element.metadata(120);
+  assert.equal(engine.element.currentTime, 120);
+  // Metadata is there, its event still on the way: the later seek wins.
+  engine.load("C");
+  engine.seek(90);
+  engine.element.readyState = 1;
+  engine.seek(20);
+  engine.element.metadata();
+  assert.equal(engine.element.currentTime, 20);
+});
+
+test("a source goes on from its saved position unless the user seeks while it loads", () => {
+  // The load chain asks for the saved position right after load(), so it is
+  // the waiting seek: a user seek, Stop or the next source replaces it.
+  assert.match(appSource, /audioEngine\.load\(current\.url\);\s*webSeekTarget\.current = resumePosition;\n(?:\s*\/\/[^\n]*\n)*\s*if \(resumePosition > 0\) audioEngine\.seek\(resumePosition\);/);
+  assert.doesNotMatch(appSource, /addEventListener\("loadedmetadata"/);
+  const engine = loadAudioEngine();
+  engine.load("A");
+  engine.seek(60);
+  engine.element.metadata();
+  assert.equal(engine.element.currentTime, 60);
+  engine.load("A");
+  engine.seek(60);
+  engine.seek(90);
+  engine.element.metadata();
+  assert.equal(engine.element.currentTime, 90);
 });
 
 test("repeat-one replays on the Web output although the element pauses before 'ended' (LA02)", async () => {

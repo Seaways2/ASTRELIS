@@ -46,6 +46,8 @@ registerProcessor('auralis-renderer-pcm-tap', AuralisRendererPcmTap);
 class AudioEngine {
   private readonly elements = [new Audio()];
   private activeDeck = 0;
+  /** A seek waiting for the loading source's metadata. The element is shared: load() and stop() drop it. */
+  private pendingSeek?: number;
   private listeners = new Map<string, Set<Listener>>();
   private context?: AudioContext;
   private sources: MediaElementAudioSourceNode[] = [];
@@ -115,6 +117,8 @@ class AudioEngine {
     (["timeupdate", "loadedmetadata", "ended", "play", "pause", "error"] as const).forEach((event) => {
       this.elements.forEach((element, deck) => element.addEventListener(event, () => {
         if (deck !== this.activeDeck) return;
+        // Before the listeners: they read the position from the element.
+        if (event === "loadedmetadata" && this.pendingSeek !== undefined) this.seek(this.pendingSeek);
         this.listeners.get(event)?.forEach((listener) => listener());
       }));
     });
@@ -210,6 +214,7 @@ class AudioEngine {
   stop() {
     this.ensureGraph();
     this.cancelPendingPause();
+    this.pendingSeek = undefined;
     this.elements.forEach(element => {
       element.pause();
       try { element.currentTime = 0; } catch { /* Media metadata may not be ready yet. */ }
@@ -256,17 +261,20 @@ class AudioEngine {
   resumeAnalysis() { this.analysisStopped = false; }
   load(url: string) {
     this.ensureGraph();
+    this.pendingSeek = undefined;
     this.element.src = url;
     this.element.load();
   }
+  /** While the source loads, the last seek is applied once its metadata arrives. */
   seek(time: number) {
     const element = this.element;
-    const apply = () => {
-      const duration = Number.isFinite(element.duration) ? element.duration : time;
-      element.currentTime = Math.max(0, Math.min(duration, time));
-    };
-    if (element.readyState >= HTMLMediaElement.HAVE_METADATA) apply();
-    else element.addEventListener("loadedmetadata", apply, { once: true });
+    if (element.readyState < HTMLMediaElement.HAVE_METADATA) {
+      this.pendingSeek = time;
+      return;
+    }
+    this.pendingSeek = undefined;
+    const duration = Number.isFinite(element.duration) ? element.duration : time;
+    element.currentTime = Math.max(0, Math.min(duration, time));
   }
   setVolume(volume: number, muted: boolean) {
     this.ensureGraph();

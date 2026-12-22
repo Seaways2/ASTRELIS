@@ -119,6 +119,16 @@ export function registerLibraryIpc({
       folders: authoritative.snapshot?.folders || []
     };
   };
+  /** While `run` works, library:cancel-scan ends it by its request id, and so does closing the window. */
+  const cancellableScan = async <T>(event: Electron.IpcMainInvokeEvent, requestId: string, run: (signal: AbortSignal) => Promise<T>) => {
+    if (activeLibraryScans.size) throw new Error("LIBRARY_SCAN_BUSY");
+    const controller = new AbortController();
+    const stopOnClose = () => controller.abort();
+    event.sender.once("destroyed", stopOnClose);
+    activeLibraryScans.set(requestId, { senderId: event.sender.id, controller });
+    try { return await run(controller.signal); }
+    finally { activeLibraryScans.delete(requestId); event.sender.removeListener("destroyed", stopOnClose); }
+  };
   ipcMain.handle("library:choose-folder", async (event, meta: unknown) => {
     const safeMeta = parseCommandMeta(meta);
     const result = await dialog.showOpenDialog(getMainWindow()!, {
@@ -126,12 +136,14 @@ export function registerLibraryIpc({
       properties: ["openDirectory"]
     });
     if (result.canceled || !result.filePaths[0]) return null;
-    const current = await libraryService.getSnapshot();
-    if (current.status === "error")
-      throw new Error(`${current.error?.code || "LIBRARY_UNKNOWN_ERROR"}: ${current.error?.message || "音乐库加载失败"}`);
     const selectedRoot = result.filePaths[0];
-    const requestedRoots = sanitizeLibraryRoots([...(current.snapshot?.folders || []), selectedRoot]);
-    return scanAndCommit(event, [selectedRoot], requestedRoots, safeMeta);
+    return cancellableScan(event, safeMeta.requestId, async signal => {
+      const current = await libraryService.getSnapshot();
+      if (current.status === "error")
+        throw new Error(`${current.error?.code || "LIBRARY_UNKNOWN_ERROR"}: ${current.error?.message || "音乐库加载失败"}`);
+      const requestedRoots = sanitizeLibraryRoots([...(current.snapshot?.folders || []), selectedRoot]);
+      return scanAndCommit(event, [selectedRoot], requestedRoots, safeMeta, signal);
+    });
   });
   ipcMain.handle("library:remove-folder", async (_, folder: unknown, meta: unknown) => {
     const root = parseAbsolutePath(libraryFolderArgument(folder), "library folder");
@@ -163,12 +175,7 @@ export function registerLibraryIpc({
   ipcMain.handle("library:rescan", async (event, payload: unknown) => {
     if (!trustedCacheRequest(event)) throw new Error("UNTRUSTED_SENDER");
     const request = parseRescanRequest(payload);
-    if (activeLibraryScans.size) throw new Error("LIBRARY_SCAN_BUSY");
-    const controller = new AbortController();
-    const stopOnClose = () => controller.abort();
-    event.sender.once("destroyed", stopOnClose);
-    activeLibraryScans.set(request.meta.requestId, { senderId: event.sender.id, controller });
-    try {
+    return cancellableScan(event, request.meta.requestId, async signal => {
     if (request.folders.length === 0)
       throw new Error("LIBRARY_INVALID_SCHEMA: 音乐库扫描目录无效");
     const roots = sanitizeLibraryRoots(request.folders);
@@ -181,8 +188,8 @@ export function registerLibraryIpc({
     // into its parent; the request still means "every registered root".
     if (!rescanCoversRegisteredRoots(roots, authoritativeRoots, sameCanonicalPath))
       throw new Error("LIBRARY_INVALID_SCHEMA: 只能重新扫描已登记的音乐库目录");
-    return await scanAndCommit(event, authoritativeRoots, authoritativeRoots, request.meta, controller.signal);
-    } finally { activeLibraryScans.delete(request.meta.requestId); event.sender.removeListener("destroyed", stopOnClose); }
+    return await scanAndCommit(event, authoritativeRoots, authoritativeRoots, request.meta, signal);
+    });
   });
   ipcMain.handle("library:cancel-scan", (event, requestId: unknown) => {
     if (!trustedCacheRequest(event) || typeof requestId !== "string") return { ok: false };

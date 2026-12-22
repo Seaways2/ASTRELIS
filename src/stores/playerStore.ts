@@ -932,11 +932,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (get().libraryScanning) return;
     if (!window.desktop) return;
     set({ libraryScanning: true, libraryError: "", libraryScanProgress: { phase: "discovering", completed: 0, total: 0, current: "等待选择目录" } });
-    const stopProgress = window.desktop.library.onScanProgress(libraryScanProgress => set({ libraryScanProgress }));
+    const state = get();
+    const meta = libraryCommandMeta(state.libraryRevision);
+    // Cancellable from the first progress on: before that, the folder dialog is open.
+    const stopProgress = window.desktop.library.onScanProgress(libraryScanProgress => set({ libraryScanProgress, libraryScanRequestId: meta.requestId }));
     try {
-      const state = get();
-      const result = await window.desktop.library.chooseFolder(libraryCommandMeta(state.libraryRevision));
-      if (!result) { set({ libraryScanning: false, libraryScanProgress: null }); return; }
+      const result = await window.desktop.library.chooseFolder(meta);
+      // Nothing comes back when the dialog was closed, or when the scan was cancelled.
+      if (!result) { set({ libraryScanning: false, libraryScanProgress: null, libraryError: get().libraryScanCancelling ? "media.scanCancelled" : "" }); return; }
       if (result.mutation.status === "conflict") {
         await get().hydrateLibrary();
         throw new Error(result.mutation.error?.message || "音乐库已在其他操作中更新，请重试");
@@ -946,7 +949,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       set({ libraryTracks, libraryDerivedIndexCache: null, libraryFolders: result.folders, libraryRevision: result.revision, libraryScanning: false, libraryScanProgress: null,
         libraryError: libraryScanMessage(result.scan) });
     } catch (error) { set({ libraryScanning: false, libraryScanProgress: null, libraryError: error instanceof Error ? error.message : "目录扫描失败" }); }
-    finally { stopProgress(); }
+    finally { stopProgress(); set({ libraryScanRequestId: "", libraryScanCancelling: false }); }
   },
   rescanLibrary: async () => {
     if (get().libraryScanning) return;

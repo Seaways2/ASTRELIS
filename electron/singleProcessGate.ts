@@ -95,7 +95,7 @@ export class SingleProcessGate<T extends object> {
         this.options.onRetirementFailure?.(process, new Error(`PROCESS_RETIREMENT_TIMEOUT after ${timeoutMs}ms`));
         resolve();
       }, timeoutMs);
-      timer.unref?.();
+      // Not unref'd: the next start waits for this timer. It ends with the retirement.
       void settled.then(() => { clearTimeout(timer); resolve(); });
     });
   }

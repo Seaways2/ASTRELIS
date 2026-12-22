@@ -34,10 +34,7 @@ test("a failed termination does not poison later starts", async () => {
   assert.equal(third.id, 3);
 });
 
-test("a termination that never settles only delays the next start by the bound", async t => {
-  // The timer waited for here does not keep Node running, and in Node 22 the test runner does not either.
-  const hold = setInterval(() => {}, 1000);
-  t.after(() => clearInterval(hold));
+test("a termination that never settles only delays the next start by the bound", async () => {
   let starts = 0;
   const failures = [];
   const gate = new SingleProcessGate(

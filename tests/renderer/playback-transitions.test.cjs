@@ -140,11 +140,12 @@ test("repeat-one replays on the Web output although the element pauses before 'e
   const refs = { localNativeReady: { current: false }, localRouteSession: { current: "" } };
   const window = { desktop: { nativeAudio: { command: async () => ({ ok: true }) } } };
   const playExclusive = appFunction("playExclusive", {
-    usePlayerStore: store, videoActiveRef: { current: false }, playbackExclusion: { current: new PlaybackExclusion() }, window, audioEngine, ...refs
+    usePlayerStore: store, videoActiveRef: { current: false }, playbackExclusion: { current: new PlaybackExclusion() }, window, audioEngine, syncClockToSound() {}, ...refs
   });
-  const errors = [];
+  const errors = [], clockSeeks = [];
   const handleLocalEnded = appFunction("handleLocalEnded", {
     usePlayerStore: store, nextQueueIndexAfterEnd, localPlaybackEndLatch: { current: new PlaybackEndLatch() },
+    playbackClock: { seek: position => clockSeeks.push(position) },
     completedLocalPlaybackToken: { current: "" }, playbackBackend: { current: { trackId: "A", native: false } },
     window, setDeviceError: message => errors.push(message), playExclusive, isVideoTrack, audioEngine, ...refs
   });
@@ -157,6 +158,7 @@ test("repeat-one replays on the Web output although the element pauses before 'e
   listeners.get("ended")();
   await settle(); await settle();
   assert.deepEqual(calls, [["seek", 0], ["play"]]);
+  assert.deepEqual(clockSeeks, [0], "the lyrics start over with the song");
   assert.equal(s().playing, true);
   assert.equal(s().currentTime, 0);
   assert.deepEqual(errors, []);

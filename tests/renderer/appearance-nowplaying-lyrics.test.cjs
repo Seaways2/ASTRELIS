@@ -15,6 +15,9 @@ const load = (relative, imports = () => { throw new Error("unexpected import"); 
 };
 const lrc = load("src/utils/lrc.ts");
 const component = read("src/components/NowPlayingLyrics.tsx");
+// Shared with the OBS lyrics page (live output): the lyrics' source, and the scrolling lines.
+const source = read("src/features/lyrics/trackLyrics.ts");
+const list = read("src/features/lyrics/LyricsLines.tsx");
 const css = read("src/styles/appearance/nowplaying.css");
 
 test("LRC lines parse with every time format, several tags per line and the file's offset", () => {
@@ -53,11 +56,12 @@ test("the current line is found by binary search", () => {
 });
 
 test("lyrics come from the online source or the local file; videos and the YouTube web player have none", () => {
-  assert.match(component, /if \(online\) return `online:\$\{online\.provider\}:\$\{online\.id\}`;/);
-  assert.match(component, /const file = track\.sourcePath \|\| track\.nativePath;/);
-  assert.match(component, /window\.desktop\?\.onlineSources\?\.lyrics\(/);
-  assert.match(component, /window\.desktop\?\.library\?\.lyrics\?\.\(key\.slice\("local:"\.length\)\)/);
-  assert.match(component, /if \(!track \|\| isVideoTrack\(track\) \|\| track\.missing\) return "";/);
+  assert.match(component, /const key = enabled \? lyricsKeyOf\(track\) : "";\n  const lines = useTrackLyrics\(key\);/);
+  assert.match(source, /if \(online\) return `online:\$\{online\.provider\}:\$\{online\.id\}`;/);
+  assert.match(source, /const file = track\.sourcePath \|\| track\.nativePath;/);
+  assert.match(source, /window\.desktop\?\.onlineSources\?\.lyrics\(/);
+  assert.match(source, /window\.desktop\?\.library\?\.lyrics\?\.\(key\.slice\("local:"\.length\)\)/);
+  assert.match(source, /if \(!track \|\| isVideoTrack\(track\) \|\| track\.missing\) return "";/);
   const app = read("src/App.tsx");
   // Not in OBS output (like the immersive card); immersive has its own switch.
   assert.match(app, /\{!videoActive && !videoLanding && !state\.obsMode && <NowPlayingLyrics track=\{onlineSession \? undefined : current\} \/>\}/);
@@ -67,28 +71,30 @@ test("lyrics come from the online source or the local file; videos and the YouTu
 });
 
 test("React renders only on a line change; between reports one timer waits for the next line", () => {
-  assert.match(component, /if \(next !== indexRef\.current\) \{ indexRef\.current = next; setIndex\(next\); \}/);
-  assert.match(component, /if \(anchor\.playing && upcoming\) timer = window\.setTimeout\(update,/);
-  assert.match(component, /if \(state\.currentTime === previous\.currentTime && state\.playing === previous\.playing\) return;/);
-  assert.doesNotMatch(component, /requestAnimationFrame/);
+  assert.match(component, /<LyricsLines lines=\{lines\} clock=\{playbackClock\} \/>/);
+  assert.match(list, /if \(next !== indexRef\.current\) \{ indexRef\.current = next; setIndex\(next\); \}/);
+  assert.match(list, /if \(anchor\.playing && upcoming\) timer = window\.setTimeout\(update,/);
+  assert.match(list, /const unsubscribe = clock\.subscribe\(update\);/);
+  assert.match(read("src/app/usePlaybackClockFeed.ts"), /if \(next\.position === last\.position && next\.playing === last\.playing && next\.key === last\.key && next\.run === last\.run\) return;/);
+  assert.doesNotMatch(component + list, /requestAnimationFrame/);
   // The list scrolls by transform, written to the element.
-  assert.match(component, /const transform = `translate3d\(0, \$\{Math\.round\(offset\)\}px, 0\)`;/);
-  assert.match(component, /if \(!instant\) \{ ol\.style\.transform = transform; return; \}/);
+  assert.match(list, /const transform = `translate3d\(0, \$\{Math\.round\(offset\)\}px, 0\)`;/);
+  assert.match(list, /if \(!instant\) \{ ol\.style\.transform = transform; return; \}/);
 });
 
 test("the list starts on the right line, jumps on a seek and re-centres on a resize", () => {
   // The starting line is found before the first paint, so opening the page mid-song does not sweep from line 0.
-  assert.match(component, /const indexRef = useRef\(-1\);\n  useLayoutEffect\(\(\) => \{\n    indexRef\.current = -1;/);
-  assert.match(component, /const instant = last\.ol !== ol \|\| last\.lines !== lines \|\| Math\.abs\(index - last\.index\) > 2;/);
-  assert.match(component, /ol\.style\.transition = "none";\n  ol\.style\.transform = transform;\n  ol\.getBoundingClientRect\(\);[^\n]*\n  ol\.style\.transition = "";/);
-  assert.match(component, /const observer = new ResizeObserver\(\(\) => centreLine\(box, ol, centred\.current\.index, true\)\);/);
-  assert.match(component, /observer\.observe\(box\);\n    observer\.observe\(ol\);\n    return \(\) => observer\.disconnect\(\);/);
+  assert.match(list, /const indexRef = useRef\(-1\);\n  useLayoutEffect\(\(\) => \{\n    indexRef\.current = -1;/);
+  assert.match(list, /const instant = last\.ol !== ol \|\| last\.lines !== lines \|\| Math\.abs\(index - last\.index\) > 2;/);
+  assert.match(list, /ol\.style\.transition = "none";\n  ol\.style\.transform = transform;\n  ol\.getBoundingClientRect\(\);[^\n]*\n  ol\.style\.transition = "";/);
+  assert.match(list, /const observer = new ResizeObserver\(\(\) => centreLine\(box, ol, centred\.current\.index, true\)\);/);
+  assert.match(list, /observer\.observe\(box\);\n    observer\.observe\(ol\);\n    return \(\) => observer\.disconnect\(\);/);
 });
 
 test("only a real 'no lyrics' answer is remembered; failed requests are asked again", async () => {
   const run = async (reply, key = "online:netease:1") => {
-    const source = component.match(/const LASTING_ONLINE_ERRORS[\s\S]*?\n\}\n/)[0];
-    const js = ts.transpileModule(`${source}\nexports.loadLyrics = loadLyrics;`, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const loader = source.match(/const LASTING_ONLINE_ERRORS[\s\S]*?\n\}\n/)[0];
+    const js = ts.transpileModule(`${loader}\nexports.loadLyrics = loadLyrics;`, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
     const exports = {};
     const window = { desktop: { onlineSources: { lyrics: async () => reply }, library: { lyrics: async () => reply } } };
     Function("exports", "window", js)(exports, window);
@@ -101,9 +107,38 @@ test("only a real 'no lyrics' answer is remembered; failed requests are asked ag
     assert.deepEqual(await run({ ok: false, error }), { lyrics: null, lasting: false }, error);
   assert.deepEqual(await run(undefined), { lyrics: null, lasting: false });
   assert.deepEqual(await run({ ok: true, lyrics: null }, "local:D:\\a.flac"), { lyrics: null, lasting: false });
-  assert.match(component, /if \(lines\.length \|\| lasting\) remember\(key, lines\);/);
+  assert.match(source, /if \(lines\.length \|\| lasting\) remember\(key, lines\);/);
 });
 
+test("a retry by one user of the lyrics (the page opened again) also reaches the other (the OBS feed)", async () => {
+  const replies = [{ ok: false, error: "NETWORK" }, { ok: true, lyrics: { lrc: "[00:01.00]found" } }];
+  let asked = 0;
+  const window = { desktop: { onlineSources: { lyrics: async () => replies[asked++] } } };
+  // One hook at a time, as React would run it: state, then the effect.
+  let slot;
+  const react = {
+    useState: initial => { slot.value ??= { now: typeof initial === "function" ? initial() : initial }; const { value } = slot; return [value.now, next => { value.now = next; }]; },
+    useEffect: run => { slot.effect = run; }
+  };
+  const imports = { react, "../../utils/lrc": lrc, "../../utils/videoTrack": { isVideoTrack: () => false } };
+  const exports = {};
+  Function("exports", "require", "window", ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(exports, name => imports[name], window);
+  const render = user => { slot = user; return exports.useTrackLyrics("online:netease:1"); };
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const feed = {}, page = {};
+  render(feed); const stopFeed = feed.effect();
+  render(page); const leavePage = page.effect();
+  await settle();
+  assert.equal(asked, 1, "asked once for both");
+  assert.deepEqual([render(feed), render(page)], [[], []]);
+  leavePage();
+  render(page); page.effect();
+  await settle();
+  assert.equal(asked, 2);
+  assert.deepEqual(render(page).map(line => line.text), ["found"]);
+  assert.deepEqual(render(feed).map(line => line.text), ["found"]);
+  stopFeed();
+});
 test("the switch is remembered, and the lyrics style stays cheap and readable in both themes", () => {
   const store = load("src/stores/nowPlayingStore.ts", name => name === "zustand" ? { create: () => () => ({}) } : (() => { throw new Error(name); })());
   assert.deepEqual(store.normalizeNowPlayingSettings(null), { showLyrics: true });

@@ -52,7 +52,12 @@ contextBridge.exposeInMainWorld("desktop", {
     configure: (patch: { enabled?: boolean; port?: number }) => ipcRenderer.invoke("live-output:configure", patch),
     onState: (listener: (state: unknown) => void) => subscribe("live-output:state", listener),
     pushScene: (scene: string) => ipcRenderer.send("live-output:scene", scene),
-    pushFrame: (frame: { frequency: Uint8Array; frameId: number; meters: unknown }) => ipcRenderer.send("live-output:frame", frame)
+    pushFrame: (frame: { frequency: Uint8Array; frameId: number; meters: unknown }) => ipcRenderer.send("live-output:frame", frame),
+    pushStyle: (style: { accent: string }) => ipcRenderer.send("live-output:style", style),
+    pushTrack: (track: unknown) => ipcRenderer.send("live-output:track", track),
+    pushCover: (cover: { id: string; bytes: Uint8Array }) => ipcRenderer.send("live-output:cover", cover),
+    pushLyrics: (lyrics: unknown) => ipcRenderer.send("live-output:lyrics", lyrics),
+    pushClock: (clock: { key: string; position: number; at: number; playing: boolean; waiting: boolean }) => ipcRenderer.send("live-output:clock", clock)
   },
   setCompact: (enabled: boolean) => ipcRenderer.send("window:compact", enabled),
   setClickThrough: (enabled: boolean) => ipcRenderer.send("window:click-through", enabled),

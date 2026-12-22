@@ -1,6 +1,7 @@
-// Live output LO-1 (LIVE-OUTPUT-PLAN.md): the OBS output page draws the
+// Live output LO-1 (LIVE-OUTPUT-PLAN.md): the OBS visualizer page draws the
 // player's visualizer from the streamed scene and frames, and the player stops
-// its own visualizer while a page is connected but keeps analysing.
+// its own visualizer while such a page is connected but keeps analysing.
+// The lyrics and song card pages (LO-2) are in live-output-pages.test.cjs.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -69,15 +70,21 @@ test("the page's audio source holds the player's latest frame with the player's 
 });
 
 test("the page finds its stream next to itself, or (source build) at a 127.0.0.1 address it was given", () => {
-  const { liveStreamUrl } = load("src/live/liveStream.ts");
-  assert.equal(liveStreamUrl({ href: "http://127.0.0.1:41800/live/visualizer", search: "" }), "http://127.0.0.1:41800/live/stream");
-  assert.equal(liveStreamUrl({ href: "http://127.0.0.1:41800/live/visualizer?mode=pulse", search: "?mode=pulse" }), "http://127.0.0.1:41800/live/stream");
+  const { liveStreamUrl, livePageOf } = load("src/live/liveStream.ts");
+  assert.equal(liveStreamUrl({ href: "http://127.0.0.1:41800/live/visualizer", search: "" }), "http://127.0.0.1:41800/live/stream?page=visualizer");
+  assert.equal(liveStreamUrl({ href: "http://127.0.0.1:41800/live/lyrics?mode=pulse", search: "?mode=pulse" }, "lyrics"), "http://127.0.0.1:41800/live/stream?page=lyrics");
   const dev = "?stream=" + encodeURIComponent("http://127.0.0.1:41800/live/stream");
-  assert.equal(liveStreamUrl({ href: `http://localhost:41739/live.html${dev}`, search: dev }), "http://127.0.0.1:41800/live/stream");
+  assert.equal(liveStreamUrl({ href: `http://localhost:41739/live.html${dev}`, search: dev }, "nowplaying"), "http://127.0.0.1:41800/live/stream?page=nowplaying");
   for (const stream of ["https://example.com/live/stream", "http://192.168.1.2:41800/live/stream", "http://127.0.0.1:41800/other", "javascript:alert(1)"]) {
     const search = "?stream=" + encodeURIComponent(stream);
-    assert.equal(liveStreamUrl({ href: `http://127.0.0.1:41800/live/visualizer${search}`, search }), "http://127.0.0.1:41800/live/stream", stream);
+    assert.equal(liveStreamUrl({ href: `http://127.0.0.1:41800/live/visualizer${search}`, search }), "http://127.0.0.1:41800/live/stream?page=visualizer", stream);
   }
+  for (const page of ["visualizer", "lyrics", "nowplaying"]) {
+    assert.equal(livePageOf({ pathname: `/live/${page}`, search: "" }), page);
+    assert.equal(livePageOf({ pathname: "/live.html", search: `?page=${page}&stream=x` }), page);
+  }
+  assert.equal(livePageOf({ pathname: "/live.html", search: "" }), "visualizer");
+  assert.equal(livePageOf({ pathname: "/live.html", search: "?page=other" }), "visualizer");
 });
 
 test("the page reconnects after the player goes away and treats a silent stream as lost", () => {
@@ -104,7 +111,7 @@ test("the page reconnects after the player goes away and treats a silent stream 
   };
   const seen = [];
   const stop = stream.connectLiveStream("http://127.0.0.1:41800/live/stream", {
-    scene: data => seen.push(["scene", data]), audio: data => seen.push(["audio", data]), connected: open => seen.push(["open", open])
+    events: { scene: data => seen.push(["scene", data]), audio: data => seen.push(["audio", data]) }, connected: open => seen.push(["open", open])
   });
   assert.equal(sources.length, 1);
   sources[0].emit("open");
@@ -134,8 +141,50 @@ test("the page reconnects after the player goes away and treats a silent stream 
   assert.equal(timers.size, 0);
 });
 
+test("each page streams from a host name of its own, and from the plain one where that never opens", () => {
+  const timers = new Map();
+  let nextTimer = 1;
+  const fakeWindow = {
+    setTimeout: (callback, delay) => { const id = nextTimer++; timers.set(id, { callback, delay }); return id; },
+    clearTimeout: id => timers.delete(id)
+  };
+  const sources = [];
+  class FakeEventSource {
+    static CLOSED = 2;
+    constructor(url) { this.url = url; this.readyState = 0; this.listeners = new Map(); sources.push(this); }
+    addEventListener(name, listener) { this.listeners.set(name, listener); }
+    emit(name, data) { this.listeners.get(name)?.({ data }); }
+    refuse() { this.readyState = 2; this.emit("error"); }
+    close() { this.readyState = 2; }
+  }
+  const { connectLiveStream, ownStreamUrl, LIVE_STREAM_RETRY_MS } = load("src/live/liveStream.ts", () => ({}), { window: fakeWindow, EventSource: FakeEventSource });
+  const runTimer = delay => {
+    const [id, timer] = [...timers.entries()].find(([, entry]) => entry.delay === delay);
+    timers.delete(id);
+    timer.callback();
+  };
+  const plain = "http://127.0.0.1:41800/live/stream?page=lyrics";
+  const own = /^http:\/\/live-[a-z0-9]{1,40}\.localhost:41800\/live\/stream\?page=lyrics$/;
+  // A browser opens 6 connections per host name; every page keeps one.
+  assert.match(ownStreamUrl(plain), own);
+  assert.notEqual(ownStreamUrl(plain), ownStreamUrl(plain));
+  const stop = connectLiveStream(plain, { events: {}, connected() {} });
+  assert.match(sources[0].url, own);
+  sources[0].refuse();
+  runTimer(LIVE_STREAM_RETRY_MS);
+  assert.equal(sources[1].url, plain);
+  sources[1].refuse();
+  runTimer(LIVE_STREAM_RETRY_MS);
+  assert.equal(sources[2].url, sources[0].url, "neither yet (the player is off): both are tried");
+  sources[2].emit("open");
+  sources[2].refuse();
+  runTimer(LIVE_STREAM_RETRY_MS);
+  assert.equal(sources[3].url, sources[0].url, "the one that worked is kept");
+  stop();
+});
+
 test("the output page renders the player's own VisualizerCanvas with the stream as its source, transparent and without pointer effects", () => {
-  const page = read("src/live/LiveApp.tsx");
+  const page = read("src/live/LiveVisualizer.tsx");
   assert.match(page, /<VisualizerCanvas/);
   assert.match(page, /audioSource=\{audio\}/);
   assert.match(page, /interactive=\{false\}/);
@@ -150,18 +199,18 @@ test("the output page renders the player's own VisualizerCanvas with the stream 
   assert.match(vite, /live: fileURLToPath\(new URL\("\.\/live\.html", import\.meta\.url\)\)/);
   assert.match(vite, /index: fileURLToPath\(new URL\("\.\/index\.html", import\.meta\.url\)\)/);
   // The page never loads the player's audio engine.
-  for (const file of ["src/live/LiveApp.tsx", "src/live/liveAudio.ts", "src/live/liveScene.ts", "src/live/liveStream.ts", "src/live/main.tsx", "src/visualizers/VisualizerCanvas.tsx", "src/visualizers/visualizerHost.ts"])
+  for (const file of ["src/live/LiveApp.tsx", "src/live/LiveVisualizer.tsx", "src/live/LiveLyrics.tsx", "src/live/LiveNowPlaying.tsx", "src/live/liveInfo.ts", "src/features/lyrics/LyricsLines.tsx", "src/live/liveAudio.ts", "src/live/liveScene.ts", "src/live/liveStream.ts", "src/live/main.tsx", "src/visualizers/VisualizerCanvas.tsx", "src/visualizers/visualizerHost.ts"])
     assert.doesNotMatch(read(file), /from "\.\.\/audio\/AudioEngine"/, file);
 });
 
-test("with an OBS page connected the player stops its own visualizer and keeps analysing, also minimized", () => {
+test("with an OBS visualizer page connected the player stops its own visualizer and keeps analysing, also minimized", () => {
   const app = readAppSource();
-  assert.match(app, /const liveOutputActive = liveOutput\.listening && liveOutput\.clients > 0;/);
+  assert.match(app, /const liveOutputActive = liveVisualizerShown\(liveOutput\);/);
   assert.match(app, /const analysisNeeded = playbackActive && \(liveOutputActive \|\| \(visualsVisible && \(/);
   assert.match(app, /visible=\{visualsVisible && !liveOutputActive\}/);
   assert.match(app, /audioSource=\{audioEngine\}/);
   assert.match(app, /\$\{liveOutputActive \? "visual-live-output" : ""\}/);
-  assert.match(app, /liveOutputActive && <div className="visual-live-note" role="status">\{t\("liveOutput\.drawingInObs", \{ count: liveOutput\.clients \}\)\}<\/div>/);
+  assert.match(app, /liveOutputActive && <div className="visual-live-note" role="status">\{t\("liveOutput\.drawingInObs", \{ count: liveOutput\.pages\.visualizer \}\)\}<\/div>/);
   assert.match(app, /const liveScene = liveOutput\.listening \? encodeLiveScene\(\{/);
   assert.match(app, /useLiveOutputFeed\(liveOutput, liveScene, displayedVisualizer === "studioVu", playbackActive\);/);
   const css = read("src/styles/appearance/visualizer.css");
@@ -171,7 +220,9 @@ test("with an OBS page connected the player stops its own visualizer and keeps a
 test("the feed runs on a timer (not rAF), sends only new frames and nothing while output is off", () => {
   const hook = read("src/app/useLiveOutput.ts");
   assert.match(hook, /export const LIVE_FRAME_MS = 16;/);
-  assert.match(hook, /const sending = state\.listening && state\.clients > 0;/);
+  // Lyrics and song card pages leave the player's own visualizer running.
+  assert.match(hook, /export const liveVisualizerShown = \(state: LiveOutputState\) => state\.listening && state\.pages\.visualizer > 0;/);
+  assert.match(hook, /const sending = liveVisualizerShown\(state\);/);
   assert.match(hook, /window\.setInterval\(/);
   assert.doesNotMatch(hook, /requestAnimationFrame/);
   assert.match(hook, /const frequency = audioEngine\.getFrequencyData\(\);\s*const frameId = audioEngine\.frameId\(\);\s*if \(frameId === lastId\) return;/);
@@ -184,6 +235,15 @@ test("settings: the live output card sits before the cache card", () => {
   assert.match(settings, /<LiveOutputSettings \/>\n\s*<CacheSettings \/>\n\s*<DefaultPlayerSettings \/>/);
   const card = read("src/components/LiveOutputSettings.tsx");
   assert.match(card, /api\.configure\(\{ enabled \}\)/);
-  assert.match(card, /liveVisualizerUrl\(state\.port\)/);
-  assert.equal(load("src/live/liveConstants.ts").liveVisualizerUrl(41800), "http://127.0.0.1:41800/live/visualizer");
+  // StrictMode remounts (source build): the switch must not stay busy after its first use.
+  assert.match(card, /useEffect\(\(\) => \{ mounted\.current = true; return \(\) => \{ mounted\.current = false; \}; \}, \[\]\);/);
+  assert.match(card, /LIVE_PAGES\.map\(page => <LiveLink key=\{page\} page=\{page\} port=\{state\.port\}/);
+  const { LIVE_PAGES, livePageUrl } = load("src/live/liveConstants.ts");
+  assert.deepEqual(LIVE_PAGES.map(page => livePageUrl(41800, page)),
+    ["http://127.0.0.1:41800/live/visualizer", "http://127.0.0.1:41800/live/lyrics", "http://127.0.0.1:41800/live/nowplaying"]);
+  const { liveOutputMessages } = load("src/i18n/liveOutput.ts");
+  for (const [language, messages] of Object.entries(liveOutputMessages)) {
+    assert.deepEqual(Object.keys(messages), Object.keys(liveOutputMessages["zh-CN"]), language);
+    for (const page of LIVE_PAGES) assert.ok(messages[`liveOutput.link.${page}`] && messages[`liveOutput.linkHint.${page}`], `${language} ${page}`);
+  }
 });

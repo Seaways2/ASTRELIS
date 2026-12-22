@@ -1,5 +1,5 @@
-// Live output LO-1 (LIVE-OUTPUT-PLAN.md): the 127.0.0.1 page server and its
-// stream, the checks on what the player sends, the saved switch and the IPC.
+// Live output LO-1 and LO-2 (LIVE-OUTPUT-PLAN.md): the 127.0.0.1 page server and
+// its stream, the checks on what the player sends, the saved switch and the IPC.
 // The server runs on a real socket here (port 0: a free one), in plain Node.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -12,7 +12,8 @@ const Module = require("node:module");
 
 const root = path.resolve(__dirname, "../..");
 const { LiveOutputServer } = require(path.join(root, "dist-electron/liveOutput/LiveOutputServer.js"));
-const { liveAudioData, liveSceneData, LIVE_OUTPUT_DEFAULT_PORT } = require(path.join(root, "dist-electron/liveOutput/liveOutputProtocol.js"));
+const protocol = require(path.join(root, "dist-electron/liveOutput/liveOutputProtocol.js"));
+const { liveAudioData, liveSceneData, LIVE_OUTPUT_DEFAULT_PORT } = protocol;
 const { LiveOutputSettingsFile, defaultLiveOutputSettings, normalizeLiveOutputSettings, validateLiveOutputPatch } =
   require(path.join(root, "dist-electron/liveOutput/liveOutputSettings.js"));
 
@@ -50,9 +51,9 @@ function request(port, pathname, { method = "GET", headers = {} } = {}) {
 }
 
 /** An SSE client: parsed events in arrival order. */
-function openStream(port, headers = {}) {
+function openStream(port, headers = {}, page) {
   return new Promise((resolve, reject) => {
-    const outgoing = http.get({ host: "127.0.0.1", port, path: "/live/stream", headers, agent: false }, response => {
+    const outgoing = http.get({ host: "127.0.0.1", port, path: page ? `/live/stream?page=${page}` : "/live/stream", headers, agent: false }, response => {
       const events = [];
       let buffer = "";
       let ended = false;
@@ -88,6 +89,7 @@ async function until(check, what, timeout = 2000) {
   }
 }
 
+const NO_PAGES = { visualizer: 0, lyrics: 0, nowplaying: 0 };
 const meters = { left: .5, right: .4, peak: .6, rms: .3, low: .2, mid: .1, high: .05, sampleRate: 48000 };
 const frame = (id = 1) => ({ frequency: new Uint8Array(256).fill(id % 256), frameId: id, meters });
 
@@ -155,6 +157,29 @@ test("the stream counts pages, replays the latest scene and frame, and forgets a
   second.close();
   await until(() => server.clientCount === 0, "the last page leaving");
   assert.deepEqual(counts, [1, 2, 1, 0]);
+});
+
+test("each page may stream from its own .localhost name; nothing else is served there", async t => {
+  const { port } = await started(t);
+  const origin = `http://127.0.0.1:${port}`;
+  // More pages than a browser's 6 connections per host name, each on another name.
+  const pages = [];
+  for (let index = 0; index < 8; index++) pages.push(await openStream(port, { host: `live-p${index}.localhost:${port}`, origin }, "nowplaying"));
+  for (const page of pages) {
+    assert.equal(page.status, 200);
+    // The page itself is on 127.0.0.1: for it the stream is another origin.
+    assert.equal(page.headers["access-control-allow-origin"], origin);
+    assert.equal(page.headers.vary, "Origin");
+    page.close();
+  }
+  const host = `live-p1.localhost:${port}`;
+  for (const pathname of ["/live/lyrics", "/live/visualizer", "/live/assets/live-a1.js", "/live/cover/x"])
+    assert.equal((await request(port, pathname, { headers: { host } })).status, 404, pathname);
+  for (const bad of [`localhost.evil.example:${port}`, `live-p1.localhost.evil.example:${port}`, `live-p1.localhost:${port + 1}`, `other.localhost:${port}`, `live-.localhost:${port}`, `live-a.live-b.localhost:${port}`])
+    assert.equal((await openStream(port, { host: bad, origin })).status, 403, bad);
+  // Another site's page may not read it there either.
+  assert.equal((await openStream(port, { host, origin: "https://example.com" })).status, 403);
+  assert.equal((await openStream(port, { host, origin: `http://${host}` })).status, 403);
 });
 
 test("stopping ends every stream and frees the port; a taken port is reported, never moved", async t => {
@@ -271,14 +296,14 @@ test("only the player window's page may switch output and feed it; frames go out
   const foreign = { sender: {}, senderFrame: {} }, childFrame = { sender: window.webContents, senderFrame: {} };
   assert.equal(await handlers.get("live-output:state")(foreign), null);
   assert.equal(await handlers.get("live-output:state")(childFrame), null);
-  assert.deepEqual(await handlers.get("live-output:state")(trusted), { enabled: false, port: 41800, listening: false, clients: 0 });
+  assert.deepEqual(await handlers.get("live-output:state")(trusted), { enabled: false, port: 41800, listening: false, clients: 0, pages: NO_PAGES });
   assert.equal((await handlers.get("live-output:configure")(foreign, { enabled: true })).ok, false);
   assert.deepEqual((await handlers.get("live-output:configure")(trusted, { enabled: "yes" })).error, "INVALID");
 
   const port = await freePort();
   const on = await handlers.get("live-output:configure")(trusted, { enabled: true, port });
   assert.equal(on.ok, true);
-  assert.deepEqual(on.state, { enabled: true, port, listening: true, clients: 0 });
+  assert.deepEqual(on.state, { enabled: true, port, listening: true, clients: 0, pages: NO_PAGES });
   assert.deepEqual(sent.at(-1), ["live-output:state", on.state]);
 
   listeners.get("live-output:scene")(foreign, JSON.stringify({ mode: "pulse" }));
@@ -305,7 +330,7 @@ test("only the player window's page may switch output and feed it; frames go out
   assert.equal(JSON.parse(later.events[0].data).mode, "spectrum");
 
   const off = await handlers.get("live-output:configure")(trusted, { enabled: false });
-  assert.deepEqual(off.state, { enabled: false, port: moved, listening: false, clients: 0 });
+  assert.deepEqual(off.state, { enabled: false, port: moved, listening: false, clients: 0, pages: NO_PAGES });
   await until(() => later.ended, "the page to be cut off");
   await assert.rejects(request(moved, "/live/visualizer"), /ECONNREFUSED/);
 });
@@ -319,7 +344,7 @@ test("a taken port is reported to the window and the saved choice stays on for t
   const result = await handlers.get("live-output:configure")(trusted, { enabled: true, port: rival.address().port });
   assert.equal(result.ok, false);
   assert.equal(result.error, "PORT_IN_USE");
-  assert.deepEqual(result.state, { enabled: true, port: rival.address().port, listening: false, clients: 0, error: "PORT_IN_USE" });
+  assert.deepEqual(result.state, { enabled: true, port: rival.address().port, listening: false, clients: 0, pages: NO_PAGES, error: "PORT_IN_USE" });
   assert.equal(sent.at(-1)[1].error, "PORT_IN_USE");
   const off = await handlers.get("live-output:configure")(trusted, { enabled: false });
   assert.equal(off.ok, true);
@@ -337,4 +362,201 @@ test("main opens the server with the app and closes it on quit; the module never
   assert.match(server, /server\.listen\(port, "127\.0\.0\.1",/);
   assert.doesNotMatch(server, /from "electron"/);
   assert.match(fs.readFileSync(path.join(root, "electron/tsconfig.json"), "utf8"), /"liveOutput\/\*\*\/\*\.ts"/);
+});
+
+// ---- LO-2: lyrics and song card pages ----
+
+const png = () => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(24, 1)]);
+
+test("each page is live.html at its own path, and hears only the events it shows, replayed in order", async t => {
+  const { server, port } = await started(t, { heartbeatMs: 1000 });
+  for (const pathname of ["/live/visualizer", "/live/lyrics", "/live/nowplaying"]) {
+    const page = await request(port, pathname);
+    assert.equal(page.status, 200, pathname);
+    assert.match(page.body.toString(), /\.\/assets\/live-a1\.js/);
+  }
+  for (const pathname of ["/live/lyrics/", "/live/other", "/live/cover/", "/live/cover/x"])
+    assert.equal((await request(port, pathname)).status, 404, pathname);
+  server.publish("clock", protocol.liveClockData({ key: "a", position: 1, at: 1000, playing: true }));
+  server.publish("lyrics", protocol.liveLyricsData({ key: "a", lines: [{ time: 1, text: "one" }] }));
+  server.publish("track", protocol.liveTrackEvent(protocol.liveTrackInfo({ key: "a", title: "Song" })));
+  server.publishScene(liveSceneData(JSON.stringify({ mode: "spectrum" })));
+  server.publish("style", protocol.liveStyleData({ accent: "#AABBCC" }));
+  server.publishAudio(liveAudioData(frame(5)));
+  const lyrics = await openStream(port, {}, "lyrics");
+  const card = await openStream(port, {}, "nowplaying");
+  const visualizer = await openStream(port, {}, "visualizer");
+  const unknown = await openStream(port, {}, "other");
+  await until(() => lyrics.events.length >= 4 && card.events.length >= 3 && visualizer.events.length >= 2 && unknown.events.length >= 2, "the replays");
+  assert.deepEqual(lyrics.events.map(event => event.name), ["style", "track", "lyrics", "clock"]);
+  assert.deepEqual(card.events.map(event => event.name), ["style", "track", "clock"]);
+  assert.deepEqual(visualizer.events.map(event => event.name), ["scene", "audio"]);
+  // An unknown page is a visualizer page (the LO-1 links have no ?page=).
+  assert.deepEqual(unknown.events.map(event => event.name), ["scene", "audio"]);
+  assert.equal(JSON.parse(lyrics.events[0].data).accent, "#aabbcc");
+  assert.deepEqual(server.pageCounts, { visualizer: 2, lyrics: 1, nowplaying: 1 });
+  assert.equal(server.wants("audio"), true);
+  assert.equal(server.wants("lyrics"), true);
+  // Live events go only where they are shown.
+  server.publish("clock", protocol.liveClockData({ key: "a", position: 2, at: 2000, playing: false }));
+  server.publishAudio(liveAudioData(frame(6)));
+  await until(() => card.events.length >= 4 && visualizer.events.length >= 3, "the live events");
+  assert.equal(lyrics.events.at(-1).name, "clock");
+  assert.equal(card.events.at(-1).name, "clock");
+  assert.equal(visualizer.events.at(-1).name, "audio");
+  assert.equal(lyrics.events.some(event => event.name === "audio" || event.name === "scene"), false);
+  visualizer.close();
+  unknown.close();
+  await until(() => server.pageCounts.visualizer === 0, "the visualizer pages leaving");
+  assert.equal(server.wants("audio"), false);
+  lyrics.close();
+  card.close();
+});
+
+test("source build: each page's redirect names the page and the stream", async t => {
+  const { port } = await started(t, { devUrl: "http://localhost:41739" });
+  const page = await request(port, "/live/lyrics?page=visualizer&stream=http://elsewhere/");
+  assert.equal(page.status, 302);
+  const target = new URL(page.headers.location);
+  assert.equal(target.pathname, "/live.html");
+  assert.equal(target.searchParams.get("page"), "lyrics");
+  assert.equal(target.searchParams.get("stream"), `http://127.0.0.1:${port}/live/stream`);
+});
+
+test("a cover is served at a random path until the next one; old paths are gone", async t => {
+  const { server, port } = await started(t);
+  const first = server.setCover(png(), "image/png");
+  assert.match(first, /^\/live\/cover\/[A-Za-z0-9_-]{22}$/);
+  const image = await request(port, first);
+  assert.equal(image.status, 200);
+  assert.equal(image.headers["content-type"], "image/png");
+  assert.equal(image.headers["x-content-type-options"], "nosniff");
+  assert.equal(image.headers["cross-origin-resource-policy"], "same-origin");
+  assert.deepEqual(image.body, png());
+  const second = server.setCover(png(), "image/png");
+  assert.notEqual(second, first);
+  assert.equal((await request(port, first)).status, 404);
+  assert.equal((await request(port, second)).status, 200);
+  server.clearCover();
+  assert.equal((await request(port, second)).status, 404);
+  // The source build's page (another origin) may show it.
+  const dev = await started(t, { devUrl: "http://localhost:41739" });
+  assert.equal((await request(dev.port, dev.server.setCover(png(), "image/png"))).headers["cross-origin-resource-policy"], "cross-origin");
+});
+
+test("song, lyrics, clock and colours from the player are checked; covers only by their bytes and from the music services' hosts", () => {
+  assert.equal(protocol.liveStyleData({ accent: "#A1B2C3" }), '{"accent":"#a1b2c3"}');
+  for (const bad of [null, {}, { accent: "red" }, { accent: "#abc" }, { accent: "#a1b2c3;x" }]) assert.equal(protocol.liveStyleData(bad), undefined);
+
+  const info = protocol.liveTrackInfo({ key: "k", title: "T".repeat(900), artist: 3, album: "A", coverUrl: "https://p1.music.126.net/x.jpg?param=300y300" });
+  assert.equal(info.title.length, 500);
+  assert.equal(info.artist, undefined);
+  assert.equal(info.coverUrl, "https://p1.music.126.net/x.jpg?param=300y300");
+  assert.deepEqual(JSON.parse(protocol.liveTrackEvent(info)), { key: "k", title: info.title, artist: "", album: "A", cover: "https://p1.music.126.net/x.jpg?param=300y300" });
+  for (const url of ["http://p1.music.126.net/x.jpg", "https://music.126.net.evil.com/x.jpg", "https://evil.com/x.jpg", "file:///C:/a.jpg",
+    "auralis-media://local/C%3A%2Fa.jpg", "blob:http://x/1", "https://user@i.ytimg.com/x.jpg", "https://i.ytimg.com:444/x.jpg"])
+    assert.equal(protocol.liveTrackInfo({ key: "k", coverUrl: url }).coverUrl, undefined, url);
+  for (const url of ["https://i.ytimg.com/vi/x/hq.jpg", "https://lh3.googleusercontent.com/a=w544-h544", "https://y.gtimg.cn/music/photo_new/T002R300x300M000a.jpg", "https://c1.kgimg.com/stdmusic/480/a.jpg"])
+    assert.equal(protocol.liveTrackInfo({ key: "k", coverUrl: url }).coverUrl, url, url);
+  assert.equal(protocol.liveTrackInfo({ key: "k", coverPending: true }).coverPending, false, "an image without a name would never come");
+  const pending = protocol.liveTrackInfo({ key: "k", coverPending: true, coverId: "pic-1" });
+  assert.equal(protocol.liveTrackEvent(pending).includes("pic-1"), false, "the picture's name stays in main");
+  assert.equal(JSON.parse(protocol.liveTrackEvent(pending)).pending, true);
+  assert.equal(JSON.parse(protocol.liveTrackEvent(pending, "/live/cover/x")).cover, "/live/cover/x");
+  assert.equal(JSON.parse(protocol.liveTrackEvent(pending, "/live/cover/x")).pending, undefined);
+  assert.equal(protocol.liveTrackInfo({ key: "k", coverUrl: "https://i.ytimg.com/a.jpg", coverPending: true, coverId: "pic-1" }).coverPending, false);
+  for (const id of ["", "a b", "x".repeat(65), "C:\\a.jpg", 3]) assert.equal(protocol.liveTrackInfo({ key: "k", coverPending: true, coverId: id }).coverId, undefined);
+  for (const bad of [null, [], { title: "x" }, { key: 1 }, { key: "x".repeat(2049) }]) assert.equal(protocol.liveTrackInfo(bad), undefined);
+
+  assert.deepEqual(JSON.parse(protocol.liveLyricsData({ key: "k", lines: [{ time: 1.5, text: "a", translation: "甲" }, { time: 2, text: "" }] })),
+    { key: "k", lines: [[1.5, "a", "甲"], [2, ""]] });
+  for (const bad of [{ key: "k" }, { key: "k", lines: [{ time: -1, text: "a" }] }, { key: "k", lines: [{ time: Number.NaN, text: "a" }] },
+    { key: "k", lines: [{ time: 1 }] }, { key: "k", lines: Array.from({ length: 2001 }, () => ({ time: 1, text: "a" })) }])
+    assert.equal(protocol.liveLyricsData(bad), undefined);
+
+  assert.deepEqual(JSON.parse(protocol.liveClockData({ key: "k", position: 3.25, at: 1700000000000, playing: true, extra: 1 })),
+    { key: "k", position: 3.25, at: 1700000000000, playing: true });
+  assert.equal(JSON.parse(protocol.liveClockData({ key: "k", position: 0, at: 1, playing: false, waiting: true })).waiting, true);
+  assert.equal(JSON.parse(protocol.liveClockData({ key: "k", position: 0, at: 1, playing: true, waiting: true })).waiting, undefined);
+  for (const bad of [{ key: "k", position: -1, at: 1, playing: true }, { key: "k", position: 1, at: Number.POSITIVE_INFINITY, playing: true }, { key: "k", position: 1, at: 1, playing: 1 }])
+    assert.equal(protocol.liveClockData(bad), undefined);
+
+  assert.equal(protocol.liveCoverType(png()), "image/png");
+  assert.equal(protocol.liveCoverType(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(12)])), "image/jpeg");
+  assert.equal(protocol.liveCoverType(Buffer.from("RIFF\0\0\0\0WEBPVP8 ", "latin1")), "image/webp");
+  assert.equal(protocol.liveCoverType(Buffer.from("<svg onload=alert(1)>", "latin1")), undefined);
+  assert.equal(protocol.liveCoverType(Buffer.from([0x89, 0x50])), undefined);
+  const pooled = Buffer.concat([Buffer.alloc(64), png(), Buffer.alloc(64)]).subarray(64, 64 + png().length);
+  const cover = protocol.liveCoverOf({ id: "pic-1", bytes: new Uint8Array(pooled.buffer, pooled.byteOffset, pooled.length) });
+  assert.equal(cover.type, "image/png");
+  assert.equal(cover.body.length, png().length);
+  assert.equal(protocol.liveCoverOf({ id: "pic-1", bytes: Buffer.alloc(8 * 1024 * 1024 + 1) }), undefined);
+  assert.equal(protocol.liveCoverOf({ id: "pic-1", bytes: [1, 2, 3] }), undefined);
+  assert.equal(protocol.liveCoverOf({ bytes: png() }), undefined);
+  // The page and main keep the same host list.
+  const constants = fs.readFileSync(path.join(root, "src/live/liveConstants.ts"), "utf8");
+  const hosts = JSON.parse(`[${/LIVE_COVER_HOSTS: readonly string\[\] = \[([\s\S]*?)\];/.exec(constants)[1]}]`);
+  assert.deepEqual(hosts, protocol.LIVE_COVER_HOSTS);
+});
+
+test("the player's song, cover, lyrics and clock reach the pages; frames only while a visualizer page is connected", async t => {
+  const { handle, handlers, listeners, sent, trusted } = loadIpc(t);
+  handle.start();
+  const foreign = { sender: {}, senderFrame: {} };
+  const port = await freePort();
+  await handlers.get("live-output:configure")(trusted, { enabled: true, port });
+  listeners.get("live-output:style")(trusted, { accent: "#112233" });
+  listeners.get("live-output:track")(trusted, { key: "song-1", title: "One", artist: "A", coverPending: true, coverId: "pic-1" });
+  listeners.get("live-output:lyrics")(trusted, { key: "song-1", lines: [{ time: 1, text: "la" }] });
+  listeners.get("live-output:clock")(trusted, { key: "song-1", position: 4, at: 1234, playing: true });
+  listeners.get("live-output:track")(foreign, { key: "evil", title: "x" });
+  const card = await openStream(port, {}, "nowplaying");
+  await until(() => card.events.length >= 3, "the card's replay");
+  assert.deepEqual(card.events.map(event => event.name), ["style", "track", "clock"]);
+  assert.deepEqual(JSON.parse(card.events[1].data), { key: "song-1", title: "One", artist: "A", album: "", cover: null, pending: true });
+  await until(() => sent.at(-1)[1].pages.nowplaying === 1, "the window to hear of the card");
+  assert.equal(sent.at(-1)[1].pages.visualizer, 0);
+  // Only a visualizer page takes frames.
+  listeners.get("live-output:frame")(trusted, frame(9));
+
+  // A late cover of another picture, or not an image, is dropped; the right one is served.
+  listeners.get("live-output:cover")(trusted, { id: "pic-0", bytes: new Uint8Array(png()) });
+  listeners.get("live-output:cover")(trusted, { id: "pic-1", bytes: new Uint8Array(Buffer.from("not an image at all")) });
+  listeners.get("live-output:cover")(foreign, { id: "pic-1", bytes: new Uint8Array(png()) });
+  listeners.get("live-output:cover")(trusted, { id: "pic-1", bytes: new Uint8Array(png()) });
+  await until(() => card.events.filter(event => event.name === "track").length >= 2, "the track with its cover");
+  const withCover = JSON.parse(card.events.filter(event => event.name === "track").at(-1).data);
+  assert.match(withCover.cover, /^\/live\/cover\//);
+  assert.equal(withCover.pending, undefined);
+  assert.deepEqual((await request(port, withCover.cover)).body, png());
+  assert.equal(card.events.filter(event => event.name === "track").length, 2, "one track event per accepted cover");
+
+  // The album's next song has the same picture: it keeps its path, so the page does not load (and blink) it again.
+  listeners.get("live-output:track")(trusted, { key: "song-1b", title: "One, part two", artist: "A", coverPending: true, coverId: "pic-1" });
+  listeners.get("live-output:cover")(trusted, { id: "pic-1", bytes: new Uint8Array(png()) });
+  await until(() => card.events.filter(event => event.name === "track").length >= 3, "the album's next song");
+  const nextOnAlbum = JSON.parse(card.events.filter(event => event.name === "track").at(-1).data);
+  assert.deepEqual([nextOnAlbum.key, nextOnAlbum.cover, nextOnAlbum.pending], ["song-1b", withCover.cover, undefined]);
+  // Another picture drops it.
+  listeners.get("live-output:track")(trusted, { key: "song-2", title: "Two", coverUrl: "https://i.ytimg.com/vi/b/hq.jpg", coverId: "pic-2" });
+  await until(() => card.events.filter(event => event.name === "track").length >= 4, "the next song");
+  assert.equal(JSON.parse(card.events.filter(event => event.name === "track").at(-1).data).cover, "https://i.ytimg.com/vi/b/hq.jpg");
+  assert.equal((await request(port, withCover.cover)).status, 404);
+  assert.equal(card.events.some(event => event.name === "audio" || event.name === "lyrics"), false);
+
+  // Another port: the new server replays the song, lyrics and clock too.
+  listeners.get("live-output:track")(trusted, { key: "song-3", title: "Three", coverPending: true, coverId: "pic-3" });
+  listeners.get("live-output:cover")(trusted, { id: "pic-3", bytes: new Uint8Array(png()) });
+  const moved = await freePort();
+  await handlers.get("live-output:configure")(trusted, { port: moved });
+  await until(() => card.ended, "the old card to be cut off");
+  const lyrics = await openStream(moved, {}, "lyrics");
+  await until(() => lyrics.events.length >= 4, "the lyrics replay on the new port");
+  assert.deepEqual(lyrics.events.map(event => event.name), ["style", "track", "lyrics", "clock"]);
+  const replayed = JSON.parse(lyrics.events[1].data);
+  assert.equal(replayed.key, "song-3");
+  assert.equal((await request(moved, replayed.cover)).status, 200);
+  assert.deepEqual(JSON.parse(lyrics.events[2].data).lines, [[1, "la"]]);
+  assert.equal(JSON.parse(lyrics.events[3].data).position, 4);
+  lyrics.close();
 });

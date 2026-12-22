@@ -22,7 +22,12 @@ declare global {
   type FileAssociationResult = { ok: true; state: FileAssociationState } | { ok: false; error: string; state?: FileAssociationState };
   type LiveOutputError = "PORT_IN_USE" | "LISTEN_FAILED" | "SAVE_FAILED" | "INVALID" | "READ_FAILED";
   /** electron/liveOutput/liveOutputIpc.ts LiveOutputState. */
-  interface LiveOutputState { enabled: boolean; port: number; listening: boolean; clients: number; error?: LiveOutputError }
+  interface LiveOutputState {
+    enabled: boolean; port: number; listening: boolean; clients: number;
+    /** Connected pages by kind (/live/visualizer, /live/lyrics, /live/nowplaying). */
+    pages: { visualizer: number; lyrics: number; nowplaying: number };
+    error?: LiveOutputError;
+  }
   interface DesktopPreferencesResult {
     ok: boolean;
     preferences: DesktopPreferences;
@@ -79,6 +84,14 @@ declare global {
         /** The visualizer options as JSON text (src/live/liveScene.ts). */
         pushScene(scene: string): void;
         pushFrame(frame: { frequency: Uint8Array; frameId: number; meters: import("./audio").MeterSnapshot }): void;
+        /** The pages' accent (#rrggbb). */
+        pushStyle(style: { accent: string }): void;
+        /** The current song; coverPending: its image follows by pushCover under coverId (an online cover goes as coverUrl). */
+        pushTrack(track: { key: string; title?: string; artist?: string; album?: string; coverUrl?: string; coverPending?: boolean; coverId?: string }): void;
+        pushCover(cover: { id: string; bytes: Uint8Array }): void;
+        pushLyrics(lyrics: { key: string; lines: readonly import("../utils/lrc").LyricLine[] }): void;
+        /** The position (s) at wall-clock time `at` (Date.now()). */
+        pushClock(clock: { key: string; position: number; at: number; playing: boolean; waiting: boolean }): void;
       };
       setCompact(enabled: boolean): void;
       setClickThrough(enabled: boolean): void;

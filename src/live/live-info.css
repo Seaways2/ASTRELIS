@@ -1,0 +1,102 @@
+/* The OBS lyrics and song card pages (LiveLyrics.tsx, LiveNowPlaying.tsx).
+   Transparent pages sized by the browser source: the user sets the source's
+   width and height in OBS, and the text follows its height. Like the
+   player's lyrics and card (nowplaying.css): only opacity, colour and
+   transform move, no glow or blur. */
+
+/* ---- Lyrics ----
+   About five lines in the source's height, the current one in the middle. */
+.live-lyrics {
+  --live-lyric-size: clamp(14px, min(100vh / 6.6, 5vw), 96px);
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  text-align: center;
+  /* Microsoft YaHei first, as in the player: a Latin-first stack mixes stroke weights in Chinese. */
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", Inter, sans-serif;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity .8s ease;
+}
+.live-lyrics.shown { opacity: 1; transition-duration: .4s; }
+.live-lyrics .np-lyrics-viewport {
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent); /* OBS 30 and older */
+  mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent);
+}
+.live-lyrics .np-lyrics-lines {
+  margin: 0;
+  padding: 0 4vw;
+  list-style: none;
+  transition: transform .5s cubic-bezier(.22, .8, .3, 1);
+}
+.live-lyrics .np-lyrics-lines li {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--live-lyric-size) * .06);
+  padding: calc(var(--live-lyric-size) * .18) 0;
+  color: rgba(236, 244, 246, .55);
+  font-size: var(--live-lyric-size);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  /* Readable over any scene the source sits on. */
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .7), 0 0 2px rgba(0, 0, 0, .55);
+  transform: scale(.9);
+  transition: color .3s ease, transform .4s ease;
+}
+.live-lyrics .np-lyrics-lines li.current { color: var(--accent); transform: none; }
+.live-lyrics .np-lyrics-lines li small { color: rgba(222, 234, 237, .55); font-size: .68em; line-height: 1.3; }
+.live-lyrics .np-lyrics-lines li.current small { color: rgba(240, 246, 247, .9); }
+.live-lyrics .np-lyrics-lines li.blank { height: calc(var(--live-lyric-size) * .6); padding: 0; }
+
+/* ---- Song card ----
+   The whole source is the card: the cover as tall as the card allows, the
+   texts beside it, all sized by the source's height. */
+.live-card {
+  --live-pad: 9vh;
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7vh;
+  padding: var(--live-pad) calc(var(--live-pad) * 1.6) var(--live-pad) var(--live-pad);
+  border: 1px solid rgba(160, 205, 213, .16);
+  border-radius: min(12vh, 22px);
+  background: rgba(6, 12, 15, .74);
+  color: #e6f0f2;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(4vh);
+  transition: opacity 1s ease, transform 1s ease;
+}
+.live-card.shown { opacity: 1; transform: none; transition-duration: .5s; }
+.live-card-art {
+  height: calc(100vh - 2 * var(--live-pad));
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: min(8vh, 14px);
+  color: var(--accent);
+  background: #142227;
+}
+/* OBS 30 and older (Chromium 103) have no color-mix(). A plain fallback above it
+   would not do: with a var() inside, it only fails once it is computed. */
+@supports (background: color-mix(in srgb, red, blue)) {
+  .live-card-art { background: color-mix(in srgb, var(--accent) 16%, #0b1518); }
+}
+.live-card-art > * { grid-area: 1 / 1; }
+.live-card-art img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .35s ease; }
+.live-card-art img.ready { opacity: 1; }
+.live-card-art svg { width: 48%; height: 48%; opacity: .7; }
+.live-card-copy { min-width: 0; display: grid; gap: 3vh; animation: live-card-in .45s ease; }
+.live-card-copy > span { color: var(--accent); font: 600 9vh/1.2 "JetBrains Mono", monospace; letter-spacing: .12em; }
+.live-card-copy :is(b, small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: Inter, "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; }
+.live-card-copy b { font-size: 19vh; font-weight: 600; line-height: 1.25; }
+.live-card-copy small { color: #9fb3b8; font-size: 12vh; line-height: 1.3; }
+@keyframes live-card-in { from { opacity: 0; transform: translateX(-2vh); } to { opacity: 1; transform: none; } }

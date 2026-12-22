@@ -44,16 +44,19 @@
 .app-shell.theme-light .default-player-note { color: #506b77; }
 .app-shell.theme-light .default-player-error { color: #b42318; }
 .app-shell.theme-light .default-player-label .default-player-status[data-level="all"] { color: #1f5f4a; }
-/* Settings -> Live output (LiveOutputSettings.tsx): the link sits under its title, the field and Copy side by side. */
+/* Settings -> Live output (LiveOutputSettings.tsx): one row per OBS page, its link and Copy side by side. */
 .system-setting-row small.live-output-status { margin: 0; text-align: right; }
 .live-output-status:is([data-state="ready"], [data-state="connected"]) { color: var(--accent); }
 .system-setting-row small.live-output-status[data-state="error"], .live-output-error { color: #ef9ca4; }
-.system-setting-row.live-output-link-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.live-output-link { justify-content: stretch; gap: 8px; }
-.live-output-link input { flex: 1; min-width: 0; height: 32px; padding: 0 9px; color: inherit; background: rgba(5,12,16,.52); border: 1px solid var(--surface-glass-border); border-radius: 5px; font: 12px "JetBrains Mono", monospace; }
+.app-shell .system-setting-row.live-output-link-row { grid-template-columns: minmax(110px, 1fr) minmax(0, auto); }
+.live-output-link { gap: 8px; }
+/* Wide enough for the longest link: they differ only at the end. */
+.live-output-link input { flex: 0 1 296px; width: 296px; min-width: 0; height: 32px; padding: 0 9px; color: inherit; background: rgba(5,12,16,.52); border: 1px solid var(--surface-glass-border); border-radius: 5px; font: 12px "JetBrains Mono", monospace; }
 .live-output-link button { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 5px; color: inherit; background: transparent; font-size: 12px; white-space: nowrap; }
 .live-output-link button svg { width: 15px; height: 15px; flex-shrink: 0; }
 .live-output-error { margin: 10px 0 0; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.live-output-link-row .setting-title small.live-output-count { margin-left: 8px; color: var(--accent); font-size: 11px; font-weight: 500; white-space: nowrap; }
+.app-shell.theme-light .live-output-link-row .setting-title small.live-output-count { color: #1f5f4a; }
 .app-shell.theme-light .live-output-link input { color: #294651; background: rgba(245,250,252,.65); }
 .app-shell.theme-light .live-output-status:is([data-state="ready"], [data-state="connected"]) { color: #1f5f4a; }
 .app-shell.theme-light :is(.system-setting-row small.live-output-status[data-state="error"], .live-output-error) { color: #b42318; }

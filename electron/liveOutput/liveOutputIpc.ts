@@ -1,19 +1,25 @@
 import { ipcMain, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
-import { LiveOutputServer } from "./LiveOutputServer";
-import { liveAudioData, liveSceneData } from "./liveOutputProtocol";
+import { LiveOutputServer, type LiveEventName, type LivePageCounts } from "./LiveOutputServer";
+import {
+  liveAudioData, liveClockData, liveCoverOf, liveLyricsData, liveSceneData, liveStyleData, liveTrackEvent, liveTrackInfo,
+  type LiveTrackInfo
+} from "./liveOutputProtocol";
 import { LiveOutputSettingsFile, type LiveOutputSettings } from "./liveOutputSettings";
 
 // Live output in main: the saved switch decides whether the page server runs;
-// the player window sends its scene and analysis frames, which go out to the
-// pages only while one is connected. The window hears the state (listening,
+// the player window sends its scene, analysis frames, song, lyrics and clock,
+// which go out to the pages that take them. Frames go out only while a
+// visualizer page is connected. The window hears the state (listening,
 // connected pages, error) on "live-output:state".
 
 export type LiveOutputError = "PORT_IN_USE" | "LISTEN_FAILED" | "SAVE_FAILED" | "INVALID" | "READ_FAILED";
 
 export interface LiveOutputState extends LiveOutputSettings {
   listening: boolean;
-  /** Pages connected to the stream; above zero the player stops its own visualizer. */
+  /** Pages connected to the stream, all kinds. */
   clients: number;
+  /** By kind: above zero visualizer pages stop the player's own visualizer. */
+  pages: LivePageCounts;
   error?: LiveOutputError;
 }
 
@@ -34,13 +40,21 @@ export interface LiveOutputDeps {
   log(message: string): void;
 }
 
+const NO_PAGES: LivePageCounts = { visualizer: 0, lyrics: 0, nowplaying: 0 };
+/** What the player sent last, replayed to a server opened later (another port). Frames are not kept. */
+const KEPT: readonly LiveEventName[] = ["style", "scene", "lyrics", "clock"];
+
 export function registerLiveOutput(deps: LiveOutputDeps): LiveOutputHandle {
   const settings = new LiveOutputSettingsFile(deps.settingsFile);
   let error: LiveOutputError | undefined = settings.readError ? "READ_FAILED" : undefined;
   if (settings.readError) deps.log(`settings unreadable, using defaults: ${settings.readError}`);
   let server: LiveOutputServer | undefined;
-  /** The player's last scene: a server opened later (another port) starts with it. */
-  let lastScene: string | undefined;
+  const last = new Map<LiveEventName, string>();
+  /** The current song, and its cover image once the player sent it (kept while the next song has the same one). */
+  let track: LiveTrackInfo | undefined;
+  let cover: { id: string; body: Buffer; type: string } | undefined;
+  /** Where the running server serves that cover. */
+  let coverPath: string | undefined;
   let disposed = false;
   // Start and stop run one after another: quick toggles never leave two servers.
   let applying: Promise<void> = Promise.resolve();
@@ -49,6 +63,7 @@ export function registerLiveOutput(deps: LiveOutputDeps): LiveOutputHandle {
     ...settings.get(),
     listening: Boolean(server?.listening),
     clients: server?.clientCount ?? 0,
+    pages: server?.pageCounts ?? { ...NO_PAGES },
     ...(error ? { error } : {})
   });
   const publish = () => {
@@ -56,11 +71,15 @@ export function registerLiveOutput(deps: LiveOutputDeps): LiveOutputHandle {
     if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return;
     window.webContents.send("live-output:state", state());
   };
+  const sendTrack = () => {
+    if (server && track) server.publish("track", liveTrackEvent(track, cover && cover.id === track.coverId ? coverPath : undefined));
+  };
   const apply = () => applying = applying.then(async () => {
     const wanted = settings.get();
     if (server && (disposed || !wanted.enabled || server.boundPort !== wanted.port)) {
       const previous = server;
       server = undefined;
+      coverPath = undefined;
       await previous.stop();
       deps.log("stopped");
     }
@@ -69,9 +88,9 @@ export function registerLiveOutput(deps: LiveOutputDeps): LiveOutputHandle {
         distDir: deps.distDir,
         devUrl: deps.devUrl,
         log: deps.log,
-        onClients: count => {
+        onClients: (count, pages) => {
           if (server !== next) return;
-          deps.log(`pages connected: ${count}`);
+          deps.log(`pages connected: ${count} (visualizer ${pages.visualizer}, lyrics ${pages.lyrics}, now playing ${pages.nowplaying})`);
           publish();
         }
       });
@@ -80,7 +99,12 @@ export function registerLiveOutput(deps: LiveOutputDeps): LiveOutputHandle {
         if (disposed) await next.stop();
         else {
           server = next;
-          if (lastScene) next.publishScene(lastScene);
+          for (const name of KEPT) {
+            const data = last.get(name);
+            if (data !== undefined) next.publish(name, data);
+          }
+          coverPath = cover ? next.setCover(cover.body, cover.type) : undefined;
+          sendTrack();
           if (error === "PORT_IN_USE" || error === "LISTEN_FAILED") error = undefined;
           deps.log(`listening on 127.0.0.1:${wanted.port}`);
         }
@@ -98,6 +122,15 @@ export function registerLiveOutput(deps: LiveOutputDeps): LiveOutputHandle {
     const window = deps.getMainWindow();
     return Boolean(window && event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame);
   };
+  /** A checked event from the player: kept for a later server, and sent now if one runs. */
+  const relay = (name: LiveEventName, check: (value: unknown) => string | undefined) =>
+    ipcMain.on(`live-output:${name}`, (event, value: unknown) => {
+      if (!trusted(event)) return;
+      const data = check(value);
+      if (data === undefined) return;
+      last.set(name, data);
+      server?.publish(name, data);
+    });
 
   ipcMain.handle("live-output:state", event => trusted(event) ? state() : null);
   ipcMain.handle("live-output:configure", async (event, patch: unknown) => {
@@ -113,17 +146,37 @@ export function registerLiveOutput(deps: LiveOutputDeps): LiveOutputHandle {
     const current = state();
     return current.error ? { ok: false, error: current.error, state: current } : { ok: true, state: current };
   });
-  ipcMain.on("live-output:scene", (event, text: unknown) => {
-    if (!trusted(event)) return;
-    const data = liveSceneData(text);
-    if (!data) return;
-    lastScene = data;
-    server?.publishScene(data);
-  });
+  relay("scene", liveSceneData);
+  relay("style", liveStyleData);
+  relay("lyrics", liveLyricsData);
+  relay("clock", liveClockData);
   ipcMain.on("live-output:frame", (event, frame: unknown) => {
-    if (!server?.clientCount || !trusted(event)) return;
+    if (!server?.wants("audio") || !trusted(event)) return;
     const data = liveAudioData(frame);
-    if (data) server.publishAudio(data);
+    if (data) server.publish("audio", data);
+  });
+  ipcMain.on("live-output:track", (event, value: unknown) => {
+    if (!trusted(event)) return;
+    const info = liveTrackInfo(value);
+    if (!info) return;
+    if (cover && cover.id !== info.coverId) {
+      // Another picture (or none to come): the old one is no longer served.
+      cover = undefined;
+      coverPath = undefined;
+      server?.clearCover();
+    }
+    track = info;
+    sendTrack();
+  });
+  ipcMain.on("live-output:cover", (event, value: unknown) => {
+    if (!trusted(event)) return;
+    const image = liveCoverOf(value);
+    if (!image || image.id !== track?.coverId) return;
+    // The same image again (another card page connected): its path stays, so no page loads it anew.
+    if (coverPath && cover?.id === image.id) return;
+    cover = image;
+    coverPath = server?.setCover(image.body, image.type);
+    sendTrack();
   });
 
   return {

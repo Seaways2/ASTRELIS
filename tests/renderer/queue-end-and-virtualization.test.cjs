@@ -100,14 +100,14 @@ for (const interruption of ["none", "pause", "track", "pending-track", "route"])
     const { store } = pendingPlayback();
     store.setState({ tracks: ["A", "B"].map(makeTrack), currentIndex: 1, localPlayRequest: 0, playing: true, repeat: "one", duration: 120, currentTime: 120 });
     let finishSeek;
-    const commands = [], errors = [];
+    const commands = [], errors = [], clockSeeks = [];
     const route = { current: "route:B" };
     const latch = new PlaybackEndLatch();
     const app = readAppSource();
     const body = app.match(/const handleLocalEnded = useCallback\(([\s\S]+?), \[\]\);/)[1];
     const javascript = ts.transpileModule("const handler = " + body + ";", {}).outputText;
     const handler = Function("usePlayerStore", "nextQueueIndexAfterEnd", "localPlaybackEndLatch", "completedLocalPlaybackToken",
-      "playbackBackend", "localNativeReady", "localRouteSession", "window", "setDeviceError", "playExclusive", "isVideoTrack", javascript + "\nreturn handler;")(
+      "playbackBackend", "localNativeReady", "localRouteSession", "window", "setDeviceError", "playExclusive", "isVideoTrack", "playbackClock", javascript + "\nreturn handler;")(
         store, nextQueueIndexAfterEnd, { current: latch }, { current: "" }, { current: { trackId: "B", native: true } },
         { current: true }, route, { desktop: { nativeAudio: { command: command => {
           commands.push(command);
@@ -115,7 +115,7 @@ for (const interruption of ["none", "pause", "track", "pending-track", "route"])
         } } } }, message => errors.push(message), async (native, routeSessionId) => {
           assert.equal(native, true);
           commands.push({type:"play",routeSessionId});
-        }, isVideoTrack);
+        }, isVideoTrack, { seek: position => clockSeeks.push(position) });
     handler("B:0");
     if (interruption === "pause") store.getState().setPlaying(false);
     else if (interruption === "track") store.getState().setCurrentIndex(0);
@@ -128,6 +128,7 @@ for (const interruption of ["none", "pause", "track", "pending-track", "route"])
       assert.equal(commands[1].routeSessionId, "route:B");
       assert.equal(store.getState().currentTime, 0);
     }
+    assert.deepEqual(clockSeeks, interruption === "none" ? [0] : [], "the lyrics start over only with the song");
     if (interruption === "pause") assert.equal(store.getState().playing, false);
     assert.deepEqual(errors, []);
     assert.equal(latch.claim("B:0"), true, "superseded replay releases only its old latch");

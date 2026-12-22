@@ -48,7 +48,10 @@ import { WithDisplayTime } from "./app/WithDisplayTime";
 import { useImmersiveMode } from "./app/useImmersiveMode";
 import { useVolumeRouting } from "./app/useVolumeRouting";
 import { useWindowPresence } from "./app/useWindowPresence";
-import { useLiveOutputFeed, useLiveOutputState } from "./app/useLiveOutput";
+import { liveAccentOf, liveVisualizerShown, useLiveOutputFeed, useLiveOutputInfo, useLiveOutputState } from "./app/useLiveOutput";
+import { bindClockToSound, playbackClock, syncClockToSound } from "./app/playbackClock";
+import { playingKeyOf, usePlaybackClockFeed } from "./app/usePlaybackClockFeed";
+import { lyricsKeyOf } from "./features/lyrics/trackLyrics";
 import { encodeLiveScene } from "./live/liveScene";
 import { readMetersShown, writeMetersShown } from "./utils/metersShown";
 import { toNativeRackPayload, useVstRackStore } from "./stores/vstRackStore";
@@ -225,6 +228,9 @@ export default function App() {
   // Play request whose source the shared audio element currently holds, and
   // the last one whose failure was already reported.
   const localWebSourceToken = useRef("");
+  // Where that source was told to go (a saved position, a seek before its
+  // metadata): until it is there it says 0, which is not the position.
+  const webSeekTarget = useRef(0);
   const failedLocalPlaybackToken = useRef("");
   // Play request whose native source could not be loaded, and the one whose
   // native host exited under it (Play loads that one again).
@@ -315,7 +321,7 @@ export default function App() {
   // An OBS page is connected to live output: it draws the visualizer, so the
   // player stops its own and keeps analysing, also minimized or in the tray.
   const liveOutput = useLiveOutputState();
-  const liveOutputActive = liveOutput.listening && liveOutput.clients > 0;
+  const liveOutputActive = liveVisualizerShown(liveOutput);
   const analysisNeeded = playbackActive && (liveOutputActive || (visualsVisible && (
     (!compactMode && (renderedPage === "nowPlaying" || showMeters)) || channelStripOpen || atmosphereNeedsAudio
   )));
@@ -527,7 +533,11 @@ export default function App() {
         // {ok:false} (NATIVE_ENGINE_LOST, say) is a failed start; the reply
         // rides along so callers can tell a lost host from other failures.
         if (!result?.ok) throw Object.assign(new Error(result?.error || "原生播放失败"), { nativeReply: result });
-      } else await audioEngine.play();
+        if (valid()) playbackClock.release();
+      } else {
+        await audioEngine.play();
+        if (valid()) syncClockToSound(audioEngine.element);
+      }
     });
   }, []);
   const stopLocalSourceForOnline = useCallback(() => {
@@ -655,6 +665,7 @@ export default function App() {
           await playExclusive(false);
           if (!replayIsCurrent()) return;
         }
+        playbackClock.seek(0);
         latest.setTiming(0, latest.duration);
       } catch (error) {
         if (!replayIsCurrent()) return;
@@ -776,11 +787,21 @@ export default function App() {
     .trim()
     .toLocaleLowerCase();
 
+  // The lyrics (here and in OBS) move with a seek at once, not at the backend's next
+  // position report. Without a loaded source nothing seeks, and they stay too (false).
+  const seekClock = (time: number) => {
+    const ready = onlinePlaybackSession || (nativePlayback ? localNativeReady.current
+      : localWebSourceToken.current === `${current?.id}:${state.localPlayRequest}`);
+    if (ready) playbackClock.seek(time);
+    return ready;
+  };
+
   const previousLocal = () => {
     if (!state.tracks.length) return;
     if (usePlayerStore.getState().currentTime > 3) {
+      seekClock(0);
       if (nativePlayback) void window.desktop?.nativeAudio.command({ type: "seek", position: 0 });
-      else audioEngine.seek(0);
+      else { webSeekTarget.current = 0; state.setTiming(0, state.duration); audioEngine.seek(0); }
       return;
     }
     void state.playTrack((state.currentIndex - 1 + state.tracks.length) % state.tracks.length, { navigateToNowPlaying: false });
@@ -849,6 +870,8 @@ export default function App() {
     const routeSessionId = `local:${backendGeneration}`;
     const playbackToken = `${current.id}:${state.localPlayRequest}`;
     localNativeReady.current = false;
+    // Playing goes on once the new source has sound (playExclusive, the element's events).
+    playbackClock.hold();
     const backendSuperseded = () => backendGeneration !== localBackendGeneration.current;
     const previousBackend = playbackBackend.current;
     const switchingTrack = Boolean(previousBackend.trackId && previousBackend.trackId !== current.id);
@@ -1002,6 +1025,7 @@ export default function App() {
           failedLocalPlaybackToken.current = "";
           localWebSourceToken.current = playbackToken;
           audioEngine.load(current.url);
+          webSeekTarget.current = resumePosition;
           if (resumePosition > 0) {
             // The element is shared: if this source is replaced before its
             // metadata arrives, the next source must not jump to this position.
@@ -1196,6 +1220,7 @@ export default function App() {
       let statusTicks = 0;
       let statusPending = false;
       let statusFailures = 0;
+      let playingAt: number | undefined;
       const statusStillCurrent = () => {
         const latest = usePlayerStore.getState();
         const track = latest.tracks[latest.currentIndex];
@@ -1268,6 +1293,9 @@ export default function App() {
           if (!latestTrack || `${latestTrack.id}:${latest.localPlayRequest}` !== statusTrackToken) return;
           const reportedDuration = typeof status.duration === "number" && Number.isFinite(status.duration) && status.duration > 0 ? status.duration : metadataDuration;
           latest.setTiming(status.position || 0, reportedDuration);
+          // Playing without moving on: the output device is gone or frozen, and so is the sound.
+          if (latest.playing && playingAt === status.position) playbackClock.hold(status.position);
+          playingAt = latest.playing ? status.position : undefined;
           const backendReadyForTrack = localNativeReady.current
             && playbackBackend.current.native
             && playbackBackend.current.trackId === latestTrack.id;
@@ -1282,7 +1310,8 @@ export default function App() {
     }
     if (!current) return;
     const sync = () => {
-      const currentTime = audioEngine.element.currentTime;
+      if (audioEngine.element.currentTime > 0) webSeekTarget.current = 0;
+      const currentTime = audioEngine.element.currentTime || webSeekTarget.current;
       const mediaDuration = audioEngine.element.duration;
       const duration = Number.isFinite(mediaDuration) && mediaDuration > 0 ? mediaDuration : metadataDuration;
       state.setTiming(currentTime, duration);
@@ -1290,12 +1319,14 @@ export default function App() {
     // Events of the previous source (its fade-out pause, a late end) are
     // ignored until this request's source is loaded into the element.
     const token = `${current.id}:${state.localPlayRequest}`;
-    return bindWebPlaybackEvents(audioEngine, token, () => localWebSourceToken.current, {
+    const unbindSound = bindClockToSound(audioEngine.element, () => localWebSourceToken.current === token);
+    const unbindEvents = bindWebPlaybackEvents(audioEngine, token, () => localWebSourceToken.current, {
       sync,
       ended: () => handleLocalEnded(token),
       observed: playing => state.setPlaybackObserved(playing),
       failed: () => handleLocalPlaybackError(token)
     });
+    return () => { unbindSound(); unbindEvents(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the list names the changes that should re-run this; it reads the latest store state when it runs, and depending on the whole store would re-run it on every update
   }, [handleLocalEnded, handleLocalPlaybackError, nativePlayback, state.localPlayRequest, current?.id, metadataDuration, hdmiDirect, analysisNeeded, videoActive]);
 
@@ -1340,14 +1371,23 @@ export default function App() {
     audioEngine.resetAnalysis();
     setVisualStopped(true);
     state.setPlaying(false);
+    // Said outright: right after a seek a report of 0 could pass for an old position.
+    playbackClock.seek(0);
     state.setTiming(0, state.duration);
     if (nativePlayback) {
       void window.desktop?.nativeAudio.command({ type: "pause" });
       void window.desktop?.nativeAudio.command({ type: "seek", position: 0 });
-    } else audioEngine.stop();
+    } else { webSeekTarget.current = 0; audioEngine.stop(); }
   };
   const seek = (time: number) => {
     setVisualSeek(value => value + 1);
+    // The player bar may control the paused YouTube page while a local song plays on.
+    const ready = onlineSession === onlinePlaybackSession && seekClock(time);
+    if (ready && !onlineSession && !nativePlayback) {
+      // The element reports the new position only once it has data there; Play may come before.
+      webSeekTarget.current = time;
+      state.setTiming(time, state.duration);
+    }
     return videoActive && !onlineSession ? void window.desktop?.video.control("seek", time) : onlineSession ? void onlineAction("seek", time) : nativePlayback ? void window.desktop?.nativeAudio.command({ type: "seek", position: time }) : audioEngine.seek(time);
   };
   usePlaybackShortcuts({
@@ -1662,6 +1702,19 @@ export default function App() {
     calm: visualizerCalmed, budget: visualizerBudget
   }) : "";
   useLiveOutputFeed(liveOutput, liveScene, displayedVisualizer === "studioVu", playbackActive);
+  // One playback clock for the lyrics here and the OBS pages (app/playbackClock).
+  usePlaybackClockFeed(onlinePlaybackSession);
+  // The OBS lyrics and song card pages show what is heard, which is not always what the player
+  // bar controls (onlineSession). Dark pages: the accent as it reads on the dark theme.
+  const liveMedia = onlinePlaybackSession ? state.onlineMedia : undefined;
+  useLiveOutputInfo(liveOutput, {
+    key: playingKeyOf(state, onlinePlaybackSession),
+    title: liveMedia ? liveMedia.title : current?.name,
+    artist: liveMedia ? liveMedia.artist || "YouTube Music" : current?.artist ? tm(current.artist) : undefined,
+    album: liveMedia ? liveMedia.album : current?.album,
+    cover: liveMedia ? liveMedia.artwork : current?.coverUrl,
+    lyricsKey: liveMedia ? "" : lyricsKeyOf(current)
+  }, liveAccentOf(shell?.accent ?? accentTarget));
   return <main
     ref={shellRef}
     data-theme-family={shell ? skin.themeFamily : "classic"}
@@ -1835,7 +1888,7 @@ export default function App() {
           {videoLanding ? <div className="video-empty-mode"><Film /><h2>{t("video.title")}</h2><p>{t("video.empty")}</p><div><button className="import-button" onClick={() => fileRef.current?.click()}><Import />{t("common.importFiles")}</button><button onClick={() => { setVideoLanding(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("nowPlaying"); }}>{t("video.return")}</button></div></div> : videoActive ? <VideoView preparing={videoPreparing} onFullscreen={()=>void detachVideo()} windowBusy={videoWindowBusy} onBack={() => { if (current) setLastVideoId(current.id); state.setPlaying(false); closeQueue(); setVideoVolumeOpen(false); state.switchQueue("music"); state.setActivePage("library"); }} state={videoState} direct={videoDirect} setDirect={setVideoDirect} rackEnabled={videoRackEnabled} setRackEnabled={setVideoRack} visible={pageVisible && !windowBackgrounded && !channelStripOpen && !dragging && !compactMode} /> : <VisualizerTransition id={`${displayedVisualizer}-${immersiveMode}`} duration={motionEnabled && !reducedMotion ? visualTransitionTimings[state.uiSettings.visualTransition].in : 0}>
             <VisualizerCanvas mode={displayedVisualizer} onFallback={showGlFallbackNote} accent={visualizerAccent} audioSource={audioEngine} stopped={displayedVisualizer === "studioVu" && visualStopped} sourceKey={visualSourceKey} gpuStars={stars.enabled} starDepth={stars.enabled ? stars.depth : undefined} onStarsReady={stars.onReady} studio={studio.options} onBackendFailure={stars.enabled ? stars.fail : studio.fail} key={aurora.options?.liquid ? "liquid" : "standard"} aurora={aurora.options} settings={effectiveVisualSettings} glowStrength={effectiveGlowStrength} playbackActive={lowPerformanceMode ? false : playbackActive} visible={visualsVisible && !liveOutputActive} backgroundUrl={wallpaperShown && customBackground.url ? customBackground.url : undefined} backgroundFocusX={customBackground.position.x} backgroundFocusY={customBackground.position.y} backgroundBrightness={1} backgroundOpacity={state.uiSettings.backgroundOpacity} playing={playbackActive} calm={visualizerCalmed} budget={visualizerBudget} interactive={visualizerInteractive} ink={visualizerInk} />
           </VisualizerTransition>}
-          {!videoActive && !videoLanding && liveOutputActive && <div className="visual-live-note" role="status">{t("liveOutput.drawingInObs", { count: liveOutput.clients })}</div>}
+          {!videoActive && !videoLanding && liveOutputActive && <div className="visual-live-note" role="status">{t("liveOutput.drawingInObs", { count: liveOutput.pages.visualizer })}</div>}
           {!videoActive && glFallbackNote === displayedVisualizer && (glFallbackNote !== "mirror" || mirrorFailed) && <div className="visual-gl-note" role="status">{mirrorFailed ? t("aurora.fallback") : t("visual.glFailed")}</div>}
           {!videoActive && visualSettingsOpen && <VisualTuningPanel studio={studio} stars={stars} aurora={aurora} key={displayedVisualizer} mode={displayedVisualizer} onClose={() => setVisualSettingsOpen(false)} />}
           {/* Synced lyrics of the current queue entry (not for videos, the YouTube web player or OBS output). */}

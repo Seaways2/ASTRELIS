@@ -305,6 +305,13 @@ int runProcessPowerThrottlingSelfTest()
     PowerState unset{ PROCESS_POWER_THROTTLING_CURRENT_VERSION, 0, 0 };
     if (flagState(unset, PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION) != "unset") return 3;
 
+    // Older systems do not know the timer flag; the real command refuses there too.
+    if (windowsBuildNumber() < minimumSupportedBuild) {
+        std::cout << "{\"ok\":true,\"test\":\"process-power-throttling-state\","
+                     "\"windowsApiRoundTrip\":false}" << std::endl;
+        return 0;
+    }
+
     // Exercise the actual Windows API only against this short-lived test
     // process. This proves the write/read/restore sequence without touching an
     // audio device, another application, or any persistent system setting.

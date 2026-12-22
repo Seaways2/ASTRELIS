@@ -17,7 +17,10 @@ bool waitOverlapped(HANDLE io, OVERLAPPED& operation, HANDLE stopEvent, DWORD& t
     const HANDLE events[] { stopEvent, operation.hEvent };
     const auto wait = WaitForMultipleObjects(2, events, FALSE, INFINITE);
     if (wait != WAIT_OBJECT_0 + 1) {
+        // Cancelling only asks. The system may still write to the OVERLAPPED and
+        // the caller's buffer, both on its stack, until the operation has ended.
         CancelIoEx(io, &operation);
+        GetOverlappedResult(io, &operation, &transferred, TRUE);
         return false;
     }
     return GetOverlappedResult(io, &operation, &transferred, FALSE) != FALSE;

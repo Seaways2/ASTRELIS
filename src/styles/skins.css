@@ -505,7 +505,7 @@
 /* Seasonal titlebar scenery is a flex item after the song title: it fills only
    the gap up to VST, so a long title pushes it aside instead of hiding under it.
    The title keeps at least 240 px of scenery free on its right. */
-#root .app-shell:is([data-theme-family=snow],[data-theme-family=christmas])[data-decor=on]:not(.compact-mode) {
+#root .app-shell:is([data-theme-family=snow],[data-theme-family=christmas],[data-theme-family=lamb])[data-decor=on]:not(.compact-mode) {
   & .titlebar::before, & .titlebar::after { display:none; }
   & .now-status-copy { max-width:calc(100% - 240px); }
   & .now-status::after { content:""; flex:1 1 0; min-width:0; align-self:stretch; margin-right:-12px; pointer-events:none; }

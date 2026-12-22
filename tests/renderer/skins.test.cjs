@@ -14,20 +14,21 @@ function load(file, overrides = {}, globals = {}) {
 }
 const skin = load("src/utils/skin.ts");
 const base = skin.readSkin(null);
-const names = ["reference", "cream", "sakura", "aqua", "snow", "christmas"];
+const names = ["reference", "cream", "sakura", "aqua", "snow", "christmas", "lamb"];
+const lambArt = ["ornaments", "awake", "asleep", "meadow-left", "meadow-right", "turntable", "ear"].map(name => `../assets/lamb-${name}.webp`);
 const variants = names.map(id => skin.palettes.includes(id)
   ? { ...base, themeFamily: "pawCafe", pawPalette: id }
   : { ...base, themeFamily: id });
 
 test("missing and malformed skin fields default independently", () => {
-  for (const raw of ["", null, "null", "{", "[]", '{"themeFamily":"invalid","pawEars":0}']) {
-    assert.deepEqual(skin.readSkin(raw), { themeFamily:"classic", goldFinish:"brushed", pawPalette:"cream", pawEars:true, brightness:{} });
+  for (const raw of ["", null, "null", "{", "[]", '{"themeFamily":"invalid","pawEars":0,"lambEars":"yes"}']) {
+    assert.deepEqual(skin.readSkin(raw), { themeFamily:"classic", goldFinish:"brushed", pawPalette:"cream", pawEars:true, lambEars:true, brightness:{} });
   }
   assert.equal(skin.resolveSkin(base), null);
   assert.equal(skin.readSkin('{"themeFamily":"snow","pawPalette":4}').themeFamily,"snow");
 });
 
-test("six palettes round trip without shared or malformed ink", () => {
+test("seven palettes round trip without shared or malformed ink", () => {
   const colours = variants.map(item => {
     assert.deepEqual(skin.readSkin(JSON.stringify(item)), item);
     const { light, ...scheme } = skin.resolveSkin(item);
@@ -35,7 +36,7 @@ test("six palettes round trip without shared or malformed ink", () => {
     for (const value of Object.values(scheme)) assert.match(value, /^#[a-f0-9]{6}$/i);
     return scheme.visual;
   });
-  assert.equal(new Set(colours).size, 6);
+  assert.equal(new Set(colours).size, 7);
 });
 
 function harness() {
@@ -43,10 +44,11 @@ function harness() {
   const pending = [];
   const localStorage = { getItem:key=>data.get(key), setItem:(k,v)=>data.set(k,v), removeItem:k=>data.delete(k) };
   class Image {
-    decode() { return new Promise((resolve,reject)=>pending.push({resolve,reject})); }
+    decode() { return new Promise((resolve,reject)=>pending.push({resolve,reject,src:this.src})); }
   }
   const boot = () => load("src/stores/skinStore.ts", {
-    "../utils/skin":skin, "../assets/skin-ornaments.webp":{ default:"offline" }
+    "../utils/skin":skin, "../assets/skin-ornaments.webp":{ default:"offline" },
+    ...Object.fromEntries(lambArt.map(id => [id, { default:id }]))
   }, {localStorage,Image}).useSkin.getState;
   return {boot,data,pending};
 }
@@ -86,6 +88,66 @@ test("a chosen theme is remembered across restarts; races, failure and reset kee
   assert.deepEqual(state().active,base);
   assert.deepEqual(boot()().active,base);
   assert.deepEqual([...data],original);
+});
+
+test("the lamb shows only once all of its artwork, both faces included, has decoded", async () => {
+  const {boot,pending}=harness();
+  const lamb=variants[6], snow=variants[4];
+  const state=boot();
+  const first=state().choose(lamb);
+  assert.deepEqual(pending.map(p=>p.src).sort(),[...lambArt].sort());
+  // One picture that fails keeps the theme on screen; a retry asks only for that one.
+  for (const p of pending.splice(0)) if (p.src.includes("asleep")) p.reject(); else p.resolve();
+  await first;
+  assert.equal(state().active.themeFamily,"classic");
+  assert.deepEqual(state().failed,lamb);
+  const retry=state().choose(lamb);
+  assert.deepEqual(pending.map(p=>p.src),["../assets/lamb-asleep.webp"]);
+  assert.equal(state().active.themeFamily,"classic");
+  pending.shift().resolve();
+  await retry;
+  assert.deepEqual([state().active,state().artReady,state().failed],[lamb,true,undefined]);
+  // Its artwork does not stand in for another theme's, and is not asked for twice.
+  const other=state().choose(snow);
+  assert.deepEqual(pending.map(p=>p.src),["offline"]);
+  pending.shift().resolve();
+  await other;
+  await state().choose({...lamb,lambEars:false});
+  assert.equal(pending.length,0);
+  assert.equal(state().active.lambEars,false);
+  assert.equal(state().active.pawEars,true);
+});
+
+test("the lamb wakes and sleeps with playback, holds still without motion and leaves other themes alone", () => {
+  const css = fs.readFileSync("src/styles/lamb.css","utf8");
+  assert.match(css,/&\[data-skin-playing=on\] \.lamb-asleep, &:not\(\[data-skin-playing=on\]\) \.lamb-awake \{ visibility:hidden; \}/);
+  const animated = css.split("\n").filter(line => /animation:lamb-/.test(line));
+  assert.equal(animated.length,2);
+  for (const line of animated) assert.ok(line.includes("&[data-skin-motion=on][data-skin-playing=on]"),line);
+  // Every top-level rule names the theme: nothing can reach another one.
+  const selectors = css.replace(/\/\*[\s\S]*?\*\//g,"").split("\n").filter(line => /^[^\s}@]/.test(line));
+  assert.ok(selectors.length >= 2);
+  for (const line of selectors) assert.ok(line.includes("[data-theme-family=lamb]"),line);
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,""),/visualizer|video/);
+  for (const [, name] of css.matchAll(/url\("\.\.\/assets\/([^"]+)"\)/g)) assert.ok(lambArt.includes("../assets/"+name),name);
+  const app = fs.readFileSync("src/App.tsx","utf8");
+  assert.match(app,/skin\.themeFamily==="pawCafe" \? skin\.pawEars : skin\.themeFamily==="lamb" && skin\.lambEars/);
+  assert.match(fs.readFileSync("src/styles/skins.css","utf8"),/\[data-theme-family=christmas\],\[data-theme-family=lamb\]\)\[data-decor=on\]:not\(\.compact-mode\)/);
+});
+
+test("theme, palette, hint and retry labels stay in step in all three languages", () => {
+  const chooser = fs.readFileSync("src/components/SkinChooser.tsx","utf8");
+  const block = chooser.slice(chooser.indexOf("const copy = {") + 13, chooser.indexOf("\n};") + 2);
+  const copy = new Function("return " + block)();
+  const expected = { "zh-CN":["绵绵小羊","午后猫咖","显示猫耳","显示羊耳"], "en-US":["Fluffy Lamb","Cream","Cat ears","Lamb ears"], "ja-JP":["もこもこ羊","クリーム","猫耳を表示","羊耳を表示"] };
+  const firstPalette = skin.families.length + 1, ears = firstPalette + skin.palettes.length;
+  for (const [language, words] of Object.entries(expected)) {
+    const labels = copy[language];
+    assert.equal(labels.length,ears + 4);
+    assert.deepEqual([labels[skin.families.indexOf("lamb") + 1],labels[firstPalette],labels[ears],labels[ears + 3]],words);
+  }
+  assert.ok(chooser.includes(`{labels[i+${firstPalette}]}`) && chooser.includes(`{labels[${ears}]}</label>`));
+  assert.ok(chooser.includes(`<small>{labels[${ears + 1}]}</small>`) && chooser.includes(`{labels[${ears + 2}]}</button>`) && chooser.includes(`{labels[${ears + 3}]}</label>`));
 });
 
 test("each fixed theme keeps its own brightness, clamped to 60–100% in 5% steps", async () => {
@@ -258,12 +320,14 @@ test("dedicated theme accents leave explicit and cover palettes alone", () => {
       return paletteAccent({preset, manual:"jade", saturation:1, exposure:1, theme,
         cover:["#aabbcc","#decdef","#334455","#aaccff"]});
     });
-    assert.equal(new Set(colours).size,preset==="theme" ? 6 : 1);
+    assert.equal(new Set(colours).size,preset==="theme" ? 7 : 1);
   }
 });
 
 test("square atlas cells keep their proportions, including the compact title and pressed slider", () => {
   const css = fs.readFileSync("src/styles/skins.css","utf8");
+  const lamb = fs.readFileSync("src/styles/lamb.css","utf8");
+  assert.match(lamb,/\.lamb-walk \{ display:block; width:26px; height:26px; background:var\(--art\) 0% 50%\/300% 300% no-repeat; \}/);
   const rules = css.match(/[^{}]*\{[^{}]*300% 300%[^{}]*\}/g);
   assert.ok(rules.length >= 8);
   for (const rule of rules) {

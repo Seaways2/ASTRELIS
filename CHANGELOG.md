@@ -30,7 +30,7 @@ Development notes in Chinese, newest first. For user-facing release notes in Eng
 
 检查：单元测试、lint 和类型检查；在隐藏的真实 Electron 里用独立接收程序收三路画面（100%、150%、225% 缩放，含显卡进程崩溃和关闭硬件加速）。没有在真实的 OBS Spout2 插件、TouchDesigner、双显卡电脑和安装版里试过。
 
-（只更新源码，未打安装包。）
+已打安装包 `ASTRELIS-2.20.50-Setup-x64.exe`（215,234,652 字节，SHA-256 `DDCC7A5F942B2AAE1EBE33401336475009474DBD847498952A530566D2C4099C`，未签名），源码提交 `2e2ed5a`。打包前全量通过：lint；renderer 919 项（918 通过、1 项缺历史基准报告跳过）；Electron 649 项；原生自检。安装包解开后 196 个文件与构建目录逐一一致；用封包里的代码和组件在隐藏窗口里跑过，三路 Spout2 都在发送，三个 OBS 页面都能打开。没有安装运行过。
 
 ## 2.20.49 合并 GitHub 主线：绵绵小羊主题、安全加固、扫描不再卡死
 

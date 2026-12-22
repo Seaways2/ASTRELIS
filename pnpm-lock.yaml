@@ -32,6 +32,9 @@ importers:
       opencc-js:
         specifier: 1.4.2
         version: 1.4.2
+      strtok3:
+        specifier: ^10.3.5
+        version: 10.3.5
       youtubei.js:
         specifier: 18.1.0
         version: 18.1.0

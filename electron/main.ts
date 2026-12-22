@@ -87,14 +87,15 @@ import {
 } from "./nativePlaybackEngine";
 import { mediaUrl } from "./mediaUrls";
 import { MetadataProcess } from "./library/media/MetadataProcess";
-import type { MetadataReader } from "./library/media/metadataProtocol";
+import { metadataEnvironment, type MetadataReader } from "./library/media/metadataProtocol";
 import { guardIpcSenders } from "./security/ipcSenderGuard";
 
 const execFileAsync = promisify(execFile);
 // Audio tags are parsed in a separate process: some damaged files can end the
 // process that reads them, and that must not be the app.
 const metadataProcess = new MetadataProcess({
-  spawn: () => utilityProcess.fork(path.join(__dirname, "library", "media", "metadataWorker.js"), [], { serviceName: "ASTRELIS Tag Reader" }),
+  spawn: () => utilityProcess.fork(path.join(__dirname, "library", "media", "metadataWorker.js"), [],
+    { serviceName: "ASTRELIS Tag Reader", env: metadataEnvironment() }),
   log: message => writeLog("LIBRARY", message)
 });
 const importMusicMetadata = async (): Promise<MetadataReader> => metadataProcess;
@@ -1367,7 +1368,7 @@ app.whenReady().then(async () => {
   const videoLibraryProbe = new VideoLibraryProbe(findFfmpeg(), path.join(app.getPath("userData"), "artwork-cache"), mediaUrl);
   const libraryScanner = new LibraryScanner({
     videoExtensions: new Set(videoExtensions.map(ext => "." + ext)),
-    probeVideo: file => videoLibraryProbe.probe(file),
+    probeVideo: (file, signal) => videoLibraryProbe.probe(file, false, signal),
     ensureCoverThumbnail: async coverUrl => {
       const parsed = (() => { try { return new URL(coverUrl); } catch { return undefined; } })();
       if (!parsed) return;

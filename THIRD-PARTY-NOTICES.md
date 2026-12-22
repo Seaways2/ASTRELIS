@@ -53,6 +53,7 @@ Resolved production packages at the 2.6.3 pre-review baseline:
 - `fuse.js` 7.5.0 — Apache-2.0.
 - `lucide-react` 0.468.0 — ISC.
 - `music-metadata` 11.16.1 — MIT.
+- `strtok3` 10.3.5 — MIT.
 - `zustand` 5.0.14 — MIT.
 
 The complete production graph contains 203 package records across MIT, ISC,

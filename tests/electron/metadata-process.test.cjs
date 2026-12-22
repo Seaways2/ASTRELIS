@@ -55,9 +55,6 @@ test("a file that ends the process fails alone; those beside it are still read",
 });
 
 test("a file that hangs fails alone, even when another one was started first", async t => {
-  // The timer waited for here does not keep Node running, and in Node 22 the test runner does not either.
-  const hold = setInterval(() => {}, 1000);
-  t.after(() => clearInterval(hold));
   // One stuck file blocks the whole process, so nothing is answered while it is in it.
   const { reader } = harness({ spawn: () => {
     const child = new EventEmitter();

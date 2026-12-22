@@ -3,12 +3,14 @@ const path = require("node:path");
 const { app, utilityProcess } = require("electron");
 const { MetadataProcess } = require("../../../dist-electron/library/media/MetadataProcess");
 
+const { metadataEnvironment } = require("../../../dist-electron/library/media/metadataProtocol");
+
 const [file, directory] = process.argv.slice(-2);
 app.setPath("userData", path.join(directory, "profile"));
 app.disableHardwareAcceleration();
 app.whenReady().then(async () => {
   const reader = new MetadataProcess({
-    spawn: () => utilityProcess.fork(path.join(__dirname, "../../../dist-electron/library/media/metadataWorker.js")),
+    spawn: () => utilityProcess.fork(path.join(__dirname, "../../../dist-electron/library/media/metadataWorker.js"), [], { env: metadataEnvironment() }),
     log: message => console.error(message)
   });
   const { common, format } = await reader.parseFile(file, { duration: true });

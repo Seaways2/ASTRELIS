@@ -7,6 +7,7 @@ import { cacheArtwork, legacyArtworkUrl } from "../media/ArtworkCache";
 import { libraryPathKey, libraryPathWithin } from "../libraryPaths";
 import { needsDecodedAudio } from "../media/audioFormats";
 import type { MetadataReader } from "../media/metadataProtocol";
+import { ScanWaits } from "./ScanWaits";
 import type {
   LibraryScanResult,
   RootScanResult,
@@ -29,7 +30,7 @@ export interface LibraryScannerOptions {
   metadataLoader: () => Promise<MetadataReader>;
   audioExtensions: ReadonlySet<string>;
   videoExtensions?: ReadonlySet<string>;
-  probeVideo?: (file: string) => Promise<{ duration?: number; coverUrl?: string; videoInfo?: string }>;
+  probeVideo?: (file: string, signal?: AbortSignal) => Promise<{ duration?: number; coverUrl?: string; videoInfo?: string }>;
   ensureCoverThumbnail?: (coverUrl: string) => Promise<void>;
   probeRawAudio?: (filePath: string) => Promise<{ duration?: number }>;
   directoryConcurrency?: number;
@@ -37,6 +38,9 @@ export interface LibraryScannerOptions {
   isCancelled?: () => boolean;
   fileSystem?: LibraryScannerFileSystem;
   fileFingerprint?: (filePath: string, size: number) => Promise<string | undefined>;
+  /** How long one file operation may go unanswered. */
+  storageStallMs?: number;
+  waitTickMs?: number;
 }
 
 export interface LibraryScannerFileSystem {
@@ -80,6 +84,13 @@ const SYSTEM_DIRECTORIES = new Set(["$recycle.bin", "system volume information"]
 function scanError(code: string, message: string) {
   return Object.assign(new Error(message), { code });
 }
+
+/** Videos are probed one after another, each within its own limits; this one is only for a queue that stopped. */
+const VIDEO_WAIT_MS = 15 * 60_000;
+/** After this many files in a row without an answer the root itself is checked. */
+const SILENT_FILES = 8;
+
+const timedOut = (error: unknown) => ["SCAN_TIMEOUT", "METADATA_TIMEOUT"].includes(errorCode(error));
 
 async function mapWithConcurrency<T, R>(
   items: T[],
@@ -162,16 +173,17 @@ export class LibraryScanner {
     throw scanError("ELINKOUTSIDE", "Linked folder or file points outside the music library roots; it was not scanned");
   }
 
-  private async enumerateRoot(rootPath: string, failures: ScanFailure[], isCancelled = () => this.cancelled(),
-    coveredKeys: () => Promise<string[]> = async () => []) {
+  private async enumerateRoot(rootPath: string, failures: ScanFailure[], isCancelled: () => boolean,
+    coveredKeys: () => Promise<string[]>, waits: ScanWaits) {
     const files: string[] = [];
     const unreadableDirectories: string[] = [];
     let status: RootScanStatus = "complete";
 
     try {
-      const rootStat = await this.fileSystem.stat(rootPath);
+      const rootStat = await waits.run(this.fileSystem.stat(rootPath));
       if (!rootStat.isDirectory()) throw Object.assign(new Error("Music root is not a directory"), { code: "ENOTDIR" });
     } catch (error) {
+      if (isCancelled()) return { files, unreadableDirectories, status: "cancelled" as RootScanStatus };
       const code = errorCode(error);
       const rootStatus: RootScanStatus = code === "EACCES" || code === "EPERM" ? "permissionDenied" : "offline";
       failures.push(failure("root", rootPath, error));
@@ -186,11 +198,19 @@ export class LibraryScanner {
       const batch = pending.splice(0, this.directoryConcurrency);
       const observations = await Promise.all(batch.map(async (directory): Promise<DirectoryObservation> => {
         try {
-          return { directory, entries: await this.fileSystem.readdir(directory) };
+          return { directory, entries: await waits.run(this.fileSystem.readdir(directory)) };
         } catch (error) {
           return { directory, error };
         }
       }));
+      if (isCancelled()) return { files, unreadableDirectories, status: "cancelled" as RootScanStatus };
+      if (observations.every(observation => "error" in observation && timedOut(observation.error))) {
+        try { await waits.run(this.fileSystem.stat(rootPath)); }
+        catch (error) {
+          failures.push(failure("root", rootPath, error));
+          return { files: [], unreadableDirectories: [rootPath], status: "partial" as RootScanStatus };
+        }
+      }
       for (const observation of observations) {
         if ("error" in observation) {
           const code = errorCode(observation.error);
@@ -212,10 +232,11 @@ export class LibraryScanner {
         }
         for (const linkPath of links) {
           try {
-            const kind = await this.classifyLink(linkPath, resolvedRootKey, coveredKeys);
+            const kind = await waits.run(this.classifyLink(linkPath, resolvedRootKey, coveredKeys));
             if (kind === "directory") pending.push(linkPath);
             else if (kind === "file") files.push(linkPath);
           } catch (error) {
+            if (isCancelled()) return { files, unreadableDirectories, status: "cancelled" as RootScanStatus };
             if (status === "complete") status = "partial";
             unreadableDirectories.push(linkPath);
             failures.push(failure("directory", linkPath, error));
@@ -257,7 +278,16 @@ export class LibraryScanner {
     /** Every registered library root: a link into one of them is not an unscanned folder. */
     libraryRoots: string[] = roots
   ): Promise<LibraryScanResult> {
-    const isCancelled = () => Boolean(signal?.aborted) || this.cancelled();
+    const waits = new ScanWaits(signal, this.options.storageStallMs, this.options.waitTickMs);
+    try { return await this.scan(roots, onProgress, signal, libraryRoots, waits); }
+    finally { waits.close(); }
+  }
+
+  private async scan(roots: string[], onProgress: ((progress: LibraryScanProgress) => void) | undefined,
+    signal: AbortSignal | undefined, libraryRoots: string[], waits: ScanWaits): Promise<LibraryScanResult> {
+    /** The app is quitting. */
+    let stopped = false;
+    const isCancelled = () => stopped || Boolean(signal?.aborted) || this.cancelled();
     const scanId = crypto.randomUUID();
     const startedAt = new Date().toISOString();
     const rootResults: RootScanResult[] = [];
@@ -270,7 +300,7 @@ export class LibraryScanner {
     for (const rootPath of roots) {
       if (isCancelled()) break;
       onProgress?.({ phase: "discovering", completed: 0, total: 0, current: rootPath });
-      const observation = await this.enumerateRoot(rootPath, failures, isCancelled, libraryRootKeys);
+      const observation = await this.enumerateRoot(rootPath, failures, isCancelled, libraryRootKeys, waits);
       const rootResult: RootScanResult = {
         rootId: libraryRootId(rootPath),
         path: rootPath,
@@ -291,15 +321,37 @@ export class LibraryScanner {
         failures.push(failure("metadata", rootPath, error));
       }
       let completed = 0;
+      const cancelled = () => { rootResult.status = "cancelled"; return undefined; };
+      // Files in a row that got no answer. When it is the storage that is gone,
+      // the scan ends here instead of waiting for every remaining file.
+      let silent = 0, storageGone = false;
+      let storageCheck: Promise<void> | undefined;
+      const checkStorage = () => storageCheck ??= waits.run(this.fileSystem.stat(rootPath)).then(() => { silent = 0; }, error => {
+        if (isCancelled() || storageGone) return;
+        storageGone = true;
+        rootResult.unreadableDirectories.push(rootPath);
+        failures.push(failure("root", rootPath, error));
+      }).finally(() => { storageCheck = undefined; });
+      /** Nothing is known about this file now: a track it already has must stay as it is. */
+      const noAnswer = async (stage: ScanFailure["stage"], sourcePath: string, error: unknown) => {
+        if (rootResult.status === "complete") rootResult.status = "partial";
+        rootResult.skippedFiles++;
+        rootResult.unreadableDirectories.push(sourcePath);
+        failures.push(failure(stage, sourcePath, error));
+        if (++silent >= SILENT_FILES) await checkStorage();
+        completed++;
+        onProgress?.({ phase: "metadata", completed, total: observation.files.length, current: path.basename(sourcePath) });
+        return undefined;
+      };
       const scanned = await mapWithConcurrency(observation.files, this.metadataConcurrency, async sourcePath => {
-        if (isCancelled()) {
-          rootResult.status = "cancelled";
-          return undefined;
-        }
+        if (isCancelled()) return cancelled();
+        if (storageGone) { rootResult.skippedFiles++; return undefined; }
         let stat: fs.Stats;
         try {
-          stat = await this.fileSystem.stat(sourcePath);
+          stat = await waits.run(this.fileSystem.stat(sourcePath));
         } catch (error) {
+          if (isCancelled()) return cancelled();
+          if (timedOut(error)) return noAnswer("stat", sourcePath, error);
           rootResult.status = "partial";
           rootResult.skippedFiles++;
           failures.push(failure("stat", sourcePath, error));
@@ -337,13 +389,17 @@ export class LibraryScanner {
           const display = videoDisplayName(sourcePath); name = display.name; year = display.year;
           artist = "本地视频"; album = "视频"; genre = "视频";
           try {
-            const result = await this.options.probeVideo?.(sourcePath);
+            const result = this.options.probeVideo && await waits.run(this.options.probeVideo(sourcePath, signal), VIDEO_WAIT_MS);
             duration = result?.duration; coverUrl = result?.coverUrl || coverUrl; videoInfo = result?.videoInfo;
             metadataRead = Boolean(result);
-          } catch (error) { failures.push(failure("metadata", sourcePath, error)); }
+          } catch (error) {
+            if (isCancelled()) return cancelled();
+            if (timedOut(error)) return noAnswer("metadata", sourcePath, error);
+            failures.push(failure("metadata", sourcePath, error));
+          }
         } else if (metadataModule) {
           try {
-            const metadata = await metadataModule.parseFile(sourcePath, { duration: true });
+            const metadata = await waits.run(metadataModule.parseFile(sourcePath, { duration: true }, signal), Infinity);
             // music-metadata "succeeds" on some unreadable files without finding
             // any container or stream; that is no audio, not a file without tags.
             if (!metadata.format?.container && !metadata.format?.codec && !metadata.format?.duration)
@@ -371,9 +427,13 @@ export class LibraryScanner {
               }
             }
           } catch (error) {
+            if (errorCode(error) === "METADATA_STOPPED") stopped = true;
+            if (isCancelled()) return cancelled();
+            // Reading on (the raw audio probe, the fingerprint) would wait for the same data again.
+            if (timedOut(error)) return noAnswer("metadata", sourcePath, error);
             if (/\.(dts|ac3|eac3)$/i.test(sourcePath) && this.options.probeRawAudio) {
               try {
-                const probe = await this.options.probeRawAudio(sourcePath);
+                const probe = await waits.run(this.options.probeRawAudio(sourcePath));
                 duration = probe.duration;
                 // Valid raw audio need not carry tags. Keep metadataRead=false so
                 // rescanning never erases previously supplied names/classification.
@@ -385,10 +445,15 @@ export class LibraryScanner {
           try { await this.options.ensureCoverThumbnail(coverUrl); }
           catch (error) { failures.push(failure("artwork", sourcePath, error)); }
         }
-        if (isCancelled()) { rootResult.status = "cancelled"; return undefined; }
+        if (isCancelled()) return cancelled();
         let fingerprint: string | undefined;
-        try { fingerprint = await this.fingerprint(sourcePath, stat.size); }
-        catch (error) { failures.push(failure("stat", sourcePath, error)); }
+        try { fingerprint = await waits.run(this.fingerprint(sourcePath, stat.size)); }
+        catch (error) {
+          if (isCancelled()) return cancelled();
+          if (timedOut(error)) return noAnswer("stat", sourcePath, error);
+          failures.push(failure("stat", sourcePath, error));
+        }
+        silent = 0;
         const legacyTrack = {
           id: crypto.createHash("sha1").update(sourcePath.toLowerCase()).digest("hex"),
           name,

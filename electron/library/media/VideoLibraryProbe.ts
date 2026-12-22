@@ -13,8 +13,9 @@ const isDvdSpread = (width: number, height: number) => {
 export class VideoLibraryProbe {
   private queue: Promise<unknown> = Promise.resolve();
   constructor(private ffmpeg: string, private directory: string, private mediaUrl: (file: string) => string) {}
-  probe(file: string, refresh = false): Promise<VideoLibraryInfo> {
-    const task = this.queue.catch(() => undefined).then(() => this.read(file, refresh));
+  /** Once the signal is aborted, a video still in the queue is not read any more. */
+  probe(file: string, refresh = false, signal?: AbortSignal): Promise<VideoLibraryInfo> {
+    const task = this.queue.catch(() => undefined).then(() => { signal?.throwIfAborted(); return this.read(file, refresh); });
     this.queue = task; return task;
   }
   /** Read only the video's own directory. Same-name artwork always wins. */

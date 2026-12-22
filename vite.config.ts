@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
 type ModuleInfo = { isEntry: boolean; importers: readonly string[] } | null;
@@ -21,8 +21,41 @@ function loadedAtStartup(id: string, getModuleInfo: GetModuleInfo, visiting = ne
   return eager;
 }
 
+/**
+ * What a built page may load. The dev server has no policy: it needs inline
+ * scripts and a websocket for hot reload.
+ */
+const contentSecurityPolicy = (connect: string) => [
+  "default-src 'none'",
+  // blob: is the audio worklet AudioEngine builds from source text.
+  "script-src 'self' blob:",
+  "worker-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  // https: is online covers and avatars, which come from each service's own image hosts.
+  "img-src 'self' data: blob: auralis-media: https:",
+  "media-src 'self' data: blob: auralis-media: auralis-online: auralis-netease:",
+  `connect-src 'self' data: blob: ${connect}`,
+  "base-uri 'none'",
+  "form-action 'none'"
+].join("; ");
+
+const appSources = "auralis-media: auralis-online: auralis-netease: https:";
+// Each OBS page opens its stream on a host name of its own (src/live/liveStream.ts, ownStreamUrl).
+const liveSources = "http://*.localhost:*";
+
+const contentSecurityPolicyTag: Plugin = {
+  name: "astrelis-content-security-policy",
+  apply: "build",
+  transformIndexHtml: (_html, page) => [{
+    tag: "meta",
+    attrs: { "http-equiv": "Content-Security-Policy", content: contentSecurityPolicy(page.path.endsWith("/live.html") ? liveSources : appSources) },
+    injectTo: "head-prepend"
+  }]
+};
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), contentSecurityPolicyTag],
   base: "./",
   build: {
     outDir: "dist",

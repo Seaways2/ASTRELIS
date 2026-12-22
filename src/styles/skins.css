@@ -505,7 +505,7 @@
 /* Seasonal titlebar scenery is a flex item after the song title: it fills only
    the gap up to VST, so a long title pushes it aside instead of hiding under it.
    The title keeps at least 240 px of scenery free on its right. */
-#root .app-shell:is([data-theme-family=snow],[data-theme-family=christmas])[data-decor=on]:not(.compact-mode) {
+#root .app-shell:is([data-theme-family=snow],[data-theme-family=christmas],[data-theme-family=lamb])[data-decor=on]:not(.compact-mode) {
   & .titlebar::before, & .titlebar::after { display:none; }
   & .now-status-copy { max-width:calc(100% - 240px); }
   & .now-status::after { content:""; flex:1 1 0; min-width:0; align-self:stretch; margin-right:-12px; pointer-events:none; }
@@ -528,8 +528,8 @@
   transform-origin:50% 100%; translate:-50%; transform:rotate(10deg); pointer-events:auto; -webkit-app-region:no-drag; }
 .paw-band i:first-child { scale:-1 1; }
 .paw-band i+i { left:85%; }
-.paw-band[data-paw-palette=sakura] i { filter:hue-rotate(-32deg) saturate(.82) brightness(1.1); }
-.paw-band[data-paw-palette=aqua] i { filter:saturate(.22) brightness(1.17); }
+.paw-band[data-theme-family=pawCafe][data-paw-palette=sakura] i { filter:hue-rotate(-32deg) saturate(.82) brightness(1.1); }
+.paw-band[data-theme-family=pawCafe][data-paw-palette=aqua] i { filter:saturate(.22) brightness(1.17); }
 .paw-band[data-motion=true] i { transition:transform .46s ease-in-out; }
 .paw-band[data-motion=true] i+i { transition-delay:.08s; }
 .paw-band[data-motion=true][data-playing=false] i { transform:translateY(9%) rotate(15deg); }

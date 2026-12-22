@@ -161,7 +161,7 @@ test("a write failure after temp flush never damages the previous revision", asy
     assert.equal(loaded.status, "ok");
     assert.equal(loaded.snapshot.revision, 1);
     assert.equal(loaded.snapshot.tracks[0].name, "stable");
-    assert.equal(fs.readdirSync(failing.revisionsDirectory).some(file => file.includes(".tmp.")), true);
+    assert.equal(fs.readdirSync(failing.revisionsDirectory).some(file => file.includes(".tmp.")), false);
   } finally {
     cleanup(directory);
   }
@@ -273,4 +273,28 @@ test("repeated commits reuse validation of unchanged history", async () => {
     assert.equal(historyReads,0,"idempotency and retention must not parse warm historical payloads");
     assert.equal((await repo.commit(payload("different"),{requestId:"warm-4"})).revision,5);
   } finally {fs.promises.readFile=originalRead;cleanup(directory);}
+});
+
+test("a failed write leaves no temporary file, and a crash's leftovers go with a later commit", async () => {
+  const directory = tempWorkspace();
+  try {
+    const storageDirectory = path.join(directory, "library-v2");
+    const failing = new JsonLibraryRepository({ storageDirectory, failpoint: point => { if (point === "after-temp-sync") throw new Error("disk full"); } });
+    await assert.rejects(failing.commit(payload("lost"), { requestId: "lost" }));
+    const temporaries = () => fs.readdirSync(path.join(storageDirectory, "revisions")).filter(name => name.includes(".tmp."));
+    assert.deepEqual(temporaries(), []);
+
+    const leave = (id, ageHours) => {
+      const file = path.join(storageDirectory, "revisions", `0000000009.json.tmp.${id}`), at = new Date(Date.now() - ageHours * 3600_000);
+      fs.writeFileSync(file, "{\"partial\":", "utf8");
+      fs.utimesSync(file, at, at);
+      return path.basename(file);
+    };
+    leave("11111111-1111-4111-8111-111111111111", 2);
+    const recent = leave("22222222-2222-4222-8222-222222222222", 0);
+    await new JsonLibraryRepository({ storageDirectory }).commit(payload("stable"), { requestId: "stable" });
+    assert.deepEqual(temporaries(), [recent], "one that may still be being written stays");
+  } finally {
+    cleanup(directory);
+  }
 });

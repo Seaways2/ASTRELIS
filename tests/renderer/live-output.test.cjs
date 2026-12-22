@@ -203,6 +203,23 @@ test("the output page renders the player's own VisualizerCanvas with the stream 
     assert.doesNotMatch(read(file), /from "\.\.\/audio\/AudioEngine"/, file);
 });
 
+test("the built OBS page may open its stream on a host name of its own; the player's window may not", () => {
+  const source = read("vite.config.ts").replaceAll("import.meta.url", JSON.stringify(require("node:url").pathToFileURL(root + "/").href));
+  const exports = {};
+  Function("exports", "require", ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(exports, id =>
+    id === "vite" ? { defineConfig: config => config } : id === "node:url" ? require(id) : { default: () => ({}) });
+  const plugin = exports.default.plugins.find(item => item.name === "astrelis-content-security-policy");
+  assert.equal(plugin.apply, "build");
+  const policy = page => Object.fromEntries(plugin.transformIndexHtml("", { path: page })[0].attrs.content.split("; ").map(line => [line.split(" ")[0], line.split(" ").slice(1)]));
+  const live = policy("/live.html"), app = policy("/index.html");
+  assert.deepEqual(live["connect-src"], ["'self'", "data:", "blob:", "http://*.localhost:*"]);
+  assert.ok(app["connect-src"].includes("auralis-media:"));
+  assert.ok(!app["connect-src"].some(item => item.includes("localhost")));
+  // Covers of online songs come from the music services.
+  assert.ok(live["img-src"].includes("https:"));
+  assert.deepEqual(live["script-src"], app["script-src"]);
+});
+
 test("with an OBS visualizer page connected the player stops its own visualizer and keeps analysing, also minimized", () => {
   const app = readAppSource();
   assert.match(app, /const liveOutputActive = liveVisualizerShown\(liveOutput\);/);

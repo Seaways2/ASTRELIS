@@ -12,7 +12,11 @@ Building from source: environment, running from source, build and tests, and the
 - Visual Studio 2022，安装“使用 C++ 的桌面开发”和 Windows SDK
 - CMake；没有全局 CMake 时可运行 `scripts/bootstrap-native-tools.ps1`
 
-JUCE 源码已经包含在 `native-host/third_party/JUCE` 中。
+JUCE 源码不在仓库里。编译原生宿主前先运行一次下面的脚本，它会从 JUCE 官方仓库取固定的 8.0.8 版（需要 Git），核对提交号后放到 `native-host/third_party/JUCE`：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/setup-juce.ps1
+```
 
 FFmpeg 可执行文件不属于源码包。需要波形解码测试或制作安装包时，将 Windows x64 的 `ffmpeg.exe` 放入 `ffmpeg/ffmpeg.exe`。对应许可证信息见 `THIRD-PARTY-NOTICES.md`。
 

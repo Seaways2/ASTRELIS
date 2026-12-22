@@ -6,7 +6,7 @@ export function ProgressOrnament({progress}:{progress:number}) {
   const x=Math.min(1, Math.max(0, progress));
   return <span aria-hidden="true" className="skin-cursor" style={{left:x*100+"%"}}>
     <span style={{left:`clamp(calc(-${x*100}cqi), -13px, calc(${100-x*100}cqi - 26px))`}}>
-    <svg viewBox="0 0 40 32" width="100%" height="100%" strokeLinejoin="round">
+    {family==="lamb" ? <i className="lamb-walk" /> : <svg viewBox="0 0 40 32" width="100%" height="100%" strokeLinejoin="round">
     {family==="pawCafe" ? <g fill="#ed9438" stroke="#9b4d20" strokeWidth="1.25">
       <path fill="none" stroke="#e08230" strokeWidth="4.5" strokeLinecap="round" d="M12 20 Q3 20 3 9 Q4 4 7 8"/>
       <path className="step-a" d="M13 22l-2 8h5l2-8M26 22l2 8h5l-3-9"/>
@@ -21,6 +21,6 @@ export function ProgressOrnament({progress}:{progress:number}) {
     </g> : <g fill="#c8222f" stroke="#ffdc79" strokeWidth="2">
       <path d="M8 12h24v18H8zM6 9h28v6H6zM20 9C0 9 14-8 20 9c20 0 6-17 0 0ZM20 10v20"/>
     </g>}
-    </svg></span>
+    </svg>}</span>
   </span>;
 }

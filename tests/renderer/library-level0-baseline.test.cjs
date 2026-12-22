@@ -84,7 +84,8 @@ test("Level 0 records the legacy storage risk while Level 1 removes it from runt
   assert.match(main, /libraryService\.getSnapshot\(\)/);
   assert.doesNotMatch(main, /catch \{ return \{ tracks: \[\], folders: \[\] \}; \}/);
   assert.match(preload, /meta: \{ requestId: string; expectedRevision\?: number \}/);
-  assert.match(store, /await window\.desktop\.library\.chooseFolder\(libraryCommandMeta\(state\.libraryRevision\)\)/);
+  assert.match(store, /const meta = libraryCommandMeta\(state\.libraryRevision\)/);
+  assert.match(store, /await window\.desktop\.library\.chooseFolder\(meta\)/);
   assert.match(store, /await window\.desktop\.library\.rescan\(folders, meta\)/);
   assert.match(store, /const meta = libraryCommandMeta\(get\(\)\.libraryRevision\)/);
   assert.doesNotMatch(store, /void window\.desktop\?\.library\.save/);

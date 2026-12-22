@@ -147,6 +147,7 @@ export interface RootScanResult {
   status: RootScanStatus;
   scannedFiles: number;
   skippedFiles: number;
+  /** Also single files that gave no answer: nothing is known about what these paths hold now. */
   unreadableDirectories: string[];
 }
 

@@ -4,9 +4,9 @@ import { useSkin } from "../stores/skinStore";
 import { families, goldFinishes, MIN_SKIN_BRIGHTNESS, palettes, resolveSkin, SKIN_BRIGHTNESS_STEP, skinBrightness, type Skin } from "../utils/skin";
 
 const copy = {
-  "zh-CN": ["界面主题","原版","黑金典藏","猫爪物语","瑞雪","圣诞夜","午后猫咖","樱花猫咖","海盐猫咖","显示猫耳","切回原版后恢复明暗、取色、背景和玻璃设置。「跟随主题」使用专属配色，手动色板不变。","装饰载入失败，重试"],
-  "en-US": ["Interface theme","Original","Black Gold","Paw Café","First Snow","Christmas Eve","Cream","Sakura","Aqua","Cat ears","Return to Original to restore colour, background and glass controls. Only visualizers set to follow the theme use its palette.","Artwork unavailable. Retry"],
-  "ja-JP": ["画面テーマ","オリジナル","ブラックゴールド","猫カフェ","初雪","聖夜","クリーム","桜","アクア","猫耳を表示","配色、背景、ガラス設定はオリジナルに戻すと復元されます。テーマに追従する表示だけに専用色が適用されます。","装飾の再読み込み"]
+  "zh-CN": ["界面主题","原版","黑金典藏","猫爪物语","瑞雪","圣诞夜","绵绵小羊","午后猫咖","樱花猫咖","海盐猫咖","显示猫耳","切回原版后恢复明暗、取色、背景和玻璃设置。「跟随主题」使用专属配色，手动色板不变。","装饰载入失败，重试","显示羊耳"],
+  "en-US": ["Interface theme","Original","Black Gold","Paw Café","First Snow","Christmas Eve","Fluffy Lamb","Cream","Sakura","Aqua","Cat ears","Return to Original to restore colour, background and glass controls. Only visualizers set to follow the theme use its palette.","Artwork unavailable. Retry","Lamb ears"],
+  "ja-JP": ["画面テーマ","オリジナル","ブラックゴールド","猫カフェ","初雪","聖夜","もこもこ羊","クリーム","桜","アクア","猫耳を表示","配色、背景、ガラス設定はオリジナルに戻すと復元されます。テーマに追従する表示だけに専用色が適用されます。","装飾の再読み込み","羊耳を表示"]
 };
 
 const finishCopy = {
@@ -58,7 +58,7 @@ export function SkinChooser() {
     <div className="skin-bar">
       <strong>{labels[0]}</strong>
       <span />
-      {failed && <button onClick={()=>void remember(failed)}>{labels[11]}</button>}
+      {failed && <button onClick={()=>void remember(failed)}>{labels[12]}</button>}
     </div>
     <div className="skin-options">
       {families.map((themeFamily,i)=>{
@@ -80,8 +80,11 @@ export function SkinChooser() {
     </div>}
     {current.themeFamily==="pawCafe" && <div className="skin-colours">
       {palettes.map((pawPalette,i)=><button key={pawPalette} data-paw-choice={pawPalette}
-        aria-pressed={current.pawPalette===pawPalette} onClick={()=>choose({pawPalette})}>{labels[i+6]}</button>)}
-      <label><input type="checkbox" checked={current.pawEars} onChange={e=>choose({pawEars:e.target.checked})}/>{labels[9]}</label>
+        aria-pressed={current.pawPalette===pawPalette} onClick={()=>choose({pawPalette})}>{labels[i+7]}</button>)}
+      <label><input type="checkbox" checked={current.pawEars} onChange={e=>choose({pawEars:e.target.checked})}/>{labels[10]}</label>
+    </div>}
+    {current.themeFamily==="lamb" && <div className="skin-colours">
+      <label><input type="checkbox" checked={current.lambEars} onChange={e=>choose({lambEars:e.target.checked})}/>{labels[13]}</label>
     </div>}
     {current.themeFamily!=="classic" && <label className="skin-brightness" title={dim.hint}>
       <span>{dim.title}</span>
@@ -89,6 +92,6 @@ export function SkinChooser() {
         onDoubleClick={()=>setBrightness(1)} onChange={e=>setBrightness(Number(e.target.value))}/>
       <output>{Math.round(brightness*100)}%</output>
     </label>}
-    {active.themeFamily!=="classic" && <small>{labels[10]}</small>}
+    {active.themeFamily!=="classic" && <small>{labels[11]}</small>}
   </section>;
 }

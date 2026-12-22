@@ -984,14 +984,12 @@ juce::var PlaybackEngine::savePluginStates(const juce::String& stateDirectory)
     for (auto& hosted : plugins) {
         if (hosted.instance == nullptr) continue;
         juce::MemoryBlock state;
-        {
-            // Plugin state APIs stay on the existing message thread and are
-            // serialized with processing. Only the snapshot needs that lock;
-            // hashing and disk IO below must never hold up the audio callback.
-            const juce::ScopedLock lock(processLock);
-            try { hosted.instance->getStateInformation(state); }
-            catch (...) { ++failed; continue; }
-        }
+        // On the message thread, without processLock: this also runs every ten
+        // seconds during playback, and a plugin that takes longer than one buffer
+        // to describe itself would hold up the audio callback. VST3 allows reading
+        // the state while processing, and only this thread changes `plugins`.
+        try { hosted.instance->getStateInformation(state); }
+        catch (...) { ++failed; continue; }
         if (state.getSize() == 0) { ++unchanged; continue; }
         if (state.getSize() > maximumPluginStateBytes) { ++failed; continue; }
         const auto hash = stableStateHash(state.getData(), state.getSize()).toStdString();

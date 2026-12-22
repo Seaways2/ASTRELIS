@@ -3,6 +3,7 @@ import { usePawBand } from "./app/usePawBand";
 import { CafeSilhouette } from "./components/CafeSilhouette";
 import { useSkin } from "./stores/skinStore";
 import { skinCaption } from "./components/SkinChooser";
+import { LambFigure } from "./components/LambFigure";
 import { resolveSkin, skinBrightness } from "./utils/skin";
 import { useStudio } from "./app/StudioControls";
 import { useStarfieldBackend } from "./app/StarfieldBackend";
@@ -1682,7 +1683,8 @@ export default function App() {
   const titlebarHoldsForDoubleClick = titlebarGrace || transientPopoverOpen;
   // The light theme shows the visualizers as ink (workspace-modules.css); the
   // scene paints what must stay dark to match. Not over a custom background or in OBS.
-  const ears = !immersiveMode && fixedShell && skin.themeFamily==="pawCafe" && skin.pawEars && artReady;
+  const ears = !immersiveMode && fixedShell && artReady
+    && (skin.themeFamily==="pawCafe" ? skin.pawEars : skin.themeFamily==="lamb" && skin.lambEars);
   const band = usePawBand(ears && !maximized,compactMode);
   // The original light Aurora shader bakes in a navy background. Themed
   // windows have their own backing, so keep its normal alpha output.
@@ -1786,7 +1788,7 @@ export default function App() {
       motion={motionEnabled} visible={visualsVisible} />
 
     {ears && band > 0 && createPortal(<div className="paw-band" aria-hidden="true" style={{height:band * 100 + "vh", filter:shellDim < 1 ? `brightness(${shellDim})` : undefined}}
-      data-paw-palette={skin.pawPalette} data-playing={playbackActive}
+      data-theme-family={skin.themeFamily} data-paw-palette={skin.pawPalette} data-playing={playbackActive}
       data-motion={motionEnabled && !lowPerformanceMode && !reducedMotion && pageVisible && !windowBackgrounded}>
       <i/><i/>
     </div>,document.body)}
@@ -1853,7 +1855,8 @@ export default function App() {
           state.setActivePage(id as PageId);
         }} key={id} title={t(key)} aria-current={state.activePage === id ? "page" : undefined}><Icon /><span>{t(key)}</span></button>)}</nav>
         {shell && artReady && <div aria-hidden="true" className="skin-figure">
-          {skin.themeFamily === "pawCafe" ? <><span className="cafe-crate" /><CafeSilhouette /></> : <i />}
+          {skin.themeFamily === "pawCafe" ? <><span className="cafe-crate" /><CafeSilhouette /></>
+            : skin.themeFamily === "lamb" ? <LambFigure /> : <i />}
         </div>}
         <div className="sidebar-bottom">
           <button className="import-button resume-video-button" title={t("video.title")} onClick={() => {

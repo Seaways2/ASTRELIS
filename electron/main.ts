@@ -2316,7 +2316,7 @@ app.whenReady().then(async () => {
   });
   // The plugin windows follow the player's dark/light mode and theme accent (open ones live).
   registerPluginWindowAppearanceIpc({ getMainWindow: () => mainWindow, onChange: appearance => pushPluginWindowStyle({ ...appearance }) });
-  // Live output (LIVE-OUTPUT-PLAN.md): 127.0.0.1-only pages for OBS and Spout2 senders, off by default.
+  // Live output (docs/notes/LIVE-OUTPUT-PLAN.md): 127.0.0.1-only pages for OBS and Spout2 senders, off by default.
   liveOutput = registerLiveOutput({
     getMainWindow: () => mainWindow,
     settingsFile: path.join(app.getPath("userData"), "live-output.json"),

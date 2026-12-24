@@ -1,4 +1,4 @@
-// Live output LO-1 and LO-2 (LIVE-OUTPUT-PLAN.md): the 127.0.0.1 page server and
+// Live output LO-1 and LO-2 (docs/notes/LIVE-OUTPUT-PLAN.md): the 127.0.0.1 page server and
 // its stream, the checks on what the player sends, the saved switch and the IPC.
 // The server runs on a real socket here (port 0: a free one), in plain Node.
 const test = require("node:test");

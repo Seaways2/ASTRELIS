@@ -5,7 +5,7 @@ import { isLiveCoverUrl, LIVE_OUTPUT_DEFAULT_PORT } from "../live/liveConstants"
 import { DARK_THEME_SURFACE, parseColor, readableAccent } from "../utils/color";
 import { playbackClock } from "./playbackClock";
 
-// The player's side of live output (LIVE-OUTPUT-PLAN.md 4.4): main's state,
+// The player's side of live output (docs/notes/LIVE-OUTPUT-PLAN.md 4.4): main's state,
 // what the output pages (OBS and Spout) show (scene, song, lyrics, clock, colours), and the
 // analysis feed while a visualizer page is connected.
 

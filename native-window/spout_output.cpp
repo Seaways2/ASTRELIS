@@ -1,4 +1,4 @@
-// Spout2 senders for the live output pages (LIVE-OUTPUT-PLAN.md, section 6).
+// Spout2 senders for the live output pages (docs/notes/LIVE-OUTPUT-PLAN.md, section 6).
 // Electron renders each page off screen and hands over every frame as a shared
 // Direct3D 11 texture; send() copies it, on the GPU, to the shared texture that
 // Spout receivers (OBS Spout2 Capture, TouchDesigner, Resolume) open by name.

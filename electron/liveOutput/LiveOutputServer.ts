@@ -4,7 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 
-// The live output page server (LIVE-OUTPUT-PLAN.md 4.3): Node's own http, on
+// The live output page server (docs/notes/LIVE-OUTPUT-PLAN.md 4.3): Node's own http, on
 // 127.0.0.1 only. It serves the built output pages and their assets, and
 // streams the player's analysis, song, lyrics and clock to every page as
 // Server-Sent Events. The pages draw themselves (in OBS), so nothing here

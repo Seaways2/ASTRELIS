@@ -4,9 +4,15 @@
 
 Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
 
+## 未发布
+
+- 修复发布依赖里的已知漏洞：axios、follow-redirects、node-forge、proxy-addr 等换到已修复的版本，在线音乐接口包的版本不变。自动检查新增发布依赖漏洞审计，出现高危或严重漏洞时失败。
+- 12 份阶段性设计笔记从根目录移到 `docs/notes`。
+- `THIRD-PARTY-NOTICES.md` 更正过期的状态说明，按现在的依赖重新统计许可证；`package.json` 的描述改为播放器；`BUILDING.md` 说明 Auralis 是旧名。
+
 ## 2.20.50 Spout2 输出、设置页重新排版、主题推子只留图案
 
-直播输出 LO-5：Spout2 输出（方案见 `LIVE-OUTPUT-PLAN.md` 第 6 节）。
+直播输出 LO-5：Spout2 输出（方案见 `docs/notes/LIVE-OUTPUT-PLAN.md` 第 6 节）。
 
 - 「系统设置 → 直播输出」里可视化、歌词、歌曲信息各多一个 Spout2 开关，默认都关。打开后画面经显卡直接发给本机的 TouchDesigner、Resolume，或装了 Spout2 插件的 OBS，不用网页链接，也不用打开 OBS 浏览器源。
 - 接收端里的名字：`ASTRELIS - Visualizer`（1920×1080）、`ASTRELIS - Lyrics`（1280×360）、`ASTRELIS - Now Playing`（800×200），背景透明，颜色是预乘 Alpha（OBS 里合成模式选「Premultiplied Alpha」）。
@@ -1279,7 +1285,7 @@ Windows 桌面音乐播放器与音乐可视化工作站，使用 Electron、Rea
 替换原来的 M/S 比例算法：空间模拟使用左右不同的短延迟及三组早期反射；对白增强使用居中信号的 120–6000 Hz 频段、2.2 kHz 提升与并行压缩。两个效果可以叠加，不再互相抵消。
 输出加入 0.92 峰值限制并补偿限幅延迟。直通完全不加载滤镜；非双声道走原样旁路，不生成中置音箱声道。
 默认仍关闭；点“试听空间”或“试听对白”以 80% 开始比较，再调整强度。高强度会改变音色，不代表音质更保真。
-详细验证见 [VIDEO-DSP-2.15.2.md](VIDEO-DSP-2.15.2.md)。
+详细验证见 [VIDEO-DSP-2.15.2.md](docs/notes/VIDEO-DSP-2.15.2.md)。
 
 ## 2.15.1 导入入口与音效反馈
 
@@ -1290,7 +1296,7 @@ Windows 桌面音乐播放器与音乐可视化工作站，使用 Electron、Rea
 ## 2.15.0 双声道视频音效
 
 视频下方新增“视频音效”：空间宽度、居中对白增强分别 0–100%，默认关闭。支持原声对比、重置和设置保存，全屏保留效果。编码直通与非双声道自动旁路，不生成真实中置声道。
-详细范围和验证见 [VIDEO-DSP-2.15.0.md](VIDEO-DSP-2.15.0.md)。
+详细范围和验证见 [VIDEO-DSP-2.15.0.md](docs/notes/VIDEO-DSP-2.15.0.md)。
 
 ## 视频 → YouTube 切换补充修复
 
@@ -1330,7 +1336,7 @@ Windows 桌面音乐播放器与音乐可视化工作站，使用 Electron、Rea
 
 视频页隐藏左侧导航、分析标题与右侧仪表，播放列表以侧栏展开，不隐藏画面。
 修正底部音量滑条与队列按钮重叠。全屏按钮切换至独立 mpv 并隐藏星律；Esc／返回星律恢复内嵌。
-独立控制栏跟随星律的中／英／日语言，闲置自动隐藏。详情见 [VIDEO-WINDOW-2.14.5.md](VIDEO-WINDOW-2.14.5.md)。
+独立控制栏跟随星律的中／英／日语言，闲置自动隐藏。详情见 [VIDEO-WINDOW-2.14.5.md](docs/notes/VIDEO-WINDOW-2.14.5.md)。
 
 ## 2.14.4 视频控制修复
 
@@ -1343,13 +1349,13 @@ Windows 桌面音乐播放器与音乐可视化工作站，使用 Electron、Rea
 视频可拖入音乐播放队列，直接在“正在播放”的中央区域显示，底部控制播放。
 视频期间右上角放大按钮改为放大视频，音轨和字幕设置跟随应用语言。
 视频旁路 VST 并暂停动态可视化；切回音乐后恢复音乐播放链路。
-使用、验证及限制见 [VIDEO-EMBEDDED-2.14.3.md](VIDEO-EMBEDDED-2.14.3.md)。
+使用、验证及限制见 [VIDEO-EMBEDDED-2.14.3.md](docs/notes/VIDEO-EMBEDDED-2.14.3.md)。
 
 ## 2.14.2 视频试验
 
 左下角新增视频入口，使用独立 mpv 窗口，播放视频时暂停音乐、VST 与可视化。
 源码归档不含视频运行二进制，可用 `scripts/setup-video-engine.ps1` 恢复固定版本。
-使用方式、已验证能力与限制见 [VIDEO-PREVIEW-2.14.2.md](VIDEO-PREVIEW-2.14.2.md)。
+使用方式、已验证能力与限制见 [VIDEO-PREVIEW-2.14.2.md](docs/notes/VIDEO-PREVIEW-2.14.2.md)。
 
 ## 2.14.0 当前结构
 
@@ -1364,4 +1370,4 @@ Windows 桌面音乐播放器与音乐可视化工作站，使用 Electron、Rea
 - 系统设置新增音频缓存用量与未使用缓存清理，保留当前引用及预加载缓存。
 - 隐藏窗口时停止频谱/画布工作，原生播放仍低频同步进度与结束状态。
 - 顺序播放预加载下一首本地音源，DTS 直通分析副本在音频就绪后异步准备。
-- 详细范围、测试与限制见 [RESOURCE-MANAGEMENT-2.14.0.md](RESOURCE-MANAGEMENT-2.14.0.md)。
+- 详细范围、测试与限制见 [RESOURCE-MANAGEMENT-2.14.0.md](docs/notes/RESOURCE-MANAGEMENT-2.14.0.md)。

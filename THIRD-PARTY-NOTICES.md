@@ -15,8 +15,8 @@ ASTRELIS installers published at https://github.com/Seaways2/ASTRELIS/releases s
 
 If any of these links stop working, open an issue at https://github.com/Seaways2/ASTRELIS/issues and a copy of the source will be provided.
 
-Status date: 2026-08-11  
-Status: engineering inventory; final legal notices remain a release gate
+Status date: 2026-12-24  
+Status: engineering inventory of what the published installers contain. The project licence and the way FFmpeg, mpv and JUCE are used are recorded in `LICENSE-STATUS.md`. Neither file is legal advice.
 
 ## JUCE
 
@@ -38,13 +38,13 @@ JUCE 8.0.15 is the current stable JUCE 8 tag observed during Phase 0B. Auralis r
 - The executable reports `--enable-gpl`, `--enable-version3`, static build, libx264, libx265 and other optional libraries.
 - Official FFmpeg legal guidance: https://ffmpeg.org/legal.html
 
-The current repository does not contain the exact corresponding FFmpeg source archive, build script or complete licence bundle. Public installer distribution remains blocked until the project owner chooses and documents a compliant FFmpeg distribution strategy. This inventory does not claim that the Auralis application itself is or is not subject to any particular licence; that determination is outside this engineering record.
+The repository does not contain the FFmpeg source or its build scripts. Where to get them is listed at the top of this file, with an offer to provide a copy.
 
 ## Node / Electron dependencies
 
 - Package manager lock: `pnpm-lock.yaml`.
 - Lock SHA-256 at the 2.6.3 pre-review baseline: `B5C1ABB003F6A222228FC4D830A8CC0CB91BB1D3DA4E05572156AE1C0D1DE5CF`.
-- Production dependency audit at planning time reported no known vulnerabilities.
+- CI audits the production dependencies on every push and pull request, and fails on high or critical advisories.
 - Exact resolved package versions and integrity values are recorded in `pnpm-lock.yaml`.
 
 Resolved production packages at the 2.6.3 pre-review baseline:
@@ -56,15 +56,32 @@ Resolved production packages at the 2.6.3 pre-review baseline:
 - `strtok3` 10.3.5 — MIT.
 - `zustand` 5.0.14 — MIT.
 
-The complete production graph contains 203 package records across MIT, ISC,
-Apache-2.0, BSD variants, BlueOak-1.0.0, 0BSD, LGPL-3.0-only and one dual-choice
-BSD/GPL declaration. In particular, `@unblockneteasemusic/server` 0.28.0 is a
+Declared licences of the complete production graph on 2026-12-24 (`pnpm licenses list --prod`, 306 package versions):
+
+| Declared licence | Package versions |
+| --- | --- |
+| MIT | 263 |
+| ISC | 22 |
+| BSD-2-Clause | 6 |
+| BSD-3-Clause | 5 |
+| Apache-2.0 | 1 |
+| MIT AND Apache-2.0 (`opencc-js`) | 1 |
+| Apache-2.0 AND BSD-3-Clause (`@bufbuild/protobuf`) | 1 |
+| BSD-3-Clause OR GPL-2.0 (`node-forge`, used under BSD-3-Clause) | 1 |
+| MIT AND Zlib (`pako`) | 1 |
+| LGPL-3.0-only (`@unblockneteasemusic/server`) | 1 |
+| BlueOak-1.0.0 (`sax`) | 1 |
+| 0BSD (`tslib`) | 1 |
+| Unlicense (`big-integer`) | 1 |
+| None in its `package.json`, MIT in its readme (`only` 0.0.2, through `koa`) | 1 |
+
+These are the licences the packages declare; the licence texts were not reviewed
+one by one. In particular, `@unblockneteasemusic/server` 0.28.0 is a
 transitive LGPL-3.0-only dependency. Its published package includes a public
 test TLS certificate/private-key pair used by that dependency at runtime. It
-is not an ASTRELIS user credential, but it remains part of the public release
-licence and security review gate and was not removed by an unsafe static guess.
+is not an ASTRELIS user credential. The installer ships the package unmodified.
 
-Before RC, generate a machine-readable production dependency licence inventory from the lockfile and reconcile it with this notice.
+Run `pnpm licenses list --prod` again and update the table when the dependencies change.
 
 ## CMake build tool
 
@@ -81,7 +98,7 @@ Before RC, generate a machine-readable production dependency licence inventory f
 
 The independent video process uses mpv v0.41.0-1087-ge470f8986 from the Windows builds linked at https://mpv.io/installation/.
 Exact provenance and hashes: video-engine/runtime.json. Upstream copyright and GPL text: video-engine/LICENSE-Copyright and video-engine/LICENSE.GPL.
-This binary also contains FFmpeg/libplacebo and other upstream dependencies. Public redistribution remains subject to the unresolved project release gate in LICENSE-STATUS.md; these notices alone do not establish compliance.
+This binary also contains FFmpeg/libplacebo and other upstream dependencies. Its corresponding source is listed at the top of this file.
 
 
 ## OpenCC JavaScript (2.17.4 addition)
@@ -115,7 +132,7 @@ Packages the stream source loads at run time (ESM, imported only when the source
 - `youtubei.js` 18.1.0 — MIT — https://github.com/LuanRT/YouTube.js — InnerTube client (search, library, player data, signature deciphering).
 - `bgutils-js` 4.0.3 — MIT — https://github.com/LuanRT/BgUtils — BotGuard challenge and integrity-token helpers.
 - Their runtime dependencies, as resolved in `pnpm-lock.yaml` (2.18.23): `@bufbuild/protobuf` 2.17.0 — Apache-2.0 AND BSD-3-Clause; `meriyah` 7.4.4 — ISC (engines node >= 20); `fflate` 0.8.3 — MIT. `bgutils-js` 4.0.3 has no runtime dependencies. So the new runtime code is not MIT-only.
-- The 203-record production graph count above predates these five packages; regenerate the production licence inventory from the lockfile before the next release.
+- The licence table under "Node / Electron dependencies" includes these packages.
 - Installed with the project owner's approval on 2026-12-03 (`pnpm add --save-exact youtubei.js@18.1.0 bgutils-js@4.0.3`).
 
 ## KuGouMusicApi (Kugou Music stream source, 2.18.24)
@@ -131,4 +148,4 @@ Packages the stream source loads at run time (ESM, imported only when the source
 - An unofficial client for QQ Music's private APIs. ASTRELIS loads only its serverless entry (`@yakult-green-tea/qq-music-api/serverless`, `dist/src/serverless/index.js`) lazily in the main process, when the switched-off-by-default QQ Music source is first used, and calls its `handleRequest(request, env)` in process. The package root (`dist/src/app.js`), which starts a Koa server as an import side effect, is never required; a test replaces `net.Server.prototype.listen` while the entry loads and checks that no Koa module is loaded (see `electron/online/qq/loader.ts`, `tests/electron/online-provider-qq.test.cjs`).
 - Its session secret is passed per call in the `env` argument, never through `process.env`; the package's console logger is silenced except for warning event names.
 - The source uses the package's knowledge of QQ's formats (route names, the sealed-session refresh window, QR states, file-name prefixes and cover addresses); files that rely on it say so in their header: `electron/online/providers/qq.ts`, `electron/online/qq/normalize.ts`.
-- Its declared runtime dependencies (`axios`, `koa`, `koa-bodyparser`, `koa-router`, `koa-static`, `ws`, `zod`, with theirs) are installed with it as resolved in `pnpm-lock.yaml`; the serverless entry loads none of the Koa or `ws` modules. These seven are MIT; their own dependencies were not reviewed one by one, so regenerate the production licence inventory from the lockfile before the next release.
+- Its declared runtime dependencies (`axios`, `koa`, `koa-bodyparser`, `koa-router`, `koa-static`, `ws`, `zod`, with theirs) are installed with it as resolved in `pnpm-lock.yaml`; the serverless entry loads none of the Koa or `ws` modules. These seven are MIT; their own dependencies are counted in the licence table under "Node / Electron dependencies" but were not reviewed one by one.

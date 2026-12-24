@@ -5,7 +5,7 @@ import type { StudioLook } from "../visualizers/scenes/studioGL";
 import type { VisualizerBudget } from "../visualizers/visualizerScene";
 import { VISUALIZER_MODES } from "../utils/visualizerMode";
 
-// The OBS output page (LIVE-OUTPUT-PLAN.md) draws what the player shows: the
+// The OBS output page (docs/notes/LIVE-OUTPUT-PLAN.md) draws what the player shows: the
 // player sends the props of its own VisualizerCanvas as this scene, through
 // main, and the page renders the same component with them. Settings live in
 // the player's storage, which the page (another origin) cannot read.

@@ -52,7 +52,10 @@ public:
     void fillInPluginDescription(juce::PluginDescription& description) const override { description.name = getName(); }
     void prepareToPlay(double, int) override {}
     void releaseResources() override {}
-    void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override {}
+    void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override {
+        if (!juce::FloatVectorOperations::areDenormalsDisabled()) denormalsReachedPlugin.store(true);
+        blocksProcessed.fetch_add(1);
+    }
     double getTailLengthSeconds() const override { return 0; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
@@ -74,6 +77,8 @@ public:
         snapshotCaptured.store(true, std::memory_order_release);
     }
     void setStateInformation(const void*, int) override {}
+    std::atomic<bool> denormalsReachedPlugin { false };
+    std::atomic<int> blocksProcessed { 0 };
 private:
     std::atomic<bool>& snapshotCaptured;
     std::atomic<int>& audioCallbacks;
@@ -191,11 +196,24 @@ int PlaybackEngine::runLifecycleSelfTest()
         require(replaceMs < 700, "Active file replacement waited for JUCE stop timeout");
         require(engine->fileReadAheadThread.getNumClients() == 1, "Replacement retained an old buffering client");
 
+        auto snapshotPlugin = std::make_unique<SnapshotTestPlugin>(snapshotCaptured, audioCallbacks, callbacksDuringCapture);
+        const auto* observedPlugin = snapshotPlugin.get();
         {
             const juce::ScopedLock lock(engine->processLock);
-            engine->plugins.push_back({ "snapshot-test", std::make_unique<SnapshotTestPlugin>(snapshotCaptured, audioCallbacks, callbacksDuringCapture) });
+            engine->plugins.push_back({ "snapshot-test", std::move(snapshotPlugin) });
         }
         command("play");
+        require(waitUntil([&] { return observedPlugin->blocksProcessed.load() >= 3; }), "The test plugin was not processed");
+        require(!observedPlugin->denormalsReachedPlugin.load(), "Plugins run with denormal numbers enabled");
+        {
+            // Whoever keeps the lock too long costs silence, not a stalled device.
+            const juce::ScopedLock lock(engine->processLock);
+            const auto before = audioCallbacks.load();
+            require(waitUntil([&] { return audioCallbacks.load() >= before + 3; }), "The audio callback waited for a held lock");
+            require(engine->callbackLockMisses.load() > 0, "A held lock was not counted");
+            require(lastSample.load() == 0, "A buffer without the lock was not silent");
+        }
+        require(waitUntil([&] { return std::abs(lastSample.load()) > 0.2f; }), "Playback did not go on after a held lock");
         const auto saved = engine->savePluginStates(fixtures.directory.getFullPathName());
         const auto concurrentCallbacks = postSnapshotCallbacks.load();
         require(static_cast<int>(saved.getProperty("saved", 0)) == 1, "Plugin state snapshot was not saved");
@@ -208,6 +226,42 @@ int PlaybackEngine::runLifecycleSelfTest()
             engine->plugins.clear();
         }
         engine->pluginStateDirectory.clear();
+
+        // Online PCM: packets and the callback do not wait for each other.
+        require(static_cast<bool>(engine->startBrowserPcm("binaryPipe").getProperty("ok", false)), "Browser PCM did not start");
+        std::vector<float> packetSamples(960 * 2, 0.3f);
+        AuralisPcmProtocol::PacketMetadata packet {};
+        packet.mediaSessionId = 1;
+        packet.sampleRate = 48000;
+        packet.channelCount = 2;
+        packet.frames = 960;
+        const auto push = [&] { ++packet.sequence; return engine->handlePipePacket(packet, packetSamples.data()); };
+        require(push(), "The first PCM packet was refused");
+        {
+            const juce::ScopedLock lock(engine->processLock);
+            std::atomic<int> accepted { 0 };
+            std::jthread pipe([&] { for (int i = 0; i < 20; ++i) if (push()) ++accepted; });
+            require(waitUntil([&] { return accepted.load() == 20; }), "PCM packets waited for the audio callback's lock");
+        }
+        for (int i = 0; i < 40; ++i) require(push(), "A PCM packet was refused");
+        {
+            const juce::ScopedLock lock(engine->pcmInputLock);
+            const auto misses = engine->callbackLockMisses.load();
+            require(waitUntil([&] { return lastSample.load() > 0.2f; }), "The audio callback waited for the PCM input");
+            require(engine->callbackLockMisses.load() == misses, "The PCM input took the audio callback's lock");
+        }
+        // Back to a file while packets still arrive: they are refused, not lost in a freed source.
+        {
+            std::jthread pipe([&](std::stop_token stop) { while (!stop.stop_requested()) push(); });
+            for (int i = 0; i < 5; ++i) {
+                require(static_cast<bool>(engine->loadFile(wav.getFullPathName(), "after-pcm").getProperty("ok", false)), "File load after PCM failed");
+                require(static_cast<bool>(engine->startBrowserPcm("binaryPipe").getProperty("ok", false)), "Browser PCM did not restart");
+            }
+        }
+        require(static_cast<bool>(command("pcm-stop").getProperty("ok", false)), "Browser PCM did not stop");
+        require(!push(), "A packet was accepted without a PCM source");
+        require(static_cast<bool>(engine->loadFile(wav.getFullPathName(), "before-shutdown").getProperty("ok", false)), "Final file load failed");
+        command("play");
         audio.request_stop();
         audio.join();
         const auto shutdownStart = Clock::now();

@@ -46,6 +46,8 @@ public:
 private:
     explicit PlaybackEngine(bool initialiseDevice);
     void stopActiveSource();
+    /** Puts a prepared source (or none) in place. The old one is returned, to be destroyed outside the locks. */
+    std::unique_ptr<IAuralisAudioSource> exchangeActiveSource(std::unique_ptr<IAuralisAudioSource> next);
     void audioDeviceIOCallbackWithContext(const float* const*, int, float* const*, int, int,
                                           const juce::AudioIODeviceCallbackContext&) override;
     void audioDeviceAboutToStart(juce::AudioIODevice*) override;
@@ -88,7 +90,17 @@ private:
     PluginWindowAppearance windowAppearance;
     juce::String pluginStateDirectory;
     std::unordered_map<std::string, std::string> pluginStateHashes;
+    /**
+     * What the audio callback uses: activeSource and plugins. Hold it only to
+     * exchange pointers; prepare and destroy sources and plugins outside.
+     */
     juce::CriticalSection processLock;
+    /**
+     * Keeps activeSource alive for the threads that deliver online PCM. They
+     * take this one instead of processLock, so a packet never makes the audio
+     * callback wait. Order: pcmInputLock before processLock.
+     */
+    juce::CriticalSection pcmInputLock;
     double sampleRate = 44100.0;
     int blockSize = 512;
     std::atomic<float> volume { 0.72f };
@@ -115,6 +127,8 @@ private:
     std::atomic<uint64_t> analysisWritePosition { 0 };
     std::atomic<uint64_t> callbackCount { 0 };
     std::atomic<uint64_t> callbackMaxGapUs { 0 };
+    /** Buffers left silent because processLock was not free in time. */
+    std::atomic<uint64_t> callbackLockMisses { 0 };
     std::atomic<uint64_t> lastCallbackTimestampUs { 0 };
     std::atomic<uint64_t> lastMediaSessionId { 0 };
     std::atomic<uint64_t> lastSequence { 0 };

@@ -4,7 +4,7 @@
  * refused permissions) and sources/ytm/main/index.ts (an in-memory network
  * partition on the system proxy, credentials omitted).
  *
- * The Electron half of the YouTube Music stream source. Built by main.ts the
+ * The Electron half of the YouTube Music stream source. Built by onlineSources.ts the
  * first time the source is used (registry descriptor `create`), never at
  * startup. Cannot run outside Electron, so it is kept small; the logic around
  * it is in the provider, sandbox.ts, poToken.ts and electronNet.ts, which the

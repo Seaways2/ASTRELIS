@@ -422,7 +422,7 @@ test("the Kugou source code starts no server and calls only allow-listed modules
   }
   const provider = fs.readFileSync(path.join(root, "electron/online/providers/kugou.ts"), "utf8");
   assert.match(provider, /if \(!OPERATIONS\.has\(operation\)\) throw/);
-  const main = fs.readFileSync(path.join(root, "electron/main.ts"), "utf8");
+  const main = fs.readFileSync(path.join(root, "electron/onlineSources.ts"), "utf8");
   assert.match(main, /"online-sessions", "kugou\.bin"/, "the session file is the encrypted one in userData");
   assert.match(main, /validateKugouSession/);
 });

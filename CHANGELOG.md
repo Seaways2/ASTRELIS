@@ -14,6 +14,8 @@ Development notes in Chinese, newest first. For user-facing release notes in Chi
 - Electron 从 33 升到 45（内核 Chromium 130 → 156），分 37、41、45 三步。Spout2 离屏页固定按 1:1 绘制，不再受主显示器缩放影响。新版的「打开」对话框每次都从「下载」开始，改由播放器记住上次的位置（用户数据目录的 `last-open-folder.txt`）。
 - 新内核在 Windows 上启动不了自带的人脸检测，封面的人脸构图改用自己的原生模块 `native-window/face_detect.cpp`，仍然调用 Windows 自带的检测，图片不离开本机。两张公有领域人像上，结果和旧版相差不到 3 像素。
 - `global.css`（3835 行）按原顺序切成 `src/styles/global/` 里的 14 个文件，`global.css` 只剩导入清单。构建出的 CSS 和切分前逐字节相同。
+- `electron/main.ts`（2637 行）拆出窗口拖动与贴边、在线视图、原生音频、视频、托盘、媒体库启动等 21 个模块，`main.ts` 剩 852 行，只管启动和接线。新增 37 项行为测试。
+- `playerStore.ts`（1329 行）按队列、播放、媒体库、设置拆到 `src/stores/player/`，原文件只负责组合，对外导出不变。一批只比对源码文字的测试改成真正运行状态仓库的行为测试。
 - 新增手动运行的「Test build」，在 GitHub 上生成免安装的测试版。解压后运行里面的 `start-test-build.cmd`：数据放在它自己的 `Test data` 文件夹，不碰已安装的版本。上传前会先在 GitHub 上启动一次，打不开就不上传。
 
 ## 2.20.50 Spout2 输出、设置页重新排版、主题推子只留图案

@@ -51,7 +51,10 @@
 | `electron/audioCacheMaintenance.ts` | 公开的 `isProtected(file)` |
 | `src/types/global.d.ts` | `onlineRackDemo?` 类型 |
 | `src/types/audio.ts` | `Track.onlineRackPath?` |
-| `src/stores/playerStore.ts` | import；`UiSettings.onlineRackDemo`、默认值 `false`、读取 `stored.onlineRackDemo === true`；`PlayerState.onlineRackDemoPreparing` 和初始值 `null`；`cancelPendingPlay` 和 `playTrack` 开头各一行 `abandonOnlineRackDemo(...)`；`addQueueTracks` 的 `refresh` 外面包了 `keepOnlineRackDemo(queued, …)`；`playTrack` 里 `if (isOnlineStreamTrack(track)) { …prepareOnlineRackDemo… }` 一段 |
+| `src/stores/player/playerState.ts` | import；`PlayerState.onlineRackDemoPreparing` |
+| `src/stores/player/uiSettings.ts` | `UiSettings.onlineRackDemo`、默认值 `false`、读取 `stored.onlineRackDemo === true` |
+| `src/stores/player/queueSlice.ts` | import；`addQueueTracks` 的 `refresh` 外面包了 `keepOnlineRackDemo(queued, …)` |
+| `src/stores/player/playbackSlice.ts` | import；`onlineRackDemoPreparing` 初始值 `null`；`cancelPendingPlay` 和 `playTrack` 开头各一行 `abandonOnlineRackDemo(...)`；`playTrack` 里 `if (isOnlineStreamTrack(track)) { …prepareOnlineRackDemo… }` 一段 |
 | `src/App.tsx` | 三行 import（`onlineRackDemo`、`OnlineRackDemoToast`、`OnlineRackDemoOffer`）；`prepareCurrentEntry` 后面一个看开关的 `useEffect`；VST 提示里的 `<OnlineRackDemoOffer … />`；VST 提示计时改成 `vstNotice === t("vst.onlineWebDirect") ? 12000 : 6500`（依赖多了 `t`）；`streamOnlineSource` 加了 `&& !onlineRackDemoReady(current, state.uiSettings)`；`onlineTransition` 改成 `streamOnlineSource \|\| (isOnlineStreamTrack(previousBackend) && !previousBackend.native)`；原生加载失败时的 demo 回退一段（含 `markOnlineRackDemoFallback`）；加载链里 `if (onlineRackDemoNeedsPrepare(...)) { …prepareCurrentEntry… }` 一行；播放控制里 `if (onlineRackDemoNeedsPrepare(...)) void prepareCurrentEntry();` 一行（下一行的 `else if (awaitsDecodedSource…` 改回 `if`）；`<OnlineRackDemoToast />` |
 | `src/components/SystemSettings.tsx` | 「播放」一节里的开关 `SettingRow` |
 | `src/i18n/index.ts` | 三种语言各一组 `settings.onlineRackDemo*`、`onlineRackDemo.*` |

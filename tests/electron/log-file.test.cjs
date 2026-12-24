@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { readMainProcessSource } = require("../helpers/mainProcessSource.cjs");
+const { onlineViewHarness } = require("../helpers/onlineViewHarness.cjs");
 
 const { RateLimitedLog, RendererConsoleLog, RendererPlaybackLog, RotatingLogFile } = require("../../dist-electron/logFile.js");
 
@@ -114,12 +116,13 @@ test("a rate-limited source writes one line per interval and counts the rest", (
 });
 
 // A page looping on off-site navigations must not flood the log.
-test("throttled external opens from the online view are logged through a rate limit", () => {
-  const main = fs.readFileSync(path.resolve(__dirname, "../../electron/main.ts"), "utf8");
-  assert.match(main, /const onlineThrottledOpenLog = new RateLimitedLog\(message => writeLog\("SECURITY", message\),/);
-  const open = main.slice(main.indexOf("function openOnlineLinkExternally("), main.indexOf("function ensureOnlineView()"));
-  assert.match(open, /onlineThrottledOpenLog\.accept\(/);
-  assert.doesNotMatch(open, /writeLog\(/, "no unlimited log line per refusal");
+test("throttled external opens from the online view are logged through a rate limit", t => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+  const h = onlineViewHarness();
+  for (let i = 0; i < 200; i++) h.online.openLinkExternally(`https://evil.example/${i}`);
+  assert.deepEqual(h.log, ["SECURITY Online view external open throttled: https://evil.example"], "no unlimited log line per refusal");
+  t.mock.timers.tick(60_000);
+  assert.deepEqual(h.log.slice(1), ["SECURITY Online view: 198 more throttled external open(s) were not logged"]);
 });
 
 test("the default timer does not keep the process alive", () => {
@@ -133,7 +136,7 @@ test("main forwards the main window's console through the playback and visualize
   assert.match(main, /const rendererVisualizerLog = new RendererConsoleLog\(VISUALIZER_CONSOLE_PREFIX, "visualizer", message => writeLog\("VISUAL", message\)\);/);
   const create = main.slice(main.indexOf("function createWindow()"), main.indexOf("function showMainWindow()"));
   assert.match(create, /mainWindow\.webContents\.on\("console-message", \(\{ message \}\) => \{\s*if \(!rendererPlaybackLog\.accept\(message\)\) rendererVisualizerLog\.accept\(message\);\s*\}\);/);
-  assert.equal(main.match(/"console-message"/g).length, 1, "one listener, on the only main window");
+  assert.equal(readMainProcessSource().match(/"console-message"/g).length, 1, "one listener, on the only main window");
   // The page keeps writing the prefixes the filters look for.
   const app = fs.readFileSync(path.resolve(__dirname, "../../src/App.tsx"), "utf8");
   assert.match(app, /console\.error\(`\[playback\] cannot play /);

@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const app = readAppSource();
@@ -16,8 +17,12 @@ test("Decay Speed uses the requested direct 0.05 to 1.0 range", () => {
 });
 
 test("Decay Speed defaults and clamps stored values to the new upper bound", () => {
-  const store = fs.readFileSync(path.join(root, "src/stores/playerStore.ts"), "utf8");
-  assert.match(store, /decaySpeed: 1,/);
-  assert.match(store, /Math\.min\(1, Math\.max\(\.05, storedDecaySpeed\)\)/);
-  assert.match(store, /key === "decaySpeed"[\s\S]*?Math\.min\(1, Math\.max\(\.05, value\)\)/);
+  const { store } = loadPlayerStore();
+  const decay = instance => instance.getState().visualSettings.decaySpeed;
+  assert.equal(decay(store), 1);
+  for (const [value, expected] of [[3, 1], [.01, .05], [.5, .5]]) {
+    assert.equal(decay(loadPlayerStore({ initialStorage: [["auralis.visual.settings", JSON.stringify({ decaySpeed: value })]] }).store), expected, `stored ${value}`);
+    store.getState().setVisualSetting("decaySpeed", value);
+    assert.equal(decay(store), expected, `set ${value}`);
+  }
 });

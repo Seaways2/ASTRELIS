@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
+const { loadPlayerStore, makeTrack } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 
@@ -155,7 +156,6 @@ for (const size of [15000, 50000, 100000]) {
 test("MusicLibrary delegates query, grouping and selection semantics to its view model", () => {
   const component = fs.readFileSync(path.join(root, "src/components/MusicLibrary.tsx"), "utf8");
   const virtualHook = fs.readFileSync(path.join(root, "src/hooks/useVirtualLibraryGrid.ts"), "utf8");
-  const store = fs.readFileSync(path.join(root, "src/stores/playerStore.ts"), "utf8");
   assert.match(component, /useLibraryViewModel\(/);
   assert.match(component, /useDeferredValue\(query\)/,
     "large-library search must not block urgent input rendering");
@@ -167,6 +167,11 @@ test("MusicLibrary delegates query, grouping and selection semantics to its view
   assert.match(virtualHook, /startRow[\s\S]*endRow[\s\S]*overscan/);
   assert.doesNotMatch(component, /IntersectionObserver|visibleCount|LIBRARY_PAGE_SIZE/);
   assert.doesNotMatch(component, /state\.libraryTracks\.map\(\(track, index\)/);
-  assert.doesNotMatch(store, /const requested = new Set\(ids\)/);
-  assert.match(store, /ids\.map\(id => byId\.get\(id\)\)/);
+});
+
+test("queueing a selection keeps the requested order, by track or media id", () => {
+  const { store } = loadPlayerStore();
+  store.setState({ libraryTracks: ["a", "b", "c"].map(id => ({ ...makeTrack(id), mediaId: `media-${id}` })) });
+  store.getState().enqueueLibraryTracks(["c", "unknown", "media-a", "b"]);
+  assert.deepEqual(store.getState().tracks.map(track => track.id), ["c", "a", "b"]);
 });

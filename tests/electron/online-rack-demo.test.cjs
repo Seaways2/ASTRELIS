@@ -208,7 +208,7 @@ test("ffmpeg decodes the first audio stream to float32 WAV/RF64, as for local fi
   // Output limit: before the output, equal to the size the cache refuses.
   assert.ok(args.indexOf("-fs") > input && args.indexOf("-fs") < args.length - 1);
   assert.equal(args[args.indexOf("-fs") + 1], String(ONLINE_RACK_DEMO_MAX_WAV_BYTES));
-  const main = fs.readFileSync(path.join(root, "electron/main.ts"), "utf8");
+  const main = fs.readFileSync(path.join(root, "electron/audioSources.ts"), "utf8");
   assert.match(main, /"-map", "0:a:0", "-threads", "1", "-c:a", "pcm_f32le", "-rf64", "auto", "-f", "wav", outputPath/, "the same decode DecodedAudioCache uses");
 });
 

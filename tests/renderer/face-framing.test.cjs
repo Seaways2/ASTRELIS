@@ -5,6 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readMainProcessSource } = require("../helpers/mainProcessSource.cjs");
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "../..");
@@ -181,7 +182,7 @@ test("only CDNs that send Access-Control-Allow-Origin are read; QQ's is not", ()
 test("wiring: main window only, mosaic tiles only, faces before the brightness guess", () => {
   const main = read("electron/main.ts");
   assert.match(main, /registerFaceDetectIpc\(\{ getMainWindow: \(\) => mainWindow,/);
-  assert.doesNotMatch(main, /enableBlinkFeatures/, "no experimental page features any more");
+  assert.doesNotMatch(readMainProcessSource(), /enableBlinkFeatures/, "no experimental page features any more");
   const card = read("src/components/OnlineCoverCard.tsx");
   // 2.18.40: a failed address is never the source any more (it falls back or shows the placeholder).
   assert.match(card, /const readable = faceFocus && Boolean\(source\) && readableCoverUrl\(source\);/);

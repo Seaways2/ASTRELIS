@@ -3,6 +3,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
+const { loadPlayerStore, makeTrack } = require("./helpers/player-store-harness.cjs");
+const { readPlayerStoreSource } = require("./helpers/playerStoreSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const fixtureRoot = path.join(root, "tests/fixtures/library");
@@ -79,28 +81,28 @@ test("Auralis 2.3.16 legacy Track and folder schemas are frozen", () => {
 test("Level 0 records the legacy storage risk while Level 1 removes it from runtime", () => {
   const main = read("electron/main.ts");
   const preload = read("electron/preload.ts");
-  const store = read("src/stores/playerStore.ts");
   assert.match(main, /new JsonLibraryRepository/);
   assert.match(main, /libraryService\.getSnapshot\(\)/);
   assert.doesNotMatch(main, /catch \{ return \{ tracks: \[\], folders: \[\] \}; \}/);
   assert.match(preload, /meta: \{ requestId: string; expectedRevision\?: number \}/);
-  assert.match(store, /const meta = libraryCommandMeta\(state\.libraryRevision\)/);
-  assert.match(store, /await window\.desktop\.library\.chooseFolder\(meta\)/);
-  assert.match(store, /await window\.desktop\.library\.rescan\(folders, meta\)/);
-  assert.match(store, /const meta = libraryCommandMeta\(get\(\)\.libraryRevision\)/);
-  assert.doesNotMatch(store, /void window\.desktop\?\.library\.save/);
+  // (What the store sends and does with the answer: library-level1-bridge.)
+  assert.doesNotMatch(readPlayerStoreSource(), /void window\.desktop\?\.library\.save/);
 });
 
-test("legacy favorites remain stable while Level 3 imports LocalStorage without deleting it", () => {
-  const store = read("src/stores/playerStore.ts");
+test("legacy favorites remain stable while Level 3 imports LocalStorage without deleting it", async () => {
   const legacy = parseFixture("legacy-localstorage/localstorage.json");
   assert.equal(JSON.parse(legacy["auralis.library.favorites.v1"])[0], "path:k:\\music\\favorite.flac");
-  assert.match(store, /const FAVORITES_STORAGE_KEY = "auralis\.library\.favorites\.v1"/);
-  assert.match(store, /return [^;]+path:[\s\S]{0,160}localPath\.trim\(\)/);
-  assert.doesNotMatch(store, /localStorage\.removeItem\("auralis\.library\.tracks"\)/);
-  assert.doesNotMatch(store, /localStorage\.removeItem\("auralis\.library\.folders"\)/);
-  assert.match(store, /window\.desktop\.library\.importLegacyState/);
-  assert.match(store, /LEGACY_LIBRARY_IMPORTED_KEY/);
+  const imports = [];
+  const { store, exports, persisted } = loadPlayerStore({ initialStorage: Object.entries(legacy), desktop: { library: {
+    importLegacyState: async (...args) => { imports.push(args); return { status: "imported", sourceHash: "hash", revision: 1 }; },
+    load: async () => ({ status: "ok", tracks: [], folders: [], revision: 1 }), loadDerivedIndex: async () => null
+  } } });
+  assert.deepEqual(store.getState().favoriteTrackKeys, ["path:k:\\music\\favorite.flac"]);
+  assert.equal(exports.favoriteTrackKey({ ...makeTrack("f"), sourcePath: " K:/Music/Favorite.flac " }), "path:k:\\music\\favorite.flac", "the same key as older builds wrote");
+  await store.getState().hydrateLibrary();
+  assert.equal(imports.length, 1);
+  assert.ok(persisted.get("auralis.library.legacy-import.v2"), "the import is recorded");
+  for (const [key, value] of Object.entries(legacy)) assert.equal(persisted.get(key), value, `${key} stays as it was`);
 });
 
 test("Level 0 scanner risks remain documented while Level 2 isolates them", () => {
@@ -125,9 +127,11 @@ test("legacy complete-scan merge treats the scan as the full surviving library",
 });
 
 test("Level 5 replaces the frozen legacy queue order bug with explicit requested order", () => {
-  const store = read("src/stores/playerStore.ts");
-  assert.doesNotMatch(store, /const requested = new Set\(ids\)/);
-  assert.match(store, /ids\.map\(id => byId\.get\(id\)\)/);
+  const { store } = loadPlayerStore();
+  store.setState({ libraryTracks: ["a", "b", "c"].map(makeTrack) });
+  store.getState().enqueueLibraryTracks(["c", "a"]);
+  assert.deepEqual(store.getState().tracks.map(track => track.id), ["c", "a"]);
+  // The old filter returned library order whatever was asked for.
   const libraryOrder = [{ id: "a" }, { id: "b" }, { id: "c" }];
   const requested = new Set(["c", "a"]);
   const currentResult = libraryOrder.filter(track => requested.has(track.id));

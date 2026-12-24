@@ -5,22 +5,36 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
 const css = read("src/styles/appearance/library.css").replace(/\/\*[\s\S]*?\*\//g, "");
 
-test("the store marks the library hydrated on every way out of hydrateLibrary", () => {
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store, /libraryHydrated: boolean;/);
-  assert.match(store, /libraryHydrated: false,\s*hydrateLibrary: async \(\) => \{/);
-  const start = store.indexOf("hydrateLibrary: async () => {");
-  const body = store.slice(start, store.indexOf("\n  addTracks:", start));
-  assert.match(body, /const settled = \(\) => \{ if \(!get\(\)\.libraryHydrated\) set\(\{ libraryHydrated: true \}\); \};/);
-  assert.match(body, /if \(!window\.desktop\) \{ settled\(\); return; \}/, "the plain renderer without the desktop bridge");
-  assert.match(body, /catch \(error\) \{ set\(\{ libraryError:[^\n]*\}\s*finally \{ settled\(\); \}\s*\},?$/, "loaded, failed or errored");
-  // The error status returns from inside the try, so the finally still runs.
-  assert.ok(body.indexOf('if (library.status === "error")') > body.indexOf("try {"));
+test("the store marks the library hydrated on every way out of hydrateLibrary", async () => {
+  const loadDerivedIndex = async () => null;
+  const ways = {
+    "loaded": [{ load: async () => ({ status: "ok", tracks: [], folders: [], revision: 3 }), loadDerivedIndex }, ""],
+    "error status": [{ load: async () => ({ status: "error", error: { code: "E_INDEX", message: "broken" } }) }, "E_INDEX: broken"],
+    "load failed": [{ load: async () => { throw new Error("no answer"); } }, "no answer"]
+  };
+  for (const [way, [library, error]] of Object.entries(ways)) {
+    let hydratedWhileLoading;
+    const h = loadPlayerStore({ desktop: { library: { ...library, load: () => { hydratedWhileLoading = h.store.getState().libraryHydrated; return library.load(); } } } });
+    assert.equal(h.store.getState().libraryHydrated, false, way);
+    await h.store.getState().hydrateLibrary();
+    assert.equal(hydratedWhileLoading, false, `${way}: skeletons while loading`);
+    assert.equal(h.store.getState().libraryHydrated, true, way);
+    assert.equal(h.store.getState().libraryError, error, way);
+  }
+  // The plain renderer without the desktop bridge; a second call changes nothing.
+  const { store } = loadPlayerStore();
+  assert.equal(store.getState().libraryHydrated, false);
+  await store.getState().hydrateLibrary();
+  const settled = store.getState();
+  assert.equal(settled.libraryHydrated, true);
+  await store.getState().hydrateLibrary();
+  assert.equal(store.getState(), settled);
 });
 
 test("the media centre shows skeleton cards until hydrated, then the real empty state", () => {

@@ -79,3 +79,14 @@ test("a profile that cannot be written does not lose the pick", async t => {
   assert.equal((await openDialog({}, {})).filePaths[0], "C:\\a\\b.png");
   profile = real;
 });
+
+test("every open dialog of the main process says where it starts", () => {
+  const folder = path.resolve(__dirname, "../../electron");
+  let calls = 0;
+  for (const file of fs.readdirSync(folder, { recursive: true }).map(String).filter(name => name.endsWith(".ts")))
+    for (const [, options] of fs.readFileSync(path.join(folder, file), "utf8").matchAll(/dialog\.showOpenDialog\(([\s\S]*?\})\)/g)) {
+      calls += 1;
+      assert.match(options, /defaultPath:/, `${file}: use openDialog()`);
+    }
+  assert.ok(calls >= 2);
+});

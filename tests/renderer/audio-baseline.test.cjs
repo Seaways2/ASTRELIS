@@ -4,6 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
+const { loadPlayerStore, makeTrack } = require("./helpers/player-store-harness.cjs");
+const { readPlayerStoreSource } = require("./helpers/playerStoreSource.cjs");
 const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
@@ -34,13 +36,16 @@ test("stable online routes cannot enter Native capture while local guards remain
 
 test("stable renderer does not subscribe to or start the experimental online Native path", () => {
   const app = readAppSource();
-  const store = read("src/stores/playerStore.ts");
+  const store = readPlayerStoreSource();
   const dictionary = read("src/i18n/index.ts");
 
   assert.doesNotMatch(app, /nativeAudio\.onSafetyFallback|type: "online-start"|type: "stream-start"/);
   // 2.18.57: the YouTube VST lab and its process loopback backend are gone; values older
   // builds saved are dropped on load, and none of their settings, texts or guides remain.
-  assert.match(store, /delete stored\.youtubeVstLabEnabled;\s*delete stored\.youtubeProcessLoopbackEnabled;/);
+  const upgraded = loadPlayerStore({ initialStorage: [["auralis.ui.settings", JSON.stringify({ youtubeVstLabEnabled: true, youtubeProcessLoopbackEnabled: true, glowStrength: 2 })]] });
+  upgraded.store.getState().setUiSetting("animations", false);
+  assert.equal(upgraded.store.getState().uiSettings.glowStrength, 2, "the profile itself was read");
+  assert.doesNotMatch(JSON.stringify(upgraded.store.getState().uiSettings) + upgraded.persisted.get("auralis.ui.settings"), /youtubeVstLab|youtubeProcessLoopback/);
   const code = store.replace(/delete stored\.youtube\w+;/g, "");
   assert.doesNotMatch(code, /youtubeVstLab|youtubeProcessLoopback/);
   assert.doesNotMatch(dictionary, /youtubeVstLab|youtubeProcessLoopback|youtubeDirectNative|"vst\.lab|"vst\.youtube(En|Dis)able|backgroundFallbackNotice|"settings\.knownLimit"/);
@@ -84,7 +89,7 @@ test("Native playback never inherits the Web fallback output selection", () => {
 
 test("built-in audio path is dry except for Fade", () => {
   const engine = read("src/audio/AudioEngine.ts");
-  const store = read("src/stores/playerStore.ts");
+  const store = readPlayerStoreSource();
   for (const removed of ["createBiquadFilter", "createDynamicsCompressor", "createStereoPanner", "setCrossfade", "setEqualizer"]) {
     assert.doesNotMatch(engine, new RegExp(removed));
   }
@@ -150,13 +155,19 @@ test("new output and appearance controls have complete zh-CN, en-US and ja-JP co
 });
 
 test("local favorites persist by stable file path and stay independent from the queue", () => {
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store, /auralis\.library\.favorites\.v1/);
-  assert.match(store, /favoriteTrackKey/);
-  assert.match(store, /track\.sourcePath/);
-  assert.match(store, /toggleFavoriteTrack/);
-  assert.match(store, /favoriteTrackKeys: storedFavoriteTrackKeys/);
-  assert.doesNotMatch(store, /clearTracks:[\s\S]{0,500}favoriteTrackKeys:\s*\[\]/);
+  const { store, exports, persisted } = loadPlayerStore({ initialStorage: [["auralis.library.favorites.v1", JSON.stringify(["path:c:\\old.flac"])]] });
+  const s = () => store.getState();
+  assert.deepEqual(s().favoriteTrackKeys, ["path:c:\\old.flac"], "favorites saved by older builds are read");
+  const track = { ...makeTrack("A"), sourcePath: "C:/Music/A.flac", nativePath: "C:/cache/A.wav" };
+  assert.equal(exports.favoriteTrackKey(track), "path:c:\\music\\a.flac", "the file itself, not its decoded copy");
+  s().addQueueTracks([track]);
+  s().toggleFavoriteTrack(track);
+  s().clearTracks();
+  assert.deepEqual(s().tracks, []);
+  assert.deepEqual(s().favoriteTrackKeys, ["path:c:\\old.flac", "path:c:\\music\\a.flac"], "clearing the queue keeps the favorites");
+  assert.deepEqual(loadPlayerStore({ initialStorage: [...persisted] }).store.getState().favoriteTrackKeys, s().favoriteTrackKeys);
+  s().toggleFavoriteTrack(track);
+  assert.deepEqual(s().favoriteTrackKeys, ["path:c:\\old.flac"]);
 });
 
 test("favorites are available from both the music library and playlist with complete translations", () => {
@@ -222,17 +233,23 @@ test("folders, categories and tracks share the same structure in every library v
 });
 
 test("VST entry points require Native output and share one non-automatic guide guard", () => {
-  const store = read("src/stores/playerStore.ts");
   const app = readAppSource();
   const channel = read("src/components/ChannelStripPopover.tsx");
   const page = read("src/components/WorkspacePage.tsx");
   const styles = readGlobalStyles();
   const dictionary = read("src/i18n/index.ts");
 
-  assert.match(store, /requestNativeOutputForVst:[\s\S]*uiSettings\.nativeOutputEnabled[\s\S]*activePage: "devices"[\s\S]*nativeOutputGuideRequest/);
-  const guard = store.match(/requestNativeOutputForVst: \(\) => \{([\s\S]*?)\r?\n  \},\r?\n  setAccent/);
-  assert.ok(guard, "shared VST access guard must exist");
-  assert.doesNotMatch(guard[1], /setUiSetting|nativeOutputEnabled:\s*true/, "the guard must never silently enable Native output");
+  const { store, persisted } = loadPlayerStore();
+  const { uiSettings } = store.getState();
+  assert.equal(store.getState().requestNativeOutputForVst(), false);
+  assert.equal(store.getState().activePage, "devices");
+  assert.equal(store.getState().nativeOutputGuideRequest, 1);
+  assert.equal(store.getState().uiSettings, uiSettings, "the guard must never silently enable Native output");
+  assert.equal(persisted.has("auralis.ui.settings"), false);
+  store.getState().setUiSetting("nativeOutputEnabled", true);
+  store.getState().setActivePage("library");
+  assert.equal(store.getState().requestNativeOutputForVst(), true);
+  assert.deepEqual([store.getState().activePage, store.getState().nativeOutputGuideRequest], ["library", 1], "no guide once it is on");
   assert.match(app, /id === "plugins" && !state\.requestNativeOutputForVst\(\)/);
   assert.match(app, /vstAccessAvailable=\{!videoActive && !onlineDirectSource && state\.uiSettings\.nativeOutputEnabled\}/);
   assert.match(channel, /channel-inserts.*native-output-required/);
@@ -311,7 +328,7 @@ test("a completed track can advance the playlist only once per playback generati
   assert.match(app, /type: "seek", position: 0/);
 });
 
-test("rescanning the library never erases previously known artwork", () => {
+test("rescanning the library never erases previously known artwork", async () => {
   const source = read("src/utils/libraryCoverMerge.ts");
   const output = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
@@ -332,11 +349,18 @@ test("rescanning the library never erases previously known artwork", () => {
     "cached-one", "cached-two", "fresh-three"
   ]);
 
-  const store = read("src/stores/playerStore.ts");
+  // Adding a folder and rescanning both merge what came back into the library they had.
+  const result = { mutation: { status: "committed" }, scan: { roots: [], failures: [], tracks: [] }, folders: ["K:\\Music"], revision: 2, tracks: scanned };
+  const { store } = loadPlayerStore({ modules: { "src/utils/libraryCoverMerge": undefined },
+    desktop: { library: { onScanProgress: () => () => {}, chooseFolder: async () => result, rescan: async () => result } } });
+  for (const command of ["importLibraryFolder", "rescanLibrary"]) {
+    store.setState({ libraryTracks: previous, libraryFolders: ["K:\\Music"] });
+    await store.getState()[command]();
+    assert.deepEqual(store.getState().libraryTracks.map(track => track.coverUrl), ["cached-one", "cached-two", "fresh-three"], command);
+  }
   const reconciler = read("electron/library/reconcile/LibraryReconciler.ts");
   assert.match(reconciler, /coverUrl: previous\.coverUrl \|\| clean\.coverUrl/);
   assert.match(reconciler, /!clean\.coverUrl && previous\.coverUrl/);
-  assert.ok((store.match(/mergeScannedLibrary\(result\.tracks as Array<Track/g) || []).length >= 2);
 });
 
 test("library rescans keep the registered roots and preserve metadata on read failure", () => {
@@ -369,10 +393,8 @@ test("library rescans keep the registered roots and preserve metadata on read fa
   });
   assert.equal("metadataRead" in result[0], false, "scan-only state must not leak into the persisted library");
 
-  const store = read("src/stores/playerStore.ts");
+  // (That the store rescans the sanitized folders: playback-followups, B01/B03.)
   const reconciler = read("electron/library/reconcile/LibraryReconciler.ts");
-  assert.match(store, /sanitizeLibraryFolders\(get\(\)\.libraryFolders\)/);
-  assert.match(store, /window\.desktop\.library\.rescan\(folders/);
   assert.match(reconciler, /sanitizeLibraryRoots\(requestedRoots\)/);
   assert.match(reconciler, /metadataRead === false/);
 });
@@ -441,10 +463,12 @@ test("YouTube and NetEase always use unfaded Web Direct without changing the loc
 });
 
 test("stable online mode keeps all local Native and VST entry points", () => {
-  const store = read("src/stores/playerStore.ts");
   const page = read("src/components/WorkspacePage.tsx");
   const dictionary = read("src/i18n/index.ts");
-  assert.match(store, /nativeOutputEnabled:\s*stored\.nativeOutputEnabled === true/);
+  const nativeOutputOf = (stored, ...more) => loadPlayerStore({ initialStorage: [["auralis.ui.settings", JSON.stringify(stored)], ...more] }).store.getState().uiSettings.nativeOutputEnabled;
+  assert.equal(nativeOutputOf({ nativeOutputEnabled: true }), true);
+  for (const stored of [{}, { nativeOutputEnabled: false }, { nativeOutputEnabled: "true" }]) assert.equal(nativeOutputOf(stored), false, JSON.stringify(stored));
+  assert.equal(nativeOutputOf({}, ["auralis.vst.enabled", "true"]), true, "profiles from before the setting follow the VST switch");
   assert.match(page, /if \(page === "plugins"\)[\s\S]{0,180}<VstRack/);
   assert.match(page, /t\("device\.guideTitle"\)/);
   assert.match(page, /checked=\{state\.uiSettings\.nativeOutputEnabled \|\| state\.uiSettings\.hdmiDirectEnabled\}/);

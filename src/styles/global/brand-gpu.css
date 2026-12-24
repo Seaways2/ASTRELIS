@@ -1,0 +1,83 @@
+/* ASTRELIS celestial lockup. The approved combined artwork supplies the exact
+   emblem/wordmark proportions; only its colour comes from the active theme. */
+.brand {
+  width: 252px;
+  gap: 0;
+  padding-left: 14px;
+}
+.brand-lockup {
+  flex: 0 0 230px;
+  width: 230px;
+  height: 33px;
+  color: var(--accent);
+  overflow: hidden;
+  background: currentColor;
+  -webkit-mask: url("../../assets/astrelis-lockup-mask.png") center / 100% 100% no-repeat;
+  mask: url("../../assets/astrelis-lockup-mask.png") center / 100% 100% no-repeat;
+  filter:
+    drop-shadow(0 0 calc(3px * var(--glow-strength)) color-mix(in srgb, var(--accent) 58%, transparent))
+    drop-shadow(0 0 calc(8px * var(--glow-strength)) color-mix(in srgb, var(--accent) 22%, transparent));
+}
+.titlebar .now-status { border-left: 0; }
+
+/* GPU FX retains the authored Canvas 2D scenes and adds theme-aware bloom.
+   AmbientBackground composes window light once; these CSS backdrop rules also
+   provide a fallback if its worker cannot initialize. */
+.app-shell.gpu-effects-on {
+  --gpu-fx-bloom-near: calc(2px + 1.7px * var(--glow-strength));
+  --gpu-fx-bloom-wide: calc(7px + 3.8px * var(--glow-strength));
+  --gpu-fx-atmosphere: .18;
+  --gpu-fx-saturation: 1.045;
+  --frost-inner-glow: color-mix(in srgb, var(--accent) 9%, transparent);
+  --frost-outer-glow: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.app-shell.gpu-effects-eco {
+  --gpu-fx-bloom-near: calc(1px + 1px * var(--glow-strength));
+  --gpu-fx-bloom-wide: calc(3px + 2px * var(--glow-strength));
+  --gpu-fx-atmosphere: .09;
+  --gpu-fx-saturation: 1.02;
+}
+.app-shell.gpu-effects-cosmic {
+  --gpu-fx-bloom-near: calc(3px + 2.2px * var(--glow-strength));
+  --gpu-fx-bloom-wide: calc(10px + 5px * var(--glow-strength));
+  --gpu-fx-atmosphere: .25;
+  --gpu-fx-saturation: 1.075;
+}
+.app-shell.gpu-effects-on::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: -12%;
+  pointer-events: none;
+  opacity: var(--gpu-fx-atmosphere);
+  background:
+    radial-gradient(ellipse at 49% 35%, color-mix(in srgb, var(--accent) 22%, transparent),
+      color-mix(in srgb, var(--accent) 8%, transparent) 24%,
+      color-mix(in srgb, var(--accent) 1%, transparent) 43%, transparent 62%),
+    radial-gradient(circle at 8% 7%, color-mix(in srgb, var(--accent) 12%, transparent),
+      color-mix(in srgb, var(--accent) 3%, transparent) 18%, transparent 40%),
+    radial-gradient(circle at 94% 86%, color-mix(in srgb, var(--accent) 10%, transparent),
+      color-mix(in srgb, var(--accent) 2.5%, transparent) 20%, transparent 42%);
+  filter: blur(calc(18px + 7px * var(--glow-strength))) saturate(1.22);
+  mix-blend-mode: screen;
+  transform: translateZ(0);
+  will-change: filter, opacity;
+}
+.app-shell.gpu-effects-on .visual-area .visualizer-canvas {
+  /* All palettes share the same pair. Above 1 only the quality-specific radii grow. */
+  --bloom-gain: clamp(0, var(--glow-strength), 1);
+  --visual-bloom:
+    drop-shadow(0 0 var(--gpu-fx-bloom-near) color-mix(in srgb, var(--visual-accent) calc(35% * var(--bloom-gain)), transparent))
+    drop-shadow(0 0 var(--gpu-fx-bloom-wide) color-mix(in srgb, var(--visual-accent) calc(17% * var(--bloom-gain)), transparent));
+  filter: brightness(1.015) saturate(var(--gpu-fx-saturation)) var(--visual-bloom);
+  transform: translateZ(0);
+  will-change: filter, opacity;
+}
+/* Fade the visualization without dimming the window behind it. */
+.app-shell.gpu-effects-on .visual-area.visual-stopped .visualizer-canvas {
+  --visual-bloom: initial;
+  filter: brightness(.12) saturate(.72);
+}
+.app-shell.low-performance-mode::after,
+.app-shell.obs-mode::after { display: none; }
+

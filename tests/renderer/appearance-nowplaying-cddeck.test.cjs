@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -77,7 +78,7 @@ test("the glow and the spark are written to the elements in steps, without React
 
 test("2.18.51: the bars and the radar give way to the star river, a tick ring and a reading arm", () => {
   assert.doesNotMatch(deck, /cd-spectrum|cd-radar|BAR_COUNT/);
-  assert.doesNotMatch(read("src/styles/global.css"), /cd-spectrum|cd-radar/);
+  assert.doesNotMatch(readGlobalStyles(), /cd-spectrum|cd-radar/);
   assert.match(deck, /<div className="cd-ticks" \/>/);
   assert.match(deck, /\{flowOn && <canvas className="cd-flow" ref=\{canvas\} aria-hidden="true" style=\{\{ "--flow-gain": gain\.toFixed\(2\) \} as CSSProperties\} \/>\}/);
   assert.match(css, /\.cd-flow \{[^}]*opacity: var\(--flow-gain, 1\);/);
@@ -86,7 +87,7 @@ test("2.18.51: the bars and the radar give way to the star river, a tick ring an
   // River row before the title, so falling stars never cross it.
   assert.ok(deck.indexOf('className="cd-river"') < deck.indexOf('className="cd-track-name"'));
   // No divider line above the title (user).
-  assert.doesNotMatch(read("src/styles/global.css"), /\.cd-track-name \{[^}]*border-top/);
+  assert.doesNotMatch(readGlobalStyles(), /\.cd-track-name \{[^}]*border-top/);
   assert.match(css, /\.cd-deck \{ grid-template-rows: 29px minmax\(166px, 1fr\) 20px 34px; \}/);
   assert.match(css, /\.cd-deck \.cd-stage \{ overflow: visible; \}/);
   // The river is on only with the atmosphere's option, never in ECO, and pauses with the window.

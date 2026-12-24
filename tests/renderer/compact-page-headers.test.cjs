@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -30,7 +31,7 @@ test("the native output switch is a large labelled switch beside its title", () 
   assert.match(page, /<input role="switch" disabled=\{nativeControlsBusy \|\| state\.uiSettings\.hdmiDirectEnabled\} type="checkbox"/);
   assert.match(page, /t\("device\.nativeOn"\) : t\("device\.nativeOff"\)/);
   assert.doesNotMatch(page, /"NATIVE ON" : "WEB FALLBACK"/);
-  const styles = read("src/styles/global.css");
+  const styles = readGlobalStyles();
   assert.match(styles, /\.native-overview-header \{ display: flex; align-items: center; justify-content: flex-start;/);
   const modules = read("src/styles/workspace-modules.css");
   assert.match(modules, /\.native-overview-header \.native-output-switch input:checked::before \{ transform: translateX\(18px\); \}/);
@@ -42,7 +43,7 @@ test("the native output switch follows the theme accent", () => {
   const modules = read("src/styles/workspace-modules.css");
   assert.match(modules, /\.native-output-switch\.active \{ color: var\(--accent\);/);
   assert.match(modules, /\.native-output-switch input:checked \{ background: var\(--accent\); \}/);
-  assert.doesNotMatch(read("src/styles/global.css"), /\.native-output-switch\.active, \.loopback-status\.active/);
+  assert.doesNotMatch(readGlobalStyles(), /\.native-output-switch\.active, \.loopback-status\.active/);
 });
 
 test("setting explanations show when hovering the title, with no icon", () => {

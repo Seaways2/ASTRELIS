@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname,"../..");
 const read = relative => fs.readFileSync(path.join(root,relative),"utf8");
@@ -18,7 +19,7 @@ test("GPU lighting defaults on while preserving a saved manual opt-out", () => {
 });
 
 test("all palettes use the same near and wide bloom, fading both to zero", () => {
-  const styles = read("src/styles/global.css");
+  const styles = readGlobalStyles();
   const modules = read("src/styles/workspace-modules.css");
   const bloom = styles.match(/--visual-bloom:\s*([^;]+);/)[1];
   assert.deepEqual([...bloom.matchAll(/drop-shadow\(0 0 var\(--gpu-fx-bloom-(\w+)\)/g)].map(m => m[1]), ["near", "wide"]);
@@ -40,7 +41,7 @@ test("capability probing respects Chromium safety decisions", () => {
 test("Canvas 2D owns every scene while GPU FX stays in the compositor", () => {
   const app = readAppSource();
   const canvas = read("src/visualizers/visualizerScene.ts");
-  const styles = read("src/styles/global.css");
+  const styles = readGlobalStyles();
   assert.match(read("src/visualizers/VisualizerCanvas.tsx"),/return <canvas ref=\{ref\} key=\{canvasGeneration\} className="visualizer-canvas"/);
   assert.doesNotMatch(canvas,/GpuBlackHoleCanvas|GpuGalaxyCanvas|GpuStarfieldCanvas|gpuSceneActive/,
     "GPU prototypes must not replace the tuned Canvas 2D scenes");

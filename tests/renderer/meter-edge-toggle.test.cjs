@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const { readAppSource } = require("./helpers/appSource.cjs");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
@@ -37,7 +38,7 @@ test("the meters follow one remembered choice, the same on every page, size and 
   assert.ok(!fs.existsSync(path.join(root, "src/utils/meterCrowding.ts")));
   assert.ok(!fs.existsSync(path.join(root, "src/app/useMeterCrowding.ts")));
   // Fullscreen views hide the meters themselves.
-  const css = read("src/styles/global.css");
+  const css = readGlobalStyles();
   assert.match(css, /\.immersive-mode \.sidebar,\s*\.immersive-mode \.meters,/);
   assert.match(css, /\.obs-mode \.meters,/);
   assert.match(css, /\.compact-mode \.workspace \{ display: none; \}/);
@@ -60,7 +61,7 @@ test("the choice is stored as 1 / 0, shown by default and when storage fails", (
 });
 
 test("with the meters shown a narrow window takes the sidebar names; with them folded the names stay to 1000px", () => {
-  const css = read("src/styles/global.css");
+  const css = readGlobalStyles();
   const block = css.match(/@media \(max-width: 1250px\) \{([\s\S]*?)\n\}/);
   assert.ok(block, "1250px block");
   assert.match(block[1], /\.workspace\.workspace-focus \{ grid-template-columns: 184px minmax\(0, 1fr\); \}/);
@@ -73,7 +74,7 @@ test("with the meters shown a narrow window takes the sidebar names; with them f
 });
 
 test("the triangle appears only near the edge and points the way the meters move", () => {
-  const css = read("src/styles/global.css");
+  const css = readGlobalStyles();
   assert.match(css, /\.workspace \{ position: relative;/);
   // A 28 x 220 px strip: wide enough to find by moving toward the edge.
   assert.match(css, /\.meter-edge-toggle \{[^}]*position: absolute;[^}]*grid-row: 1;[^}]*width: 28px;\s*height: 220px;[^}]*opacity: 0;/);

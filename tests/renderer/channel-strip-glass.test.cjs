@@ -2,6 +2,7 @@ const { readAppSource } = require("./helpers/appSource.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const read = (path) => fs.readFileSync(path, "utf8");
 
@@ -17,7 +18,7 @@ test("Channel Strip portal receives the same surface inputs as in-page panels", 
 
 test("Channel Strip inherits the shared material; rendered equivalence is covered by the Electron visual suite", () => {
   const styles = read("src/styles/surfaces.css");
-  const layout = read("src/styles/global.css");
+  const layout = readGlobalStyles();
   const channel = read("src/components/ChannelStripPopover.tsx");
   assert.match(read("src/main.tsx"), /import "\.\/styles\/surfaces\.css"/);
   assert.match(channel, /closest\("\.app-shell"\)/);

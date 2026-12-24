@@ -1,0 +1,306 @@
+/* Light mode keeps visualizer canvases dark while the workstation chrome
+   becomes a cool, translucent Windows-style studio surface. */
+.app-shell.theme-light {
+  color: #182a31;
+  background:
+    radial-gradient(circle at 46% 28%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 38%),
+    linear-gradient(145deg,
+      color-mix(in srgb, #edf5f6 calc(var(--window-opacity) * 100%), transparent),
+      color-mix(in srgb, #dce8eb calc(var(--window-opacity) * 97%), transparent));
+  border-color: rgba(48, 91, 101, .27);
+  backdrop-filter: blur(var(--window-blur)) saturate(1.08);
+  -webkit-backdrop-filter: blur(var(--window-blur)) saturate(1.08);
+}
+.theme-light::before {
+  opacity: .28;
+  background-image: linear-gradient(rgba(30,72,82,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(30,72,82,.035) 1px, transparent 1px);
+}
+.theme-light .titlebar,
+.theme-light .transport {
+  background: color-mix(in srgb, #eef6f7 calc(var(--window-opacity) * 94%), transparent);
+  border-color: rgba(44, 83, 92, .17);
+}
+.theme-light .sidebar {
+  background: color-mix(in srgb, #e5eff1 calc(var(--window-opacity) * 72%), transparent);
+  border-color: rgba(44, 83, 92, .16);
+}
+.theme-light .brand span,
+.theme-light .eyebrow,
+.theme-light .now-status span,
+.theme-light .device-select span,
+.theme-light .scale { color: #60777d; }
+.theme-light .window-actions button,
+.theme-light .sidebar nav button,
+.theme-light .controls button,
+.theme-light .queue-button,
+.theme-light .mode-tabs button { color: #536c72; }
+.theme-light .window-actions button:hover,
+.theme-light .sidebar nav button:hover { color: #10252b; background: rgba(24, 63, 72, .08); }
+.theme-light .window-actions .close:hover { color: white; background: #c94b58; }
+.theme-light .workspace-page { color: #182a31; }
+.theme-light .panel,
+.theme-light .setting-card,
+.theme-light .theme-card,
+.theme-light .appearance-controls > label,
+.theme-light .appearance-animation-module,
+.theme-light .gpu-render-module,
+.theme-light .page-toolbar,
+.theme-light .playlist-table,
+.theme-light .library-track,
+.theme-light .vst-rack,
+.theme-light .queue-drawer,
+.theme-light .netease-user-toolbar {
+  background-color: rgba(239, 247, 248, .72);
+  border-color: rgba(48, 91, 101, .19);
+  box-shadow: 0 12px 34px rgba(42, 70, 78, .08);
+}
+.theme-light .table-head,
+.theme-light .table-row,
+.theme-light .queue-title,
+.theme-light .queue-row,
+.theme-light .netease-results article,
+.theme-light .netease-status,
+.theme-light .netease-search {
+  border-color: rgba(48, 91, 101, .15);
+}
+.theme-light .table-row:hover,
+.theme-light .queue-row:hover,
+.theme-light .netease-results article:hover { background: rgba(54, 122, 135, .07); }
+.theme-light input:not([type="range"]):not([type="checkbox"]):not([type="color"]),
+.theme-light select,
+.theme-light .device-select,
+.theme-light .library-search,
+.theme-light .vst-search {
+  color: #1d343a;
+  background-color: rgba(247, 252, 252, .82);
+  border-color: rgba(48, 91, 101, .22);
+}
+.theme-light select option { color: #172b31; background: #edf5f6; }
+.theme-light .appearance-controls span small,
+.theme-light .theme-card small,
+.theme-light .table-row small,
+.theme-light .queue-row small,
+.theme-light .netease-song span,
+.theme-light .netease-song small { color: #637b81; }
+.visual-light .visual-area,
+.theme-light .cd-deck {
+  color: #1a3036;
+  background-color: rgba(239, 247, 248, .88);
+  border-color: rgba(48, 91, 101, .2);
+}
+.visual-light .visual-area::before {
+  opacity: .75;
+  background-image: linear-gradient(rgba(48,91,101,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(48,91,101,.065) 1px, transparent 1px);
+}
+.theme-light .visual-settings-panel { color: #1a3036; background: rgba(239, 247, 248, .97); }
+.theme-light .visual-settings-panel select { color: #1a3036; background: #f7fbfb; }
+.theme-light .readouts,
+.theme-light .meter-card,
+.theme-light .data-panel { border-color: rgba(48, 91, 101, .18); }
+.theme-light .queue-button span { color: #f5ffff; }
+.theme-light .meters { background: color-mix(in srgb, #e6f0f2 calc(var(--window-opacity) * 65%), transparent); }
+.theme-light .library-art,
+.theme-light .cover-fallback,
+.theme-light .netease-cover { background: radial-gradient(circle, color-mix(in srgb, var(--accent) 10%, #f7fbfb), #dce9eb); }
+.theme-light .online-browser,
+.theme-light .online-provider-tabs,
+.theme-light .browser-toolbar,
+.theme-light .browser-surface,
+.theme-light .netease-provider,
+.theme-light .netease-login-gate,
+.theme-light .netease-login-entry,
+.theme-light .netease-login-qr,
+.theme-light .netease-qr-panel {
+  color: #182a31;
+  background-color: rgba(237, 246, 247, .92);
+  border-color: rgba(48, 91, 101, .18);
+  box-shadow: none;
+}
+.theme-light .online-provider-tabs button { color: #526c72; }
+.theme-light .online-provider-tabs button.active { color: #173139; background: color-mix(in srgb, var(--accent) 12%, #eef7f8); }
+.theme-light .netease-search,
+.theme-light .netease-user-toolbar,
+.theme-light .netease-playlist-toolbar > button,
+.theme-light .netease-selection-actions button,
+.theme-light .netease-results article > button,
+.theme-light .netease-song-check span {
+  color: #334f56;
+  background: rgba(247, 252, 252, .86);
+  border-color: rgba(48, 91, 101, .2);
+}
+.theme-light .netease-results article.active { background: color-mix(in srgb, var(--accent) 10%, rgba(247,252,252,.88)); }
+.theme-light .library-command,
+.theme-light .library-scan-progress,
+.theme-light .library-stat,
+.theme-light .folder-breadcrumb,
+.theme-light .facet-tabs button,
+.theme-light .category-back,
+.theme-light .icon-action {
+  color: #29454c;
+  background: rgba(239, 247, 248, .76);
+  border-color: rgba(48, 91, 101, .18);
+}
+.theme-light .panel,
+.theme-light .vst-browser,
+.theme-light .vst-chain,
+.theme-light .meter-card,
+.theme-light .readouts,
+.theme-light .data-panel {
+  color: #1b3137;
+  background: linear-gradient(145deg, rgba(246, 251, 251, .88), rgba(224, 237, 239, .8));
+  border-color: rgba(48, 91, 101, .2);
+  box-shadow: none;
+}
+.theme-light .vst-search { background: rgba(250, 253, 253, .9); }
+.theme-light .vst-search input { color: #1b3137; }
+.theme-light .vst-plugin-list > button,
+.theme-light .vst-slot,
+.theme-light .vst-directory,
+.theme-light .vst-directory > button,
+.theme-light .vst-tools button,
+.theme-light .vst-slot > button {
+  color: #355159;
+  background: rgba(250, 253, 253, .72);
+  border-color: rgba(48, 91, 101, .16);
+}
+.theme-light .vst-directory b { color: #355159; }
+.theme-light .vst-directory small { color: #637b82; }
+.theme-light .vst-plugin-list > button:hover {
+  color: #10262c;
+  background: color-mix(in srgb, var(--accent) 8%, #f7fbfb);
+}
+.theme-light .vst-plugin-list small,
+.theme-light .vst-plugin-list span,
+.theme-light .vst-plugin-list em,
+.theme-light .vst-slot small,
+.theme-light .vst-chain > header > b { color: #607980; }
+.theme-light .channel b,
+.theme-light .data-panel dd { color: #39545b; }
+.theme-light .energy-ring { background: conic-gradient(var(--accent) var(--level), #bfd0d3 0); }
+.theme-light .energy-ring::after { background: #f2f8f9; }
+.theme-light .energy-ring span { color: #1b3137; }
+.theme-light .cd-deck {
+  color: #1b3137;
+  background: radial-gradient(circle at 50% 43%, color-mix(in srgb, var(--accent) 13%, #f8fcfc), rgba(224,237,239,.9) 62%);
+  border-color: rgba(48, 91, 101, .2);
+}
+.theme-light .cd-deck::before {
+  background: linear-gradient(rgba(48,91,101,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(48,91,101,.055) 1px, transparent 1px);
+}
+
+/* High-contrast text pass for light mode. These components use deliberately
+   dim text in the dark theme, so their foregrounds need explicit remapping. */
+.theme-light .table-head,
+.theme-light .table-row { color: #405b62; }
+.theme-light .table-row b { color: #1b3339; font-weight: 600; }
+.theme-light .table-row small { color: #526e75; }
+.theme-light .table-row.active b,
+.theme-light .table-row.active small { color: color-mix(in srgb, var(--accent) 70%, #173139); }
+.theme-light .library-stat b { color: #173139; }
+.theme-light .library-stat span { color: #526d74; }
+.theme-light .library-search input { color: #1b3339; }
+.theme-light .library-search input::placeholder { color: #71878c; opacity: 1; }
+.theme-light .facet-tabs button,
+.theme-light .category-back,
+.theme-light .scan-action,
+.theme-light .icon-action { color: #29464d; }
+.theme-light .netease-search input { color: #173139; }
+.theme-light .netease-search input::placeholder { color: #71878c; opacity: 1; }
+.theme-light .netease-search button {
+  color: #10282e;
+  background: color-mix(in srgb, var(--accent) 38%, #e5eff1);
+  border-left: 1px solid rgba(48,91,101,.2);
+  font-weight: 700;
+}
+.theme-light .netease-search button:disabled {
+  color: #4f686e;
+  background: #cfdcdf;
+  opacity: 1;
+}
+.theme-light .netease-status,
+.theme-light .netease-status b { color: #536f76; }
+.theme-light .netease-user-toolbar > b { color: #173139; }
+.theme-light .netease-user-toolbar button,
+.theme-light .netease-playlist-toolbar > button,
+.theme-light .netease-selection-actions button {
+  color: #203c43;
+  background: #e6f0f2;
+  border-color: #8da7ad;
+  font-weight: 600;
+}
+.theme-light .netease-user-toolbar button:hover:not(:disabled),
+.theme-light .netease-playlist-toolbar > button:hover,
+.theme-light .netease-selection-actions button:hover:not(:disabled) {
+  color: #09242a;
+  background: color-mix(in srgb, var(--accent) 28%, #edf5f6);
+}
+.theme-light .stream-source-topbar .netease-search button,
+.theme-light .stream-source-topbar .netease-search button:hover:not(:disabled) {
+  color: #10282e;
+  background: color-mix(in srgb, var(--accent) 38%, #e5eff1);
+  border: 0;
+  border-left: 1px solid rgba(48,91,101,.2);
+  font-weight: 700;
+}
+.theme-light .netease-playlist-toolbar > button.netease-home-button,
+.theme-light .netease-playlist-toolbar > button.netease-home-button:hover {
+  color: color-mix(in srgb, var(--accent) 70%, #0b2a31);
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 30%, transparent);
+  text-shadow: none;
+}
+.theme-light .stream-source-topbar .netease-search button:disabled {
+  color: #4f686e;
+  background: #cfdcdf;
+}
+.theme-light .netease-selection-actions button:disabled {
+  color: #70858a;
+  background: #d6e1e3;
+  opacity: 1;
+}
+.theme-light .netease-song b { color: #183137; }
+.theme-light .netease-song span { color: #49666d; }
+.theme-light .netease-song small,
+.theme-light .netease-index,
+.theme-light .netease-results time { color: #607a80; }
+.theme-light .netease-playlist-toolbar > div b { color: #173139; }
+.theme-light .netease-playlist-toolbar > div span { color: #536f76; }
+
+/* In light mode the opacity control also shades the frosted surface. Mica is
+   often bright by itself, so alpha-only changes would otherwise be invisible. */
+.app-shell.theme-light {
+  background:
+    radial-gradient(circle at 46% 28%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 38%),
+    linear-gradient(145deg,
+      color-mix(in srgb, var(--light-surface) calc(var(--window-opacity) * 100%), transparent),
+      color-mix(in srgb, var(--light-surface) calc(var(--window-opacity) * 92%), transparent));
+}
+.theme-light .titlebar,
+.theme-light .transport {
+  background: color-mix(in srgb, var(--light-surface) calc(var(--window-opacity) * 94%), transparent);
+}
+.theme-light .sidebar,
+.theme-light .meters {
+  background: color-mix(in srgb, var(--light-surface) calc(var(--window-opacity) * 76%), transparent);
+}
+.theme-light .panel,
+.theme-light .setting-card,
+.theme-light .theme-card,
+.theme-light .appearance-controls > label,
+.theme-light .playlist-table,
+.theme-light .vst-browser,
+.theme-light .vst-chain,
+.theme-light .meter-card,
+.theme-light .readouts,
+.theme-light .data-panel,
+.theme-light .netease-user-toolbar {
+  background: linear-gradient(145deg,
+    color-mix(in srgb, var(--light-surface) calc(30% + var(--window-opacity) * 48%), transparent),
+    color-mix(in srgb, var(--light-surface) calc(24% + var(--window-opacity) * 42%), transparent));
+}
+
+/* OBS and immersive backgrounds remain governed by their own transparent
+   composition rules, independent of the chosen workstation color mode. */
+.app-shell.theme-light.obs-mode,
+.app-shell.theme-light.immersive-mode { color: #dbe5e8; }
+

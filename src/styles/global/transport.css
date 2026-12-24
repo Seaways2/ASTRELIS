@@ -1,0 +1,326 @@
+/* 2.1.2 transport: keep identity, timing, waveform and controls in one console. */
+.app-shell { grid-template-rows: 56px minmax(0, 1fr) 118px; }
+.center-stage { grid-template-rows: 37px minmax(230px, 1fr); padding-bottom: 16px; }
+.transport {
+  grid-template-columns: minmax(220px, 320px) minmax(430px, 1fr) 92px;
+  gap: 18px;
+  padding: 8px 16px;
+}
+.transport-track { min-width: 0; display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: center; gap: 12px; }
+.transport-art { width: 54px; height: 54px; display: grid; place-items: center; overflow: hidden; color: var(--accent); background: radial-gradient(circle, color-mix(in srgb, var(--accent) 14%, #152429), #091114); border: 1px solid color-mix(in srgb, var(--accent) 27%, transparent); border-radius: 4px; }
+.transport-art img { width: 100%; height: 100%; object-fit: cover; }
+.transport-art svg { width: 27px; opacity: .65; }
+.transport-track-copy { min-width: 0; display: grid; gap: 3px; }
+.transport-track-copy > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.transport-track-copy span { color: var(--accent); font: 600 10px/1.25 "JetBrains Mono", "Segoe UI", sans-serif; letter-spacing: .12em; }
+.transport-track-copy b { font-size: 15px; line-height: 1.25; font-weight: 650; }
+.transport-track-copy small { color: var(--ink-secondary); font-size: 11px; line-height: 1.35; }
+.transport-console { min-width: 0; height: 100%; display: grid; grid-template-rows: 58px 38px; align-content: center; }
+.transport .controls { gap: clamp(7px, 1.1vw, 14px); }
+.transport .controls button { width: 34px; height: 34px; }
+.transport .controls svg { width: 17px; }
+.transport .controls .play { width: 50px; height: 50px; }
+.transport-progress { min-width: 0; display: grid; grid-template-columns: 45px minmax(120px, 1fr) 45px 38px; align-items: center; gap: 8px; }
+.transport-progress time { color: #85979b; font: 500 10px "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+.transport-progress time:first-child { text-align: right; color: var(--accent); }
+.transport-timeline { min-width: 0; height: 31px; padding: 0; overflow: visible; }
+.transport-timeline .waveform-timeline { height: 31px; min-height: 20px; border-radius: 3px; background: linear-gradient(180deg, rgba(255,255,255,.018), rgba(255,255,255,.006)); }
+.transport-actions { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+.transport-actions .queue-button { flex: 0 0 auto; }
+.volume-popover-trigger { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; color: #83959a; background: rgba(255,255,255,.025); border: 1px solid rgba(126,169,176,.13); border-radius: 50%; }
+.volume-popover-trigger:hover, .volume-popover-trigger.active { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 43%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.volume-popover-trigger svg { width: 17px; }
+.queue-drawer { bottom: 128px; }
+
+/* Compact Studio One-inspired channel strip. It is portalled and clamped to the renderer viewport. */
+.channel-strip-popover {
+  position: fixed; z-index: 1000; isolation: isolate; width: 224px; height: min(424px, calc(100vh - 16px)); display: grid;
+  grid-template-rows: 48px 58px minmax(190px, 1fr) 58px; padding: 0 12px 12px;
+  color: #dce8ea;
+  border-radius: 7px;
+  user-select: none;
+}
+.channel-strip-popover > header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(126,169,176,.13); }
+.channel-strip-popover > header span { display: block; color: var(--accent); font: 600 10px "JetBrains Mono"; letter-spacing: .15em; }
+.channel-strip-popover > header b { display: block; margin-top: 3px; font-size: 11px; letter-spacing: .04em; }
+.channel-strip-popover > header button { width: 27px; height: 27px; display: grid; place-items: center; padding: 0; color: #74878c; background: transparent; }
+.channel-strip-popover > header button:hover { color: var(--accent); }
+.channel-strip-popover > header svg { width: 14px; }
+.channel-insert { align-self: center; width: 100%; height: 45px; display: grid; grid-template-columns: 31px minmax(0, 1fr) 28px; align-items: center; gap: 8px; padding: 0 8px; text-align: left; color: #9babad; background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.018)); border: 1px solid rgba(126,169,176,.16); border-radius: 3px; box-shadow: inset 0 1px rgba(255,255,255,.04); }
+.channel-insert:hover, .channel-insert.active { color: #ddecf0; border-color: color-mix(in srgb, var(--accent) 42%, transparent); background: color-mix(in srgb, var(--accent) 8%, rgba(255,255,255,.018)); }
+.channel-insert > span { width: 28px; height: 28px; display: grid; place-items: center; color: var(--accent); background: rgba(0,0,0,.24); border: 1px solid rgba(126,169,176,.13); }
+.channel-insert svg { width: 15px; }
+.channel-insert div { min-width: 0; }
+.channel-insert small, .channel-insert b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.channel-insert small { color: var(--ink-tertiary); font: 10px "JetBrains Mono"; letter-spacing: .13em; }
+.channel-insert b { margin-top: 3px; font-size: 10px; font-weight: 550; }
+.channel-insert > i { color: var(--ink-secondary); font: normal 10px "JetBrains Mono"; text-align: right; }
+.channel-insert.active > i { color: #45e397; }
+.channel-fader-section { min-height: 0; display: grid; grid-template-columns: 20px 33px 38px; justify-content: center; gap: 8px; padding: 11px 0 9px; }
+.channel-meter { min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; background: #050b0d; border: 1px solid rgba(126,169,176,.13); }
+.channel-meter i { position: relative; min-height: 0; overflow: hidden; background: repeating-linear-gradient(to top, #18272b 0 3px, transparent 3px 5px); }
+.channel-meter i span { position: absolute; left: 0; right: 0; bottom: 0; min-height: 1px; background: linear-gradient(to top, #45e397 0 67%, #f2c14f 82%, #ed6670 100%); transition: height .07s linear; }
+.channel-fader-scale { display: flex; flex-direction: column; justify-content: space-between; align-items: end; padding: 2px 0; color: var(--ink-tertiary); font: 10px "JetBrains Mono"; }
+.channel-fader-scale span::after { content: ""; display: inline-block; width: 8px; margin-left: 5px; border-top: 1px solid #43565b; vertical-align: middle; }
+.channel-fader-track { position: relative; min-height: 0; width: 38px; margin: 4px 0; cursor: ns-resize; touch-action: none; outline: none; }
+.channel-fader-track::before { content: ""; position: absolute; left: 17px; top: 0; bottom: 0; width: 4px; background: #030709; border: 1px solid #27383d; border-radius: 2px; box-shadow: inset 0 0 5px #000; }
+.channel-fader-track:focus-visible { box-shadow: 0 0 0 1px var(--accent); border-radius: 3px; }
+.channel-fader-fill { position: absolute; left: 18px; bottom: 0; width: 2px; background: linear-gradient(to top, color-mix(in srgb, var(--accent) 38%, #264449), var(--accent)); box-shadow: 0 0 7px color-mix(in srgb, var(--accent) 32%, transparent); pointer-events: none; }
+.channel-fader-cap { position: absolute; left: 2px; width: 34px; height: 18px; padding: 4px 3px; background: linear-gradient(180deg, #a8b4b6, #4d5a5d 48%, #273338 52%, #7a898c); border: 1px solid #bac5c7; border-radius: 3px; box-shadow: 0 4px 9px rgba(0,0,0,.55), inset 0 1px rgba(255,255,255,.45); pointer-events: none; }
+.channel-fader-cap i { display: block; width: 100%; border-top: 2px solid var(--accent); box-shadow: 0 0 4px color-mix(in srgb, var(--accent) 55%, transparent); }
+.channel-strip-popover > footer { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; border-top: 1px solid rgba(126,169,176,.13); }
+.channel-mute { height: 31px; display: flex; align-items: center; justify-content: center; gap: 7px; color: #87999d; background: rgba(255,255,255,.025); border: 1px solid rgba(126,169,176,.14); border-radius: 3px; font-size: 10px; }
+.channel-mute svg { width: 13px; }
+.channel-mute:hover, .channel-mute.active { color: #ff9aa1; border-color: rgba(237,102,112,.42); background: rgba(112,24,31,.22); }
+.channel-strip-popover > footer > div { min-width: 61px; text-align: right; }
+.channel-strip-popover > footer > div b, .channel-strip-popover > footer > div span { display: block; }
+.channel-strip-popover > footer > div b { color: var(--accent); font: 600 13px "JetBrains Mono"; }
+.channel-strip-popover > footer > div span { margin-top: 2px; color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
+.channel-strip-popover.light {
+  color: #173139;
+}
+.channel-strip-popover.low-performance {
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.channel-strip-popover.light .channel-insert, .channel-strip-popover.light .channel-mute { color: #405e65; background: rgba(255,255,255,.6); }
+
+.error-toast { position: fixed; z-index: 140; right: 15px; bottom: 130px; width: min(360px, calc(100vw - 30px)); min-height: 58px; display: grid; grid-template-columns: minmax(0, 1fr) 34px; align-items: center; gap: 8px; padding: 9px 9px 9px 13px; color: #ffd8db; background: rgba(54,18,22,.96); border: 1px solid rgba(225,91,102,.48); border-left: 3px solid #e65c68; border-radius: 4px; box-shadow: 0 15px 40px rgba(0,0,0,.42); backdrop-filter: blur(12px); }
+.error-toast div { min-width: 0; }
+.error-toast b, .error-toast span { display: block; }
+.error-toast b { margin-bottom: 3px; font-size: 11px; }
+.error-toast span { overflow: hidden; font-size: 10px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.error-toast button { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; color: #d99da2; background: transparent; border-radius: 3px; }
+.error-toast button:hover { color: white; background: rgba(255,255,255,.08); }
+.error-toast svg { width: 14px; }
+
+/* Text hierarchy remains dense, but primary and interactive copy stays readable at Windows DPI scaling. */
+.sidebar nav button, .import-button { font-size: 12px; }
+.workspace-page, .page-content, .setting-card { font-size: 12px; }
+.workspace-page h2 { font-size: 20px; }
+.table-row, .queue-row, .netease-song b, .vst-plugin-list b, .vst-slot b { font-size: 11px; }
+.table-row small, .queue-row small, .netease-song span, .vst-plugin-list small, .vst-slot small { font-size: 10px; }
+.mode-tabs button, .visual-settings-panel label, .theme-card b { font-size: 10px; }
+
+/* Light mode must never reintroduce an opaque shell after alpha-output rules. */
+.app-shell.theme-light.obs-mode {
+  background: transparent !important;
+  border-color: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.theme-light.obs-mode .brand b,
+.theme-light.obs-mode .now-status b,
+.theme-light.obs-mode .transport-track-copy b,
+.theme-light.obs-mode .transport-track-copy small,
+.theme-light.obs-mode .sidebar nav button,
+.theme-light.obs-mode .visual-head b {
+  color: #000;
+  text-shadow: none;
+}
+
+@media (max-width: 1220px) {
+  .transport { grid-template-columns: minmax(190px, 255px) minmax(410px, 1fr) 74px; gap: 10px; padding-inline: 10px; }
+  .transport-art { width: 48px; height: 48px; }
+  .transport-track { grid-template-columns: 48px minmax(0, 1fr); gap: 9px; }
+  .transport-track-copy b { font-size: 13px; }
+}
+
+.compact-mode .transport { grid-template-columns: minmax(150px, .8fr) minmax(245px, 1.2fr); gap: 5px; padding: 3px 7px; }
+.compact-mode .transport-actions { display: none; }
+.compact-mode .transport-art { display: none; }
+.compact-mode .transport-track { grid-template-columns: minmax(0, 1fr); }
+.compact-mode .transport-track-copy span, .compact-mode .transport-track-copy small { display: none; }
+.compact-mode .transport-track-copy b { font-size: 11px; }
+.compact-mode .transport-console { grid-template-rows: 35px 26px; }
+.compact-mode .transport-progress { grid-template-columns: minmax(80px, 1fr) 30px; gap: 4px; }
+.compact-mode .transport-timeline, .compact-mode .transport-timeline .waveform-timeline { height: 23px; }
+.compact-mode .volume-popover-trigger { width: 27px; height: 27px; }
+.channel-strip-popover { overflow-y: auto; }
+.netease-error { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.netease-error span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.netease-error button, .error-text.dismissible button { flex: 0 0 auto; width: 23px; height: 23px; padding: 0; color: inherit; background: transparent; font-size: 16px; }
+.error-text.dismissible { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* 2.1.3: responsive type scale. CSS pixels already follow Windows DPI;
+   viewport interpolation adds a measured step-up on physically larger workspaces. */
+.app-shell {
+  --font-title: clamp(19px, calc(17.8px + .16vw), 22px);
+  --font-track: clamp(18px, calc(16.8px + .16vw), 22px);
+  --font-row: clamp(15px, calc(14px + .13vw), 17px);
+  --font-ui: clamp(14px, calc(13px + .12vw), 16px);
+  --font-secondary: clamp(13px, calc(12px + .1vw), 15px);
+  --font-caption: clamp(12px, calc(11.4px + .075vw), 13.5px);
+  grid-template-rows: 60px minmax(0, 1fr) clamp(126px, 13vh, 142px);
+}
+.brand b { font-size: var(--font-ui); }
+.brand span, .eyebrow, .transport-track-copy > span { font-size: var(--font-caption); }
+.now-status span, .now-status b { font-size: var(--font-secondary); }
+.sidebar nav button, .import-button { height: 45px; font-size: var(--font-ui); line-height: 1.35; }
+.workspace-page, .page-content, .setting-card { font-size: var(--font-ui); }
+.workspace-page h2, .vst-workspace h2 { font-size: var(--font-title); line-height: 1.25; }
+.workspace-page h3, .vst-browser h3, .vst-chain h3 { font-size: var(--font-row); line-height: 1.3; }
+.table-row, .queue-row, .netease-song, .vst-plugin-list > button, .vst-slot { min-height: 46px; }
+.table-row b, .queue-row b, .netease-song b, .vst-plugin-list b, .vst-slot b { font-size: var(--font-row); line-height: 1.35; }
+.table-row small, .queue-row small, .netease-song span, .netease-song small, .vst-plugin-list small, .vst-slot small { font-size: var(--font-caption); line-height: 1.4; }
+.device-select b, .theme-card b, .appearance-controls b { font-size: var(--font-row); line-height: 1.35; }
+.theme-card small, .appearance-controls small { font-size: var(--font-caption); line-height: 1.45; }
+.page-toolbar button, .appearance-controls button, .vst-tools button, .visual-reset { font-size: var(--font-ui); }
+.mode-tabs button, .visual-settings-panel label, .visual-settings-panel select { font-size: var(--font-caption); }
+.visual-head b { font-size: var(--font-ui); }
+.transport-track-copy b { font-size: var(--font-track); line-height: 1.22; }
+.transport-track-copy small { font-size: var(--font-secondary); line-height: 1.35; }
+.transport-progress time { font-size: var(--font-secondary); }
+.transport-console { grid-template-rows: 64px 42px; }
+.transport-progress { grid-template-columns: 55px minmax(120px, 1fr) 55px 58px; }
+.error-toast { min-height: 66px; }
+.error-toast b { font-size: var(--font-ui); }
+.error-toast span, .error-text, .netease-error { font-size: var(--font-secondary); line-height: 1.45; }
+
+/* The speaker is the immediate mute control; the adjacent arrow opens the channel strip. */
+.volume-trigger-group { width: 54px; height: 34px; display: grid; grid-template-columns: 34px 20px; align-items: stretch; border: 1px solid rgba(126,169,176,.15); border-radius: 17px; overflow: hidden; }
+.volume-trigger-group button { min-width: 0; height: 32px; display: grid; place-items: center; padding: 0; color: #83959a; background: rgba(255,255,255,.025); border-radius: 0; }
+.volume-trigger-group button:hover, .volume-trigger-group button.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.volume-popover-trigger { width: auto; height: auto; border: 0; border-left: 1px solid rgba(126,169,176,.13); }
+.volume-trigger-group .volume-popover-trigger svg { width: 12px; }
+
+/* Shared-rack quick controls in the compact channel strip. */
+.channel-strip-popover {
+  width: 292px;
+  height: min(650px, calc(100vh - 16px));
+  min-height: min(520px, calc(100vh - 16px));
+  grid-template-rows: 48px minmax(180px, auto) minmax(170px, 1fr) 58px;
+  overflow: hidden;
+}
+.channel-strip-popover > header span { font-size: 10px; }
+.channel-strip-popover > header b { font-size: 13px; }
+.channel-inserts { position: relative; min-height: 0; display: grid; grid-template-rows: 30px 34px minmax(58px, 1fr) 34px; gap: 6px; padding: 7px 0 8px; border-bottom: 1px solid rgba(126,169,176,.13); }
+.channel-inserts.native-output-required { cursor: pointer; }
+.channel-inserts.native-output-required > :not(.channel-native-output-guide) { opacity: .18; pointer-events: none; }
+.channel-native-output-guide { position: absolute; z-index: 12; inset: 7px 0 8px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 18px; color: #a9babd; background: color-mix(in srgb, #081114 82%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); text-align: left; cursor: pointer; }
+.channel-native-output-guide:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 56%, transparent); background: color-mix(in srgb, var(--accent) 8%, #081114); }
+.channel-native-output-guide > svg { width: 23px; flex: 0 0 auto; color: var(--accent); }
+.channel-native-output-guide span, .channel-native-output-guide b, .channel-native-output-guide small { display: block; }
+.channel-native-output-guide b { font-size: 13px; }
+.channel-native-output-guide small { max-width: 190px; margin-top: 5px; color: #71858a; font-size: 10px; line-height: 1.45; }
+.channel-inserts-title, .channel-inserts-title > div { display: flex; align-items: center; }
+.channel-inserts-title { justify-content: space-between; }
+.channel-inserts-title > div { min-width: 0; gap: 7px; color: var(--accent); }
+.channel-inserts-title svg { width: 15px; }
+.channel-inserts-title span { color: #8fa2a6; font: 600 11px "JetBrains Mono"; letter-spacing: .1em; }
+.channel-inserts-title b { color: #6f8388; font: 500 10px "JetBrains Mono"; }
+.channel-inserts-title > button { width: 27px; height: 27px; display: grid; place-items: center; padding: 0; color: #71858a; background: transparent; }
+.channel-plugin-search { min-width: 0; display: grid; grid-template-columns: 20px minmax(0, 1fr) 18px; align-items: center; gap: 5px; padding: 0 8px; color: #6f8388; background: rgba(255,255,255,.035); border: 1px solid rgba(126,169,176,.16); border-radius: 3px; }
+.channel-plugin-search:focus-within { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.channel-plugin-search svg { width: 14px; }
+.channel-plugin-search input { min-width: 0; width: 100%; padding: 0; color: inherit; background: transparent; border: 0; outline: 0; font-size: 13px; }
+.channel-plugin-results { position: absolute; z-index: 8; left: 0; right: 0; top: 70px; max-height: min(340px, calc(100vh - 150px)); overflow-y: auto; padding: 4px; background: rgba(6,13,16,.985); border: 1px solid color-mix(in srgb, var(--accent) 34%, rgba(126,169,176,.2)); border-radius: 3px; box-shadow: 0 16px 38px rgba(0,0,0,.6); scrollbar-width: thin; scrollbar-color: rgba(130,173,180,.28) transparent; }
+.channel-plugin-results > button { width: 100%; min-height: 58px; display: grid; grid-template-columns: 22px minmax(0,1fr) auto; align-items: center; gap: 7px; padding: 6px 7px; color: #bdcdd0; background: transparent; text-align: left; }
+.channel-plugin-results > button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.channel-plugin-results > button:disabled { opacity: .48; cursor: default; }
+.channel-plugin-results svg { width: 14px; color: var(--accent); }
+.channel-plugin-results span, .channel-plugin-results b, .channel-plugin-results small { min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.channel-plugin-results b { font-size: 13px; }
+.channel-plugin-results small { margin-top: 2px; color: var(--ink-secondary); font-size: 11px; }
+.channel-plugin-results .channel-plugin-path { color: var(--ink-tertiary); font-size: 10px; }
+.channel-plugin-results em { color: var(--accent); font: normal 10px "JetBrains Mono"; }
+.channel-plugin-results p { margin: 10px; color: var(--ink-secondary); font-size: 12px; text-align: center; }
+.channel-rack-list { min-height: 0; max-height: 156px; overflow-y: auto; display: grid; align-content: start; gap: 4px; scrollbar-width: thin; }
+.channel-rack-slot { min-width: 0; height: 42px; display: grid; grid-template-columns: 16px 25px minmax(0, 1fr) 25px 25px; align-items: center; gap: 3px; padding: 0 4px; color: #85989c; background: rgba(255,255,255,.025); border: 1px solid rgba(126,169,176,.12); border-left: 2px solid #576a6f; }
+.channel-rack-slot.enabled { border-left-color: var(--accent); }
+.channel-rack-slot.bypassed { opacity: .68; }
+.channel-rack-slot > svg { width: 13px; cursor: grab; }
+.channel-rack-slot button { min-width: 0; height: 30px; display: grid; place-items: center; padding: 0; color: inherit; background: transparent; }
+.channel-rack-slot button:hover { color: var(--accent); }
+.channel-rack-slot button svg { width: 13px; }
+.app-shell .channel-rack-slot.enabled .channel-slot-power { color: var(--accent) !important; }
+.channel-rack-slot.bypassed .channel-slot-power { color: var(--ink-tertiary); }
+.channel-rack-slot .channel-slot-name { display: block; overflow: hidden; text-align: left; }
+.channel-slot-name b, .channel-slot-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.channel-slot-name b { font-size: 12px; }
+.channel-slot-name small { color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
+.channel-rack-empty { height: 58px; display: grid; place-items: center; color: var(--ink-secondary); border: 1px dashed rgba(126,169,176,.15); font-size: 12px; }
+.channel-open-rack { width: 100%; display: grid; grid-template-columns: 22px minmax(0,1fr) 18px; align-items: center; gap: 6px; padding: 0 8px; color: #9caeb2; background: rgba(255,255,255,.03); border: 1px solid rgba(126,169,176,.14); text-align: left; font-size: 12px; }
+.channel-open-rack:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 42%, transparent); }
+.channel-open-rack svg { width: 14px; }
+.channel-vst-error { position: absolute; z-index: 9; left: 0; right: 0; bottom: 47px; min-height: 38px; display: grid; grid-template-columns: minmax(0,1fr) 26px; align-items: center; padding: 5px 6px 5px 9px; color: #ffd4d8; background: rgba(72,20,26,.97); border: 1px solid rgba(231,101,111,.45); font-size: 12px; }
+.channel-vst-error span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.channel-vst-error button { height: 25px; color: inherit; background: transparent; font-size: 17px; }
+.channel-fader-section { padding-block: 12px; }
+.channel-mute { font-size: 12px; }
+.channel-strip-popover > footer > div b { font-size: 15px; }
+.channel-strip-popover > footer > div span { font-size: 11px; }
+.channel-strip-popover.light .channel-plugin-search, .channel-strip-popover.light .channel-rack-slot, .channel-strip-popover.light .channel-open-rack { color: #405e65; background: rgba(255,255,255,.58); }
+.channel-strip-popover.light .channel-plugin-results { color: #173139; background: rgba(239,247,248,.99); box-shadow: 0 16px 38px rgba(28,54,61,.28); }
+.channel-strip-popover.light .channel-native-output-guide { color: #38535a; background: rgba(232,242,244,.96); }
+.channel-strip-popover.light .channel-native-output-guide small { color: #5d767c; }
+
+/* Immersive lock controls: the sensor remains invisible; the controls are
+   removed from the DOM after the 3-second idle transition. */
+.immersive-drag-zone { right: 216px; }
+.immersive-actions-sensor { position: absolute; z-index: 31; top: 0; right: 0; width: 216px; height: 56px; background: transparent; border: 0; box-shadow: none; }
+.immersive-actions-sensor .immersive-actions { top: 10px; right: 10px; opacity: 1; animation: immersive-controls-in .16s ease-out; }
+.immersive-mode .visual-settings-panel { z-index: 32; top: 54px; }
+@keyframes immersive-controls-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Final alpha-output state. This block intentionally comes after every theme
+   declaration so light/dark/custom surfaces cannot win the cascade. */
+.app-shell.obs-mode,
+.app-shell.theme-light.obs-mode,
+.app-shell.theme-dark.obs-mode {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.app-shell.obs-mode::before,
+.app-shell.obs-mode::after,
+.app-shell.obs-mode .visual-area::before,
+.app-shell.obs-mode .visual-area::after { display: none !important; content: none !important; }
+.app-shell.obs-mode :is(
+  .titlebar, .sidebar, .meters, .transport, .panel:not(.visual-settings-panel), .workspace-page,
+  .visual-area, .visual-overview, .visualizer-overview, .visual-module,
+  .album-art, .cd-deck, .device-select, .meter-track,
+  .library-card, .library-track, .library-shell, .setting-card, .device-card,
+  .theme-card, .settings-list > label, .page-toolbar, .playlist-table,
+  .vst-browser, .vst-chain, .meter-card, .readouts, .data-panel
+) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.app-shell.obs-mode .visualizer-canvas {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* Preserve the fixed tuning surface in immersive and transparent output.
+   Main-window floating panels use the shared material in surfaces.css. */
+.app-shell.immersive-mode[data-theme-family=classic] .visual-settings-panel,
+.app-shell.obs-mode .visual-settings-panel {
+  background: rgb(8 16 19) !important;
+  background-color: rgb(8 16 19) !important;
+  background-image: none !important;
+  color: #dbe5e8;
+  border: 1px solid rgba(126,169,176,.14) !important;
+  box-shadow: 0 14px 42px rgba(0,0,0,.48) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+}
+.app-shell[data-theme-family=classic]:is(.immersive-mode, .obs-mode) .visual-settings-panel select {
+  color: #b8c7ca;
+  background: #101b1f;
+}
+
+.compact-mode .transport-track-copy b { font-size: 14px; }
+.compact-mode .transport-progress { grid-template-columns: minmax(80px, 1fr) 54px; }
+

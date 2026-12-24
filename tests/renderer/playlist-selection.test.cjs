@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -124,7 +125,7 @@ test("selected rows outrank the surface and light-theme row rules", () => {
   assert.match(css, /\.app-shell:not\(\.obs-mode\):not\(\.immersive-mode\) \.playlist-table \.table-row\.selected,/);
   assert.match(css, /\.playlist-table \.table-row \{ cursor: default; user-select: none; \}/);
   // global.css's light hover rule is !important behind .workspace-page (0,8,0).
-  assert.match(read("src/styles/global.css"), /\.workspace-page :is\(\n[^)]*\.playlist-table \.table-row:hover\n\) \{\n  background: var\(--light-control-active-fill\) !important;/);
+  assert.match(readGlobalStyles(), /\.workspace-page :is\(\n[^)]*\.playlist-table \.table-row:hover\n\) \{\n  background: var\(--light-control-active-fill\) !important;/);
   assert.match(css, /\.app-shell\.theme-light:not\(\.obs-mode\):not\(\.immersive-mode\) \.workspace-page \.playlist-section \.playlist-table \.table-row\.selected:hover \{\n  background: [^;]+ !important;/);
   assert.match(css, /\.workspace-page \.playlist-selection-bar button\.playlist-selection-convert \{\n  color: #061013 !important;\n  background: var\(--accent, #3f97a5\) !important;/);
   const convertCss = read("src/features/audioConvert/AudioConvert.css");

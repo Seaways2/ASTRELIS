@@ -3,18 +3,24 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname,"../..");
 const read = relative => fs.readFileSync(path.join(root,relative),"utf8");
 
 test("GPU lighting defaults on while preserving a saved manual opt-out", () => {
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store,/gpuAccelerationEnabled: boolean/);
-  assert.match(store,/gpuQuality: GpuVisualQuality/);
-  assert.match(store,/gpuAccelerationEnabled: true/);
-  assert.match(store,/gpuQuality: "standard"/);
-  assert.match(store,/stored\.gpuAccelerationEnabled !== false/);
-  assert.match(store,/stored\.gpuQuality === "eco" \|\| stored\.gpuQuality === "cosmic"/);
+  const types = read("src/stores/player/uiSettings.ts");
+  assert.match(types,/gpuAccelerationEnabled: boolean/);
+  assert.match(types,/gpuQuality: GpuVisualQuality/);
+  const gpuOf = stored => {
+    const { gpuAccelerationEnabled, gpuQuality } = loadPlayerStore({ initialStorage: stored ? [["auralis.ui.settings", JSON.stringify(stored)]] : [] }).store.getState().uiSettings;
+    return [gpuAccelerationEnabled, gpuQuality];
+  };
+  assert.deepEqual(gpuOf(null), [true, "standard"]);
+  assert.deepEqual(gpuOf({ glowStrength: 2 }), [true, "standard"], "a profile from before the setting");
+  assert.deepEqual(gpuOf({ gpuAccelerationEnabled: false, gpuQuality: "eco" }), [false, "eco"]);
+  assert.deepEqual(gpuOf({ gpuAccelerationEnabled: true, gpuQuality: "cosmic" }), [true, "cosmic"]);
+  assert.deepEqual(gpuOf({ gpuQuality: "ultra" }), [true, "standard"]);
 });
 
 test("all palettes use the same near and wide bloom, fading both to zero", () => {

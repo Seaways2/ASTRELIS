@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { readAppSource } = require("./helpers/appSource.cjs");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -37,9 +38,9 @@ test("compact CSS shows the cover beside the controls and respects motion settin
   assert.match(css, /\.app-shell:is\(\.animations-off, \.low-performance-mode\) \.now-status \.queue-scrolling-title > span \{ display: inline; animation: none; \}/);
   // The title's span is not the NOW PLAYING eyebrow: global.css hides `.compact-mode .now-status span`
   // and styles `.now-status span` as a 9px grey caption, so the title span undoes both.
-  assert.match(read("src/styles/global.css"), /\.compact-mode \.now-status span \{ display: none; \}/);
+  assert.match(readGlobalStyles(), /\.compact-mode \.now-status span \{ display: none; \}/);
   assert.match(css, /\.app-shell\.compact-mode \.now-status \.now-status-copy > \.queue-scrolling-title > span \{\n  display: inline-block;\n  font: inherit;\n  letter-spacing: inherit;\n  color: inherit;\n\}/);
   assert.match(css, /\.app-shell\.compact-mode:is\(\.animations-off, \.low-performance-mode\) \.now-status \.now-status-copy > \.queue-scrolling-title > span \{ display: inline; animation: none; \}/);
   // The queue's scrolling title keeps honouring reduced motion for both.
-  assert.match(read("src/styles/global.css"), /@media \(prefers-reduced-motion: reduce\) \{ \.queue-scrolling-title > span \{ animation: none !important; \} \}/);
+  assert.match(readGlobalStyles(), /@media \(prefers-reduced-motion: reduce\) \{ \.queue-scrolling-title > span \{ animation: none !important; \} \}/);
 });

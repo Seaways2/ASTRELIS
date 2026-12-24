@@ -10,6 +10,7 @@ const ts = require("typescript");
 const { readAppSource } = require("./helpers/appSource.cjs");
 const { createPlayback, moduleLoader, settle } = require("./helpers/hook-harness.cjs");
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
+const { readPlayerStoreSource } = require("./helpers/playerStoreSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
@@ -282,7 +283,7 @@ test("App prepares a demo entry on Play and in the load chain instead of startin
   const toast = read("src/features/onlineRackDemo/OnlineRackDemoToast.tsx");
   assert.match(toast, /state => state\.onlineRackDemoPreparing/);
   assert.doesNotMatch(toast, /libraryError|setTimeout|operationFailed/, "no error toast, no auto-dismiss");
-  assert.doesNotMatch(read("src/stores/playerStore.ts"), /libraryError: ONLINE_RACK_DEMO_PREPARING/);
+  assert.doesNotMatch(readPlayerStoreSource(), /libraryError: ONLINE_RACK_DEMO_PREPARING/);
 });
 
 test("the demo never pushes PCM from the renderer and every touch point carries the marker", () => {
@@ -293,7 +294,8 @@ test("the demo never pushes PCM from the renderer and every touch point carries 
   assert.doesNotMatch(readAppSource(), /type: "online-start"|type: "stream-start"/);
   const touchPoints = {
     "electron/main.ts": 2, "electron/preload.ts": 1, "electron/audioCacheMaintenance.ts": 1, "src/types/global.d.ts": 1, "src/types/audio.ts": 1,
-    "src/stores/playerStore.ts": 10, "src/App.tsx": 7, "src/components/SystemSettings.tsx": 1, "src/i18n/index.ts": 3,
+    "src/stores/player/playerState.ts": 2, "src/stores/player/uiSettings.ts": 3, "src/stores/player/queueSlice.ts": 2, "src/stores/player/playbackSlice.ts": 5,
+    "src/App.tsx": 7, "src/hooks/useLocalPlaybackSource.ts": 5, "src/hooks/useLocalTransport.ts": 2, "src/components/SystemSettings.tsx": 1, "src/i18n/index.ts": 3,
     "tests/renderer/helpers/player-store-harness.cjs": 1, "tests/renderer/audio-baseline.test.cjs": 1, "tests/renderer/online-track.test.cjs": 1
   };
   const readme = read("electron/online/rackDemo/README.md");
@@ -301,9 +303,6 @@ test("the demo never pushes PCM from the renderer and every touch point carries 
     assert.equal((read(file).match(/ONLINE-RACK-DEMO/g) || []).length, count, file);
     assert.ok(readme.includes(file), `README lists ${file}`);
   }
-  // App's playback hooks carry the rest of its touch points (the README lists them under src/App.tsx).
-  for (const [file, count] of Object.entries({ "src/hooks/useLocalPlaybackSource.ts": 5, "src/hooks/useLocalTransport.ts": 2 }))
-    assert.equal((read(file).match(/ONLINE-RACK-DEMO/g) || []).length, count, file);
   // The settings keys are new; the stable-mode texts are not repeated.
   const dictionary = read("src/i18n/index.ts");
   assert.equal(dictionary.match(/"settings\.onlineRackDemo":/g).length, 3);

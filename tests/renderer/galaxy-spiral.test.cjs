@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
@@ -24,10 +25,18 @@ test("galaxy, starfield and black hole lead the mode tabs, bar spectra follow", 
   assert.doesNotMatch(app, /"overview"|VisualizerOverview/);
   const types = read("src/utils/visualizerMode.ts");
   assert.match(types, /export const DEFAULT_VISUALIZER_MODE: VisualizerMode = "waveform";/);
-  const store = read("src/stores/playerStore.ts");
   // First launch, and any saved retired mode, open the galaxy.
-  assert.match(store, /\? normalizeVisualizerMode\(localStorage\.getItem\("auralis\.visualizer"\)\)\s*: DEFAULT_VISUALIZER_MODE,/);
-  assert.match(store, /const visualizer = normalizeVisualizerMode\(mode\);/);
+  const opened = (...initialStorage) => loadPlayerStore({ initialStorage }).store.getState().visualizer;
+  const layout = ["auralis.visualizer.layout-v2", "1"];
+  assert.equal(opened(), "waveform");
+  assert.equal(opened(["auralis.visualizer", "spectrum"]), "waveform", "a choice from before the current layout");
+  assert.equal(opened(layout, ["auralis.visualizer", "overview"]), "waveform");
+  assert.equal(opened(layout, ["auralis.visualizer", "spectrum"]), "spectrum");
+  const { store, persisted } = loadPlayerStore();
+  store.getState().setVisualizer("overview");
+  assert.deepEqual([store.getState().visualizer, persisted.get("auralis.visualizer")], ["waveform", "waveform"]);
+  store.getState().setVisualizer("radial");
+  assert.equal(opened(...persisted), "radial");
 });
 
 test("Galaxy Spiral uses cached differential dust layers and a bounded live layer", () => {

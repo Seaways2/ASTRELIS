@@ -6,8 +6,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { readAppSource } = require("./helpers/appSource.cjs");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
-const css = fs.readFileSync(path.resolve(__dirname, "../../src/styles/global.css"), "utf8").replace(/\r\n/g, "\n");
+const css = readGlobalStyles().replace(/\r\n/g, "\n");
 
 const ELEMENTS = "h1, h2, h3, h4, p, label, small, b, strong, span, em, time, dt, dd,\n  button, a, select, input, textarea, summary";
 const head = `.app-shell.theme-light :is(\n  ${ELEMENTS}\n)`;

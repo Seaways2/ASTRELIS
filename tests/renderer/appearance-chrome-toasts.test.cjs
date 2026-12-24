@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { readAppSource } = require("./helpers/appSource.cjs");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -29,7 +30,7 @@ test("the notices render inside one ToastStack, the online-rack toast one marked
 });
 
 test("the old hard-coded offsets are gone and the stack covers compact and light themes", () => {
-  const global = read("src/styles/global.css");
+  const global = readGlobalStyles();
   assert.doesNotMatch(global, /\.error-toast \+ \.vst-notice-toast/);
   assert.doesNotMatch(global, /\.vst-notice-toast \+ \.vst-notice-toast/);
   assert.doesNotMatch(global, /\.compact-mode \.error-toast \{ bottom/);

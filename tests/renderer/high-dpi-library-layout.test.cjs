@@ -9,6 +9,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -159,7 +160,7 @@ test("every title-row rule is scoped to the short-window class", () => {
 });
 
 test("the compact transport applies below 950 px tall only", () => {
-  const css = stripComments(read("src/styles/global.css"));
+  const css = stripComments(readGlobalStyles());
   assert.match(css, /\.app-shell \{\n  --meter-peak: #ff6478;[\s\S]*?  grid-template-rows: 72px minmax\(0, 1fr\) clamp\(126px, 13vh, 142px\);\n\}/);
   assert.match(css, /\n\.transport-console \{ grid-template-rows: 64px 42px; \}\n/);
   const blocks = mediaBlocks(css);
@@ -246,7 +247,7 @@ test("the folder breadcrumb stays at the top while the library scrolls", () => {
   assert.match(library, /bar\.classList\.toggle\("is-stuck", scroller\.scrollTop > 0 && bar\.getBoundingClientRect\(\)\.top <= stickAt \+ \.5\)/);
   assert.match(library, /scroller\.addEventListener\("scroll", update, \{ passive: true \}\);/);
   // Nothing between it and the scroller may clip or scroll on its own, or sticky stops working.
-  assert.doesNotMatch(stripComments(read("src/styles/global.css")), /\.music-library \{[^}]*overflow(-y)?: (hidden|auto|scroll)/);
+  assert.doesNotMatch(stripComments(readGlobalStyles()), /\.music-library \{[^}]*overflow(-y)?: (hidden|auto|scroll)/);
 });
 
 // The stuck-bar glass (2.18.49, user: "why is it black once scrolled?"), shared since 2.18.50 by the media
@@ -265,7 +266,7 @@ test("a stuck bar is frosted glass that follows the window opacity, in the media
   // (with its own blur it would meet the glass in a line again).
   assert.match(css, new RegExp(`${stuckBars}::after \\{ content: ""; position: absolute; left: -2px; top: 0; bottom: 0; width: 2px; pointer-events: none; background: color-mix\\(in srgb, var\\(--accent\\) 45%, transparent\\); \\}`));
   // A bar's own backdrop-filter would make it a backdrop root and blind both blurs.
-  const global = stripComments(read("src/styles/global.css"));
+  const global = stripComments(readGlobalStyles());
   assert.doesNotMatch(css, /\.music-library > \.folder-breadcrumb(\.is-stuck)? \{[^}]*backdrop-filter/);
   assert.doesNotMatch(css, new RegExp(`${stuckBars} \\{[^}]*backdrop-filter`));
   assert.doesNotMatch(global, /\.netease-playlist-toolbar \{[^}]*backdrop-filter/);
@@ -321,7 +322,7 @@ test("scrolling lists fade out at the bottom without a second edge, the scrollba
   assert.match(css, new RegExp(`${onlineFrame} \\{ padding-bottom: 0; \\}`));
   assert.match(css, new RegExp(`${onlineFrame} > \\.netease-results \\{ padding-bottom: var\\(--fade-bottom\\); \\}`));
   assert.doesNotMatch(css, /\.netease-results:not\(:has\(> \.online-flow\)\)/, "the old rule masked the scrolling list itself");
-  assert.match(read("src/styles/global.css"), /\.netease-results-frame \{ flex: 1; min-height: 0; display: flex; flex-direction: column; \}/);
+  assert.match(readGlobalStyles(), /\.netease-results-frame \{ flex: 1; min-height: 0; display: flex; flex-direction: column; \}/);
   // The media centre keeps its 22px top fade under the heading (the stuck bar's glass relies on it) and fades over 72px.
   assert.match(css, /\.app-shell \.page-content:has\(> \.music-library:not\(\.library-flow-layout\)\) \{ --fade-top: 22px; --fade-bottom: 72px; \}/);
   // The cover flows fill the page and keep no fade.
@@ -337,7 +338,7 @@ test("scrolling lists fade out at the bottom without a second edge, the scrollba
   assert.match(util, /holder\.style\.setProperty\("--scrollbar-height", `\$\{height\}px`\)/);
   // The masked lists have no fill or outline of their own for the fade to dissolve: in the light theme the
   // online list is rows on the online panel's glass, as in the dark theme (review).
-  const global = stripComments(read("src/styles/global.css"));
+  const global = stripComments(readGlobalStyles());
   assert.doesNotMatch(global, /\.theme-light \.netease-results\s*[,{]/);
   assert.doesNotMatch(global, /\.netease-results, \.netease-user-toolbar/);
   assert.doesNotMatch(css, /\.netease-results, \.netease-user-toolbar/);

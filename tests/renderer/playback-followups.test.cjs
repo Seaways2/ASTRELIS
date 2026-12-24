@@ -307,16 +307,25 @@ test("scan failures are reported by kind and in the selected language (LL01/B03)
   assert.equal(translator("en-US").translateMessage("未知；文本"), "未知；文本", "unknown parts are left alone");
 });
 
-test("drive roots keep their separator and junction sub-roots are not folded away (B01/B03)", () => {
+test("drive roots keep their separator and junction sub-roots are not folded away (B01/B03)", async () => {
   const { sanitizeLibraryFolders, libraryFolderPath } = loadModule("src/utils/libraryCoverMerge.ts");
   assert.equal(libraryFolderPath("E:"), "E:\\");
   assert.equal(libraryFolderPath("e:/"), "e:\\");
   assert.equal(libraryFolderPath("D:\\Music\\"), "D:\\Music");
   // The snapshot of a library with a junction kept as its own root.
   assert.deepEqual([...sanitizeLibraryFolders(["D:\\Music", "D:\\Music\\Classical", "E:\\", "d:/music/"])], ["D:\\Music", "D:\\Music\\Classical", "E:\\"]);
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store, /const libraryFolders = sanitizeLibraryFolders\(Array\.isArray\(library\.folders\) \? library\.folders : \[\]\);/);
-  assert.match(store, /const folders = sanitizeLibraryFolders\(get\(\)\.libraryFolders\);/);
+  // The store shows and rescans them sanitized.
+  const rescanned = [];
+  const folders = ["D:\\Music", "D:\\Music\\Classical", "e:/", "d:/music/"], clean = ["D:\\Music", "D:\\Music\\Classical", "e:\\"];
+  const { store } = loadPlayerStore({ modules: { "src/utils/libraryCoverMerge": undefined }, desktop: { library: {
+    load: async () => ({ status: "ok", tracks: [], folders, revision: 1 }), loadDerivedIndex: async () => null,
+    onScanProgress: () => () => {}, rescan: async paths => { rescanned.push(paths); return null; }
+  } } });
+  await store.getState().hydrateLibrary();
+  assert.deepEqual(store.getState().libraryFolders, clean);
+  store.setState({ libraryFolders: folders });
+  await store.getState().rescanLibrary();
+  assert.deepEqual(rescanned, [clean]);
 });
 
 test("a saved queue that fails to load is kept until the playlist is changed on purpose (P01/S03)", async () => {

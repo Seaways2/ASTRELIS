@@ -9,6 +9,7 @@ const path = require("node:path");
 const ts = require("typescript");
 const { readAppSource } = require("./helpers/appSource.cjs");
 const { mountShellAccent } = require("./helpers/hook-harness.cjs");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -77,7 +78,7 @@ test("in the light theme the visualizers are drawn as ink, with no stage or edge
 });
 
 test("dark visualizers reveal the window between stars", () => {
-  const css = read("src/styles/global.css");
+  const css = readGlobalStyles();
   assert.match(css, /\.visual-area \.visualizer-canvas\s*\{\s*background: transparent;/);
   assert.doesNotMatch(css, /\.theme-dark[^{}]*\.visualizer-canvas\s*\{[^}]*background[^;]*gradient/);
   const shader = read("src/visualizers/scenes/celestialShaders.ts").split("export const galaxyFragment")[1].split("export const horizonFragment")[0];

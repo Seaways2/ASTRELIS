@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const { readAppSource } = require("./helpers/appSource.cjs");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const online = {};
@@ -80,9 +81,11 @@ test("the player, prefetch and favourites use the shared check", () => {
   assert.match(app, /const streamOnlineSource = isOnlineStreamTrack\(current\) && !onlineRackDemoReady\(current, state\.uiSettings\);/);
   assert.doesNotMatch(app, /format === "NETEASE"/);
   assert.match(read("src/utils/playbackResources.ts"), /!isOnlineStreamTrack\(track\)/);
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store, /!isOnlineStreamTrack\(track\) && !\/\^\(NETEASE\|STREAM\)\$\/i\.test\(track\.format\)/);
   // Online stream tracks have no local file, so no favourite key.
+  const { favoriteTrackKey } = loadPlayerStore().exports;
+  assert.equal(favoriteTrackKey({ format: "MP3", nativePath: "C:/a.mp3", onlineSource: { provider: "qq", id: "1" } }), "");
+  for (const format of ["NETEASE", "netease", "STREAM", "Stream"]) assert.equal(favoriteTrackKey({ format, nativePath: "C:/a.mp3" }), "", format);
+  assert.equal(favoriteTrackKey({ format: "MP3", nativePath: "C:/a.mp3" }), "path:c:\\a.mp3");
   const surface = read("src/components/StreamSourceSurface.tsx");
   assert.match(surface, /onlineSource: preview \? \{ provider, id: song\.id, preview \} : \{ provider, id: song\.id \}/);
   assert.match(surface, /className=\{providerClass\}/);

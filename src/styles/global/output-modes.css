@@ -1,0 +1,135 @@
+/* OBS alpha-output mode: preserve the complete UI while every structural surface is alpha-zero. */
+.app-shell.obs-mode {
+  background: transparent;
+  border-color: transparent;
+  border-radius: 0;
+}
+.app-shell.obs-mode { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.app-shell.obs-mode::before,
+.obs-mode .cd-deck::before { display: none; }
+.obs-mode .titlebar,
+.obs-mode .sidebar,
+.obs-mode .meters,
+.obs-mode .transport,
+.obs-mode .panel,
+.obs-mode .device-select,
+.obs-mode .meter-track,
+.obs-mode .setting-card,
+.obs-mode .theme-card {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+.obs-mode .titlebar,
+.obs-mode .sidebar,
+.obs-mode .meters,
+.obs-mode .transport,
+.obs-mode .visual-area,
+.obs-mode .data-panel dl div,
+.obs-mode .readouts div {
+  border-color: transparent !important;
+}
+.obs-mode .visual-settings-panel { background: rgba(5,10,12,.92) !important; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent) !important; }
+
+/* Keep window controls discoverable over bright OBS/background imagery. */
+.obs-mode .window-actions {
+  opacity: .58;
+  transition: opacity .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.obs-mode .window-actions button {
+  color: rgba(235, 250, 252, .72);
+  border: 1px solid rgba(210, 240, 244, .08);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
+  transition: color .16s ease, background .16s ease, border-color .16s ease;
+}
+.obs-mode .window-actions:hover {
+  opacity: 1;
+  background: rgba(4, 11, 14, .76) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .28) !important;
+}
+.obs-mode .window-actions:hover button {
+  color: #effdff;
+  background: rgba(8, 19, 23, .7) !important;
+  border-color: rgba(208, 239, 243, .2);
+}
+.obs-mode .window-actions:hover button:hover,
+.obs-mode .window-actions:hover button.active {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, rgba(5, 15, 18, .9)) !important;
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+}
+.obs-mode .window-actions:hover button.locked {
+  color: #ffc76d;
+  background: rgba(92, 57, 9, .72) !important;
+  border-color: rgba(255, 193, 91, .42);
+}
+.obs-mode .window-actions:hover .close:hover {
+  color: #fff;
+  background: #c94b58 !important;
+  border-color: #e47781;
+}
+
+/* The meters are shown or folded by the user's remembered choice (src/utils/metersShown.ts),
+   never by the window width. With them folded the sidebar keeps its names down to
+   1000px; with them shown it gives up its names here so the stage keeps its room. */
+@media (max-width: 1250px) {
+  .workspace { grid-template-columns: 66px minmax(500px,1fr) 262px; }
+  .workspace.workspace-focus { grid-template-columns: 184px minmax(0, 1fr); }
+  .workspace:not(.workspace-focus) > .sidebar { padding-inline: 8px; }
+  .workspace:not(.workspace-focus) > .sidebar nav button { justify-content: center; padding: 0; }
+  .workspace:not(.workspace-focus) > .sidebar nav span { font-size: 0; }
+  .workspace:not(.workspace-focus) > .sidebar .import-button { width: 42px; height: 42px; margin-inline: auto; padding: 0; gap: 0; font-size: 0 !important; line-height: 0; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
+  .workspace:not(.workspace-focus) > .sidebar .import-button svg { flex: 0 0 17px; width: 17px; height: 17px; }
+  .brand { width: 200px; }
+}
+@media (max-width: 1000px) {
+  .workspace.workspace-focus { grid-template-columns: 66px minmax(0, 1fr); }
+  .sidebar { padding-inline: 8px; }
+  .sidebar nav button { justify-content: center; padding: 0; }
+  .sidebar nav span { font-size: 0; }
+  .sidebar .import-button { width: 42px; height: 42px; margin-inline: auto; padding: 0; gap: 0; font-size: 0 !important; line-height: 0; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
+  .sidebar .import-button svg { flex: 0 0 17px; width: 17px; height: 17px; }
+}
+
+/* Readability pass: retain dense instrumentation without sub-10px desktop text. */
+.brand span,
+.eyebrow,
+.readouts span,
+.data-panel dt,
+.device-select span,
+.track-number,
+.page-toolbar,
+.table-head,
+.theme-card small,
+.browser-toolbar input,
+.loopback-status {
+  font-size: 10px;
+  line-height: 1.45;
+}
+.now-status span,
+.sidebar nav button,
+.import-button,
+.channel,
+.data-panel dd,
+.queue-row b,
+.queue-row small,
+.table-row,
+.table-row small,
+.setting-card select,
+.theme-card b,
+.cd-track-name {
+  font-size: 10px;
+  line-height: 1.45;
+}
+.now-status b,
+.visual-head b,
+.queue-title,
+.page-empty b {
+  font-size: 11px;
+}
+.sidebar nav button { height: 44px; }
+.data-panel dl div { padding: 8px 0; }
+.readouts b { font-size: 17px; }
+.timeline div,
+.scale { font-size: 10px; }
+

@@ -141,12 +141,36 @@ test("a decoded entry is restored unprepared, so Play prepares it again (2.19.0 
   finally { console.warn = warn; }
 });
 
-test("the refresh gives up on a batch that does not answer instead of retrying", () => {
-  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/stores/playerStore.ts"), "utf8");
-  assert.match(source, /const QUEUE_REFRESH_TIMEOUT_MS = 10_000;/);
-  assert.match(source, /const QUEUE_REFRESH_BATCH = 16;/);
-  assert.match(source, /if \(batch\.length && !\(await refresh\(batch\)\)\) \{ console\.warn\([^)]*\); return; \}/);
+test("the refresh gives up on a batch that does not answer instead of retrying", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const warnings = [];
+  t.mock.method(console, "warn", message => warnings.push(message));
+  const files = slowOpenFiles();
+  const ids = Array.from({ length: 40 }, (_, index) => `T${index}`);
+  const saved = { kind: "music", tracks: ids.map(music), selection: { music: "T0" }, bookmarks: {} };
+  const h = loadPlayerStore({ desktop: { library: { prepare, openFiles: files.openFiles }, queue: { load: async () => saved, save() {} } } });
+  await h.store.getState().restoreQueues();
+  let settled = false;
+  void h.exports.queueRefreshSettled().then(() => { settled = true; });
+  files.answer(files.calls[0]);
+  await settle();
+  t.mock.timers.tick(1500);
+  await settle();
+  assert.deepEqual(files.calls[1].paths, ids.slice(1, 17).map(id => `C:/${id}.flac`), "sixteen at a time after the current entry");
+  t.mock.timers.tick(9_999);
+  await settle();
+  assert.equal(settled, false, "ten seconds to answer");
+  t.mock.timers.tick(1);
+  await settle();
+  assert.equal(settled, true);
+  t.mock.timers.tick(60_000);
+  await settle();
+  assert.equal(files.calls.length, 2, "neither the batch nor the ones after it are asked for");
+  assert.equal(warnings.length, 1);
+  assert.deepEqual(h.store.getState().tracks.slice(1).map(track => track.name), ids.slice(1), "the entries keep their saved details");
   // Restoring itself never reads the files.
-  const restore = source.slice(source.indexOf("restoreQueues: () =>"), source.indexOf("libraryTracks: [],"));
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../src/stores/player/queuePersistence.ts"), "utf8");
+  const restore = source.slice(source.indexOf("restoreQueues: () =>"));
+  assert.match(restore, /^restoreQueues[\s\S]*queueRestoreFailed\)/);
   assert.doesNotMatch(restore, /openFiles/);
 });

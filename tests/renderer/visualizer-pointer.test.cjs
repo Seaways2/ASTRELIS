@@ -8,6 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { load, createVisualizerScene, installCanvasGlobals, layoutOf, song, smoothFrequencyFrame, defaultSettings } = require("../../scripts/lib/sceneHarness.cjs");
 const { readAppSource } = require("./helpers/appSource.cjs");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -278,9 +279,10 @@ test("the page sends the pointer to the scene only when interaction is on", () =
 });
 
 test("pointer interaction is on by default, survives upgrades as a boolean and has copy in every language", () => {
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store, /pointerInteraction: true,\n  flashStrength: 1,/);
-  assert.match(store, /if \(typeof stored\.pointerInteraction !== "boolean"\) stored\.pointerInteraction = defaultVisualizerSettings\.pointerInteraction;/);
+  const { pointerInteraction, flashStrength } = loadPlayerStore().store.getState().visualSettings;
+  assert.deepEqual({ pointerInteraction, flashStrength }, { pointerInteraction: true, flashStrength: 1 });
+  for (const [stored, expected] of [[false, false], [true, true], ["no", true], [0, true], [null, true]])
+    assert.equal(loadPlayerStore({ initialStorage: [["auralis.visual.settings", JSON.stringify({ pointerInteraction: stored })]] }).store.getState().visualSettings.pointerInteraction, expected, String(stored));
   const copy = read("src/i18n/index.ts");
   for (const key of ["visual.pointer", "visual.pointerHint"]) assert.equal(copy.split(`"${key}"`).length - 1, 3, key);
 });

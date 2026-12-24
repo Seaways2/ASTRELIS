@@ -7,18 +7,27 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { readAppSource } = require("./helpers/appSource.cjs");
 const { moduleLoader, mountHook, mountShellAccent } = require("./helpers/hook-harness.cjs");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
+const { readPlayerStoreSource } = require("./helpers/playerStoreSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
 
 test("the accent source is a validated ui setting that defaults to manual", () => {
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store, /export type AccentSource = "manual" \| "cover" \| "system";/);
-  assert.match(store, /accentSource: AccentSource;/);
-  assert.match(store, /colorMode: "dark",\n  accentSource: "manual",/);
-  assert.match(store, /accentSource: stored\.accentSource === "cover" \|\| stored\.accentSource === "system" \? stored\.accentSource : "manual",/);
+  const types = read("src/stores/player/uiSettings.ts");
+  assert.match(types, /export type AccentSource = "manual" \| "cover" \| "system";/);
+  assert.match(types, /accentSource: AccentSource;/);
+  const sourceOf = accentSource => loadPlayerStore({ initialStorage: [["auralis.ui.settings", JSON.stringify({ accentSource })]] }).store.getState().uiSettings.accentSource;
+  for (const [stored, expected] of [["cover", "cover"], ["system", "system"], ["manual", "manual"], [undefined, "manual"], ["neon", "manual"], [1, "manual"]])
+    assert.equal(sourceOf(stored), expected, String(stored));
   // The chosen accent keeps its own key and is only written by setAccent.
-  assert.equal((store.match(/localStorage\.setItem\("auralis\.accent"/g) || []).length, 1);
+  const { store, persisted } = loadPlayerStore();
+  assert.deepEqual([store.getState().uiSettings.colorMode, store.getState().uiSettings.accentSource], ["dark", "manual"]);
+  store.getState().setAccent("#123456");
+  store.getState().setUiSetting("accentSource", "cover");
+  assert.equal(persisted.get("auralis.accent"), "#123456");
+  assert.equal(store.getState().accent, "#123456");
+  assert.equal((readPlayerStoreSource().match(/localStorage\.setItem\("auralis\.accent"/g) || []).length, 1);
 });
 
 test("the app derives the accent without writing it back", () => {

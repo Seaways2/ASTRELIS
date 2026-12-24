@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const { readAppSource } = require("./helpers/appSource.cjs");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -22,11 +23,10 @@ test("the reset whitelist covers the look and never the audio route, startup pag
     "customBackgroundPath", "customBackgroundUrl", "backgroundImages", "backgroundFolder", "backgroundInterval"])
     assert.ok(!keys.has(key), `${key} must survive a reset`);
   // Every whitelisted key is a real UiSettings field.
-  const store = read("src/stores/playerStore.ts");
-  const ui = store.slice(store.indexOf("export interface UiSettings {"), store.indexOf("export const defaultUiSettings"));
-  for (const key of keys) assert.match(ui, new RegExp(`\\n  ${key}: `), key);
-  assert.match(store, /accent: localStorage\.getItem\("auralis\.accent"\) \|\| "#d7dde2"/);
+  const { store, exports } = loadPlayerStore();
+  for (const key of keys) assert.ok(Object.hasOwn(exports.defaultUiSettings, key), key);
   assert.equal(reset.DEFAULT_ACCENT, "#d7dde2");
+  assert.equal(store.getState().accent, reset.DEFAULT_ACCENT, "the reset accent is the one a first start shows");
 });
 
 test("the patch holds only changed look settings, with their defaults", () => {
@@ -54,8 +54,8 @@ test("the reset button confirms, and also resets accent, atmosphere, visual tuni
 test("the sliders double-click back to their defaults", () => {
   const shared = read("src/components/VisualReactionSliders.tsx");
   assert.match(shared, /onDoubleClick=\{\(\) => setVisualSetting\(key, defaultVisualizerSettings\[key\]\)\}/);
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store, /flashStrength: 1,\n\s*glintAmount: 1,\n\s*accentShare: \.65,/);
+  const { flashStrength, glintAmount, accentShare } = loadPlayerStore().exports.defaultVisualizerSettings;
+  assert.deepEqual({ flashStrength, glintAmount, accentShare }, { flashStrength: 1, glintAmount: 1, accentShare: .65 });
   const atmosphere = read("src/components/AtmosphereSettings.tsx");
   assert.match(atmosphere, /onDoubleClick=\{\(\) => update\(\{ response: atmosphereDefaults\.response \}\)\}/);
   assert.match(atmosphere, /onDoubleClick=\{\(\) => update\(\{ intensity: atmosphereDefaults\.intensity \}\)\}/);

@@ -2,7 +2,7 @@
 
 开发记录（中文），每个版本一节，最新的在最上面。面向用户的更新说明在 [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases)。
 
-Development notes in Chinese, newest first. For user-facing release notes in English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
+Development notes in Chinese, newest first. For user-facing release notes in Chinese and English, see [GitHub Releases](https://github.com/Seaways2/ASTRELIS/releases).
 
 ## 未发布
 
@@ -11,7 +11,10 @@ Development notes in Chinese, newest first. For user-facing release notes in Eng
 - `THIRD-PARTY-NOTICES.md` 更正过期的状态说明，按现在的依赖重新统计许可证；`package.json` 的描述改为播放器；`BUILDING.md` 说明 Auralis 是旧名。
 - 固定的 mpv 版本在原地址已经删除：`scripts/setup-video-engine.ps1` 改为从已发布的安装包里取同一个文件，新增 `scripts/setup-ffmpeg.ps1` 同样取回 FFmpeg，都核对 SHA-256。自动检查恢复视频叠加测试，解码测试改用随安装包发布的 FFmpeg。
 - 检查更新：安装版启动 10 秒后向 GitHub 查询最新版本号，有新版时右下角提示并可打开下载页，关掉后同一版本不再提示。「系统设置 → 通用」可以关闭自动检查或立即检查。只查询版本号，不自动下载或安装。
-- 新增手动运行的「Test build」，在 GitHub 上生成免安装的测试版。
+- `global.css`（3835 行）按原顺序切成 `src/styles/global/` 里的 14 个文件，`global.css` 只剩导入清单。构建出的 CSS 和切分前逐字节相同。
+- `playerStore.ts`（1329 行）按队列、播放、媒体库、设置拆到 `src/stores/player/`，原文件只负责组合，对外导出不变。一批只比对源码文字的测试改成真正运行状态仓库的行为测试。
+- `App.tsx`（2083 行）拆成 20 个 hook 和 6 个组件，剩 610 行。播放、输出、窗口外观等只比对源码文字的测试改成真正运行这些 hook。
+- 新增手动运行的「Test build」，在 GitHub 上生成免安装的测试版。解压后运行里面的 `start-test-build.cmd`：数据放在它自己的 `Test data` 文件夹，不碰已安装的版本。上传前会先在 GitHub 上启动一次，打不开就不上传。
 
 ## 2.20.50 Spout2 输出、设置页重新排版、主题推子只留图案
 

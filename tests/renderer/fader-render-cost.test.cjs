@@ -4,6 +4,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -41,10 +43,17 @@ test("fader reads its track geometry once per gesture", () => {
   assert.equal((fader.match(/getBoundingClientRect\(\)/g) || []).length, 1);
 });
 
-test("volume persistence is debounced and flushed on pagehide", () => {
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store, /setVolume: \(volume\) => \{\s*persistVolume\(volume\);/);
-  assert.match(store, /addEventListener\?\.\("pagehide", flushPersistedVolume\)/);
+test("volume persistence is debounced and flushed on pagehide", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { store, persisted, events } = loadPlayerStore();
+  for (const volume of [.3, .4, .5]) { store.getState().setVolume(volume); t.mock.timers.tick(200); }
+  assert.equal(store.getState().volume, .5);
+  assert.equal(persisted.has("auralis.volume"), false, "nothing is written while the fader moves");
+  t.mock.timers.tick(50);
+  assert.equal(persisted.get("auralis.volume"), "0.5");
+  store.getState().setVolume(.6);
+  events.pagehide();
+  assert.equal(persisted.get("auralis.volume"), "0.6");
 });
 
 test("the module overview and its thumbnail mode are gone", () => {
@@ -77,7 +86,7 @@ test("a titlebar press closes the volume strip, queue and visual settings", () =
   assert.match(app, /const transientPopoverOpen = queueOpen \|\| videoVolumeOpen \|\| visualSettingsOpen \|\| channelStripOpen;/);
   assert.match(app, /const titlebarHoldsForDoubleClick = titlebarGrace \|\| transientPopoverOpen;/);
   assert.match(app, /\$\{titlebarHoldsForDoubleClick \? "popover-open" : ""\}/);
-  assert.match(read("src/styles/global.css"), /\.app-shell\.popover-open :is\(\.titlebar, \.immersive-drag-zone\) \{ -webkit-app-region: no-drag; \}/);
+  assert.match(readGlobalStyles(), /\.app-shell\.popover-open :is\(\.titlebar, \.immersive-drag-zone\) \{ -webkit-app-region: no-drag; \}/);
   assert.doesNotMatch(app, /onCaptionPointerDown/);
 });
 

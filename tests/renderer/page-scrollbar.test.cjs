@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -41,7 +42,7 @@ test("the open online list shares the same scrollbar (2.18.56)", () => {
   for (const part of ["", "-button", "-corner", "-track", "-thumb", "-thumb:hover", "-thumb:active"])
     assert.match(menuCss, new RegExp(`${escape(`${online}::-webkit-scrollbar${part}, ${scroller}::-webkit-scrollbar${part}`)}\\s*\\{`), `::-webkit-scrollbar${part}`);
   assert.match(block(`${online}::-webkit-scrollbar-track:vertical`), /margin:0 0 8px/);
-  assert.doesNotMatch(read("src/styles/global.css"), /\.netease-results[^{]*\{[^}]*scrollbar-(color|width)/, "a scrollbar-color would turn the webkit rules off");
+  assert.doesNotMatch(readGlobalStyles(), /\.netease-results[^{]*\{[^}]*scrollbar-(color|width)/, "a scrollbar-color would turn the webkit rules off");
 });
 
 test("the bar sits in the gap before the meters, clear of the meters' fold toggle, and the content keeps its width", () => {
@@ -54,7 +55,7 @@ test("the bar sits in the gap before the meters, clear of the meters' fold toggl
   for (const css of [modulesCss, menuCss]) {
     assert.doesNotMatch(css, /:has\([^()]*(?:\([^()]*\)[^()]*)*:has\(/, ":has() cannot nest inside :has(); Chromium drops the whole rule");
   }
-  const global = read("src/styles/global.css");
+  const global = readGlobalStyles();
   assert.match(global, /\.workspace-page[^{]*\{[^}]*padding:\s*24px 14px/, "the 14px the page reaches over");
 });
 

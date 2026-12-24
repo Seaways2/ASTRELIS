@@ -1,8 +1,9 @@
 # Video runtime
 
-Pinned Windows x64 mpv build, linked by https://mpv.io/installation/.
+Pinned Windows x64 mpv build from https://github.com/shinchiro/mpv-winbuild-cmake, one of the builds https://mpv.io/installation/ links to.
 See runtime.json for the exact release and SHA256 (also compared against the GitHub asset digest).
-mpv.exe is about 115 MiB uncompressed; the downloaded archive is about 32 MiB.
+mpv.exe is about 115 MiB uncompressed.
+That project deletes older builds, so the `url` in runtime.json no longer answers. The setup script then takes the same files, checked by SHA-256, from the published ASTRELIS 2.20.50 installer (about 205 MB, needs 7-Zip). Keep that release online until the pinned build changes.
 This is an independent process, controlled through a random local named pipe.
 No system installation, registry changes, user mpv configuration, downloaded scripts or updater is used.
 

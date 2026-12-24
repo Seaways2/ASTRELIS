@@ -1,0 +1,156 @@
+/* Ice Workbench uses the music library as the light-theme visual contract.
+   Pages share one translucent surface, one border scale and one text scale;
+   visualizer overview tiles and focused visualizers are the same surface. */
+.theme-light :is(
+  .page-toolbar,
+  .playlist-table,
+  .setting-card,
+  .theme-card,
+  .appearance-controls > label,
+  .appearance-animation-module,
+  .gpu-render-module,
+  .settings-list > label,
+  .library-shell,
+  .library-command,
+  .library-stat,
+  .library-view-toolbar,
+  .library-breadcrumbs,
+  .folder-breadcrumb,
+  .vst-browser,
+  .vst-chain
+) {
+  color: var(--ice-text);
+  border-color: var(--ice-panel-border);
+  background: var(--ice-panel-fill);
+  box-shadow: 0 12px 34px rgba(42,70,78,.07), inset 0 1px rgba(255,255,255,.22);
+}
+.theme-light .page-toolbar {
+  min-height: 38px;
+  padding: 0 10px;
+}
+.theme-light .playlist-table { background: var(--ice-panel-fill-soft); }
+.theme-light .table-head {
+  color: var(--ice-text-secondary);
+  background: var(--ice-panel-fill-strong);
+}
+.theme-light .table-row {
+  color: var(--ice-text-secondary);
+  border-color: rgba(48,91,101,.14);
+  background: transparent;
+}
+.theme-light .table-row:hover { background: color-mix(in srgb, var(--accent) 6%, rgba(247,252,252,.5)); }
+.theme-light .table-row.active {
+  color: color-mix(in srgb, var(--accent) 72%, var(--ice-text));
+  background: color-mix(in srgb, var(--accent) 10%, rgba(247,252,252,.62));
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+/* Appearance and application settings are ordinary Ice Workbench modules,
+   not separate tinted surfaces. Semantic warning/experiment states keep their
+   own colour, while all neutral rows use the library panel contract. */
+.theme-light .theme-card,
+.theme-light .appearance-controls > label,
+.theme-light .appearance-animation-module,
+.theme-light .gpu-render-module {
+  color: var(--ice-text);
+  background: var(--ice-panel-fill);
+}
+.theme-light .theme-card:hover,
+.theme-light .theme-card.active,
+.theme-light .appearance-animation-module.active,
+.theme-light .gpu-render-module.active {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--ice-panel-border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--ice-panel-fill-strong));
+}
+.theme-light .appearance-controls select {
+  color: var(--ice-text);
+  border-color: var(--ice-panel-border);
+  background: var(--ice-control-fill);
+}
+.theme-light .appearance-controls span small { color: var(--ice-text-secondary); }
+
+/* VST database controls use the same surface hierarchy as the music-library
+   command/search bars instead of the legacy dark scan-summary strip. */
+.theme-light .vst-scan-summary {
+  color: var(--ice-text);
+  border-color: var(--ice-panel-border);
+  background: var(--ice-panel-fill-soft);
+}
+.theme-light .vst-scan-summary > span,
+.theme-light .vst-scan-meta { border-color: rgba(48,91,101,.13); }
+.theme-light .vst-scan-summary small { color: var(--ice-text-muted); }
+.theme-light .vst-search,
+.theme-light .vst-directory-menu-trigger {
+  color: var(--ice-text-secondary);
+  border-color: var(--ice-panel-border);
+  background: var(--ice-control-fill);
+}
+.theme-light .vst-search input { color: var(--ice-text); }
+.theme-light .vst-plugin-list > button,
+.theme-light .vst-slot,
+.theme-light .vst-tools button,
+.theme-light .vst-slot > button {
+  color: var(--ice-text-secondary);
+  border-color: var(--ice-panel-border);
+  background: var(--ice-panel-fill-strong);
+}
+.theme-light .vst-plugin-list > button:hover,
+.theme-light .vst-slot:hover {
+  color: var(--ice-text);
+  background: color-mix(in srgb, var(--accent) 6%, var(--ice-panel-fill-strong));
+}
+
+.theme-light .native-output-overview,
+.theme-light .unified-output-config { color: var(--ice-text); }
+.theme-light .native-overview-status,
+.theme-light .native-guide-grid article,
+.theme-light .native-signal-flow > span,
+.theme-light .native-mode-options button {
+  color: var(--ice-text-secondary);
+  border-color: var(--ice-panel-border);
+  background: var(--ice-panel-fill-soft);
+}
+.theme-light .native-overview-status > p,
+.theme-light .native-overview-status > small,
+.theme-light .native-overview-intro,
+.theme-light .native-guide-grid p,
+.theme-light .native-mode-options button > small,
+.theme-light .native-signal-flow small,
+.theme-light .native-advanced-settings label { color: var(--ice-text-secondary); }
+.theme-light .native-guide-grid b,
+.theme-light .native-signal-flow > span,
+.theme-light .native-mode-options button > span { color: var(--ice-text); }
+.theme-light .native-signal-flow > span:nth-of-type(3),
+.theme-light .native-mode-options button.active {
+  color: color-mix(in srgb, var(--accent) 76%, var(--ice-text));
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--ice-panel-border));
+  background: color-mix(in srgb, var(--accent) 9%, var(--ice-panel-fill-strong));
+}
+.theme-light .native-signal-flow i { color: var(--ice-text-muted); }
+.theme-light .native-output-vst-guide {
+  color: var(--ice-text);
+  background: color-mix(in srgb, var(--accent) 10%, var(--ice-panel-fill-strong));
+}
+.theme-light .native-output-vst-guide span { color: var(--ice-text-secondary); }
+.theme-light .unified-output-section { border-color: rgba(48,91,101,.14); }
+
+/* The overview tiles and focused visualizers share one transparent surface in
+   both themes, so changing visualization modes never changes translucency. */
+.app-shell:not(.obs-mode) :is(
+  .visual-area:not(.overview-active),
+  .visual-module
+) {
+  background: var(--visual-surface-fill);
+  box-shadow: var(--visual-surface-shadow);
+}
+.visual-light .visual-area:not(.overview-active) { border: 0; }
+.theme-light .visualizer-canvas { background: transparent; }
+
+.library-grid.advanced.virtualized { display: block; grid-template-columns: none; }
+.library-grid.virtualized .library-detail-head { margin-bottom: 6px; }
+.library-virtual-body { position: relative; width: 100%; min-height: 1px; contain: layout style; }
+.library-virtual-row { position: absolute; left: 0; right: 0; display: grid; align-items: stretch; }
+.library-virtual-row > .library-entry { width: 100%; min-height: 0; }
+.library-view-details .library-virtual-body { min-width: 900px; }
+.library-grid.virtualized .library-empty { width: 100%; }
+

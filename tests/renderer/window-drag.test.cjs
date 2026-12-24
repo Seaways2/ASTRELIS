@@ -3,10 +3,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { mainProcessModules } = require('../helpers/mainProcessSource.cjs');
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 const read = name => fs.readFileSync(path.join(__dirname, '../..', name), 'utf8');
 
 test('ordinary and compact titlebars use native dragging with no renderer move IPC', () => {
-  const app = read('src/App.tsx'), css = read('src/styles/global.css');
+  const app = read('src/App.tsx'), css = readGlobalStyles();
   // Native dragging: the titlebar has no press or move handlers of its own,
   // only the double-click that follows closing a popover (titlebar-double-click.test).
   const header = app.slice(app.indexOf('<header className="titlebar"'), app.indexOf('<div className="brand">'));
@@ -37,5 +38,5 @@ test('resize bridge transmits intent only and handles lost capture and released 
 
 
 test('channel strip portal excludes its whole surface from underlying caption dragging', () => {
-  assert.match(read('src/styles/global.css'), /\.channel-strip-popover\s*\{\s*-webkit-app-region: no-drag/);
+  assert.match(readGlobalStyles(), /\.channel-strip-popover\s*\{\s*-webkit-app-region: no-drag/);
 });

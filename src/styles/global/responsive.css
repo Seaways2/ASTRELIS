@@ -1,0 +1,509 @@
+@media (max-width: 1180px) {
+  .brand { width: 222px; padding-left: 12px; }
+  .brand-lockup { flex-basis: 204px; width: 204px; height: 29px; }
+}
+
+@media (max-width: 1180px) {
+  .library-view-toolbar { align-items: stretch; flex-direction: column; }
+  .library-view-switch, .library-sort-controls { justify-content: space-between; }
+  .library-view-switch button { flex: 1; justify-content: center; }
+}
+
+/* 2.7.2: continuous window backdrop. Chrome must not create its own lit rectangle. */
+.app-shell:not(.obs-mode):not(.immersive-mode) > .titlebar,
+.app-shell:not(.obs-mode):not(.immersive-mode) .workspace > .sidebar {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: transparent;
+}
+
+/* Native WebContentsView and its DOM placeholder must keep identical geometry. */
+.app-shell .workspace-page-transition.native-browser-page {
+  transform: none;
+  filter: none;
+  opacity: 1;
+  clip-path: none;
+  animation: none;
+  transition: none;
+  will-change: auto;
+}
+
+/* 2.7.8: the meter rail shares the continuous window backdrop. */
+.app-shell:not(.obs-mode):not(.immersive-mode) .workspace > .meters {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* The central window backdrop is the light-mode opacity reference. Side
+   surfaces add no second fill; workspace menu panels retain their own card
+   surface, matching the dark-mode component scope. */
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) {
+  --light-menu-fill: color-mix(in srgb, var(--light-surface) 5%, transparent);
+  --light-control-fill: color-mix(in srgb, var(--light-surface) 10%, transparent);
+  --light-control-active-fill: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace > .meters :is(
+  .cd-deck, .meter-card, .energy-panel, .readouts, .data-panel
+) {
+  background: var(--light-control-fill);
+  background-image: none;
+  box-shadow: none;
+}
+
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace > .sidebar {
+  background: transparent;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) > .transport {
+  background: color-mix(in srgb, var(--light-surface) 15%, transparent);
+  box-shadow: none;
+}
+
+/* Light workspace menus sit only five percent above the shared window
+   backdrop, keeping their scope visible without becoming pale solid blocks. */
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page :is(
+  .panel, .setting-card, .device-card, .theme-card, .playlist-table,
+  .library-card, .folder-card, .vst-browser, .vst-chain,
+  .netease-user-toolbar
+) {
+  background: var(--light-menu-fill);
+  box-shadow: none;
+}
+
+/* All light workspace menus share one button/select surface model: neutral
+   controls use ten-percent frost; hover, selected and primary actions use the
+   current accent at the same opacity. */
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page :is(
+  button, select
+) {
+  background: var(--light-control-fill) !important;
+}
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page :is(
+  button:hover:not(:disabled), button.active, button[aria-pressed="true"],
+  .primary-action, .bulk-queue-action, .queue-track-action,
+  .native-apply-button, .favorite-add-selected
+) {
+  background: var(--light-control-active-fill) !important;
+}
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page .native-overview-status {
+  background: var(--light-control-fill) !important;
+}
+
+/* Rows, cards and read-only summaries that behave like menu controls use the
+   same ten-percent layer. Their enclosing workspace sections remain at five
+   percent, preserving the shared hierarchy without legacy opaque islands. */
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page :is(
+  .vst-scan-summary, .vst-search, .vst-directory-menu-trigger,
+  .vst-plugin-list > button, .vst-slot,
+  .library-summary > div, .library-stat, .library-search,
+  .library-view-toolbar, .library-detail-head, .library-entry, .folder-card,
+  .playlist-table, .playlist-table .table-head
+) {
+  background: var(--light-control-fill) !important;
+  box-shadow: none;
+}
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page :is(
+  input:not([type]), input[type="text"], input[type="search"]
+) {
+  background: var(--light-control-fill) !important;
+}
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page :is(
+  .vst-plugin-list > button:hover, .vst-slot:hover,
+  .library-entry:hover, .folder-card:hover,
+  .playlist-table .table-row:hover
+) {
+  background: var(--light-control-active-fill) !important;
+}
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) .workspace-page :is(
+  .library-entry.active, .folder-card.active,
+  .playlist-table .table-row.active
+) {
+  background: var(--light-control-active-fill) !important;
+}
+
+/* 2.7.9: four readable groups, one glass surface per group. */
+.appearance-layout { display: grid; gap: 20px; padding-bottom: 20px; }
+.appearance-section { padding: 22px; border-radius: 8px; min-width: 0; }
+.appearance-section h3 { margin: 0 0 16px; font-size: 16px; }
+.appearance-section .appearance-controls { margin: 0; gap: 6px; }
+.app-shell:not(.obs-mode):not(.immersive-mode) .appearance-layout .appearance-section :is(.appearance-controls > label, .appearance-animation-module, .gpu-render-module, .theme-card) { border: 0; background: transparent; box-shadow: none; backdrop-filter: none; padding-inline: 0; }
+.appearance-section .appearance-controls > label { grid-template-columns: minmax(160px, 1fr) minmax(130px, 1.3fr) 60px; }
+.theme-swatches { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.theme-swatch { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: transparent; border: 1px solid transparent; border-radius: 6px; font-size: 12px; }
+.theme-swatch > span { width: 22px; height: 22px; border-radius: 50%; }
+.theme-swatch b { font-weight: 500; }
+.theme-swatch svg { width: 14px; }
+.theme-swatch[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.theme-swatches .custom-theme { min-width: 180px; width: auto; }
+.appearance-effect-row { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 64px; }
+.appearance-effect-row b, .appearance-effect-row small { display: block; }
+.appearance-effect-row b { font-size: 13px; font-weight: 500; }
+.appearance-effect-row small, .appearance-effects p { color: #96a9b2; font-size: 11px; line-height: 1.6; margin-top: 5px; }
+.appearance-effect-row input { width: 18px; height: 18px; accent-color: var(--accent); }
+.appearance-effects .atmosphere-strength { margin: 0 0 12px; padding: 0 0 10px; }
+.appearance-effects input:disabled { opacity: .35; }
+.appearance-performance { margin-top: 18px; }
+.appearance-performance summary { cursor: pointer; padding: 12px 0; color: var(--accent); }
+.app-shell.theme-light .appearance-effect-row small, .app-shell.theme-light .appearance-effects p { color: #506b77; }
+
+/* Light text tiers (contrast table at the top of this file). The light channel
+   strip is a portal outside .app-shell, so it takes the same values itself. */
+.app-shell.theme-light,
+.channel-strip-popover.light {
+  --ink-primary: #0e1c21;
+  --ink-secondary: #35505a;
+  --ink-tertiary: #4f6970;
+}
+
+/* Bright desktop content remains visible through native glass. Keep the light
+   theme's foreground scale dark enough at every window-opacity setting. */
+.app-shell.theme-light:not(.obs-mode):not(.immersive-mode) {
+  --ice-text: var(--ink-primary);
+  --ice-text-secondary: var(--ink-secondary);
+  --ice-text-muted: var(--ink-tertiary);
+  color: var(--ice-text);
+}
+.theme-light:not(.obs-mode):not(.immersive-mode) :is(
+  .workspace-page,
+  .right-panel,
+  .workspace-page h2,
+  .transport-track-copy b,
+  .now-status b,
+  .output-status b
+) { color: var(--ice-text); }
+.theme-light:not(.obs-mode):not(.immersive-mode) :is(
+  .sidebar nav button,
+  .window-actions button,
+  .controls button,
+  .volume-control button,
+  .queue-button,
+  .mode-tabs button
+) { color: var(--ice-text-secondary); }
+.theme-light:not(.obs-mode):not(.immersive-mode) :is(
+  .brand span,
+  .eyebrow,
+  .now-status span,
+  .output-status span,
+  .transport-meta span,
+  .transport-track-copy small,
+  .device-select span,
+  .system-health,
+  .scale,
+  .appearance-controls span small,
+  .appearance-effect-row small,
+  .appearance-effects p,
+  .settings-list small,
+  .theme-card small,
+  .device-card span
+) { color: var(--ice-text-muted); }
+
+/* Light-theme text tiers (values and contrast at the top of this file):
+     primary   #0e1c21  titles, values, controls       16.0:1 / 9.8:1
+     secondary #35505a  meta lines, counts, hints        7.9:1 / 4.8:1
+     tertiary  #4f6970  eyebrows, scale ticks, indices   5.4:1 / 3.3:1
+   (on rgb(239 247 248) / rgb(178 198 202), the light window at full and at the
+   lowest window opacity). The first rule gives every neutral text element the
+   primary ink; the next two put the elements that are secondary or decorative
+   in the dark theme on the lower tiers. They repeat the first rule's element
+   list, so all three carry the same specificity (0,2,1) and the accent, status
+   and photo-overlay restores below still win exactly as they did over the old
+   black foreground. Do not blanket every descendant: accent/status children
+   keep their semantic theme colors and icons inherit from their owning control. */
+.app-shell.theme-light,
+.app-shell.theme-light :is(
+  h1, h2, h3, h4, p, label, small, b, strong, span, em, time, dt, dd,
+  button, a, select, input, textarea, summary
+) {
+  color: var(--ink-primary) !important;
+  text-shadow: none !important;
+}
+.app-shell.theme-light :is(
+  h1, h2, h3, h4, p, label, small, b, strong, span, em, time, dt, dd,
+  button, a, select, input, textarea, summary
+):where(
+  .queue-row small, .transport-track-copy small, .transport-status-card b, .drop-overlay span,
+  .output-status span, .transport-meta span, .system-health,
+  .channel b, .energy small, .readouts span, .data-panel dt, .cd-track-artist,
+  .visual-settings-panel label > span, .visual-reset,
+  .channel-strip-popover > footer > div span, .channel-slot-name small,
+  .video-sidebar-current small, .video-channel-footer > div span,
+  .table-head > span, .table-row small, .table-row > span, .library-detail-head > span,
+  .library-stat span, .library-command p, .scan-copy p, .library-empty span,
+  .favorite-bulk-actions label > span, .favorite-bulk-actions em, .facet-tabs button:not(.active),
+  .library-controls select, .category-back, .folder-breadcrumb span, .folder-breadcrumb-root,
+  .library-entry-primary, .library-entry-secondary, .library-entry-type, .library-entry-size,
+  .online-provider-tabs button, .youtube-sign-in-title span, .loopback-status,
+  .netease-status span, .netease-status b, .netease-song span, .netease-song small,
+  .netease-results time, .netease-empty span, .netease-playlists span, .netease-playlist-toolbar > div span,
+  .netease-qr-panel > div:last-of-type small, .netease-login-entry p, .netease-login-qr p,
+  .netease-login-qr small,
+  .theme-card small, .appearance-controls span small, .appearance-effect-row small,
+  .appearance-effects p, .settings-list small, .device-card span,
+  .system-settings-intro, .system-setting-row small, .live-output-status,
+  .system-runtime-info > summary, .system-runtime-info > p,
+  .native-overview-intro, .native-overview-status > small, .native-overview-status > em:not(.ready),
+  .native-mode-options button > small,
+  .native-signal-flow small, .native-guide-grid p, .native-output-vst-guide span,
+  .animation-transition-field > small, .gpu-quality-field > small,
+  .vst-engine-status span, .vst-scan-summary small, .vst-scan-meta > em,
+  .vst-plugin-list small, .vst-plugin-list span, .vst-scan-progress small,
+  .vst-browser footer > span, .vst-browser footer > small,
+  .vst-chain > header > b, .vst-slot small
+) { color: var(--ink-secondary) !important; }
+.app-shell.theme-light :is(
+  h1, h2, h3, h4, p, label, small, b, strong, span, em, time, dt, dd,
+  button, a, select, input, textarea, summary
+):where(
+  .brand span, .eyebrow, .now-status-copy > span, .device-select span, .scale > span,
+  .track-number, .playback-queue-status > span, .cd-deck-head b, .netease-index,
+  .vst-plugin-list em, .vst-slot > span
+) { color: var(--ink-tertiary) !important; }
+.app-shell.theme-light svg { filter: none; }
+.app-shell.theme-light :is(input, textarea)::placeholder { color: var(--ink-secondary) !important; }
+
+/* Mosaic text and controls sit on photographs with a dark lower scrim.
+   The light theme's universal black foreground must not reach these overlays. */
+.app-shell.theme-light .library-view-mosaic .library-entry-title,
+.app-shell.theme-light .library-view-mosaic .library-entry-primary,
+.app-shell.theme-light .library-view-mosaic .library-folder-control :is(.library-folder-badge, .library-folder-badge > span, .bulk-queue-action),
+.app-shell.theme-light .library-view-mosaic .library-entry-actions :is(.queue-track-action, .bulk-queue-action, .library-artwork-trigger),
+.app-shell.theme-light .library-view-mosaic .library-art .library-track-format {
+  color: #f0f6f7 !important;
+  text-shadow: 0 1px 5px rgba(0,0,0,.8) !important;
+}
+.app-shell.theme-light .library-view-mosaic .favorite-track-action:not(.active) { color: #e5eef1 !important; }
+.app-shell.theme-light .library-view-mosaic .favorite-track-action.active { color: #ff789d !important; }
+
+/* Restore foregrounds whose color is intentionally driven by the selected
+   accent. Their child icons inherit the restored color. */
+.app-shell.theme-light :is(
+  .window-actions button.active,
+  .sidebar nav button.active, .import-button,
+  .mode-tabs button:hover, .mode-tabs button.active,
+  .visual-tune-toggle:hover, .visual-tune-toggle.active,
+  .time-block strong, .channel > span, .readouts b,
+  .controls button:hover, .controls button.active, .controls .play,
+  .queue-title span, .primary-action, .table-row.active,
+  .page-toolbar b, .page-empty button, .library-summary b, .library-art span,
+  .scan-copy em, .library-scan-progress > strong,
+  .appearance-controls em, .settings-list .fade-setting > em,
+  .native-mode-options button.active,
+  .immersive-actions button:hover, .immersive-actions button.active,
+  .vst-engine-status > button:hover, .vst-engine-status > button.active,
+  .vst-engine-status.online b, .vst-engine-status.online em,
+  .vst-scan-summary b, .vst-directory-menu-trigger small,
+  .vst-directory.ready small, .vst-search > b, .vst-scan-progress b,
+  .online-provider-tabs button.active,
+  .netease-qr-panel > div:last-of-type span,
+  .netease-results article.active .netease-song b,
+  .netease-results article.active .netease-song small,
+  .netease-login-entry > span, .netease-login-qr > span,
+  .transport-track-copy span, .transport-progress time:first-child,
+  .volume-popover-trigger:hover, .volume-popover-trigger.active,
+  .volume-trigger-group button:hover, .volume-trigger-group button.active,
+  .titlebar-vst-mode.active,
+  .library-view-switch button:hover, .library-view-switch button.active,
+  .library-sort-controls button:hover, .library-open-action:hover,
+  .channel-strip-popover > header span,
+  .channel-strip-popover > footer > div b,
+  .channel-plugin-results em, .channel-plugin-search > b,
+  .appearance-performance summary
+) { color: var(--accent) !important; }
+
+/* Immersive controls retain their dark backing in the light theme. Override
+   the global black foreground, including group-hover and drag-zone reveal. */
+.app-shell.theme-light.immersive-mode .immersive-actions button {
+  color: #f2feff !important;
+}
+.app-shell.theme-light.immersive-mode .immersive-actions button.active {
+  color: var(--accent) !important;
+}
+.app-shell.theme-light.immersive-mode:has(.immersive-drag-zone:hover) .immersive-actions button.active {
+  color: #071013 !important;
+}
+.app-shell.theme-light.immersive-mode .immersive-actions button.active.locked,
+.app-shell.theme-light.immersive-mode:has(.immersive-drag-zone:hover) .immersive-actions button.locked {
+  color: #1b1002 !important;
+}
+
+/* Functional status colors remain semantic rather than becoming neutral
+   black with the rest of the light-theme typography. */
+.app-shell.theme-light :is(
+  .loopback-status.active,
+  .online-provider-tabs button > i, .channel-insert.active > i,
+  .transport-status-card.active b
+) { color: #45e397 !important; }
+.app-shell.theme-light .channel-vst-mode.active,
+.app-shell.theme-light .channel-vst-mode.active span { color: var(--accent) !important; }
+.app-shell.theme-light :is(
+  .favorite-track-action.active, .channel-mute:hover, .channel-mute.active,
+  .volume-mute-trigger.muted, .volume-trigger-group .volume-popover-trigger.muted
+) { color: #ff789d !important; }
+
+/* Fixed dark tuning surfaces retain their foreground in immersive/OBS mode. */
+.app-shell.theme-light[data-theme-family=classic]:is(.immersive-mode, .obs-mode) .visual-settings-panel,
+.app-shell.theme-light[data-theme-family=classic]:is(.immersive-mode, .obs-mode) .visual-settings-panel * { color: #dbe5e8 !important; }
+.app-shell.theme-light[data-theme-family=classic]:is(.immersive-mode, .obs-mode) .visual-settings-panel label { color: #829398 !important; }
+.app-shell.theme-light[data-theme-family=classic]:is(.immersive-mode, .obs-mode) .visual-settings-panel label b { color: var(--accent) !important; }
+.app-shell.theme-light[data-theme-family=classic]:is(.immersive-mode, .obs-mode) .visual-settings-panel select { color: #b8c7ca !important; }
+.app-shell.theme-light[data-theme-family=classic]:is(.immersive-mode, .obs-mode) .visual-settings-panel .visual-settings-title button { color: #718287 !important; }
+
+/* 2.8.1: fit the complete optical assembly against both available dimensions. */
+.cd-stage { container-type: size; }
+.cd-scene {
+  position: relative; display: grid; place-items: center;
+  width: min(100cqw, 100cqh); aspect-ratio: 1;
+}
+.cd-scene .cd-disc { width: 72%; }
+.cd-scene .laser-arm { width: min(62px, 30%); right: 10%; top: 25%; }
+
+@keyframes background-crossfade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Native caption movement; interactive controls and custom resize edges stay client-side. */
+.titlebar :is(button, input, select, textarea, a, [role="button"], [contenteditable="true"]),
+.immersive-resize-handle { -webkit-app-region: no-drag; }
+
+/* Native drag hit-testing ignores CSS z-index: portals above the caption must
+   explicitly subtract their full interactive surface from its drag region. */
+.channel-strip-popover { -webkit-app-region: no-drag; }
+
+/* Cache maintenance shares the system settings theme. */
+.cache-settings p { font-size: 12px; line-height: 1.6; color: var(--text-secondary, #94a6af); }
+.cache-settings dl { display: grid; gap: 10px; margin: 16px 0; }
+.cache-settings dl > div { display: flex; justify-content: space-between; gap: 16px; }
+.cache-settings dd { margin: 0; font-variant-numeric: tabular-nums; }
+.cache-path { display: block; overflow-wrap: anywhere; opacity: .65; }
+.cache-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.cache-actions button { display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 5px; color: inherit; background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.cache-actions button:disabled { opacity: .4; cursor: default; }
+.cache-confirm { padding: 10px; margin-top: 12px; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 5px; }
+
+.app-shell.visuals-suspended *, .app-shell.visuals-suspended *::before, .app-shell.visuals-suspended *::after { animation-play-state: paused !important; }
+
+.queue-row > div { min-width: 0; }
+.queue-row > button { width: 26px; padding: 4px; }
+.queue-scrolling-title { min-width: 0; overflow: hidden; white-space: nowrap; }
+.queue-scrolling-title > span { display: inline-block; }
+.queue-scrolling-title[data-overflow="true"] > span { animation: queue-title-scroll var(--title-duration) linear infinite alternate; }
+@keyframes queue-title-scroll { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--title-travel)); } }
+@media (prefers-reduced-motion: reduce) { .queue-scrolling-title > span { animation: none !important; } }
+
+.queue-type-tabs { display: flex; gap: 8px; padding: 10px 12px; }
+.queue-type-tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid #7ba5b033; border-radius: 6px; background: transparent; color: inherit; }
+.queue-type-tabs button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.queue-type-tabs svg { width: 15px; height: 15px; }
+.queue-type-tabs small { opacity: .65; }
+
+/* Unlocked protected items retain a passive privacy status beside the favorite. */
+.library-hidden-indicator { position: absolute; z-index: 3; top: 7px; right: 7px; width: 29px; height: 29px; display: grid; place-items: center; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 50%; background: rgba(5,12,15,.72); backdrop-filter: blur(8px); }
+.library-hidden-indicator.with-favorite { right: 42px; }
+.library-hidden-indicator svg { width: 14px; height: 14px; }
+.library-view-details .library-hidden-indicator { top: 3px; right: 3px; width: 22px; height: 22px; }
+.library-view-details .library-hidden-indicator.with-favorite { right: 28px; }
+.library-view-details .library-hidden-indicator svg { width: 11px; height: 11px; }
+
+.batch-actions .batch-api-settings { margin-left: auto; }
+.library-api-settings form, .library-api-settings label { display: grid; gap: 12px; }
+.library-api-settings input { width: 100%; min-width: 0; padding: 10px; color: inherit; background: #08141c; border: 1px solid #7398ab55; border-radius: 5px; }
+
+.library-artwork-backdrop.library-api-backdrop { position: fixed; z-index: 210; }
+
+/* Short action labels stay intact; explanatory text keeps natural wrapping. */
+.sidebar .import-button { white-space: nowrap; }
+.sidebar .import-button svg { flex-shrink: 0; }
+.library-artwork-dialog button, .folder-protection-menu button,
+.folder-protection-dialog button, .embedded-video-controls button { white-space: nowrap; }
+:lang(ja) .sidebar .import-button { letter-spacing: .02em; }
+
+.match-service-control { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
+.match-service-control label, .library-api-settings > label { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.match-service-control select, .api-service-select { color: inherit; background: #11212b; border: 1px solid #7398ab55; border-radius: 5px; padding: 7px; max-width: 100%; }
+.music-match-dialog .batch-job > select { max-width: 100%; width: 100%; margin-top: 8px; }
+
+.music-match-progress { margin-top: 16px; }
+.music-match-progress progress { display: block; margin-bottom: 10px; }
+.music-match-progress p { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; }
+.music-match-phase { display: inline-flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
+.music-match-phase svg { flex-shrink: 0; animation: music-match-pulse 1s ease-in-out infinite alternate; }
+@keyframes music-match-pulse { from { opacity: .35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .music-match-phase svg { animation: none; } }
+
+.match-dialog-actions { display: flex; align-items: center; gap: 8px; }
+.match-task-dock { position: fixed; z-index: 180; right: 18px; bottom: 136px; width: min(300px,calc(100vw - 36px)); box-sizing: border-box; display: grid; gap: 8px; padding: 14px; border: 1px solid #84bdce55; border-radius: 10px; background: #11212bf5; color: #e2edf1; box-shadow: 0 8px 32px #0006; -webkit-app-region: no-drag; }
+.match-task-dock > span, .match-task-dock small { font-size: 12px; color: #aebec7; }
+.match-task-dock progress { width: 100%; height: 6px; accent-color: var(--accent); }
+.match-task-dock > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.match-task-dock button { color: var(--accent); border: 1px solid #84bdce55; border-radius: 5px; background: #7ca9ba18; padding: 6px 10px; white-space: nowrap; }
+.match-task-dock button:disabled { opacity: .45; }
+@media(max-height:500px) { .match-task-dock { bottom: 12px; right: 12px; } }
+
+.match-dialog-actions .match-background-button { order: -1; }
+
+/* At the 80% readability floor, scroll content instead of shrinking the UI further. */
+.app-shell:not(.compact-mode):not(.immersive-mode) .sidebar { min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+.app-shell:not(.compact-mode):not(.immersive-mode) .sidebar > * { flex-shrink: 0; }
+@media (max-width: 1000px) {
+  .app-shell:not(.compact-mode):not(.immersive-mode) .workspace { grid-template-columns: 66px minmax(0,1fr) 220px; }
+  .app-shell:not(.compact-mode):not(.immersive-mode) .workspace.workspace-focus { grid-template-columns: 66px minmax(0,1fr); }
+  .app-shell:not(.compact-mode):not(.immersive-mode) .workspace-page-transition:not(.native-browser-page) { overflow: auto; }
+  .app-shell:not(.compact-mode):not(.immersive-mode) .workspace-page { min-width: 500px; }
+  .app-shell:not(.compact-mode):not(.immersive-mode) > .transport { grid-template-columns: minmax(110px,180px) minmax(280px,1fr) 130px; gap: 8px; padding-inline: 8px; }
+  .app-shell:not(.compact-mode):not(.immersive-mode) .transport-track { grid-template-columns: minmax(0,1fr); }
+  .app-shell:not(.compact-mode):not(.immersive-mode) .transport-art { display: none; }
+  .app-shell:not(.compact-mode):not(.immersive-mode) .now-status { display: none; }
+}
+
+@media (max-width: 1000px) {
+  .app-shell:not(.compact-mode):not(.immersive-mode) .window-actions { margin-left: auto; }
+  .app-shell:not(.compact-mode):not(.immersive-mode) .sidebar .import-button { max-width: 100%; }
+}
+
+/* Short windows use a compact navigation rail, not a permanently visible scrollbar. */
+.app-shell:not(.compact-mode):not(.immersive-mode) .sidebar { scrollbar-width: none; }
+.app-shell:not(.compact-mode):not(.immersive-mode) .sidebar::-webkit-scrollbar { display: none; }
+@media (max-height: 720px) {
+  .app-shell:not(.compact-mode):not(.immersive-mode) .sidebar { padding-block: 4px; gap: 4px; }
+  .app-shell:not(.compact-mode):not(.immersive-mode) .sidebar nav { flex: 1 1 0; min-height: 0; grid-auto-rows: minmax(24px,1fr); gap: 1px; }
+  .app-shell:not(.compact-mode):not(.immersive-mode) .sidebar nav button { height: 100%; max-height: 42px; min-height: 24px; }
+  .app-shell:not(.compact-mode):not(.immersive-mode) .sidebar-bottom { display: grid; gap: 2px; }
+  .app-shell:not(.compact-mode):not(.immersive-mode) .sidebar-bottom > button { height: clamp(26px,5vh,40px); min-height: 0; margin-block: 0; padding-block: 0; }
+}
+/* Grid children's intrinsic widths must not enlarge the diagnostics column. */
+.app-shell .meters, .app-shell .meters > *, .app-shell .energy { min-width: 0; }
+.app-shell .meters .energy-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; padding-inline: 8px; }
+.app-shell .meters .energy-ring { width: min(60px,100%); height: auto; aspect-ratio: 1; }
+.app-shell .meters .readouts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.app-shell .meters .readouts > div { min-width: 0; padding-inline: 8px; }
+.app-shell .meters .readouts b { font-size: clamp(12px,1.4vw,17px); white-space: nowrap; }
+.app-shell .meters .data-panel dl div { gap: 8px; min-width: 0; }
+.app-shell .meters .data-panel dt { flex-shrink: 0; }
+.app-shell .meters .data-panel dd { min-width: 0; max-width: 70%; }
+
+/* Give embedded web content the usable height on laptop/high-DPI layouts. */
+.app-shell .native-browser-page .workspace-page { min-width: 0; }
+.app-shell .native-browser-page .browser-toolbar { grid-template-columns: auto minmax(0,1fr) 112px; }
+.app-shell .native-browser-page .browser-toolbar.with-mode { grid-template-columns: auto minmax(0,1fr) 112px auto; }
+.app-shell .native-browser-page .browser-toolbar.youtube-sign-in-bar { grid-template-columns: auto minmax(0,1fr) auto; }
+@media (max-height: 720px) {
+  .app-shell .native-browser-page .workspace-page { padding: 8px 10px; grid-template-rows: 36px minmax(0,1fr); }
+  .app-shell .native-browser-page .workspace-page > header { padding-bottom: 6px; gap: 8px; }
+  .app-shell .native-browser-page .eyebrow { display: none; }
+  .app-shell .native-browser-page .page-icon { width: 28px; height: 28px; }
+  .app-shell .native-browser-page .workspace-page h2 { font-size: 16px; margin: 0; }
+  .app-shell .native-browser-page .workspace-online.online-multi { grid-template-rows: 40px minmax(0,1fr); }
+  /* Override the shared workspace tab sizing loaded after this stylesheet. */
+  .app-shell .native-browser-page .workspace-online .online-provider-tabs { padding: 3px 8px; }
+  .app-shell .native-browser-page .workspace-online .online-provider-tabs button { min-height: 30px; min-width: 0; padding-inline: 12px; }
+  .app-shell .native-browser-page .youtube-provider { grid-template-rows: 34px minmax(0,1fr); }
+  .app-shell .native-browser-page .youtube-sign-in { grid-template-rows: 34px minmax(0,1fr); }
+}
+.app-shell .native-browser-page .page-content { padding-top: 0; overflow: hidden; mask-image: none; -webkit-mask-image: none; }

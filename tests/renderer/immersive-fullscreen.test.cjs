@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { readAppSource } = require("./helpers/appSource.cjs");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -13,7 +14,7 @@ test("the immersive view keeps one column when narrow windows fold the meters", 
   // On a 4K TV at high scaling a restored window is under 1250 CSS px: the meters
   // fold, the workspace gets .workspace-focus, and the media rule's 184px sidebar
   // column used to outrank `.immersive-mode .workspace`, squeezing the visualizer.
-  const css = read("src/styles/global.css");
+  const css = readGlobalStyles();
   const rule = css.match(/\.app-shell\.immersive-mode > \.workspace,\s*\.app-shell\.immersive-mode > \.workspace\.workspace-focus \{([^}]*)\}/);
   assert.ok(rule, "immersive workspace rule covers .workspace-focus");
   assert.match(rule[1], /grid-template-columns: minmax\(0, 1fr\);/);
@@ -44,7 +45,7 @@ test("fullscreen hides the cursor and the controls while the pointer rests", () 
   // The sensor unmounts under the pointer; a stale hover kept the next session's controls up.
   // Its mouseleave never comes, so the lock's bypass is given back here too (2.18.43).
   assert.match(hook, /immersiveSensorHovered\.current = false;\s*\/\/[^\n]*\n\s*window\.desktop\?\.setClickThroughBypass\(false\);\s*window\.desktop\?\.setImmersive\(immersiveMode\);/);
-  const css = read("src/styles/global.css");
+  const css = readGlobalStyles();
   assert.match(css, /\.app-shell\.immersive-mode\.immersive-cursor-hidden,\s*\.app-shell\.immersive-mode\.immersive-cursor-hidden \* \{ cursor: none !important; \}/);
 });
 

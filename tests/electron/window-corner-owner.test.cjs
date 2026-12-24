@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -27,7 +28,7 @@ test("emulated maximize and fullscreen switch the contour to square", () => {
 });
 
 test("native glass keeps the renderer square so only one arc exists", () => {
-  const styles = read("src/styles/global.css");
+  const styles = readGlobalStyles();
   assert.match(styles, /\.app-shell\.native-glass\s*\{[^}]*border-radius:\s*0;/s);
 });
 

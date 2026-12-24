@@ -693,6 +693,8 @@ void PlaybackEngine::stopActiveSource()
         activeSource->stop();
         return;
     }
+    // No packet may land in the ring after the stop emptied it.
+    const juce::ScopedLock inputLock(pcmInputLock);
     const juce::ScopedLock lock(processLock);
     if (activeSource) activeSource->stop();
 }

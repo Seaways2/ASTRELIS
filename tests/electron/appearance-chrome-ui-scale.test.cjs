@@ -57,7 +57,8 @@ test("main applies the size to the first paint, every refit, and refits when it 
   assert.match(main, /zoomFactor: scaledUiZoom\(saved\.width, saved\.height, desktopPreferences\.get\(\)\.preferences\.uiScale\)/);
   assert.match(main, /const zoom=scaledUiZoom\(width,height,desktopPreferences\.get\(\)\.preferences\.uiScale,windowModes\.compact\?"compact":windowModes\.immersive\?"immersive":"normal"\);/);
   // The online view keeps following the main page's zoom.
-  assert.match(main, /if\(onlineView&&!onlineView\.webContents\.isDestroyed\(\)\)onlineView\.webContents\.setZoomFactor\(zoom\);/);
+  assert.match(main, /target\.webContents\.setZoomFactor\(zoom\);\s*online\.setZoomFactor\(zoom\);/);
+  assert.match(read("electron/onlineView.ts"), /if\(onlineView&&!onlineView\.webContents\.isDestroyed\(\)\)onlineView\.webContents\.setZoomFactor\(zoom\);/);
   assert.match(read("electron/ipc/desktopPreferencesIpc.ts"), /if \(result\.preferences\.uiScale !== previousScale\) syncWindowFit\(\);/);
   assert.match(main, /registerDesktopPreferencesIpc\(\{ getMainWindow: \(\) => mainWindow, desktopPreferences, syncWindowFit,/);
   // The setting goes through the sender-checked preferences IPC.

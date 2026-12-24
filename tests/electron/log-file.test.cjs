@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { onlineViewHarness } = require("../helpers/onlineViewHarness.cjs");
 
 const { RateLimitedLog, RendererConsoleLog, RendererPlaybackLog, RotatingLogFile } = require("../../dist-electron/logFile.js");
 
@@ -114,12 +115,13 @@ test("a rate-limited source writes one line per interval and counts the rest", (
 });
 
 // A page looping on off-site navigations must not flood the log.
-test("throttled external opens from the online view are logged through a rate limit", () => {
-  const main = fs.readFileSync(path.resolve(__dirname, "../../electron/main.ts"), "utf8");
-  assert.match(main, /const onlineThrottledOpenLog = new RateLimitedLog\(message => writeLog\("SECURITY", message\),/);
-  const open = main.slice(main.indexOf("function openOnlineLinkExternally("), main.indexOf("function ensureOnlineView()"));
-  assert.match(open, /onlineThrottledOpenLog\.accept\(/);
-  assert.doesNotMatch(open, /writeLog\(/, "no unlimited log line per refusal");
+test("throttled external opens from the online view are logged through a rate limit", t => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+  const h = onlineViewHarness();
+  for (let i = 0; i < 200; i++) h.online.openLinkExternally(`https://evil.example/${i}`);
+  assert.deepEqual(h.log, ["SECURITY Online view external open throttled: https://evil.example"], "no unlimited log line per refusal");
+  t.mock.timers.tick(60_000);
+  assert.deepEqual(h.log.slice(1), ["SECURITY Online view: 198 more throttled external open(s) were not logged"]);
 });
 
 test("the default timer does not keep the process alive", () => {

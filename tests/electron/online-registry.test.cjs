@@ -193,10 +193,12 @@ test("YouTube Music: login state is a boolean from the view's cookie jar; search
   assert.equal(provider.resolveStream, undefined, "YouTube audio is never extracted");
   for (const id of ["dQw4w9WgXcQ", "a-b_c-d_e-f"]) assert.equal(isYouTubeVideoId(id), true, id);
   for (const id of ["short", "dQw4w9WgXcQx", "dQw4w9WgX/Q", ""]) assert.equal(isYouTubeVideoId(id), false, id);
-  // main.ts asks the session for SAPISID and answers only whether it exists.
+  // onlineView.ts asks the session for SAPISID and answers only whether it exists.
   const main = fs.readFileSync(path.join(__dirname, "../../electron/main.ts"), "utf8");
-  assert.match(main, /const youtubeSignedIn = async \(\) => \(await session\.fromPartition\(ONLINE_PARTITION\)\.cookies\.get\(\{ domain: "youtube\.com", name: "SAPISID" \}\)\)\.length > 0;/);
-  assert.match(main, /const ONLINE_PARTITION = "persist:auralis-online";/);
+  const view = fs.readFileSync(path.join(__dirname, "../../electron/onlineView.ts"), "utf8");
+  assert.match(view, /const youtubeSignedIn = async \(\) => \(await session\.fromPartition\(ONLINE_PARTITION\)\.cookies\.get\(\{ domain: "youtube\.com", name: "SAPISID" \}\)\)\.length > 0;/);
+  assert.match(view, /const ONLINE_PARTITION = "persist:auralis-online";/);
   assert.equal(main.match(/hasLoginCookie: youtubeSignedIn,/g)?.length, 2, "both YouTube sources ask the same question");
-  assert.match(main, /if \(!onlineView \|\| onlineView\.webContents\.isDestroyed\(\) \|\| !onlineNavigationAllowed\(target\)\) return false;/);
+  assert.match(main, /openSearch: online\.openSearch/);
+  assert.match(view, /if \(!onlineView \|\| onlineView\.webContents\.isDestroyed\(\) \|\| !onlineNavigationAllowed\(target\)\) return false;/);
 });

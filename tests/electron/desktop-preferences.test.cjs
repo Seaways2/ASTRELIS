@@ -272,11 +272,11 @@ function windowHarness(t, preferences = {}) {
     trayConcealed: false, isQuitting: false, resolveAppIconPath: () => null,
     app: { quit: () => { context.quitCalls++; } }, quitCalls: 0,
     safeExternalUrl: () => false, sameOriginNavigation: () => false, shell: { openExternal() {} },
-    scheduleOnlineBoundsResync() {},
+    online: { scheduleBoundsResync() {} },
     setTimeout: callback => { timers.add(callback); return callback; }, clearTimeout: callback => timers.delete(callback),
     setImmediate: callback => quitCallbacks.push(callback)
   });
-  vm.runInContext(sourceBlock("function loadWindowState()", "function emitBrowserState()")
+  vm.runInContext(sourceBlock("function loadWindowState()", "const online = createOnlineView(")
     + sourceBlock("function createWindow()", "function showMainWindow()") + "\ncreateWindow();", context);
   return { context, window: context.mainWindow, stored, stateFile, preferences: preferencesState,
     flush: () => { for (const callback of [...timers]) { timers.delete(callback); callback(); } },

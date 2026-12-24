@@ -389,7 +389,9 @@ test("sign-out is the embedded browser's: its session is cleared through main; w
   await assert.rejects(createYouTubeStreamProvider(fakeDeps().deps).logout(), error => error.code === "UNSUPPORTED");
   // main: the view closes and the whole embedded session is cleared.
   const main = fs.readFileSync(path.join(root, "electron/main.ts"), "utf8");
-  assert.match(main, /signOut: async \(\) => \{\s*destroyOnlineView\(\);\s*watchOnlineSignIn\(\);\s*await session\.fromPartition\(ONLINE_PARTITION\)\.clearStorageData\(\);/);
+  assert.match(main, /signOut: online\.signOut,/);
+  const view = fs.readFileSync(path.join(root, "electron/onlineView.ts"), "utf8");
+  assert.match(view, /signOut: async \(\) => \{\s*destroyOnlineView\(\);\s*watchOnlineSignIn\(\);\s*await session\.fromPartition\(ONLINE_PARTITION\)\.clearStorageData\(\);/);
   const host = fs.readFileSync(path.join(root, "electron/online/youtube/electronHost.ts"), "utf8");
   assert.match(host, /hasLoginCookie,\s*signOut,/);
 });

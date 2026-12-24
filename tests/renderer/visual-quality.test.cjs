@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -22,8 +23,8 @@ test("every preset reads back as itself, and medium is the shipped default", () 
     assert.equal(quality.visualQualityOf(uiOf(preset), fxOf(preset)), level);
   }
   // Defaults from playerStore and atmosphere.ts.
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store, /glowStrength: 1,\n\s*animations: true,[\s\S]{0,80}gpuAccelerationEnabled: true,\n\s*gpuQuality: "standard",/);
+  const { glowStrength, animations, gpuAccelerationEnabled, gpuQuality } = loadPlayerStore().store.getState().uiSettings;
+  assert.deepEqual({ glowStrength, animations, gpuAccelerationEnabled, gpuQuality }, { glowStrength: 1, animations: true, gpuAccelerationEnabled: true, gpuQuality: "standard" });
   assert.match(read("src/utils/atmosphere.ts"), /glassEdges: true, orbitParticles: true,\n\s*trackTransition: true, intensity: \.3,/);
   assert.equal(quality.visualQualityOf({ lowPerformanceMode: false, gpuAccelerationEnabled: true, gpuQuality: "standard", glowStrength: 1 }, { glassEdges: true, orbitParticles: true, intensity: .3 }), "medium");
 });

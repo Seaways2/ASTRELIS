@@ -76,9 +76,6 @@ test("Studio VU is listed, named in three languages and keeps its own colours in
 });
 
 test("the VU reference is a saved, validated setting sent to the scene", () => {
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store, /vuReference: DEFAULT_VU_REFERENCE_DBFS/);
-  assert.match(store, /stored\.vuReference = vuReferenceOf\(stored\.vuReference\);/);
   assert.equal(loadPlayerStore().store.getState().visualSettings.vuReference, -12);
   assert.equal(loadPlayerStore({ initialStorage: [["auralis.visual.settings", JSON.stringify({ vuReference: -14 })]] }).store.getState().visualSettings.vuReference, -14);
   assert.equal(loadPlayerStore({ initialStorage: [["auralis.visual.settings", JSON.stringify({ vuReference: 7 })]] }).store.getState().visualSettings.vuReference, -12);

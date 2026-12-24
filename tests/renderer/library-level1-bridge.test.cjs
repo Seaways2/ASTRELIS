@@ -2,6 +2,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const { loadPlayerStore, makeTrack } = require("./helpers/player-store-harness.cjs");
+const { readPlayerStoreSource } = require("./helpers/playerStoreSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const { readMainProcessSource } = require("../helpers/mainProcessSource.cjs");
@@ -19,18 +21,38 @@ test("Main is the only library writer and all writes enter LibraryService", () =
   assert.doesNotMatch(main, /fs\.promises\.rm\(libraryIndexPath\(\)/);
 });
 
-test("Level 1 await guarantees remain while Level 2 uses Main-side scan commands", () => {
-  const store = read("src/stores/playerStore.ts");
+test("Level 1 await guarantees remain while Level 2 uses Main-side scan commands", async () => {
+  const store = readPlayerStoreSource();
   const preload = read("electron/preload.ts");
-  assert.match(store, /libraryRevision: number/);
-  assert.match(store, /await window\.desktop\.library\.rescan\(folders, meta/);
-  assert.match(store, /const meta = libraryCommandMeta\(get\(\)\.libraryRevision\)/);
-  assert.match(store, /const meta = libraryCommandMeta\(state\.libraryRevision\)/);
-  assert.match(store, /await window\.desktop\.library\.chooseFolder\(meta\)/);
-  assert.match(store, /result\.mutation\.status === "conflict"/);
   assert.doesNotMatch(store, /window\.desktop\.library\.save/);
   assert.doesNotMatch(store, /void window\.desktop\?\.library\.save/);
-  assert.match(store, /libraryRevision: result\.revision/);
+  // Both commands name the revision they start from, wait for Main and take over
+  // the revision it committed; after a conflict the library is loaded again.
+  for (const command of ["importLibraryFolder", "rescanLibrary"]) {
+    const calls = [];
+    let answer;
+    const result = (status, revision) => ({ mutation: { status, error: { message: "changed elsewhere" } }, revision,
+      scan: { roots: [], failures: [], tracks: [] }, folders: ["K:\\Music"], tracks: [makeTrack(`r${revision}`)] });
+    const send = (folders, meta) => { calls.push({ folders, meta }); return new Promise(resolve => { answer = resolve; }); };
+    const h = loadPlayerStore({ desktop: { library: { onScanProgress: () => () => {}, chooseFolder: meta => send(null, meta), rescan: send,
+      load: async () => ({ status: "ok", tracks: [makeTrack("reloaded")], folders: ["K:\\Music"], revision: 9 }), loadDerivedIndex: async () => null } } });
+    const s = () => h.store.getState();
+    h.store.setState({ libraryRevision: 7, libraryFolders: ["K:\\Music"] });
+    let running = s()[command]();
+    assert.equal(calls[0].meta.expectedRevision, 7, command);
+    assert.ok(calls[0].meta.requestId, command);
+    if (command === "rescanLibrary") assert.deepEqual(calls[0].folders, ["K:\\Music"]);
+    assert.deepEqual([s().libraryScanning, s().libraryRevision], [true, 7], `${command} waits for Main`);
+    answer(result("committed", 8));
+    await running;
+    assert.deepEqual([s().libraryScanning, s().libraryRevision, s().libraryTracks[0].id, s().libraryError], [false, 8, "r8", ""], command);
+    running = s()[command]();
+    assert.equal(calls[1].meta.expectedRevision, 8, command);
+    assert.notEqual(calls[1].meta.requestId, calls[0].meta.requestId, command);
+    answer(result("conflict", 8));
+    await running;
+    assert.deepEqual([s().libraryScanning, s().libraryRevision, s().libraryTracks[0].id, s().libraryError], [false, 9, "reloaded", "changed elsewhere"], command);
+  }
   assert.match(preload, /requestId: string; expectedRevision\?: number/);
   assert.match(preload, /ipcRenderer\.invoke\("library:rescan"/);
 });

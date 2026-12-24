@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const { readPlayerStoreSource } = require("./helpers/playerStoreSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const { readMainProcessSource } = require("../helpers/mainProcessSource.cjs");
@@ -10,13 +11,12 @@ const read = relative => relative === "electron/main.ts" ? readMainProcessSource
 test("normal library scans are command-oriented and reconciled in Main", () => {
   const main = read("electron/main.ts");
   const preload = read("electron/preload.ts");
-  const store = read("src/stores/playerStore.ts");
+  const store = readPlayerStoreSource();
   assert.match(main, /libraryScanner\.scanRoots/);
   assert.match(main, /libraryService\.applyScan/);
   assert.match(main, /ipcMain\.handle\("library:rescan"/);
   assert.match(preload, /rescan: \(folders: string\[\], meta:/);
-  assert.match(store, /window\.desktop\.library\.rescan\(folders, meta/);
-  assert.match(store, /const meta = libraryCommandMeta\(get\(\)\.libraryRevision\)/);
+  // (What the store sends and does with the answer: library-level1-bridge.)
   assert.doesNotMatch(store, /window\.desktop!?\.library\.scan\(/);
   assert.doesNotMatch(store, /window\.desktop\.library\.save\(/);
 });

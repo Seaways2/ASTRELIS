@@ -80,7 +80,7 @@ declare global {
         onChanged(listener: (state: UpdateState) => void): () => void;
       };
       setPawBand?(fraction: number): Promise<boolean>;
-      setWindowGlass(material: "acrylic" | "mica" | "none"): void;
+      setWindowGlass(material: "aero" | "acrylic" | "mica" | "none"): void;
       setColorTheme(theme: "dark" | "light" | "system"): void;
       /** The native plugin windows' title bar follows this (dark/light, theme accent, readable accent). */
       setPluginWindowAppearance?(appearance: { theme: "dark" | "light"; accent: string; accentText: string }): void;
@@ -89,6 +89,8 @@ declare global {
         get(): Promise<string | null>;
         onChanged(listener: (color: string | null) => void): () => void;
       };
+      /** Faces in a greyscale picture (one byte per pixel, at most 1024 a side); null where Windows cannot find any. */
+      detectFaces?(gray: Uint8Array, width: number, height: number): Promise<{ x: number; y: number; width: number; height: number }[] | null>;
       /** Settings -> Default player (installed build only; the source build reports available: false). */
       fileAssociation?: {
         state(): Promise<FileAssociationResult>;

@@ -369,7 +369,7 @@
   & .channel-fader-section .channel-meter {
     width:32px; grid-template-columns:repeat(2, 12px); column-gap:2px;
     --accent:#78b53c; --meter-warning:#ffbb32; --meter-danger:#f77622; --meter-clip:#ef3524;
-    --led-cell:4px; --led-pitch:6px; --led-off:#ede2d1; --led-off-gap:#dac8ad; --led-lit-gap:#fff1d3a8;
+    --led-cell:round(4px,var(--device-px,1px)); --led-pitch:calc(var(--led-cell) + round(2px,var(--device-px,1px))); --led-off:#ede2d1; --led-off-gap:#dac8ad; --led-lit-gap:#fff1d3a8;
     background:#fff6e7; border:1px solid #d7b990; border-radius:5px;
     box-shadow:inset 0 1px 3px #64300361,0 1px white;
   }

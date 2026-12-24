@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { ShellState } from "../app/appShell";
+import { colorModeOf } from "../utils/aeroGlass";
 import { pluginWindowAppearanceOf } from "../utils/pluginWindowAppearance";
 import type { resolveSkin } from "../utils/skin";
 
@@ -8,6 +9,7 @@ export function useWindowAppearance({ state, shell, fixedShell, shellLight, ligh
   state: ShellState; shell: ReturnType<typeof resolveSkin>; fixedShell: boolean; shellLight: boolean; lightTheme: boolean;
   accentTarget: string; chromeAccent: string; lowPerformanceMode: boolean; customBackgroundActive: boolean;
 }) {
+  const colorMode = colorModeOf(state.uiSettings);
   useEffect(() => {
     // Wallpaper already has an opaque backing. A second DWM material is
     // invisible inside the page but can show through its transparent corners.
@@ -21,7 +23,7 @@ export function useWindowAppearance({ state, shell, fixedShell, shellLight, ligh
   }, [shellLight, shell?.accent, accentTarget, chromeAccent]);
   useEffect(() => {
     // Keep matchMedia on the original source, including system mode. The shell sets its own color-scheme.
-    window.desktop?.setColorTheme(state.uiSettings.colorMode);
+    window.desktop?.setColorTheme(colorMode);
     document.documentElement.style.colorScheme = lightTheme ? "light" : "dark";
-  }, [state.uiSettings.colorMode, lightTheme]);
+  }, [colorMode, lightTheme]);
 }

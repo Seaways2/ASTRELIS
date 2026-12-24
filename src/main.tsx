@@ -14,6 +14,7 @@ import "./styles/appearance/background.css";
 import "./styles/appearance/nowplaying.css";
 import "./styles/appearance/library.css";
 import "./styles/appearance/chrome.css";
+import "./styles/appearance/aero.css";
 import "./styles/skins.css";
 import "./styles/cafe.css";
 import "./styles/snow.css";

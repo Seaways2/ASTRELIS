@@ -12,5 +12,4 @@ export const amplitudeToMeterPosition = (amplitude: number) => {
   return dbToMeterPosition(20 * Math.log10(amplitude));
 };
 
-export const formatMeterTick = (db: number) => db < 0 ? `−${Math.abs(db)}` : `${db}`;
 export const formatFaderScaleTick = (db: number) => `${Math.abs(db)}`;

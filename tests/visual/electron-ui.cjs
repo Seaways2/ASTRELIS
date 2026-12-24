@@ -70,8 +70,8 @@ async function main() {
     if (!allowed) results.externalRequestsBlocked.push(details.url);
     callback({ cancel: !allowed });
   });
-  win.webContents.on('console-message', (_event, level, message, line, source) => {
-    if (level >= 3 && !/ERR_BLOCKED_BY_CLIENT|Electron Security Warning/.test(message)) results.rendererErrors.push({ message, line, source });
+  win.webContents.on('console-message', ({ level, message, lineNumber: line, sourceId: source }) => {
+    if (level === 'error' && !/ERR_BLOCKED_BY_CLIENT|Electron Security Warning/.test(message)) results.rendererErrors.push({ message, line, source });
   });
   await win.loadURL(origin);
   await waitFor(() => !!document.querySelector('.app-shell'), 'App mount');

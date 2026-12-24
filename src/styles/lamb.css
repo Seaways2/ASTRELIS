@@ -87,7 +87,6 @@
     background:#fffdf6dc !important; box-shadow:0 1px 3px #78604518 !important;
   }
   & .cd-deck.playing .cd-deck-head b, & .energy-panel .panel-head > span:last-child { color:#47752a; }
-  & .meter-track { border-color:var(--rim); }
   & :is(.meter-track,.channel-meter) { --accent:#689d42; --meter-warning:#d4bc65; --meter-danger:#ed93a5; --meter-clip:#d8456d;
     --led-frame:#e8e3d8; --led-off:#d9d4c9; --led-off-gap:#f6f3ea; --led-lit-gap:#fffdf699; }
   & .energy-ring { --ring:#689d42; background:conic-gradient(var(--ring) var(--level),#e4dfd4 0); box-shadow:0 1px 3px #78604530; }

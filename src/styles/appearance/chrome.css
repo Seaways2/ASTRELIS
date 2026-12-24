@@ -175,10 +175,10 @@
    0 dBFS the last cell lights in the clip colour and fades out after 1.5 s. */
 .meter-track .meter-hold {
   position: absolute;
-  inset: 1px;
+  inset: 0 calc(-1 * var(--led-gap)) 0 0;
   z-index: 2;
   pointer-events: none;
-  clip-path: inset(0 calc(100% - round(down, var(--meter-hold, 0%), var(--led-pitch))) 0 calc(round(down, var(--meter-hold, 0%), var(--led-pitch)) - var(--led-pitch)));
+  mask: linear-gradient(to right, transparent calc(round(down, calc(var(--meter-hold, 0%) + var(--device-px, 1px) / 2), var(--led-pitch)) - var(--led-pitch)), #000 0 min(round(down, calc(var(--meter-hold, 0%) + var(--device-px, 1px) / 2), var(--led-pitch)), 100% - var(--led-gap)), transparent 0);
   background:
     repeating-linear-gradient(to right, transparent 0 var(--led-cell), var(--led-lit-gap) var(--led-cell) var(--led-pitch)),
     linear-gradient(90deg, var(--accent) 0 78%, var(--meter-warning) 87%, var(--meter-danger) 96%, var(--meter-clip) 100%);
@@ -187,11 +187,10 @@
 .meter-track::before {
   content: "";
   position: absolute;
-  inset: 1px;
+  inset: 0;
   z-index: 3;
   pointer-events: none;
-  clip-path: inset(0 calc(100% - round(down, 100%, var(--led-pitch))) 0 calc(round(down, 100%, var(--led-pitch)) - var(--led-pitch)));
-  background: var(--meter-clip);
+  background: linear-gradient(to left, var(--meter-clip) var(--led-cell), transparent 0);
   opacity: 0;
   transition: opacity .6s ease-out;
 }
@@ -204,10 +203,10 @@
    shell's meter colours and calm-motion classes reach it). */
 .channel-meter i .channel-meter-hold {
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--led-gap)) 0 0;
   z-index: 2;
   pointer-events: none;
-  clip-path: inset(calc(100% - round(down, var(--meter-hold, 0%), var(--led-pitch))) 0 calc(round(down, var(--meter-hold, 0%), var(--led-pitch)) - var(--led-pitch)) 0);
+  mask: linear-gradient(to top, transparent calc(round(down, calc(var(--meter-hold, 0%) + var(--device-px, 1px) / 2), var(--led-pitch)) - var(--led-pitch)), #000 0 min(round(down, calc(var(--meter-hold, 0%) + var(--device-px, 1px) / 2), var(--led-pitch)), 100% - var(--led-gap)), transparent 0);
   background:
     repeating-linear-gradient(to top, transparent 0 var(--led-cell), var(--led-lit-gap) var(--led-cell) var(--led-pitch)),
     linear-gradient(to top, var(--accent) 0 78%, var(--meter-warning) 87%, var(--meter-danger) 96%, var(--meter-clip) 100%);
@@ -222,8 +221,7 @@
   inset: 0;
   z-index: 3;
   pointer-events: none;
-  clip-path: inset(calc(100% - round(down, 100%, var(--led-pitch))) 0 calc(round(down, 100%, var(--led-pitch)) - var(--led-pitch)) 0);
-  background: var(--meter-clip);
+  background: linear-gradient(to bottom, var(--meter-clip) var(--led-cell), transparent 0);
   opacity: 0;
   transition: opacity .6s ease-out;
 }

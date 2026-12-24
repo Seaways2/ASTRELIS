@@ -1,5 +1,5 @@
 // Main-window lifecycle in electron/main.ts, run in a vm against a fake
-// BrowserWindow that emulates Electron 33's transparent-window maximize:
+// BrowserWindow that emulates the transparent-window maximize measured on Electron 33:
 // isMaximized() means "bounds equal the work area (and not minimized)", and the
 // restore rectangle is empty until maximize() records it.
 const test = require("node:test");
@@ -79,7 +79,7 @@ function harness(t, { work = { x: 0, y: 0, width: 1280, height: 672 }, stored, p
       ipcMain: { on: (name, handler) => handlers.set(name, handler), handle: (name, handler) => handlers.set(name, handler) }
     },
     modules: {
-      nativeWindowOutline: { applyNativeWindowOutline() {}, setNativeAccentAcrylic() {}, restoreNativeTransparency() {} },
+      nativeWindowOutline: { applyNativeWindowOutline() {}, setNativeAccentAcrylic() {}, setNativeAccentBlur() {}, restoreNativeTransparency() {} },
       windowDragSnap: { ...require("../../dist-electron/windowDragSnap"), readWindowsSnapEnabled: async () => snapEnabled }
     },
     globals: { setImmediate: fakeSetImmediate, process: { platform: "win32", env: {} } }

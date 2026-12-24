@@ -136,7 +136,7 @@ test("main forwards the main window's console through the playback and visualize
   assert.match(main, /const rendererPlaybackLog = new RendererPlaybackLog\(message => writeLog\("AUDIO", message\)\);/);
   assert.match(main, /const rendererVisualizerLog = new RendererConsoleLog\(VISUALIZER_CONSOLE_PREFIX, "visualizer", message => writeLog\("VISUAL", message\)\);/);
   const create = main.slice(main.indexOf("function createWindow()"), main.indexOf("function showMainWindow()"));
-  assert.match(create, /mainWindow\.webContents\.on\("console-message", \(_event, _level, message\) => \{\s*if \(!rendererPlaybackLog\.accept\(message\)\) rendererVisualizerLog\.accept\(message\);\s*\}\);/);
+  assert.match(create, /mainWindow\.webContents\.on\("console-message", \(\{ message \}\) => \{\s*if \(!rendererPlaybackLog\.accept\(message\)\) rendererVisualizerLog\.accept\(message\);\s*\}\);/);
   assert.equal(readMainProcessSource().match(/"console-message"/g).length, 1, "one listener, on the only main window");
   // The page keeps writing the prefixes the filters look for.
   const player = createPlayback({ tracks: [{ id: "A", name: "A", format: "FLAC", url: "a", sourcePath: "C:/a.flac" }], state: { playing: true }, element: { error: { code: 4, message: "" } } });

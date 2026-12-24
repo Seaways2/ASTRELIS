@@ -14,7 +14,7 @@ export interface UiSettings {
   accentSource: AccentSource;
   windowOpacity: number;
   blurStrength: number;
-  glassMaterial: "mica" | "acrylic" | "none";
+  glassMaterial: "mica" | "acrylic" | "aero" | "none";
   glowStrength: number;
   animations: boolean;
   visualTransition: "dissolve" | "fade" | "zoom" | "slide" | "scan";
@@ -76,7 +76,7 @@ export const storedUiSettings = (() => {
     // drop what older builds saved instead of carrying it along.
     delete stored.youtubeVstLabEnabled;
     delete stored.youtubeProcessLoopbackEnabled;
-    const glassMaterial = stored.glassMaterial === "none" || stored.glassMaterial === "acrylic"
+    const glassMaterial = stored.glassMaterial === "none" || stored.glassMaterial === "acrylic" || stored.glassMaterial === "aero"
       ? stored.glassMaterial
       : "mica";
     const colorMode = stored.colorMode === "light" || stored.colorMode === "system" ? stored.colorMode : "dark";

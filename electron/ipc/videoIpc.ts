@@ -1,9 +1,10 @@
-import { app, dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import {
   ensureNativeOutputRestored, playbackEngineGate, resetNativeRuntimeAfterEngineLoss, sendPlaybackCommand, sendPlaybackPcm, stopPlaybackEngine
 } from "../nativePlaybackEngine";
+import { openDialog } from "../openDialog";
 import type { LocalMediaAccessPolicy } from "../security/ElectronSecurity";
 import type { ScannedPluginPolicy } from "../security/PluginPathPolicy";
 import { VideoPcmBridge } from "../videoPcmBridge";
@@ -159,7 +160,7 @@ export function registerVideoIpc({
     }, path.join(app.getPath("userData"), "video-dsp.json"));
   ipcMain.handle("video:choose", async event => {
     if (!trustedCacheRequest(event)) return { ok: false, error: "UNTRUSTED_SENDER" };
-    const picked = await dialog.showOpenDialog(getMainWindow()!, { properties: ["openFile"], filters: [{ name: "Video", extensions: videoExtensions }] });
+    const picked = await openDialog(getMainWindow()!, { properties: ["openFile"], filters: [{ name: "Video", extensions: videoExtensions }] });
     if (picked.canceled || !picked.filePaths[0]) return { ok: true, canceled: true };
     try {
       const file = await validateVideoFile(picked.filePaths[0]);
@@ -392,7 +393,7 @@ export function registerVideoIpc({
   });
   ipcMain.handle("video:subtitle", async event => {
     if (!trustedCacheRequest(event) || !videoPlayer?.state.ready) return { ok: false, error: "VIDEO_NOT_READY" };
-    const picked = await dialog.showOpenDialog(getMainWindow()!, { properties: ["openFile"], filters: [{ name: "Subtitles", extensions: ["srt", "ass", "ssa", "vtt", "sub"] }] });
+    const picked = await openDialog(getMainWindow()!, { properties: ["openFile"], filters: [{ name: "Subtitles", extensions: ["srt", "ass", "ssa", "vtt", "sub"] }] });
     if (picked.canceled || !picked.filePaths[0]) return { ok: true, canceled: true };
     try { await videoPlayer.addSubtitle(picked.filePaths[0]); return { ok: true }; }
     catch (error) { return { ok: false, error: String(error) }; }

@@ -51,7 +51,8 @@ test("MeterPanel writes the marks without extra renders and the CSS snaps them t
   // No state setter for the holds: they never re-render the panel.
   assert.doesNotMatch(panel, /setHold|useState\([^)]*PEAK_HOLD/);
   const css = read("src/styles/appearance/chrome.css");
-  assert.match(css, /\.meter-track \.meter-hold \{[^}]*round\(down, var\(--meter-hold, 0%\), var\(--led-pitch\)\)/);
+  assert.match(css, /\.meter-track \.meter-hold \{[^}]*mask: linear-gradient\(to right, transparent calc\(round\(down, calc\(var\(--meter-hold, 0%\) \+ var\(--device-px, 1px\) \/ 2\), var\(--led-pitch\)\) - var\(--led-pitch\)\), #000 0 /);
+  assert.match(css, /\.meter-track::before \{[^}]*linear-gradient\(to left, var\(--meter-clip\) var\(--led-cell\), transparent 0\)/, "the clip light is one cell, without its gap");
   assert.match(css, /\.meter-track\[data-clip="true"\]::before \{ opacity: 1;/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.meter-track::before \{ transition: none; \}/);
 });
@@ -68,7 +69,7 @@ test("the channel strip's level columns hold their peaks too, upright and withou
   assert.match(strip, /\}, \[open, lowPerformance, visible\]\);/, "the meter timer does not restart while typing in the plug-in search");
   assert.doesNotMatch(strip, /setHold|useState\([^)]*PEAK_HOLD/);
   const css = read("src/styles/appearance/chrome.css");
-  assert.match(css, /\.channel-meter i \.channel-meter-hold \{[^}]*clip-path: inset\(calc\(100% - round\(down, var\(--meter-hold, 0%\), var\(--led-pitch\)\)\) 0 calc\(round\(down, var\(--meter-hold, 0%\), var\(--led-pitch\)\) - var\(--led-pitch\)\) 0\);[^}]*linear-gradient\(to top,/);
+  assert.match(css, /\.channel-meter i \.channel-meter-hold \{[^}]*mask: linear-gradient\(to top, transparent calc\(round\(down, [^;]*#000 0 [^}]*linear-gradient\(to top,/);
   assert.match(css, /\.channel-meter i \.channel-meter-hold \{[^}]*filter: brightness\(calc\(1 \+ \(\.1 \* var\(--glow-strength\)\)\)\);/, "as bright as the lit run it caps");
   assert.match(css, /\.channel-meter i\[data-clip="true"\]::before \{ opacity: 1;/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.channel-meter i::before \{ transition: none; \}/);
@@ -100,4 +101,16 @@ test("stream data: the native output's rate and bit depth, never a permanent 'un
   assert.equal(player.formats.at(-1), null);
   assert.equal(player.formats.length, 3);
   assert.equal(read("src/i18n/appearance/chrome.ts").split('"meter.outputTag":').length - 1, 3);
+});
+
+test("the channel monitor scale puts each label at its own level on the track", () => {
+  const panel = read("src/components/MeterPanel.tsx"), css = read("src/styles/global/workspace.css");
+  assert.match(panel, /<span key=\{tick\} style=\{\{ "--at": dbToMeterPosition\(tick\) \/ 100 \} as CSSProperties\}>/);
+  // 14 + 7 and 54 + 7: the columns beside the track, whose width the scale repeats.
+  assert.match(css, /\.channel \{[^}]*grid-template-columns: 14px 1fr 54px; gap: 7px;/);
+  assert.match(css, /\.scale \{[^}]*width: calc\(round\(down, 100% - 82px \+ var\(--led-gap\), var\(--led-pitch\)\) - var\(--led-gap\)\); margin: 7px 0 0 21px;/);
+  assert.match(css, /\.scale > span \{[^}]*display: flex; justify-content: center; width: 0;/);
+  // Digits only, so they are centred under their mark.
+  assert.match(panel, /\{formatFaderScaleTick\(tick\)\}/);
+  assert.match(css, /\.scale > span::before \{[^}]*left: 0; bottom: calc\(100% \+ 1px\);/);
 });

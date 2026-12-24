@@ -127,7 +127,6 @@
   & .meter-track {
     --accent:#84a72a; --meter-warning:#f3c838; --meter-danger:#f88427; --meter-clip:#e13714;
     --led-frame:#ffe3c1; --led-off:#e2c8a9; --led-off-gap:#fff1dd; --led-lit-gap:#fff2dc99;
-    border-color:#e5c59e;
   }
   & .energy-ring {
     --ring:#8ba53b;

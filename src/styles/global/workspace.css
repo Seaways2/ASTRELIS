@@ -132,7 +132,13 @@
 .channel b { color: var(--ink-secondary); font-weight: 400; text-align: right; }
 .meter-track { height: 7px; background: repeating-linear-gradient(90deg, #1a292d 0 4px, transparent 4px 6px); }
 .meter-track i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--accent) 0 4px, transparent 4px 6px); filter: drop-shadow(0 0 calc(4px * var(--glow-strength)) var(--accent)); transition: width .07s linear; }
-.scale { display: flex; justify-content: space-between; margin: 7px 55px 0 21px; color: var(--ink-tertiary); font: 10px "JetBrains Mono"; }
+/* As wide as .meter-track, beside the same .channel columns (14 + 7 and 54 + 7). Each label
+   (--at: 0-1, MeterPanel) is centred under a mark on its level, 0 on the last pixel. */
+.scale { display: grid; grid-template-columns: 100%; width: calc(round(down, 100% - 82px + var(--led-gap), var(--led-pitch)) - var(--led-gap)); margin: 7px 0 0 21px; color: var(--ink-tertiary); font: 10px "JetBrains Mono"; }
+.scale > span { position: relative; left: round(calc((100% - var(--device-px, 1px)) * var(--at)), var(--device-px, 1px)); grid-area: 1 / 1; display: flex; justify-content: center; width: 0; white-space: nowrap; }
+/* The labels carry no minus sign: it would push the digits off their mark. They are centred on
+   a zero-width box, not by a translate, which would blur the mark over two pixels. */
+.scale > span::before { content: ""; position: absolute; left: 0; bottom: calc(100% + 1px); width: var(--device-px, 1px); height: 4px; background: currentColor; opacity: .7; }
 .panel-head { padding: 12px 13px 0; display: flex; justify-content: space-between; font: 10px "JetBrains Mono"; color: #45e397; }
 .energy-grid { display: grid; grid-template-columns: repeat(3, 1fr); padding: 15px 11px; gap: 8px; }
 .energy { display: grid; justify-items: center; gap: 7px; }

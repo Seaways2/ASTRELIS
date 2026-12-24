@@ -1,9 +1,9 @@
 import { screen, type BrowserWindow } from "electron";
-import { applyNativeWindowOutline, setNativeAccentAcrylic, restoreNativeTransparency } from "./nativeWindowOutline";
+import { applyNativeWindowOutline, setNativeAccentAcrylic, setNativeAccentBlur, restoreNativeTransparency } from "./nativeWindowOutline";
 import { attachPawOutline } from "./pawOutline";
 import { fillsDisplay } from "./windowFit";
 
-export type WindowGlass = "acrylic" | "mica" | "none";
+export type WindowGlass = "aero" | "acrylic" | "mica" | "none";
 
 export interface WindowSurfaceDeps {
   getMainWindow(): BrowserWindow | null;
@@ -39,18 +39,21 @@ export class WindowSurface {
     if (!mainWindow || process.platform !== "win32") return;
     try {
       this.refreshOutline();
-      if (material === "acrylic") {
+      if (material === "acrylic" || material === "aero") {
         // Desktop Acrylic has a known black flash on maximized frameless
-        // Electron windows. Use Win32 Accent Acrylic for this option instead.
+        // Electron windows. Use the Win32 accent materials instead.
         mainWindow.setBackgroundMaterial("none");
-        setNativeAccentAcrylic(mainWindow, true);
+        // Electron 45 leaves an opaque backing here that would hide the blur.
+        restoreNativeTransparency(mainWindow);
+        if (material === "aero") setNativeAccentBlur(mainWindow);
+        else setNativeAccentAcrylic(mainWindow, true);
       } else {
         setNativeAccentAcrylic(mainWindow, false);
         mainWindow.setBackgroundMaterial(material);
         if (material === "none") restoreNativeTransparency(mainWindow);
       }
     } catch {
-      this.deps.writeLog("WINDOW", "Native Acrylic is unavailable; using CSS glass fallback");
+      this.deps.writeLog("WINDOW", `Native glass (${material}) is unavailable; using CSS glass fallback`);
     }
   }
 

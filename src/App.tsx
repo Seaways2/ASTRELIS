@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { usePawBand } from "./app/usePawBand";
 import { useSkin } from "./stores/skinStore";
 import { resolveSkin, skinBrightness } from "./utils/skin";
+import { aeroSheet, aeroTint, colorModeOf } from "./utils/aeroGlass";
 import { LibraryMatchTaskHost } from "./components/LibraryMatchTaskHost";
 import { useAtmosphereStore } from "./stores/atmosphereStore";
 import { isVideoTrack } from "./utils/videoTrack";
@@ -90,7 +91,8 @@ export default function App() {
   const { t, tm, resolvedLanguage } = useI18n();
   const gpuCapabilities = useMemo(probeGpuVisualCapabilities, []);
   const [vstNotice, setVstNotice] = useState("");
-  const lightTheme = state.uiSettings.colorMode === "light" || (state.uiSettings.colorMode === "system" && systemLight);
+  const colorMode = colorModeOf(state.uiSettings);
+  const lightTheme = colorMode === "light" || (colorMode === "system" && systemLight);
   const lowPerformanceMode = state.uiSettings.lowPerformanceMode;
   const motionEnabled = state.uiSettings.animations && !lowPerformanceMode;
   // Visualizer hover and press effects follow their own setting, and stay off
@@ -108,6 +110,13 @@ export default function App() {
     && state.uiSettings.glassMaterial !== "none"
     && !lowPerformanceMode
   );
+  const skin = useSkin(s=>s.active);
+  // Immersive mode hides the chrome, but the scene keeps its theme.
+  // Only OBS needs the shell out of the transparent capture.
+  const shell = state.obsMode ? null : resolveSkin(skin);
+  const fixedShell = !!shell;
+  // Windows 7-style glass: blurred by Windows, tinted and polished by appearance/aero.css.
+  const aeroGlass = !fixedShell && !state.obsMode && !lowPerformanceMode && !customBackgroundActive && state.uiSettings.glassMaterial === "aero";
   const lightSurface = useMemo(() => {
     const mix = Math.max(0, Math.min(1, (state.uiSettings.windowOpacity - .25) / .75));
     const channel = (dim: number, bright: number) => Math.round(dim + (bright - dim) * mix);
@@ -181,14 +190,9 @@ export default function App() {
   const [showMeters, setShowMeters] = useState(() => readMetersShown(window.localStorage));
   useEffect(() => { writeMetersShown(window.localStorage, showMeters); }, [showMeters]);
   const [compactMode, setCompactMode] = useState(false);
-  const skin = useSkin(s=>s.active);
   const artReady = useSkin(s=>s.artReady);
-  // Immersive mode hides the chrome, but the scene keeps its theme.
-  // Only OBS needs the shell out of the transparent capture.
-  const shell = state.obsMode ? null : resolveSkin(skin);
   const shellLight = shell?.light ?? lightTheme;
   const chromeAccent = shell?.accent ?? interfaceAccent;
-  const fixedShell = !!shell;
   // A fixed theme's own brightness: a black veil over the opaque shell (no filter, which
   // would move fixed menus under the raised paw band and re-render the window each frame).
   const shellDim = shell ? skinBrightness(skin) : 1;
@@ -485,13 +489,14 @@ export default function App() {
     data-decor={shell && artReady ? "on" : undefined}
     data-skin-motion={motionEnabled && !lowPerformanceMode && !reducedMotion && pageVisible && !windowBackgrounded ? "on" : undefined}
     data-skin-playing={playbackActive ? "on" : undefined}
-    className={`app-shell ${videoSidebarMode ? `video-layout ${queueOpen ? "video-queue-open" : ""} ${videoVolumeOpen ? "video-volume-open" : ""}` : ""} ${visualsVisible ? "" : "visuals-suspended"} ${shellLight ? "theme-light" : "theme-dark"} ${shellLight ? "visual-light" : ""} ${maximized ? "maximized" : ""} ${titlebarHoldsForDoubleClick ? "popover-open" : ""} ${dragging ? "dragging" : ""} ${state.obsMode ? "obs-mode" : ""} ${!fixedShell && !state.obsMode && !lowPerformanceMode && state.uiSettings.glassMaterial !== "none" ? (!customBackgroundActive ? "native-glass" : "css-glass") : "glass-off"} ${immersiveMode ? "immersive-mode" : ""} ${immersiveMode && immersiveFullscreen ? "immersive-fullscreen" : ""} ${immersiveCursorHidden ? "immersive-cursor-hidden" : ""} ${compactMode ? "compact-mode" : ""} ${!fixedShell && customBackgroundActive ? "has-custom-background" : ""} ${motionEnabled ? "" : "animations-off"} ${lowPerformanceMode ? "low-performance-mode" : ""} ${gpuEffectsActive ? `gpu-effects-on gpu-effects-${gpuEffectsQuality}` : ""}`}
+    className={`app-shell ${videoSidebarMode ? `video-layout ${queueOpen ? "video-queue-open" : ""} ${videoVolumeOpen ? "video-volume-open" : ""}` : ""} ${visualsVisible ? "" : "visuals-suspended"} ${shellLight ? "theme-light" : "theme-dark"} ${shellLight ? "visual-light" : ""} ${maximized ? "maximized" : ""} ${titlebarHoldsForDoubleClick ? "popover-open" : ""} ${dragging ? "dragging" : ""} ${state.obsMode ? "obs-mode" : ""} ${!fixedShell && !state.obsMode && !lowPerformanceMode && state.uiSettings.glassMaterial !== "none" ? (!customBackgroundActive ? "native-glass" : "css-glass") : "glass-off"} ${aeroGlass ? "aero-glass" : ""} ${immersiveMode ? "immersive-mode" : ""} ${immersiveMode && immersiveFullscreen ? "immersive-fullscreen" : ""} ${immersiveCursorHidden ? "immersive-cursor-hidden" : ""} ${compactMode ? "compact-mode" : ""} ${!fixedShell && customBackgroundActive ? "has-custom-background" : ""} ${motionEnabled ? "" : "animations-off"} ${lowPerformanceMode ? "low-performance-mode" : ""} ${gpuEffectsActive ? `gpu-effects-on gpu-effects-${gpuEffectsQuality}` : ""}`}
     style={{
       ...(shell && {
         "--ear-band":band * 100 + "vh", "--skin-base":shell.base, "--skin-panel":shell.panel, "--skin-text":shell.text, "--skin-muted":shell.muted,
         "--skin-accent":shell.accent, "--skin-button":shell.button, "--skin-wave":shell.wave
       }),
       "--window-opacity": fixedShell || lowPerformanceMode ? 1 : state.uiSettings.windowOpacity,
+      ...(aeroGlass && { "--aero-tint": aeroTint(state.uiSettings.windowOpacity, compactMode), "--aero-sheet": aeroSheet(state.uiSettings.windowOpacity) }),
       "--custom-background-brightness": 1,
       "--custom-background-opacity": state.uiSettings.backgroundOpacity,
       "--light-surface": lightSurface,
@@ -506,8 +511,9 @@ export default function App() {
   >
     <AmbientBackground enabled={!state.obsMode && !lowPerformanceMode}
       accent={ambientAccent} light={lightTheme} lightSurface={lightSurface}
-      opacity={state.uiSettings.windowOpacity} customBackground={customBackgroundActive}
+      opacity={aeroGlass ? aeroTint(state.uiSettings.windowOpacity, compactMode) : state.uiSettings.windowOpacity} customBackground={customBackgroundActive}
       gpu={gpuEffectsActive} quality={gpuEffectsQuality} />
+    {aeroGlass && !immersiveMode && <div className="aero-sheen" aria-hidden="true"><i /></div>}
     {wallpaperShown && <BackgroundSlideshow url={customBackground.url} position={customBackground.position} />}
     {backgroundMenu && <div className="background-menu-backdrop" onClick={()=>setBackgroundMenu(null)} onContextMenu={e=>{e.preventDefault();setBackgroundMenu(null);}}>
       <button className="background-menu-item" role="menuitem" autoFocus style={{left:backgroundMenu.x,top:backgroundMenu.y}} onKeyDown={e=>{if(e.key==="Escape")setBackgroundMenu(null);}} onClick={nextBackground}>{t("background.next")}</button>

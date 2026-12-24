@@ -53,6 +53,7 @@ import { registerWaveformIpc } from "./ipc/waveformIpc";
 import { registerLyricsIpc } from "./ipc/lyricsIpc";
 import { registerAppearanceIpc, customBackgroundDirectory } from "./ipc/appearanceIpc";
 import { registerSystemAccentIpc } from "./ipc/systemAccentIpc";
+import { registerFaceDetectIpc } from "./ipc/faceDetectIpc";
 import { registerFileAssociationIpc } from "./ipc/fileAssociationIpc";
 import { registerPluginWindowAppearanceIpc } from "./ipc/pluginWindowAppearanceIpc";
 import { registerQueueIpc } from "./ipc/queueIpc";
@@ -384,12 +385,6 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       backgroundThrottling: false,
-      // FaceDetector for the mosaics' face-aware crop (src/utils/faceFraming.ts). Our own
-      // page only, never the online view; on Windows the faces are found on this
-      // machine by Windows.Media.FaceAnalysis, nothing is sent anywhere. Chromium 130
-      // names the feature "FaceDetector": "ShapeDetection" no longer exposes it
-      // (checked in Electron 33.4.11 on 2026-12-05).
-      enableBlinkFeatures: "FaceDetector",
       // The first paint already uses the interface size; syncWindowFit refines it after load.
       zoomFactor: scaledUiZoom(saved.width, saved.height, desktopPreferences.get().preferences.uiScale)
     }
@@ -444,7 +439,7 @@ function createWindow() {
   mainWindow.on("closed", () => windowResize.end());
   mainWindow.webContents.on("did-start-loading", () => windowResize.end());
   mainWindow.webContents.on("render-process-gone", () => windowResize.end());
-  mainWindow.webContents.on("console-message", (_event, _level, message) => {
+  mainWindow.webContents.on("console-message", ({ message }) => {
     if (!rendererPlaybackLog.accept(message)) rendererVisualizerLog.accept(message);
   });
   windowSurface.refreshOutline();
@@ -752,6 +747,7 @@ app.whenReady().then(async () => {
   queueStore = new QueueStore(app.getPath("userData"));
   registerQueueIpc({ getMainWindow: () => mainWindow, queueStore, writeLog });
   registerSystemAccentIpc({ getMainWindow: () => mainWindow });
+  registerFaceDetectIpc({ getMainWindow: () => mainWindow, log: message => writeLog("GPU", message) });
   // Settings -> Default player: build/file-associations.ps1 registers ASTRELIS.exe for the user;
   // Windows' default-apps page (ms-settings) is where the user makes it the default.
   registerFileAssociationIpc({

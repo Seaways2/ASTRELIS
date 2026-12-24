@@ -12,7 +12,7 @@ function load(file) {
   Function("exports", "module", ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(module.exports, module);
   return module.exports;
 }
-const { aeroTint, aeroSheet } = load("src/utils/aeroGlass.ts");
+const { aeroTint, aeroSheet, colorModeOf } = load("src/utils/aeroGlass.ts");
 const app = read("src/App.tsx"), styles = read("src/styles/appearance/aero.css");
 
 test("the glass is see-through at the default opacity and cards add only a thin film", () => {
@@ -30,13 +30,21 @@ test("card text stays readable over a mid-grey desktop at the default opacity", 
   // The quieter ink tiers are the ones aero.css sets for these surfaces.
   const hex = value => { assert.ok(styles.includes(value), value); return [1, 3, 5].map(at => parseInt(value.slice(at, at + 2), 16)); };
   const over = (top, alpha, below) => top.map((value, index) => value * alpha + below[index] * (1 - alpha));
-  for (const [name, tint, desktop, inks] of [
-    ["dark", [8, 14, 17], [128, 128, 128], [hex("#ffffff"), hex("#eaf1f3"), hex("#d5e0e3")]],
-    ["light", [239, 247, 248], [128, 128, 128], [hex("#071216"), hex("#142a31"), hex("#213a42")]]
-  ]) {
-    const page = over(tint, aeroSheet(.94), over(tint, aeroTint(.94), desktop));
-    for (const ink of inks) assert.ok(contrast(ink, page) >= 4.5, `${name} ${ink}: ${contrast(ink, page).toFixed(2)}`);
+  const page = over([8, 14, 17], aeroSheet(.94), over([8, 14, 17], aeroTint(.94), [128, 128, 128]));
+  for (const ink of ["#ffffff", "#eaf1f3", "#d5e0e3"].map(hex)) assert.ok(contrast(ink, page) >= 4.5, `${ink}: ${contrast(ink, page).toFixed(2)}`);
+});
+
+test("aero glass has one dark look and leaves the stored colour mode for the other materials", () => {
+  for (const colorMode of ["dark", "light", "system"]) {
+    assert.equal(colorModeOf({ glassMaterial: "aero", colorMode }), "dark");
+    for (const glassMaterial of ["mica", "acrylic", "none"]) assert.equal(colorModeOf({ glassMaterial, colorMode }), colorMode);
   }
+  assert.match(app, /const colorMode = colorModeOf\(state\.uiSettings\);\n {2}const lightTheme = colorMode === "light" \|\| \(colorMode === "system" && systemLight\);/);
+  assert.match(read("src/hooks/useWindowAppearance.ts"), /setColorTheme\(colorMode\)/);
+  const page = read("src/components/WorkspacePage.tsx");
+  assert.match(page, /aeroLocked = !skinLocked && state\.uiSettings\.glassMaterial === "aero"/);
+  assert.match(page, /<label \{\.\.\.\(aeroLocked \? \{ inert: "" \} : \{\}\)\}><span><span className="setting-title"><b>\{t\("appearance\.colorMode"\)\}/);
+  assert.doesNotMatch(styles, /theme-light/);
 });
 
 test("aero is a saved material, offered in the settings and used on the original theme only", () => {

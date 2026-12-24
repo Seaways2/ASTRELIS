@@ -56,6 +56,8 @@ export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, 
   const { t } = useI18n();
   const skinLocked = useSkin(s=>s.active.themeFamily!=="classic");
   const lock = skinLocked ? { inert: "" } : {};
+  // Aero glass has one look, like the themes: its colour mode row is locked.
+  const aeroLocked = !skinLocked && state.uiSettings.glassMaterial === "aero";
   const lowPerformanceMode = state.uiSettings.lowPerformanceMode;
   const gpuCapabilities = useMemo(probeGpuVisualCapabilities, []);
   const [backgroundBusy, setBackgroundBusy] = useState(false);
@@ -483,7 +485,7 @@ export function WorkspacePage({ page, devices, deviceId, deviceError, onDevice, 
     <SkinChooser />
     <section className="appearance-section panel"><SectionHeading icon={Palette}>{t("appearance.group.theme")}</SectionHeading>{skinLocked && <SkinLockNote />}
     <div className="appearance-controls" {...lock}>
-      <label><span><span className="setting-title"><b>{t("appearance.colorMode")}</b><Hint>{t("appearance.colorModeHint")}</Hint></span></span><select value={state.uiSettings.colorMode} onChange={(event) => state.setUiSetting("colorMode", event.target.value as "dark" | "light" | "system")}><option value="dark">{t("appearance.dark")}</option><option value="light">{t("appearance.light")}</option><option value="system">{t("appearance.system")}</option></select></label></div>
+      <label {...(aeroLocked ? { inert: "" } : {})}><span><span className="setting-title"><b>{t("appearance.colorMode")}</b><Hint>{t("appearance.colorModeHint")}</Hint></span></span>{aeroLocked ? <select disabled><option>{t("appearance.aeroMode")}</option></select> : <select value={state.uiSettings.colorMode} onChange={(event) => state.setUiSetting("colorMode", event.target.value as "dark" | "light" | "system")}><option value="dark">{t("appearance.dark")}</option><option value="light">{t("appearance.light")}</option><option value="system">{t("appearance.system")}</option></select>}</label></div>
     <div className="appearance-controls"><UiScaleSetting /></div>
     <div className="appearance-controls accent-source-controls" {...lock}><AccentSourceSetting /></div>
     <div className="theme-swatches" {...lock}>{themes.map(([name, color]) => <button aria-label={name} title={name} aria-pressed={state.accent === color} className={`theme-swatch ${state.accent === color ? "active" : ""}`} key={name} onClick={() => state.setAccent(color)}>

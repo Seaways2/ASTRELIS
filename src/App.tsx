@@ -2,7 +2,7 @@ import { createPortal } from "react-dom";
 import { usePawBand } from "./app/usePawBand";
 import { useSkin } from "./stores/skinStore";
 import { resolveSkin, skinBrightness } from "./utils/skin";
-import { aeroSheet, aeroTint } from "./utils/aeroGlass";
+import { aeroSheet, aeroTint, colorModeOf } from "./utils/aeroGlass";
 import { LibraryMatchTaskHost } from "./components/LibraryMatchTaskHost";
 import { useAtmosphereStore } from "./stores/atmosphereStore";
 import { isVideoTrack } from "./utils/videoTrack";
@@ -91,7 +91,8 @@ export default function App() {
   const { t, tm, resolvedLanguage } = useI18n();
   const gpuCapabilities = useMemo(probeGpuVisualCapabilities, []);
   const [vstNotice, setVstNotice] = useState("");
-  const lightTheme = state.uiSettings.colorMode === "light" || (state.uiSettings.colorMode === "system" && systemLight);
+  const colorMode = colorModeOf(state.uiSettings);
+  const lightTheme = colorMode === "light" || (colorMode === "system" && systemLight);
   const lowPerformanceMode = state.uiSettings.lowPerformanceMode;
   const motionEnabled = state.uiSettings.animations && !lowPerformanceMode;
   // Visualizer hover and press effects follow their own setting, and stay off
@@ -117,10 +118,10 @@ export default function App() {
   // Windows 7-style glass: blurred by Windows, tinted and polished by appearance/aero.css.
   const aeroGlass = !fixedShell && !state.obsMode && !lowPerformanceMode && !customBackgroundActive && state.uiSettings.glassMaterial === "aero";
   const lightSurface = useMemo(() => {
-    const mix = aeroGlass ? 1 : Math.max(0, Math.min(1, (state.uiSettings.windowOpacity - .25) / .75));
+    const mix = Math.max(0, Math.min(1, (state.uiSettings.windowOpacity - .25) / .75));
     const channel = (dim: number, bright: number) => Math.round(dim + (bright - dim) * mix);
     return `rgb(${channel(178, 239)} ${channel(198, 247)} ${channel(202, 248)})`;
-  }, [state.uiSettings.windowOpacity, aeroGlass]);
+  }, [state.uiSettings.windowOpacity]);
   const current = state.tracks[state.currentIndex];
   // The web player's state counts while it plays, or while it is the YouTube tab's mode;
   // a page loaded only to sign in (or left behind) does not take over the player bar.

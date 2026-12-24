@@ -10,3 +10,8 @@ export const aeroTint = (windowOpacity: number, compact = false) =>
 
 /** The thin film of cards, meters and the player bar. Pages have none: they lie on the bare glass. */
 export const aeroSheet = (windowOpacity: number) => .12 + .2 * clamp(windowOpacity);
+
+/** Aero glass has one look, as the interface themes do, and it is dark. The stored
+ * choice is kept for the other materials. */
+export const colorModeOf = <Mode extends string>(ui: { glassMaterial: string; colorMode: Mode }): Mode | "dark" =>
+  ui.glassMaterial === "aero" ? "dark" : ui.colorMode;

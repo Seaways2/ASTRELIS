@@ -18,7 +18,14 @@ JUCE 源码不在仓库里。编译原生宿主前先运行一次下面的脚本
 powershell -ExecutionPolicy Bypass -File scripts/setup-juce.ps1
 ```
 
-FFmpeg 可执行文件不属于源码包。需要波形解码测试或制作安装包时，将 Windows x64 的 `ffmpeg.exe` 放入 `ffmpeg/ffmpeg.exe`。对应许可证信息见 `THIRD-PARTY-NOTICES.md`。
+FFmpeg 和 mpv 的可执行文件不属于源码包。跑全部测试或制作安装包前运行下面两个脚本，它们把随安装包发布的同一版本放到 `ffmpeg/` 和 `video-engine/`，并核对 SHA-256：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/setup-ffmpeg.ps1
+powershell -ExecutionPolicy Bypass -File scripts/setup-video-engine.ps1
+```
+
+这两个版本的原下载地址已经失效，脚本改从已发布的 2.20.50 安装包（约 205 MB）里取，需要先装 [7-Zip](https://www.7-zip.org/)。对应许可证信息见 `THIRD-PARTY-NOTICES.md`。
 
 ## 安装依赖与源码运行
 
@@ -48,6 +55,8 @@ pnpm release
 ```
 
 `pnpm release`（`scripts/release.ps1`）在完整验证后打包，并自动处理两件事：找不到 pnpm 时依次尝试 corepack 和常见安装位置；源码路径含中文等非 ASCII 字符时临时用 `subst` 映射到空闲盘符再构建（CMake 在这类路径下会失败），结束后解除映射。已验证过、只想重新打包时加 `-SkipVerify`。等价的手动命令是 `pnpm dist:win`。
+
+不想在本机搭环境时，可以在 GitHub 的 Actions 页手动运行「Test build」，选要试的分支。它生成一个免安装的文件夹，解压后运行 `ASTRELIS.exe`。它和已安装的版本共用用户数据，试之前先退出正在运行的播放器。
 
 可视化真实歌曲调参：
 

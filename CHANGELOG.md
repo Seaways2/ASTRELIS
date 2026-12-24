@@ -9,6 +9,8 @@ Development notes in Chinese, newest first. For user-facing release notes in Eng
 - 修复发布依赖里的已知漏洞：axios、follow-redirects、node-forge、proxy-addr 等换到已修复的版本，在线音乐接口包的版本不变。自动检查新增发布依赖漏洞审计，出现高危或严重漏洞时失败。
 - 12 份阶段性设计笔记从根目录移到 `docs/notes`。
 - `THIRD-PARTY-NOTICES.md` 更正过期的状态说明，按现在的依赖重新统计许可证；`package.json` 的描述改为播放器；`BUILDING.md` 说明 Auralis 是旧名。
+- 固定的 mpv 版本在原地址已经删除：`scripts/setup-video-engine.ps1` 改为从已发布的安装包里取同一个文件，新增 `scripts/setup-ffmpeg.ps1` 同样取回 FFmpeg，都核对 SHA-256。自动检查恢复视频叠加测试，解码测试改用随安装包发布的 FFmpeg。
+- 新增手动运行的「Test build」，在 GitHub 上生成免安装的测试版。
 
 ## 2.20.50 Spout2 输出、设置页重新排版、主题推子只留图案
 

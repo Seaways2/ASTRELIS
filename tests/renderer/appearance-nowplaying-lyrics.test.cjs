@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { readAppSource } = require("./helpers/appSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -62,7 +63,7 @@ test("lyrics come from the online source or the local file; videos and the YouTu
   assert.match(source, /window\.desktop\?\.onlineSources\?\.lyrics\(/);
   assert.match(source, /window\.desktop\?\.library\?\.lyrics\?\.\(key\.slice\("local:"\.length\)\)/);
   assert.match(source, /if \(!track \|\| isVideoTrack\(track\) \|\| track\.missing\) return "";/);
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   // Not in OBS output (like the immersive card); immersive has its own switch.
   assert.match(app, /\{!videoActive && !videoLanding && !state\.obsMode && <NowPlayingLyrics track=\{onlineSession \? undefined : current\} \/>\}/);
   assert.match(app, /<LyricsToggle hidden=\{videoActive\} \/>/);

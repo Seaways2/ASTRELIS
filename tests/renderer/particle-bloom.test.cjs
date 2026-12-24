@@ -9,6 +9,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { bloomDrive, particleBloom, color, createVisualizerScene, defaultSettings, layoutOf } = require("../../scripts/lib/sceneHarness.cjs");
+const { readAppSource } = require("./helpers/appSource.cjs");
+const { fakeWindow, mountHook } = require("./helpers/hook-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
@@ -308,7 +310,7 @@ test("wiring: a GL failure reaches the page once and the bars stand in", () => {
   const canvas = read("src/visualizers/VisualizerCanvas.tsx");
   assert.match(canvas, /FALLBACK_MODE[^=]*= "spectrum"/);
   assert.match(canvas, /failedMode === mode \? FALLBACK_MODE : mode/);
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /glVisualsAvailable = state\.uiSettings\.gpuAccelerationEnabled && !lowPerformanceMode && gpuCapabilities\.webgl2/);
   assert.match(app, /<VisualizerCanvas mode=\{displayedVisualizer\} onFallback=\{showGlFallbackNote\}/);
   assert.match(app, /visual-mode-\$\{displayedVisualizer\}/);
@@ -316,7 +318,17 @@ test("wiring: a GL failure reaches the page once and the bars stand in", () => {
   assert.match(app, /<VisualizerPicker mode=\{displayedVisualizer\} glAvailable=\{glVisualsAvailable\}/);
   assert.match(picker, /!glAvailable && GL_VISUALIZER_MODES\.includes\(id\)/);
   assert.match(picker, /disabled=\{glOff\}/);
-  assert.match(app, /modes\.filter\(mode => glVisualsAvailable \|\| !GL_VISUALIZER_MODES\.includes\(mode\.id\)\)/, "the wheel skips it too");
+  // The wheel skips it too: from the mode before it on to the one after it.
+  const wheel = (visualizer, glVisualsAvailable) => {
+    const chosen = [];
+    mountHook({ file: "src/hooks/useVisualizerWheel", globals: { window: fakeWindow(), WheelEvent: { DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 }, performance: { now: () => 1e6 } }, stubs: {
+      "lucide-react": {}, "src/utils/visualizerMode": { VISUALIZER_MODES: ["spectrum", "particleBloom", "waveform"] }, "src/visualizers/visualizerScene": { GL_VISUALIZER_MODES: ["particleBloom"] }
+    } }, { visualizer, setVisualizer: mode => chosen.push(mode), uiSettings: { visualTransition: "fade" } }, glVisualsAvailable)
+      .result.handleVisualizerWheel({ deltaY: 100, deltaX: 0, deltaMode: 0, target: { closest: () => null }, preventDefault() {} });
+    return chosen;
+  };
+  assert.deepEqual(wheel("spectrum", true), ["particleBloom"]);
+  assert.deepEqual(wheel("spectrum", false), ["waveform"]);
   assert.match(app, /t\("visual\.glFailed"\)/);
 });
 

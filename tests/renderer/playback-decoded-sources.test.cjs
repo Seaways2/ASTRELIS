@@ -5,29 +5,22 @@
 // loaded and reported as a broken file.
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const ts = require("typescript");
-const { readAppSource } = require("./helpers/appSource.cjs");
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
+const { createPlayback, mountHook, settle } = require("./helpers/hook-harness.cjs");
 
-const appSource = readAppSource();
-const transpile = source => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-const appCallback = (name, deps, depsList = "\\[\\]") => {
-  const body = appSource.match(new RegExp(`const ${name} = useCallback\\(([\\s\\S]+?), ${depsList}\\);`))[1];
-  const names = Object.keys(deps);
-  return Function(...names, transpile(`const fn = ${body};`) + "\nreturn fn;")(...names.map(key => deps[key]));
-};
-const settle = () => new Promise(resolve => setImmediate(resolve));
+// The real useLocalPlayback on a given store.
+const localPlayback = ({ store, exports }, { audioEngine = {}, reports = [] } = {}) => mountHook({ file: "src/hooks/useLocalPlayback", stubs: {
+  "src/stores/playerStore": { usePlayerStore: store, awaitsDecodedSource: exports.awaitsDecodedSource }, "src/stores/vstRackStore": {},
+  "src/audio/AudioEngine": { audioEngine }, "src/app/playbackClock": {}
+} }, { videoActive: false, playing: false, setDeviceError: message => reports.push(message), t: (key, values) => `${key}:${values.name}` }).result;
 const raw = (id, extension = "ape") => ({ id, name: id, artist: "Artist", album: "Album", format: extension.toUpperCase(), size: 100,
   sourcePath: `C:/${id}.${extension}`, nativePath: undefined, url: `auralis-media://local/C:/${id}.${extension}` });
 const flac = id => ({ ...raw(id, "flac"), nativePath: `C:/${id}.flac` });
 const decoded = source => ({ ok: true, url: `auralis-media://local/cache/${source}.wav`, path: `cache/${source}.wav` });
 
-function errorHandler(store, code) {
+function errorHandler(loaded, code) {
   const reports = [];
-  const handle = appCallback("handleLocalPlaybackError", {
-    usePlayerStore: store, failedLocalPlaybackToken: { current: "" }, audioEngine: { element: { error: { code, message: "" } } },
-    setDeviceError: message => reports.push(message), t: (key, values) => `${key}:${values.name}`
-  }, "\\[t\\]");
+  const { handleLocalPlaybackError: handle } = localPlayback(loaded, { reports, audioEngine: { element: { error: { code, message: "" } } } });
   return { reports, handle };
 }
 const quietly = fn => {
@@ -59,7 +52,7 @@ test("a Web source failing while a chosen track is prepared does not cancel that
   assert.equal(s().tracks[s().currentIndex].id, "X");
   assert.equal(s().hasPendingPlay(), true);
   assert.equal(exports.awaitsDecodedSource(s().tracks[s().currentIndex]), true, "App does not load this url at all");
-  const { reports, handle } = errorHandler(store, 4);
+  const { reports, handle } = errorHandler({ store, exports }, 4);
   quietly(() => handle(tokenOf(store)));
   assert.deepEqual(reports, [], "the choice reports for itself");
   assert.equal(s().hasPendingPlay(), true, "still being prepared");
@@ -70,13 +63,13 @@ test("a Web source failing while a chosen track is prepared does not cancel that
 });
 
 test("a paused entry that fails reports only; a playing one moves on within its budget", async () => {
-  const { store } = loadPlayerStore({ desktop: { library: { prepare: async source => ({ ok: true, url: `prepared:${source}`, path: source }) } } });
+  const { store, exports } = loadPlayerStore({ desktop: { library: { prepare: async source => ({ ok: true, url: `prepared:${source}`, path: source }) } } });
   const s = () => store.getState();
   s().addQueueTracks(["A", "B", "C"].map(flac));
   // An automatic advance (it carries a skip budget) that the user paused.
   await s().playTrack(0, { navigateToNowPlaying: false, skipMissing: 3 });
   s().setPlaying(false);
-  const paused = errorHandler(store, 2);
+  const paused = errorHandler({ store, exports }, 2);
   quietly(() => paused.handle(tokenOf(store)));
   await settle();
   assert.equal(s().tracks[s().currentIndex].id, "A", "the pause is kept");
@@ -84,7 +77,7 @@ test("a paused entry that fails reports only; a playing one moves on within its 
   assert.deepEqual(paused.reports, ["playback.failed:A"]);
   // The budget is kept for when it plays again.
   s().setPlaying(true);
-  const playing = errorHandler(store, 3);
+  const playing = errorHandler({ store, exports }, 3);
   quietly(() => playing.handle(tokenOf(store)));
   assert.deepEqual(playing.reports, ["playback.failedSkipped:A"]);
   await settle();
@@ -97,7 +90,7 @@ test("Play prepares an entry that became current unprepared, keeping its request
   const calls = [];
   const { store, exports } = loadPlayerStore({ desktop: { library: { prepare: async source => { calls.push(source); return answer(source); } } } });
   const s = () => store.getState();
-  const prepareCurrentEntry = appCallback("prepareCurrentEntry", { usePlayerStore: store, awaitsDecodedSource: exports.awaitsDecodedSource });
+  const { prepareCurrentEntry } = localPlayback({ store, exports });
   // A restored queue: the APE is current with its bookmark, never prepared.
   store.setState({ tracks: [raw("X"), flac("B")], currentIndex: 0, currentTime: 42, duration: 0, localPlayRequest: 5 });
   s().setPlaying(true);
@@ -128,12 +121,31 @@ test("Play prepares an entry that became current unprepared, keeping its request
   assert.equal(s().tracks[s().currentIndex].id, "Z");
 });
 
-test("App never loads an unprepared original file and prepares it on Play", () => {
+test("App never loads an unprepared original file and prepares it on Play", async () => {
+  const prepared = [];
+  const player = createPlayback({ tracks: [raw("X")], state: { currentTime: 42 },
+    desktop: { library: { prepare: async source => { prepared.push(source); return decoded(source); } } } });
+  await player.settle();
   // Load chain: such an entry is not handed to the element, whose "error"
   // would report a good file as broken.
-  assert.match(appSource, /const unprepared = awaitsDecodedSource\(current\);\s*void \(async \(\) => \{\s*try \{\s*await fadeOutPreviousTrack\(\);/);
+  assert.deepEqual([player.of("load"), player.of("stop").length, prepared], [[], 1, []], "paused: only silence");
+  assert.equal(player.playback.localWebSourceToken.current, "");
   // Its prepared url is a new source of the same request, not a failed one.
-  assert.match(appSource, /if \(unprepared\) \{ audioEngine\.stop\(\); if \(usePlayerStore\.getState\(\)\.playing\) void prepareCurrentEntry\(\); return; \}\s*failedLocalPlaybackToken\.current = "";\s*localWebSourceToken\.current = playbackToken;\s*audioEngine\.load\(current\.url\);/);
+  player.playback.failedLocalPlaybackToken.current = player.token();
+  const token = player.token();
   // Transport: Play on it prepares instead of waiting for a source that never loads.
-  assert.match(appSource, /if \(state\.playing\) \{[^}]*?if \(awaitsDecodedSource\(current\)\) void prepareCurrentEntry\(\);\s*else if \(localWebSourceToken\.current === playToken\) \{/);
+  player.s().setPlaying(true);
+  await player.settle();
+  assert.deepEqual(prepared, ["C:/X.ape"]);
+  assert.equal(player.token(), token, "the same request");
+  assert.deepEqual(player.of("load"), [["load", decoded("C:/X.ape").url]]);
+  assert.equal(player.playback.failedLocalPlaybackToken.current, "");
+  assert.equal(player.playback.localWebSourceToken.current, token);
+  assert.deepEqual(player.of("play"), [["play"]]);
+  assert.deepEqual(player.notices, []);
+  // One that becomes current while playing (a removal moved it into place) is prepared by the load chain.
+  player.store.setState({ tracks: [raw("Y", "dsf")], currentIndex: 0, currentTime: 0 });
+  await player.settle();
+  assert.deepEqual(prepared, ["C:/X.ape", "C:/Y.dsf"]);
+  assert.deepEqual(player.of("load").at(-1), ["load", decoded("C:/Y.dsf").url]);
 });

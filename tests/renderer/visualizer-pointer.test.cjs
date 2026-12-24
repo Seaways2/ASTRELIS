@@ -7,6 +7,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { load, createVisualizerScene, installCanvasGlobals, layoutOf, song, smoothFrequencyFrame, defaultSettings } = require("../../scripts/lib/sceneHarness.cjs");
+const { readAppSource } = require("./helpers/appSource.cjs");
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
@@ -271,7 +272,7 @@ test("the page sends the pointer to the scene only when interaction is on", () =
   assert.match(canvas, /if \(event\.button !== 0\) return;/);
   // Moves are coalesced to one message a frame; presses go at once.
   assert.match(canvas, /if \(!frame\) frame = requestAnimationFrame\(\(\) => \{ frame = 0; send\(\); \}\);/);
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /const visualizerInteractive = state\.visualSettings\.pointerInteraction && !lowPerformanceMode && !reducedMotion && !state\.obsMode;/);
   assert.match(app, /interactive=\{visualizerInteractive\}/);
   assert.match(read("src/app/VisualTuningPanel.tsx"), /state\.setVisualSetting\("pointerInteraction", e\.target\.checked\)/);

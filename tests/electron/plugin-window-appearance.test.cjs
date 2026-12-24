@@ -5,6 +5,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const Module = require("node:module");
+const { readAppSource } = require("../renderer/helpers/appSource.cjs");
+const { mountHook } = require("../renderer/helpers/hook-harness.cjs");
 const { readMainProcessSource } = require("../helpers/mainProcessSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
@@ -91,9 +93,23 @@ test("the native host draws the title bar from the appearance, not fixed colours
 });
 
 test("the renderer reports dark/light, the theme accent and the readable accent as hex", () => {
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /const chromeAccent = shell\?\.accent \?\? interfaceAccent/);
   assert.match(app, /const shellLight = shell\?\.light \?\? lightTheme/);
-  assert.match(app, /window\.desktop\?\.setPluginWindowAppearance\?\.\(pluginWindowAppearanceOf\(shellLight, shell\?\.accent \?\? accentTarget, chromeAccent\)\);\s*\}, \[shellLight, shell\?\.accent, accentTarget, chromeAccent\]\);/);
+  const sent = [];
+  const props = { state: { obsMode: false, uiSettings: { glassMaterial: "none", colorMode: "dark" } }, shell: null, fixedShell: false, shellLight: false, lightTheme: false,
+    accentTarget: "rgb(16, 32, 110)", chromeAccent: "#8899ff", lowPerformanceMode: false, customBackgroundActive: false };
+  const appearance = mountHook({ file: "src/hooks/useWindowAppearance", globals: {
+    window: { desktop: { setWindowGlass() {}, setColorTheme() {}, setPluginWindowAppearance: value => sent.push(value) } }, document: { documentElement: { style: {} } } } }, props);
+  assert.deepEqual(sent, [{ theme: "dark", accent: "#10206e", accentText: "#8899ff" }]);
+  appearance.update({ ...props, customBackgroundActive: true });
+  assert.equal(sent.length, 1, "only a change of the theme is sent");
+  // Each of the four values is one; a skin's own accent goes before the chosen one.
+  appearance.update({ ...props, shellLight: true });
+  appearance.update({ ...props, shellLight: true, accentTarget: "#112233" });
+  appearance.update({ ...props, shellLight: true, accentTarget: "#112233", chromeAccent: "#445566" });
+  appearance.update({ ...props, shellLight: true, accentTarget: "#112233", chromeAccent: "#445566", shell: { accent: "#778899" } });
+  assert.deepEqual(sent.slice(1).map(value => [value.theme, value.accent, value.accentText]),
+    [["light", "#10206e", "#8899ff"], ["light", "#112233", "#8899ff"], ["light", "#112233", "#445566"], ["light", "#778899", "#445566"]]);
   assert.match(read("electron/preload.ts"), /setPluginWindowAppearance: \(appearance: [^)]*\) => ipcRenderer\.send\("window:plugin-appearance", appearance\)/);
 });

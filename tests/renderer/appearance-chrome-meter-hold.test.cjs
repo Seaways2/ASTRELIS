@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { createPlayback } = require("./helpers/hook-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -75,14 +76,28 @@ test("the channel strip's level columns hold their peaks too, upright and withou
   assert.doesNotMatch(strip, /<span className="channel-meter-hold"/);
 });
 
-test("stream data: the native output's rate and bit depth, never a permanent 'unavailable'", () => {
+test("stream data: the native output's rate and bit depth, never a permanent 'unavailable'", async () => {
   const panel = read("src/components/MeterPanel.tsx");
   assert.doesNotMatch(panel, /t\("meter\.unavailable"\)/);
   assert.match(panel, /outputFormat\?\.bitDepth \? <div className="data-output">/);
   const store = read("src/stores/outputFormatStore.ts");
   assert.match(store, /command\(\{ type: "device-status" \}\)/);
-  const app = read("src/App.tsx");
-  assert.match(app, /statusFailures = 0;\n\s*reportNativeOutputFormat\(status\);/);
-  assert.match(app, /if \(!nativePlayback \|\| videoActive\) clearNativeOutputFormat\(\);/);
+  // Each good status reports the format (null: cleared); it is gone when something else plays.
+  let status = { ok: true, position: 1, duration: 200, sampleRate: 96000 };
+  const player = createPlayback({ tracks: [{ id: "A", name: "A", format: "FLAC", url: "a", sourcePath: "C:/a.flac", nativePath: "C:/a.flac" }],
+    props: { nativePlayback: true }, reply: command => command.type === "status" ? status : { ok: true } });
+  await player.settle();
+  assert.deepEqual(player.formats, []);
+  await player.window.run("interval");
+  assert.deepEqual(player.formats, [status]);
+  await player.update({ videoActive: true });
+  assert.deepEqual(player.formats.slice(1), [null]);
+  await player.update({ videoActive: false });
+  status = { ok: false, error: "busy" };
+  await player.window.run("interval");
+  assert.equal(player.formats.length, 2, "a failed status says nothing about the format");
+  await player.update({ nativePlayback: false });
+  assert.equal(player.formats.at(-1), null);
+  assert.equal(player.formats.length, 3);
   assert.equal(read("src/i18n/appearance/chrome.ts").split('"meter.outputTag":').length - 1, 3);
 });

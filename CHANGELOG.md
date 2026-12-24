@@ -16,6 +16,7 @@ Development notes in Chinese, newest first. For user-facing release notes in Chi
 - `global.css`（3835 行）按原顺序切成 `src/styles/global/` 里的 14 个文件，`global.css` 只剩导入清单。构建出的 CSS 和切分前逐字节相同。
 - `electron/main.ts`（2637 行）拆出窗口拖动与贴边、在线视图、原生音频、视频、托盘、媒体库启动等 21 个模块，`main.ts` 剩 852 行，只管启动和接线。新增 37 项行为测试。
 - `playerStore.ts`（1329 行）按队列、播放、媒体库、设置拆到 `src/stores/player/`，原文件只负责组合，对外导出不变。一批只比对源码文字的测试改成真正运行状态仓库的行为测试。
+- `App.tsx`（2083 行）拆成 20 个 hook 和 6 个组件，剩 610 行。播放、输出、窗口外观等只比对源码文字的测试改成真正运行这些 hook。
 - 新增手动运行的「Test build」，在 GitHub 上生成免安装的测试版。解压后运行里面的 `start-test-build.cmd`：数据放在它自己的 `Test data` 文件夹，不碰已安装的版本。上传前会先在 GitHub 上启动一次，打不开就不上传。
 
 ## 2.20.50 Spout2 输出、设置页重新排版、主题推子只留图案

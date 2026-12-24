@@ -7,6 +7,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createVisualizerScene, installCanvasGlobals, layoutOf, song, smoothFrequencyFrame, defaultSettings } = require("../../scripts/lib/sceneHarness.cjs");
+const { readAppSource } = require("./helpers/appSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -152,7 +153,7 @@ test("the worker skips resting scenes and tells the page; the page stops and res
   assert.match(host, /else if \(data\.type === "rest"\) restListeners\.get\(data\.id\)\?\.\(data\.resting\);/);
   assert.match(host, /if \(this\.scene\?\.resting\(\)\) this\.pauseTick\(\);/);
   assert.match(host, /if \(this\.stopped \|\| this\.disposed \|\| this\.frame\) return;/);
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /playbackActive=\{lowPerformanceMode \? false : playbackActive\}[^\n]*playing=\{playbackActive\}/);
   assert.match(read("src/visualizers/VisualizerCanvas.tsx"), /playing = playbackActive,/);
 });

@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readAppSource } = require("./helpers/appSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -12,7 +13,7 @@ const css = read("src/styles/appearance/nowplaying.css");
 const section = css.match(/\/\* ---- Immersive "now playing" card[\s\S]*?(?=\/\* ----|$)/)[0];
 
 test("the card shows only in immersive mode, never in OBS output or over a video", () => {
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /\{immersiveMode && !state\.obsMode && !videoActive && <NowPlayingCaption trackKey=\{onlineSession \? `online\|\$\{displayName\}` : current\?\.id \|\| ""\}\n\s*title=\{displayName\} artist=\{displayArtist\} cover=\{displayCover\} wake=\{immersiveControlsVisible\} \/>\}/);
 });
 

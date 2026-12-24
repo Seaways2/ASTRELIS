@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
@@ -27,7 +28,7 @@ test("the fade is a short opacity transition, off with reduced motion, animation
 });
 
 test("the mosaic view keeps the fade next to its own object-position transition", () => {
-  const global = read("src/styles/global.css");
+  const global = readGlobalStyles();
   // global.css gives mosaic covers a more specific transition that would replace the fade.
   assert.match(global, /\.library-view-mosaic \.library-entry-media img \{ transition: object-position \.35s ease; \}/);
   const mosaic = "\\.library-view-mosaic \\.library-entry-media img\\.library-thumbnail-fade";

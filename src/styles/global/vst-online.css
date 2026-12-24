@@ -1,0 +1,294 @@
+.vst-workspace { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(330px, .85fr) minmax(420px, 1.15fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+.vst-engine-status { grid-column: 1 / -1; min-height: 64px; padding: 11px 16px; display: grid; grid-template-columns: 22px minmax(0, 1fr) 104px 118px; align-items: center; gap: 13px; border: 1px solid rgba(255,184,77,.25); background: rgba(255,184,77,.055); }
+.vst-engine-status > svg { width: 22px; color: #ffb84d; }
+.vst-engine-status div { min-width: 0; display: grid; gap: 4px; }
+.vst-engine-status b { font: 600 10px "JetBrains Mono"; letter-spacing: .12em; color: #ffcb79; }
+.vst-engine-status span { color: var(--ink-secondary); font-size: 10px; }
+.vst-engine-status > button { width: 104px; justify-self: center; padding: 8px 12px; color: var(--ink-secondary); background: rgba(255,255,255,.025); border: 1px solid rgba(126,169,176,.16); font: 10px "JetBrains Mono"; white-space: nowrap; }
+.vst-engine-status > button:hover, .vst-engine-status > button.active { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 38%, transparent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.vst-engine-status > button:disabled { opacity: .42; cursor: not-allowed; }
+.vst-engine-status em { width: 118px; text-align: right; overflow: hidden; text-overflow: ellipsis; color: #ffb84d; font: normal 10px "JetBrains Mono"; white-space: nowrap; }
+.vst-engine-status.online { border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.vst-engine-status.online > svg, .vst-engine-status.online b, .vst-engine-status.online em { color: var(--accent); }
+.vst-browser, .vst-chain { min-height: 0; padding: 14px; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; gap: 11px; overflow: hidden; }
+.vst-browser { grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; }
+.vst-browser > header, .vst-chain > header { display: flex; align-items: center; justify-content: space-between; }
+.vst-browser h3, .vst-chain h3 { margin: 3px 0 0; font-size: 13px; }
+.vst-tools { display: flex; gap: 4px; }
+.vst-tools button, .vst-slot > button { width: 31px; height: 31px; display: grid; place-items: center; color: #778b90; background: rgba(255,255,255,.025); border: 1px solid rgba(126,169,176,.12); }
+.vst-tools button:hover, .vst-slot > button:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.vst-tools svg, .vst-slot > button svg { width: 14px; }
+.vst-scan-summary { min-height: 47px; display: grid; grid-template-columns: repeat(4, minmax(62px, 1fr)); border: 1px solid rgba(126,169,176,.12); background: rgba(3,9,11,.3); }
+.vst-scan-summary > span { min-width: 0; padding: 7px 9px; display: grid; gap: 3px; border-right: 1px solid rgba(126,169,176,.1); }
+.vst-scan-summary > span:last-of-type { border-right: 0; }
+.vst-scan-summary small { overflow: hidden; text-overflow: ellipsis; color: var(--ink-secondary); font: 10px "JetBrains Mono"; white-space: nowrap; }
+.vst-scan-summary b { color: var(--accent); font: 12px "JetBrains Mono"; }
+.vst-scan-summary .failed b { color: #ff816f; }
+.vst-scan-meta { position: relative; grid-column: 1 / -1; min-height: 36px; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; border-top: 1px solid rgba(126,169,176,.08); }
+.vst-scan-meta > em { min-width: 0; overflow: hidden; color: var(--ink-secondary); font: normal 10px "JetBrains Mono"; text-overflow: ellipsis; white-space: nowrap; }
+.vst-quarantine-list { max-height: 74px; overflow-y: auto; display: grid; gap: 4px; }
+.vst-quarantine-list > div { min-height: 35px; padding: 4px 5px 4px 9px; display: grid; grid-template-columns: 18px minmax(0,1fr) 28px; align-items: center; gap: 7px; color: #ff9f65; border: 1px solid rgba(255,129,111,.2); background: rgba(255,129,111,.045); }
+.vst-quarantine-list > div > svg { width: 15px; }
+.vst-quarantine-list span { min-width: 0; display: grid; gap: 2px; }
+.vst-quarantine-list b, .vst-quarantine-list small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 10px "JetBrains Mono"; }
+.vst-quarantine-list small { color: #b07c6e; }
+.vst-quarantine-list button { width: 28px; height: 28px; display: grid; place-items: center; color: #ff9f65; border: 1px solid rgba(255,129,111,.2); background: transparent; }
+.vst-quarantine-list button svg { width: 12px; }
+.vst-directory-list { max-height: 94px; overflow-y: auto; display: grid; gap: 4px; scrollbar-width: thin; scrollbar-color: rgba(130,173,180,.25) transparent; }
+.vst-directory-menu { min-width: 0; position: static; }
+.vst-directory-menu-trigger { width: 118px; min-height: 26px; padding: 3px 7px; display: grid; grid-template-columns: 18px minmax(0,1fr) 14px; align-items: center; gap: 5px; color: #87999e; text-align: left; background: rgba(3,9,11,.28); border: 0; border-left: 1px solid rgba(126,169,176,.11); }
+.vst-directory-menu-trigger > svg { width: 14px; }
+.vst-directory-menu-trigger > svg:last-child { transition: transform .16s ease; }
+.vst-directory-menu.open .vst-directory-menu-trigger > svg:last-child { transform: rotate(180deg); }
+.vst-directory-menu-trigger span { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.vst-directory-menu-trigger b { overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.vst-directory-menu-trigger small { color: var(--accent); font: 10px "JetBrains Mono"; }
+.vst-directory-menu .vst-directory-list { position: absolute; z-index: 12; top: calc(100% + 4px); left: 0; right: 0; max-height: 150px; padding: 5px; background: #081014; border: 1px solid rgba(126,169,176,.2); box-shadow: 0 12px 28px rgba(0,0,0,.42); }
+.vst-directory { min-width: 0; min-height: 34px; padding: 4px 5px; display: grid; grid-template-columns: 27px minmax(0, 1fr) 27px; align-items: center; gap: 7px; border: 1px solid rgba(126,169,176,.1); background: rgba(3,9,11,.26); }
+.vst-directory > span { min-width: 0; display: grid; gap: 2px; }
+.vst-directory b, .vst-directory small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vst-directory b { color: #9aabb0; font: 10px "JetBrains Mono"; }
+.vst-directory small { color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
+.vst-directory > button { width: 27px; height: 27px; display: grid; place-items: center; color: var(--ink-tertiary); background: transparent; border: 1px solid rgba(126,169,176,.1); }
+.vst-directory > button svg { width: 12px; }
+.vst-directory.enabled .vst-directory-toggle, .vst-directory.ready small { color: var(--accent); }
+.vst-directory.disabled { opacity: .48; }
+.vst-directory.missing small, .vst-directory.access-denied small, .vst-directory.scanner-error small { color: #ff816f; }
+.vst-directory-remove:hover { color: #ff816f; border-color: rgba(255,129,111,.35); }
+.spin { animation: vst-spin .8s linear infinite; }
+@keyframes vst-spin { to { transform: rotate(360deg); } }
+.vst-search { height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 8px; border: 1px solid rgba(126,169,176,.14); background: rgba(3,9,11,.35); }
+.vst-search svg { width: 14px; color: var(--ink-tertiary); }
+.vst-search input { min-width: 0; flex: 1; color: #d9e4e7; background: transparent; border: 0; outline: 0; font-size: 10px; }
+.vst-search > b { color: var(--accent); font: 10px "JetBrains Mono"; white-space: nowrap; }
+.vst-plugin-list, .vst-rack-list { min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 5px; scrollbar-width: thin; scrollbar-color: rgba(130,173,180,.25) transparent; }
+.vst-plugin-list > button { min-height: 50px; padding: 7px 10px; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 9px; text-align: left; color: var(--ink-secondary); background: rgba(255,255,255,.018); border: 1px solid rgba(126,169,176,.08); }
+.vst-plugin-list > button:hover { color: #dbe7e9; background: color-mix(in srgb, var(--accent) 5%, transparent); border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+.vst-plugin-list svg { width: 17px; color: var(--accent); }
+.vst-plugin-list div { min-width: 0; display: grid; gap: 4px; }
+.vst-plugin-list b { font-size: 10px; }
+.vst-plugin-list small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
+.vst-plugin-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
+.vst-plugin-list em { color: var(--ink-tertiary); font: normal 10px "JetBrains Mono"; }
+.vst-plugin-list > button.unsupported { opacity: .48; cursor: not-allowed; }
+.vst-plugin-list > button.unsupported svg, .vst-plugin-list > button.unsupported em { color: #ff9f65; }
+.vst-browser footer { display: flex; justify-content: space-between; color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
+.vst-scan-progress { display: grid; gap: 5px; }
+.vst-scan-progress > div { display: flex; justify-content: space-between; color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
+.vst-scan-progress b { color: var(--accent); font-weight: 500; }
+.vst-scan-progress progress { width: 100%; height: 3px; appearance: none; border: 0; background: rgba(126,169,176,.12); }
+.vst-scan-progress progress::-webkit-progress-bar { background: rgba(126,169,176,.12); }
+.vst-scan-progress progress::-webkit-progress-value { background: var(--accent); box-shadow: 0 0 7px color-mix(in srgb, var(--accent) 55%, transparent); }
+.vst-scan-progress small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
+.vst-scan-current { min-width: 0; display: grid !important; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; }
+.vst-scan-current > small { min-width: 0; }
+.vst-scan-actions { display: flex; gap: 5px; }
+.vst-scan-actions button { height: 25px; display: flex; align-items: center; gap: 4px; padding: 0 8px; color: #9b8a68; border: 1px solid rgba(214,166,84,.24); background: rgba(86,61,20,.12); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.vst-scan-actions button:hover:not(:disabled) { color: #f0b75c; border-color: rgba(240,183,92,.48); background: rgba(110,73,17,.22); }
+.vst-scan-actions button:last-child { color: #d9856f; border-color: rgba(217,95,73,.25); }
+.vst-scan-actions button svg { width: 11px; }
+.vst-scan-actions button:disabled { opacity: .35; }
+.vst-warning { padding: 9px 11px; color: #d3a457; background: rgba(255,184,77,.05); border-left: 2px solid #ffb84d; font-size: 10px; }
+.vst-chain { grid-template-rows: auto auto minmax(0, 1fr); }
+.vst-chain > header > b { color: var(--ink-secondary); font: 10px "JetBrains Mono"; }
+.vst-slot { min-height: 55px; padding: 7px 8px; display: grid; grid-template-columns: 28px 31px minmax(0, 1fr) 31px 31px 31px 31px; gap: 5px; align-items: center; background: rgba(255,255,255,.018); border: 1px solid rgba(126,169,176,.1); }
+.vst-slot > span { color: var(--ink-tertiary); font: 10px "JetBrains Mono"; text-align: center; }
+.vst-slot > div { min-width: 0; padding-left: 6px; display: grid; gap: 4px; }
+.vst-slot b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
+.vst-slot small { min-width: 0; overflow: hidden; color: var(--ink-secondary); font: 10px "JetBrains Mono"; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .vst-slot .vst-power { color: var(--accent) !important; }
+.app-shell .vst-slot.enabled { border-left: 2px solid var(--accent); }
+.vst-slot.bypassed { opacity: .48; }
+.vst-empty { min-height: 100px; display: grid; place-items: center; color: var(--ink-secondary); font-size: 10px; }
+
+.online-browser { width: 100%; height: 100%; min-height: 0; display: grid; grid-template-rows: 43px minmax(0, 1fr); border: 1px solid rgba(126,169,176,.14); background: rgba(8,14,17,.72); overflow: hidden; }
+.online-browser.online-multi { grid-template-rows: 56px minmax(0, 1fr); }
+.online-provider-tabs { z-index: 3; display: flex; align-items: stretch; padding: 0 12px; gap: 5px; background: rgba(7,13,16,.94); border-bottom: 1px solid rgba(126,169,176,.14); }
+.online-provider-tabs button { position: relative; min-width: 174px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 20px; color: var(--ink-secondary); background: transparent; border-bottom: 2px solid transparent; font: 11px "JetBrains Mono", "Yu Gothic UI", sans-serif; letter-spacing: .07em; }
+.online-provider-tabs button:hover { color: #b8c8cb; background: rgba(255,255,255,.018); }
+.online-provider-tabs button.active { color: var(--accent); border-bottom-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.online-provider-tabs button > svg { width: 18px; }
+.online-provider-tabs button > span { width: 23px; height: 23px; display: grid; place-items: center; border: 1px solid currentColor; font-size: 10px; }
+.online-provider-tabs button > i { color: #49df9a; font: normal 10px "JetBrains Mono"; }
+.online-provider-content { min-width: 0; min-height: 0; }
+.youtube-provider { display: grid; grid-template-rows: 43px minmax(0, 1fr); }
+/* The YouTube Music tab: the stream page, with Google sign-in laid over it while it runs. */
+.youtube-music-tab { position: relative; min-width: 0; min-height: 0; display: grid; }
+.youtube-music-tab > .stream-source { min-height: 0; }
+.youtube-sign-in { position: absolute; inset: 0; z-index: 4; display: grid; grid-template-rows: 43px minmax(0, 1fr); background: #080d10; }
+.browser-toolbar.youtube-sign-in-bar { grid-template-columns: auto minmax(0, 1fr) auto; }
+.youtube-sign-in-title { min-width: 0; display: flex; align-items: center; gap: 9px; color: #c8d5d8; font-size: 10px; }
+.youtube-sign-in-title svg { width: 14px; flex: none; color: #45e397; }
+.youtube-sign-in-title span { overflow: hidden; color: var(--ink-secondary); font-size: 10px; white-space: nowrap; text-overflow: ellipsis; }
+.youtube-sign-in-close, .youtube-mode-switch { height: 29px; padding: 0 12px; display: flex; align-items: center; gap: 6px; color: #9db0b4; background: transparent; border: 1px solid rgba(126,169,176,.18); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; white-space: nowrap; }
+.youtube-sign-in-close svg, .youtube-mode-switch svg { width: 13px; }
+.youtube-sign-in-close:hover, .youtube-mode-switch:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.netease-user-toolbar button.youtube-mode-switch { margin-left: auto; color: var(--ink-secondary); background: transparent; border-color: rgba(126,169,176,.16); }
+.browser-toolbar.with-mode { grid-template-columns: auto minmax(220px, 1fr) 112px auto; }
+.browser-toolbar { z-index: 2; display: grid; grid-template-columns: auto minmax(220px, 1fr) 112px; align-items: center; gap: 10px; padding: 0 9px; background: #0b1316; border-bottom: 1px solid rgba(126,169,176,.14); }
+.browser-nav { display: flex; gap: 2px; }
+.browser-nav button { width: 29px; height: 29px; display: grid; place-items: center; background: transparent; color: #7b8c90; border-radius: 3px; }
+.browser-nav button:hover:not(:disabled) { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.browser-nav button:disabled { opacity: .28; cursor: default; }
+.browser-nav svg { width: 14px; }
+.browser-toolbar form { height: 28px; display: grid; grid-template-columns: 25px 1fr; align-items: center; background: #111c20; border: 1px solid rgba(126,169,176,.15); }
+.browser-toolbar form svg { width: 13px; justify-self: center; color: #45e397; }
+.browser-toolbar input { min-width: 0; width: 100%; padding: 0 7px 0 0; color: #a9b7ba; background: transparent; border: 0; font: 10px "JetBrains Mono"; }
+.loopback-status { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0; color: var(--ink-secondary); background: transparent; font: 10px "JetBrains Mono"; }
+.loopback-status i { width: 5px; height: 5px; border-radius: 50%; background: #45e397; box-shadow: 0 0 6px #45e397; }
+.loopback-status svg { width: 12px; color: var(--accent); }
+.loopback-status.active { color: #45e397; }
+.loopback-status.error { color: #ef777f; }
+.loopback-status.error i { background: #ef777f; box-shadow: 0 0 6px #ef777f; }
+.browser-surface { min-width: 0; min-height: 0; position: relative; display: grid; place-items: center; background: #080d10; }
+.browser-surface > div { display: grid; justify-items: center; gap: 10px; color: var(--ink-secondary); font-size: 10px; }
+.browser-surface svg { width: 25px; color: var(--accent); }
+.netease-provider { display: flex; flex-direction: column; background: radial-gradient(circle at 82% 0, color-mix(in srgb, var(--accent) 7%, transparent), transparent 35%), rgba(7,13,16,.62); }
+.netease-search { margin: 9px 12px 5px; display: grid; grid-template-columns: 31px minmax(0, 1fr) 70px; align-items: center; border: 1px solid rgba(126,169,176,.2); background: rgba(5,11,14,.72); }
+.netease-search > svg { width: 13px; justify-self: center; color: var(--accent); }
+.netease-search input { min-width: 0; height: 33px; padding: 0 5px; color: #c8d5d8; background: transparent; border: 0; outline: 0; font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.netease-search button { align-self: stretch; color: #071013; background: var(--accent); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.netease-search button:disabled { opacity: .4; }
+.netease-search button svg { width: 13px; }
+.netease-status { margin: 0 12px; display: flex; justify-content: space-between; align-items: center; color: var(--ink-secondary); font: 10px "JetBrains Mono"; letter-spacing: .08em; }
+.netease-status span { display: flex; align-items: center; gap: 6px; }
+.netease-status i { width: 4px; height: 4px; border-radius: 50%; background: #45e397; box-shadow: 0 0 7px #45e397; }
+.netease-status b { color: var(--ink-secondary); font-weight: 400; }
+.netease-user-toolbar { min-height: 54px; margin: 5px 17px 0; display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 7px 12px; border: 1px solid rgba(126,169,176,.14); background: rgba(8,15,18,.66); }
+.netease-user-toolbar img { width: 31px; height: 31px; border-radius: 50%; object-fit: cover; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 9%, transparent); }
+.netease-user-toolbar > b { min-width: 105px; flex: 1; color: #c8d5d8; font-size: 10px; font-weight: 600; }
+.netease-user-toolbar button { height: 32px; padding: 0 14px; display: flex; align-items: center; gap: 6px; color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, rgba(8,15,18,.8)); border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.netease-user-toolbar button svg { width: 13px; }
+.netease-user-toolbar button:hover:not(:disabled) { color: #061013; background: var(--accent); }
+.netease-qr-panel { position: relative; margin: 6px 12px 1px; min-height: 126px; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 11px 36px 11px 14px; border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 8%, rgba(5,11,14,.92)), rgba(5,11,14,.95)); box-shadow: inset 0 0 35px rgba(0,0,0,.22); }
+.netease-qr-image { width: 104px; height: 104px; flex: 0 0 auto; display: grid; place-items: center; padding: 5px; background: #fff; }
+.netease-qr-image img { width: 100%; height: 100%; object-fit: contain; image-rendering: crisp-edges; }
+.netease-qr-image a { color: #111; font-size: 10px; text-align: center; }
+.netease-qr-panel > div:last-of-type { display: grid; gap: 7px; }
+.netease-qr-panel > div:last-of-type b { color: #d4e0e2; font-size: 11px; }
+.netease-qr-panel > div:last-of-type span { color: var(--accent); font-size: 10px; }
+.netease-qr-panel > div:last-of-type small { max-width: 270px; color: var(--ink-secondary); font-size: 10px; line-height: 1.6; }
+.netease-qr-close { position: absolute; right: 8px; top: 7px; width: 24px; height: 24px; color: #6f8388; background: transparent; font-size: 17px; }
+.netease-qr-close:hover { color: #fff; }
+.netease-error { margin: 5px 12px 0; padding: 7px 9px; color: #f1a2a7; border: 1px solid rgba(239,119,127,.25); background: rgba(90,20,26,.16); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+/* The frame holds the list's fade mask (workspace-modules.css); the list scrolls inside it. */
+.netease-results-frame { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.netease-results { flex: 1; min-height: 0; margin-top: 5px; padding: 0 12px 12px; overflow: auto; }
+.netease-results article { min-height: 52px; display: grid; grid-template-columns: 25px 38px minmax(0, 1fr) 50px 28px 32px; align-items: center; gap: 8px; border-bottom: 1px solid rgba(126,169,176,.1); color: var(--ink-secondary); }
+.netease-results article:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent); }
+.netease-results article.active { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 11%, transparent), transparent); box-shadow: inset 2px 0 var(--accent); }
+.netease-results article.active .netease-song b, .netease-results article.active .netease-song small { color: var(--accent); }
+.netease-index { color: var(--ink-tertiary); font: 10px "JetBrains Mono"; text-align: center; }
+.netease-cover { width: 34px; height: 34px; display: grid; place-items: center; overflow: hidden; border: 1px solid rgba(126,169,176,.15); background: #0a1215; color: var(--ink-tertiary); }
+.netease-cover img { width: 100%; height: 100%; object-fit: cover; }
+.netease-cover svg { width: 15px; }
+.netease-song { min-width: 0; display: grid; gap: 2px; }
+.netease-song b, .netease-song span, .netease-song small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.netease-song b { color: #c8d5d8; font-size: 10px; font-weight: 600; }
+.netease-song span { color: var(--ink-secondary); font-size: 10px; }
+.netease-song small { color: var(--ink-secondary); font-size: 10px; }
+.netease-results time { color: var(--ink-secondary); font: 10px "JetBrains Mono"; text-align: right; }
+.netease-results article > button { width: 25px; height: 25px; display: grid; place-items: center; color: #71868b; background: rgba(15,27,31,.72); border: 1px solid rgba(126,169,176,.14); }
+.netease-results article > button:hover:not(:disabled) { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.netease-results article > button svg { width: 12px; }
+.netease-results article > button.netease-play { color: #071013; background: var(--accent); }
+.netease-empty { height: 100%; min-height: 180px; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--ink-secondary); }
+.netease-empty svg { width: 34px; color: color-mix(in srgb, var(--accent) 55%, #50656a); }
+.netease-empty b { color: #82969a; font-size: 10px; }
+.netease-empty span { font-size: 10px; }
+.netease-playlists { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 9px; padding: 7px 0; }
+.netease-playlists > button { position: relative; min-width: 0; padding: 8px; display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: 1fr 1fr; column-gap: 8px; text-align: left; border: 1px solid rgba(126,169,176,.13); background: rgba(7,14,17,.62); }
+.netease-playlists > button:hover { border-color: color-mix(in srgb, var(--accent) 34%, transparent); background: color-mix(in srgb, var(--accent) 6%, rgba(7,14,17,.7)); }
+.netease-playlists > button > div { grid-row: 1 / 3; width: 44px; height: 44px; display: grid; place-items: center; overflow: hidden; color: var(--accent); background: #091114; }
+.netease-playlists img { width: 100%; height: 100%; object-fit: cover; }
+.netease-playlists svg { width: 18px; }
+.netease-playlists b, .netease-playlists span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.netease-playlists b { align-self: end; color: #c4d1d4; font-size: 10px; }
+.netease-playlists span { align-self: start; color: var(--ink-secondary); font-size: 10px; }
+.netease-playlists em { position: absolute; left: 5px; top: 5px; padding: 2px 4px; color: #fff; background: rgba(225,49,73,.84); font: normal 10px "Yu Gothic UI", sans-serif; }
+/* Sticky over the songs, so it stays one slim row: controls are 30px tall and the sides take only what they need.
+   2.18.50: drawn like the media centre's path bar (user): transparent with an accent line on the left;
+   once the songs scroll under it, the shared stuck-bar glass (workspace-modules.css) instead of a near-black box. */
+.netease-playlist-toolbar { position: sticky; z-index: 8; top: 0; min-height: 0; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 5px 8px; border: 0; border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); background: transparent; }
+.netease-playlist-toolbar > div { min-width: 0; display: grid; justify-items: center; gap: 1px; }
+.netease-playlist-toolbar > div b { max-width: 100%; overflow: hidden; color: #d3dfe1; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.netease-playlist-toolbar > div span { color: var(--ink-secondary); font-size: 10px; }
+.netease-playlist-toolbar > button { height: 30px; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 9px; color: #9db0b4; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.netease-playlist-toolbar > button svg { width: 14px; }
+/* "Back to home" glows in the accent colour, like the media centre's "up one level". */
+.netease-playlist-toolbar > button.netease-home-button { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 52%, transparent); background: color-mix(in srgb, var(--accent) 12%, rgba(8,15,18,.82)); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 34%, transparent), inset 0 0 9px color-mix(in srgb, var(--accent) 13%, transparent); text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent); transition: color .16s ease, border-color .16s ease, background .16s ease, box-shadow .16s ease; }
+.netease-playlist-toolbar > button.netease-home-button svg { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 55%, transparent)); }
+.netease-playlist-toolbar > button.netease-home-button:hover { border-color: color-mix(in srgb, var(--accent) 80%, transparent); background: color-mix(in srgb, var(--accent) 20%, rgba(8,15,18,.82)); box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 48%, transparent), inset 0 0 11px color-mix(in srgb, var(--accent) 18%, transparent); }
+.netease-playlist-toolbar > button:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 7%, rgba(12,22,26,.8)); }
+/* Inside a playlist the search box sits in this bar: back | title | search | actions, one row. */
+.netease-playlist-toolbar.with-search { grid-template-columns: auto minmax(80px, max-content) minmax(160px, 1fr) auto; }
+.netease-playlist-toolbar.with-search > div:not(.netease-selection-actions) { max-width: 240px; justify-items: start; }
+.netease-provider:not(.netease-login-gate) .netease-playlist-toolbar .netease-search { min-width: 0; min-height: 30px; margin: 0; grid-template-columns: 30px minmax(0,1fr) 60px; }
+.netease-provider:not(.netease-login-gate) .netease-playlist-toolbar .netease-search input { height: 28px; font-size: 10px; }
+.netease-provider:not(.netease-login-gate) .netease-playlist-toolbar .netease-search > svg { width: 14px; }
+.netease-playlist-toolbar > div.netease-selection-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.netease-selection-actions button { height: 30px; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; color: #9db0b4; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.netease-selection-actions button svg { width: 14px; }
+.netease-selection-actions button:last-child { min-width: 112px; color: #061013; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+.netease-selection-actions button:disabled { opacity: .32; cursor: default; }
+.netease-selection-actions button:last-child.added { color: #b7c8cb; background: rgba(13,26,29,.88); border-color: rgba(126,169,176,.24); }
+.netease-provider:not(.netease-login-gate) .netease-results article.selectable { grid-template-columns: 27px 32px 50px minmax(0,1fr) 58px 34px 38px; }
+.netease-song-check { width: 22px; height: 22px; display: grid; place-items: center; cursor: pointer; }
+.netease-song-check input { position: absolute; opacity: 0; pointer-events: none; }
+.netease-song-check span { width: 14px; height: 14px; display: grid; place-items: center; border: 1px solid rgba(126,169,176,.36); background: rgba(5,11,14,.72); }
+.netease-song-check input:checked + span { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 9px color-mix(in srgb, var(--accent) 24%, transparent); }
+.netease-song-check input:checked + span::after { content: ""; width: 6px; height: 3px; border-left: 1.5px solid #061013; border-bottom: 1.5px solid #061013; transform: translateY(-1px) rotate(-45deg); }
+.netease-login-gate { align-items: center; justify-content: center; overflow: auto; background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 38%), rgba(4,9,12,.8); }
+.netease-login-gate > svg { width: 34px; color: var(--accent); }
+.netease-login-gate > b { margin-top: 12px; color: var(--ink-secondary); font-size: 11px; }
+.netease-login-entry, .netease-login-qr { width: min(520px, calc(100% - 50px)); min-height: 390px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 38px; text-align: center; border: 1px solid rgba(126,169,176,.18); background: linear-gradient(145deg, rgba(15,26,30,.82), rgba(5,11,14,.92)); box-shadow: 0 28px 80px rgba(0,0,0,.38), inset 0 0 50px color-mix(in srgb, var(--accent) 3%, transparent); }
+.netease-login-mark { width: 92px; height: 92px; display: grid; place-items: center; margin-bottom: 24px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 50%; color: var(--accent); background: radial-gradient(circle, color-mix(in srgb, var(--accent) 15%, transparent), transparent 70%); box-shadow: 0 0 38px color-mix(in srgb, var(--accent) 12%, transparent); }
+.netease-login-mark svg { width: 40px; }
+.netease-login-entry > span, .netease-login-qr > span { color: var(--accent); font: 10px "JetBrains Mono"; letter-spacing: .22em; }
+.netease-login-entry h2, .netease-login-qr h2 { margin: 11px 0 8px; color: #e0eaec; font-size: 25px; }
+.netease-login-entry p, .netease-login-qr p { max-width: 380px; margin: 0; color: var(--ink-secondary); font-size: 11px; line-height: 1.75; }
+.netease-login-entry > button { min-width: 210px; height: 45px; margin-top: 27px; display: flex; align-items: center; justify-content: center; gap: 9px; color: #061013; background: var(--accent); box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 15%, transparent); font-size: 11px; font-weight: 700; }
+.netease-login-entry > button svg { width: 17px; }
+.netease-login-entry .netease-error { margin-top: 18px; }
+.netease-login-qr { position: relative; min-height: 500px; }
+.netease-login-qr .netease-qr-image { width: 230px; height: 230px; margin-bottom: 22px; padding: 10px; box-shadow: 0 0 45px rgba(255,255,255,.08); }
+.netease-login-qr small { margin-top: 10px; color: var(--ink-secondary); font-size: 10px; }
+.netease-provider:not(.netease-login-gate) .netease-search { min-height: 47px; grid-template-columns: 42px minmax(0,1fr) 88px; margin: 12px 17px 6px; }
+.netease-provider:not(.netease-login-gate) .netease-search input { height: 45px; font-size: 11px; }
+/* Stream sources (OnlineBrowser / StreamSourceSurface / OnlineLoginDialog) reuse the .netease-* look. */
+.online-provider-tabs button.disabled { opacity: .5; }
+.stream-source-more { width: 100%; height: 38px; margin-top: 8px; display: grid; place-items: center; color: #9db0b4; background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font: 10px "JetBrains Mono", "Yu Gothic UI", sans-serif; }
+.stream-source-more:hover:not(:disabled) { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.stream-source-more svg { width: 14px; }
+.stream-login-methods { display: flex; gap: 6px; margin-bottom: 16px; }
+.stream-login-methods button { height: 28px; padding: 0 12px; color: var(--ink-secondary); background: rgba(12,22,26,.8); border: 1px solid rgba(126,169,176,.2); font-size: 10px; }
+.stream-login-methods button.active { color: #061013; background: var(--accent); border-color: var(--accent); }
+.netease-login-qr .netease-qr-image.stale img { opacity: .25; }
+.netease-login-qr .netease-qr-image svg { width: 30px; color: #536a70; }
+.stream-login-refresh, .stream-source-consent-cancel { height: 36px; margin-top: 16px; padding: 0 18px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, rgba(8,15,18,.8)); border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent); font-size: 10px; }
+.stream-login-refresh svg { width: 14px; }
+.netease-login-entry > button.stream-source-consent-cancel { min-width: 210px; margin-top: 10px; height: 36px; color: #9db0b4; background: transparent; box-shadow: none; font-weight: 400; }
+.netease-provider:not(.netease-login-gate) .netease-search > svg { width: 16px; }
+.netease-provider:not(.netease-login-gate) .netease-search button { font-size: 10px; }
+.netease-provider:not(.netease-login-gate) .netease-status { min-height: 30px; margin: 0 17px; font-size: 10px; }
+/* Stream sources: search and account share one slim row so the covers keep the space. */
+.netease-user-toolbar.stream-source-topbar { min-height: 0; margin: 10px 17px 6px; padding: 5px 8px; gap: 8px; flex-wrap: nowrap; }
+.netease-provider:not(.netease-login-gate) .stream-source-topbar .netease-search { flex: 1 1 260px; min-width: 180px; min-height: 32px; margin: 0; grid-template-columns: 32px minmax(0,1fr) 64px; }
+.netease-provider:not(.netease-login-gate) .stream-source-topbar .netease-search input { height: 30px; font-size: 10px; }
+.stream-source-topbar .netease-search button { height: auto; padding: 0; justify-content: center; color: #071013; background: var(--accent); border: 0; }
+.stream-source-topbar .netease-search button:hover:not(:disabled) { color: #071013; background: var(--accent); filter: brightness(1.08); }
+.stream-source-topbar img { width: 26px; height: 26px; flex: none; }
+.stream-source-topbar > b { flex: 0 1 auto; min-width: 0; max-width: 220px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.stream-source-topbar > button { height: 30px; padding: 0 11px; flex: none; white-space: nowrap; }
+.netease-user-toolbar.stream-source-topbar button.youtube-mode-switch { margin-left: 0; }
+.netease-provider:not(.netease-login-gate) .netease-results { padding: 0 17px 16px; }
+.netease-provider:not(.netease-login-gate) .netease-results article { min-height: 66px; grid-template-columns: 32px 50px minmax(0,1fr) 58px 34px 38px; gap: 11px; }
+.netease-provider:not(.netease-login-gate) .netease-cover { width: 46px; height: 46px; }
+.netease-provider:not(.netease-login-gate) .netease-song { gap: 4px; }
+.netease-provider:not(.netease-login-gate) .netease-song b { font-size: 11px; }
+.netease-provider:not(.netease-login-gate) .netease-song span { font-size: 11px; }
+.netease-provider:not(.netease-login-gate) .netease-song small { font-size: 10px; }
+.netease-provider:not(.netease-login-gate) .netease-results article > button { width: 31px; height: 31px; }
+.spinning { animation: browser-spin .8s linear infinite; }
+@keyframes browser-spin { to { transform: rotate(360deg); } }
+

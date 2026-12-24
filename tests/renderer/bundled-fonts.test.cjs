@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
@@ -11,7 +12,7 @@ const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
 test("no stylesheet loads fonts from the network", () => {
   const styles = fs.readdirSync(path.join(root, "src/styles")).filter(name => name.endsWith(".css"));
   for (const name of styles) assert.doesNotMatch(read(`src/styles/${name}`), /fonts\.googleapis|fonts\.gstatic/, name);
-  assert.match(read("src/styles/global.css"), /^@import "\.\/fonts\.css";/);
+  assert.match(readGlobalStyles(), /^@import "\.\/fonts\.css";/);
 });
 
 test("the bundled weights cover every weight the interface asks for", () => {

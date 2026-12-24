@@ -1,0 +1,272 @@
+/* 2.3.3: carry the energy-ring frosted glow through the application chrome.
+   The realtime visualizer surface is intentionally absent from every selector
+   below so its canvas colours and compositor path remain unchanged. */
+.app-shell {
+  --frost-fill: color-mix(in srgb, var(--accent) 4%, rgba(8,15,18,.58));
+  --frost-inner-glow: color-mix(in srgb, var(--accent) 7%, transparent);
+  --frost-outer-glow: color-mix(in srgb, var(--accent) 13%, transparent);
+  --visual-surface-fill: transparent;
+  --visual-surface-shadow: none;
+}
+
+/* Window chrome and both side rails get a broad, low-contrast ambient wash.
+   Insets keep the glow from painting over the visualizer in the centre. */
+.app-shell:not(.obs-mode):not(.immersive-mode) > .titlebar,
+.app-shell:not(.obs-mode):not(.immersive-mode) .sidebar,
+.app-shell:not(.obs-mode):not(.immersive-mode) .meters,
+.app-shell:not(.obs-mode):not(.immersive-mode) > .transport {
+  box-shadow: inset 0 0 calc(34px * var(--glow-strength)) var(--frost-inner-glow);
+}
+
+/* Reusable cards and work surfaces share the same frosted edge language. */
+.app-shell:not(.obs-mode):not(.immersive-mode) :where(
+  .panel,
+  .setting-card,
+  .device-card,
+  .theme-card,
+  .settings-list label,
+  .library-command,
+  .library-summary > div,
+  .library-stat,
+  .library-search,
+  .library-card,
+  .online-browser,
+  .vst-browser,
+  .vst-chain
+) {
+  background-color: var(--frost-fill);
+  box-shadow:
+    inset 0 0 calc(24px * var(--glow-strength)) var(--frost-inner-glow),
+    0 0 calc(16px * var(--glow-strength)) var(--frost-outer-glow);
+  backdrop-filter: blur(10px) saturate(1.14);
+  -webkit-backdrop-filter: blur(10px) saturate(1.14);
+}
+
+/* Keep the original unboxed visualizer header layout; only its lettering and
+   controls receive a diffuse glow. */
+.app-shell:not(.obs-mode):not(.immersive-mode) .visual-head > div:first-child {
+  filter: drop-shadow(0 0 calc(9px * var(--glow-strength)) color-mix(in srgb, var(--accent) 18%, transparent));
+}
+
+/* Sidebar, mode and window controls remain calm at rest, then bloom on focus. */
+.app-shell:not(.obs-mode):not(.immersive-mode) :where(
+  .sidebar nav button,
+  .import-button,
+  .mode-tabs button,
+  .visual-tune-toggle,
+  .titlebar-vst-mode,
+  .window-actions button
+) {
+  transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.app-shell:not(.obs-mode):not(.immersive-mode) :where(
+  .sidebar nav button:hover,
+  .sidebar nav button.active,
+  .import-button:hover,
+  .mode-tabs button:hover,
+  .mode-tabs button.active,
+  .visual-tune-toggle:hover,
+  .visual-tune-toggle.active,
+  .titlebar-vst-mode.active,
+  .window-actions button:hover,
+  .window-actions button.active
+) {
+  box-shadow:
+    inset 0 0 calc(14px * var(--glow-strength)) color-mix(in srgb, var(--accent) 9%, transparent),
+    0 0 calc(12px * var(--glow-strength)) color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.app-shell:not(.obs-mode):not(.immersive-mode) .window-actions .close:hover {
+  box-shadow: 0 0 calc(12px * var(--glow-strength)) rgba(201,75,88,.34);
+}
+
+/* Keep the original borderless transport layout. Glow individual controls and
+   the waveform without wrapping them in a new framed console. */
+.app-shell:not(.obs-mode):not(.immersive-mode) .transport .controls button {
+  transition: color .18s ease, background-color .18s ease, filter .18s ease, box-shadow .18s ease;
+}
+/* The round controls stay borderless but rest inside a soft halo, a dimmer
+   echo of the play button's ring; hover and active add the filter below. */
+.app-shell:not(.obs-mode):not(.immersive-mode) .transport .controls button:not(.play),
+.app-shell:not(.obs-mode):not(.immersive-mode) .volume-trigger-group .volume-popover-trigger {
+  box-shadow:
+    inset 0 0 calc(10px * var(--glow-strength)) var(--button-glow-inner),
+    0 0 var(--panel-glow-reach) var(--button-glow);
+}
+.app-shell:not(.obs-mode):not(.immersive-mode) .transport .controls button:not(.play):hover,
+.app-shell:not(.obs-mode):not(.immersive-mode) .transport .controls button:not(.play).active {
+  filter: drop-shadow(0 0 calc(8px * var(--glow-strength)) color-mix(in srgb, var(--accent) 58%, transparent));
+}
+.app-shell:not(.obs-mode):not(.immersive-mode) .transport .controls .play {
+  box-shadow:
+    inset 0 0 calc(15px * var(--glow-strength)) color-mix(in srgb, var(--accent) 12%, transparent),
+    0 0 calc(18px * var(--glow-strength)) color-mix(in srgb, var(--accent) 27%, transparent),
+    0 0 var(--panel-glow-reach) var(--accent-glow);
+}
+.app-shell:not(.obs-mode):not(.immersive-mode) .transport-timeline .waveform-timeline {
+  background: transparent;
+  border-radius: 0;
+}
+.app-shell:not(.obs-mode):not(.immersive-mode) :where(
+  .volume-trigger-group .volume-popover-trigger,
+  .transport-actions .queue-button,
+  .transport-status-card,
+  .transport-art
+) {
+  box-shadow:
+    inset 0 0 calc(16px * var(--glow-strength)) var(--frost-inner-glow),
+    0 0 calc(13px * var(--glow-strength)) var(--frost-outer-glow);
+}
+
+/* Layers share the same bounds while a replacement prepares its first frame. */
+.visualizer-transition-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0);
+  clip-path: inset(0);
+  will-change: opacity, transform, filter, clip-path;
+}
+.visualizer-transition-layer:is(.visual-pending, .visual-hold, .visual-switch-out) { pointer-events: none; }
+.visualizer-transition-layer.visual-pending { opacity: 0; }
+.visual-area:not(.overview-active) .visualizer-transition-layer:not(.visual-mode-studioVu) {
+  --edge-x: 4%;
+  --edge-y: 5%;
+  mask-image:
+    linear-gradient(to right, transparent, #000 var(--edge-x), #000 calc(100% - var(--edge-x)), transparent),
+    linear-gradient(to bottom, transparent, #000 var(--edge-y), #000 calc(100% - var(--edge-y)), transparent);
+  mask-composite: intersect;
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+}
+/* Keep the end bands and baseline legible. */
+.visual-area:not(.overview-active) .visualizer-transition-layer:is(.visual-mode-spectrum, .visual-mode-mirror) {
+  --edge-x: 3px;
+  --edge-y: 2px;
+}
+.visual-transition-dissolve .visualizer-transition-layer.visual-switch-out,
+.page-transition-dissolve.page-switch-out {
+  opacity: 0;
+  transform: scale(.994);
+  filter: blur(3px);
+  transition: opacity .18s ease-in, transform .18s ease-in, filter .18s ease-in;
+}
+.visual-transition-dissolve .visualizer-transition-layer.visual-switch-in,
+.page-transition-dissolve.page-switch-in {
+  animation: visualizer-mode-fade-in .28s cubic-bezier(.2,.75,.25,1) both;
+}
+@keyframes visualizer-mode-fade-in {
+  from { opacity: 0; transform: scale(1.006); filter: blur(3px); }
+  to { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+.visual-transition-fade .visualizer-transition-layer.visual-switch-out,
+.page-transition-fade.page-switch-out {
+  opacity: 0;
+  transition: opacity .14s ease-in;
+}
+.visual-transition-fade .visualizer-transition-layer.visual-switch-in,
+.page-transition-fade.page-switch-in {
+  animation: visualizer-pure-fade-in .22s ease-out both;
+}
+@keyframes visualizer-pure-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.visual-transition-zoom .visualizer-transition-layer.visual-switch-out,
+.page-transition-zoom.page-switch-out {
+  opacity: 0;
+  transform: scale(.965);
+  filter: blur(1px);
+  transition: opacity .18s ease-in, transform .18s ease-in, filter .18s ease-in;
+}
+.visual-transition-zoom .visualizer-transition-layer.visual-switch-in,
+.page-transition-zoom.page-switch-in {
+  animation: visualizer-zoom-in .3s cubic-bezier(.18,.78,.22,1) both;
+}
+@keyframes visualizer-zoom-in {
+  from { opacity: 0; transform: scale(1.035); filter: blur(1px); }
+  to { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+.visual-transition-slide .visualizer-transition-layer.visual-switch-out,
+.page-transition-slide.page-switch-out {
+  opacity: 0;
+  transform: translateX(-18px);
+  transition: opacity .18s ease-in, transform .18s ease-in;
+}
+.visual-transition-slide .visualizer-transition-layer.visual-switch-in,
+.page-transition-slide.page-switch-in {
+  animation: visualizer-slide-in .3s cubic-bezier(.18,.78,.22,1) both;
+}
+@keyframes visualizer-slide-in {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.visual-transition-scan .visualizer-transition-layer.visual-switch-out {
+  clip-path: inset(0 0 100% 0);
+  transition: clip-path .34s cubic-bezier(.2,.72,.25,1);
+}
+.visual-transition-scan .visualizer-transition-layer.visual-switch-in {
+  animation: visualizer-wipe-in .34s cubic-bezier(.2,.72,.25,1) both;
+}
+@keyframes visualizer-wipe-in {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0); }
+}
+.page-transition-scan.page-switch-out {
+  opacity: .12;
+  clip-path: inset(0 0 100% 0);
+  filter: brightness(1.45) saturate(.7);
+  transition: opacity .22s linear, clip-path .22s cubic-bezier(.4,0,.8,.4), filter .22s linear;
+}
+.page-transition-scan.page-switch-in {
+  animation: visualizer-scan-in .34s cubic-bezier(.2,.72,.25,1) both;
+}
+@keyframes visualizer-scan-in {
+  from { opacity: .18; clip-path: inset(100% 0 0 0); filter: brightness(1.5) saturate(.72); }
+  to { opacity: 1; clip-path: inset(0); filter: brightness(1) saturate(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .visualizer-transition-layer, .workspace-page-transition { animation: none !important; transition: none !important; }
+}
+
+.theme-light {
+  --frost-fill: color-mix(in srgb, var(--accent) 4%, rgba(247,252,252,.62));
+  --frost-inner-glow: color-mix(in srgb, var(--accent) 8%, transparent);
+  --frost-outer-glow: color-mix(in srgb, var(--accent) 11%, transparent);
+  --ice-panel-border: rgba(48,91,101,.18);
+  --ice-panel-fill: rgba(239,247,248,.68);
+  --ice-panel-fill-strong: rgba(239,247,248,.78);
+  --ice-panel-fill-soft: rgba(239,247,248,.56);
+  --ice-control-fill: rgba(247,252,252,.82);
+  --ice-text: #1b3339;
+  --ice-text-secondary: #526e75;
+  --ice-text-muted: #667d83;
+  --visual-surface-fill: transparent;
+  --visual-surface-shadow: none;
+}
+
+/* Global ECO mode favors stable playback over compositor decoration. The
+   original user settings remain stored and resume when the mode is disabled. */
+.app-shell.low-performance-mode,
+.app-shell.low-performance-mode * ,
+.app-shell.low-performance-mode *::before,
+.app-shell.low-performance-mode *::after {
+  animation: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.app-shell.low-performance-mode::before,
+.app-shell.low-performance-mode::after,
+.low-performance-mode :is(.laser-arm, .card-scanline) {
+  display: none !important;
+  content: none !important;
+}
+

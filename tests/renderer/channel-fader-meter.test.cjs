@@ -2,10 +2,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
-const css = read("src/styles/global.css");
+const css = readGlobalStyles();
 
 test("both level meters share one LED cell definition in whole device pixels", () => {
   assert.match(css, /\.channel-meter, \.meter-track \{\s*--led-cell: calc\(var\(--device-px, 1px\) \* 2\);\s*--led-pitch: calc\(var\(--device-px, 1px\) \* 3\);/);

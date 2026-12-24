@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -49,7 +50,7 @@ test("the fullscreen mosaic places tiles from the shared layout at every zoom", 
   assert.doesNotMatch(library, /mosaicDensity|"zoomed"/);
   assert.match(library, /const mosaicItemsPerBoard = mosaicBoardSlots\.length;/);
   assert.match(library, /gridColumn: `\$\{slot\.column\} \/ span \$\{slot\.columnSpan\}`/);
-  assert.doesNotMatch(read("src/styles/global.css"), /data-density="zoomed"/);
+  assert.doesNotMatch(readGlobalStyles(), /data-density="zoomed"/);
 });
 
 test("panning the fullscreen mosaic remounts only the boards it exposes", () => {
@@ -66,7 +67,7 @@ test("smart cover framing is analysed once per cover and off the busy path", () 
   assert.match(thumbnail, /const attentionBySource = new Map<string, ArtworkAttention>\(\);/);
   assert.match(thumbnail, /window\.requestIdleCallback\(analyse, \{ timeout: 1000 \}\)/);
   assert.match(thumbnail, /rememberSourceValue\(attentionBySource, source, attention\);/);
-  const css = read("src/styles/global.css");
+  const css = readGlobalStyles();
   assert.match(css, /\.library-view-mosaic\.mosaic-panning \.library-infinite-stage \{ pointer-events: none; \}/);
 });
 

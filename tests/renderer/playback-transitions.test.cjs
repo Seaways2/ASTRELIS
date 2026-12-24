@@ -53,6 +53,20 @@ const appSource = readAppSource();
 const flac = id => ({ id, name: id, format: "FLAC", url: `url:${id}`, sourcePath: `C:/${id}.flac`, nativePath: `C:/${id}.flac` });
 const film = id => ({ id, name: id, format: "MKV", mediaKind: "video", url: "", sourcePath: `C:/${id}.mkv` });
 
+test("tracks load with CORS, so Web Audio gets sound instead of silence", () => {
+  const engine = loadAudioEngine();
+  let atLoad;
+  engine.element.load = function () { atLoad = this.crossOrigin; };
+  engine.load("auralis-media://local/a.flac");
+  assert.equal(atLoad, "anonymous");
+  // The schemes the element plays from must allow that request.
+  const main = fs.readFileSync(path.join(root, "electron/main.ts"), "utf8");
+  for (const scheme of ["auralis-media", "auralis-online", "auralis-netease"])
+    assert.match(main, new RegExp(`scheme: "${scheme}", privileges: \\{[^}]*corsEnabled: true`));
+  for (const file of ["electron/mediaProtocols.ts", "electron/online/streamProtocol.ts"])
+    assert.match(fs.readFileSync(path.join(root, file), "utf8"), /"Access-Control-Allow-Origin": "\*"/);
+});
+
 test("Next during playback with a fade keeps playing and starts the new track (LA01/LV01)", async () => {
   const engine = loadAudioEngine();
   engine.setFade(30);

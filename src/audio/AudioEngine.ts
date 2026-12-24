@@ -113,6 +113,9 @@ class AudioEngine {
   private requestedMuted = false;
 
   constructor() {
+    // The media schemes are cross-origin to the page. Without CORS, Electron 45
+    // hands Web Audio silence while the track keeps playing.
+    this.elements.forEach(element => { element.crossOrigin = "anonymous"; });
     // "error": the source cannot be loaded or decoded (see element.error).
     (["timeupdate", "loadedmetadata", "ended", "play", "pause", "error"] as const).forEach((event) => {
       this.elements.forEach((element, deck) => element.addEventListener(event, () => {

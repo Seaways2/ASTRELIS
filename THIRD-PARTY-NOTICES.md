@@ -8,9 +8,9 @@ ASTRELIS installers published at https://github.com/Seaways2/ASTRELIS/releases s
   - FFmpeg source at that commit: https://github.com/FFmpeg/FFmpeg/tree/6cdd2cbe32
   - Build provider and its build notes / library list: https://www.gyan.dev/ffmpeg/builds/ and https://github.com/GyanD/codexffmpeg/releases
   - Licence: https://ffmpeg.org/legal.html
-- **mpv** `mpv.exe`, `mpv v0.41.0-1087-ge470f8986` (GPLv2 or later), from https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20260928
+- **mpv** `mpv.exe`, `mpv v0.41.0-1087-ge470f8986` (GPLv2 or later), build `20260928` of https://github.com/shinchiro/mpv-winbuild-cmake (its release page keeps recent builds only; this one is gone)
   - mpv source at that commit: https://github.com/mpv-player/mpv/tree/e470f8986e
-  - Build recipe that fetches and builds every bundled library: https://github.com/shinchiro/mpv-winbuild-cmake/tree/20260928
+  - Build recipe that fetches and builds every bundled library: https://github.com/shinchiro/mpv-winbuild-cmake/tree/05a60b3cfd04e3e3b89918f4a27f3dde2935dff2 (the commit the `20260928` build ran on)
   - Upstream copyright and GPL text are shipped next to the binary (`video-engine/LICENSE-Copyright`, `video-engine/LICENSE.GPL`).
 
 If any of these links stop working, open an issue at https://github.com/Seaways2/ASTRELIS/issues and a copy of the source will be provided.
@@ -28,7 +28,7 @@ Status: engineering inventory of what the published installers contain. The proj
 - Official project: https://github.com/juce-framework/JUCE
 - Official JUCE 8 licence: https://juce.com/legal/juce-8-licence/
 
-JUCE 8.0.15 is the current stable JUCE 8 tag observed during Phase 0B. Auralis remains pinned to 8.0.8 for the 2.3.5 baseline because 8.0.8 is the version used by the verified 2.3.4 audio path. A point-version upgrade must be a separate, independently tested change and must not be mixed with the Native Output Engine transaction implementation.
+ASTRELIS stays on 8.0.8, the version its audio path was verified with. An upgrade must be a separate, independently tested change.
 
 ## FFmpeg
 
@@ -43,18 +43,8 @@ The repository does not contain the FFmpeg source or its build scripts. Where to
 ## Node / Electron dependencies
 
 - Package manager lock: `pnpm-lock.yaml`.
-- Lock SHA-256 at the 2.6.3 pre-review baseline: `B5C1ABB003F6A222228FC4D830A8CC0CB91BB1D3DA4E05572156AE1C0D1DE5CF`.
 - CI audits the production dependencies on every push and pull request, and fails on high or critical advisories.
 - Exact resolved package versions and integrity values are recorded in `pnpm-lock.yaml`.
-
-Resolved production packages at the 2.6.3 pre-review baseline:
-
-- `@neteasecloudmusicapienhanced/api` 4.36.2 — MIT.
-- `fuse.js` 7.5.0 — Apache-2.0.
-- `lucide-react` 0.468.0 — ISC.
-- `music-metadata` 11.16.1 — MIT.
-- `strtok3` 10.3.5 — MIT.
-- `zustand` 5.0.14 — MIT.
 
 Declared licences of the complete production graph on 2026-12-24 (`pnpm licenses list --prod`, 306 package versions):
 
@@ -87,13 +77,13 @@ Run `pnpm licenses list --prod` again and update the table when the dependencies
 
 - Bootstrap pin: CMake 3.31.6 Python wheel.
 - Installed under ignored workspace directory `.tools/cmake` by `scripts/bootstrap-native-tools.ps1`.
-- CMake is a development tool and is not copied into the Auralis installer by the current package configuration.
+- CMake is a development tool and is not copied into the ASTRELIS installer by the current package configuration.
 
 ## ASIO
 
-- `JUCE_ASIO` is disabled in the 2.3.5 baseline.
-- No ASIO SDK or ASIO binary is intentionally included in the 2.3.5 public package path.
-- ASIO remains a conditional later phase and is not a WASAPI release dependency.
+- Not used: `JUCE_ASIO` is off (JUCE's default), and neither the repository nor the installer contains the ASIO SDK or an ASIO binary.
+- Output goes through WASAPI. Any future use of ASIO needs its own licence review (`LICENSE-STATUS.md`).
+
 # Video preview runtime (2.14.2)
 
 The independent video process uses mpv v0.41.0-1087-ge470f8986 from the Windows builds linked at https://mpv.io/installation/.

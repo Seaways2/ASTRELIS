@@ -212,7 +212,7 @@
     repeating-linear-gradient(to top, transparent 0 var(--led-cell), var(--led-lit-gap) var(--led-cell) var(--led-pitch)),
     linear-gradient(to top, var(--accent) 0 78%, var(--meter-warning) 87%, var(--meter-danger) 96%, var(--meter-clip) 100%);
   opacity: .9;
-  /* The lit run (global.css .channel-meter i span) is brightened; without the same lift the held
+  /* The lit run (global/transport.css .channel-meter i span) is brightened; without the same lift the held
      cell would cap a rising run with a dimmer top cell (review). */
   filter: brightness(calc(1 + (.1 * var(--glow-strength))));
 }

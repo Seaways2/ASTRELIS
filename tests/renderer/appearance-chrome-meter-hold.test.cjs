@@ -101,3 +101,12 @@ test("stream data: the native output's rate and bit depth, never a permanent 'un
   assert.equal(player.formats.length, 3);
   assert.equal(read("src/i18n/appearance/chrome.ts").split('"meter.outputTag":').length - 1, 3);
 });
+
+test("the channel monitor scale puts each label at its own level on the track", () => {
+  const panel = read("src/components/MeterPanel.tsx"), css = read("src/styles/global/workspace.css");
+  assert.match(panel, /<span key=\{tick\} style=\{\{ left: `\$\{dbToMeterPosition\(tick\)\}%` \}\}>/);
+  // 14 + 7 and 54 + 7 (the columns beside the track) + 1 border + 1 padding.
+  assert.match(css, /\.channel \{[^}]*grid-template-columns: 14px 1fr 54px; gap: 7px;/);
+  assert.match(css, /\.scale \{[^}]*margin: 7px 63px 0 23px;/);
+  assert.match(css, /\.scale > span \{[^}]*translate: -50%;/);
+});

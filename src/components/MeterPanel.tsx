@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { audioEngine } from "../audio/AudioEngine";
 import type { MeterSnapshot } from "../types/audio";
 import { useI18n } from "../i18n";
-import { amplitudeToMeterPosition, formatMeterTick, METER_DB_TICKS } from "../utils/meterScale";
+import { amplitudeToMeterPosition, dbToMeterPosition, formatMeterTick, METER_DB_TICKS } from "../utils/meterScale";
 import { CdDeck } from "./CdDeck";
 import { usePlayerStore } from "../stores/playerStore";
 import { useOutputFormat } from "../stores/outputFormatStore";
@@ -79,7 +79,7 @@ export function MeterPanel({ format, device, coverUrl, name, artist, playbackSta
         <div className="meter-track" ref={node => { tracks.current[side] = node; }} style={{ "--meter-level": `${amplitudeToMeterPosition(meter[side])}%` } as CSSProperties}><i /><span className="meter-hold" aria-hidden="true" /></div>
         <b>{db(meter[side])}</b>
       </div>)}
-      <div className="scale">{[...METER_DB_TICKS].reverse().map(tick => <span key={tick}>{formatMeterTick(tick)}</span>)}</div>
+      <div className="scale">{[...METER_DB_TICKS].reverse().map(tick => <span key={tick} style={{ left: `${dbToMeterPosition(tick)}%` }}>{formatMeterTick(tick)}</span>)}</div>
     </section>
     <section className="panel energy-panel">
       <div className="panel-head"><span className="eyebrow">{t("meter.signalEnergy")}</span><span>{t("meter.live")}</span></div>

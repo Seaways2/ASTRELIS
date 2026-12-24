@@ -382,7 +382,7 @@ test("compact mode keeps its forced top state while preferences change and resto
     })
   });
   const modes = context.windowModes;
-  vm.runInContext(sourceBlock("const desktopMediaKeys =", "let nativeAudioActive =")
+  vm.runInContext(sourceBlock("const desktopMediaKeys =", "/** Set in startup; they own")
     + "\nglobalThis.preferenceService = desktopPreferences;", context);
   context.preferenceService.initialize();
   assert.equal(context.preferenceService.update({ alwaysOnTop: true }).ok, true);

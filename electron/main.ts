@@ -5,12 +5,10 @@ import { WindowModes } from "./windowModes";
 import { WindowSurface } from "./windowSurface";
 import { FolderVisibility } from "./FolderVisibility";
 import { restoreVisibleLibrary } from "./library/migration/RestoreVisibleLibrary";
-import { switchVstProfile, vstStateDirectory, vstStateFileForPlugin } from "./vstProfiles";
+import { vstStateDirectory } from "./vstProfiles";
 import { VideoLibraryProbe } from "./library/media/VideoLibraryProbe";
 import { AudioCacheMaintenance } from "./audioCacheMaintenance";
-import { VideoPlayer, emptyVideoState, videoExtensions, validateVideoFile } from "./videoPlayer";
-import { VideoPcmBridge } from "./videoPcmBridge";
-import { VideoSurface } from "./videoSurface";
+import { videoExtensions } from "./videoPlayer";
 import { DipWindowResize } from "./windowGeometry";
 import { createOnlineView, youtubeSignedIn, type ViewBounds } from "./onlineView";
 import { installedDataPath } from "./installedDataPath";
@@ -19,13 +17,10 @@ import { createDisplayLogging } from "./displayLogging";
 import { configureNeteaseSession } from "./neteaseApi";
 import fs from "node:fs";
 import path from "node:path";
-import { execFile, spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 import { PcmDiagnostics } from "./pcmDiagnostics";
-import { pluginFormatAdapterForPath } from "./pluginFormatAdapters";
-import { writeNativeOutputState, type NativeOutputCandidate } from "./nativeOutputPersistence";
-import { AudioRouteCoordinator, type AudioRouteSource } from "./audioRouteCoordinator";
 import { LibraryService } from "./library/LibraryService";
 import { WavCodecProbe } from "./library/media/WavCodecProbe";
 import { DirectAudioCache } from "./library/media/DirectAudioCache";
@@ -45,7 +40,7 @@ import { AuthorizedFileStore } from "./security/AuthorizedFileStore";
 import { DesktopMediaKeys, DesktopPreferenceService } from "./desktopPreferences";
 import { AUDIO_EXTENSIONS, externalAudioPaths } from "./externalOpenPaths";
 import { ExternalOpenQueue } from "./externalOpenQueue";
-import { nativePluginHostPath, pluginQuarantinePath, pluginScanCachePath } from "./pluginScanService";
+import { pluginQuarantinePath, pluginScanCachePath } from "./pluginScanService";
 import { registerOnlineViewIpc } from "./ipc/onlineViewIpc";
 import { registerOnlineSourceIpc } from "./ipc/onlineSourceIpc";
 import { registerOnlineRackDemo } from "./online/rackDemo"; // ONLINE-RACK-DEMO
@@ -58,6 +53,9 @@ import { validateKugouSession } from "./online/providers/kugou";
 import { loadQqApi } from "./online/qq/loader";
 import { validateQqSession } from "./online/providers/qq";
 import { registerMediaMetadataIpc } from "./ipc/mediaMetadataIpc";
+import { registerNativeAudioIpc, type NativeAudio } from "./ipc/nativeAudioIpc";
+import { registerVideoIpc, type VideoIpc } from "./ipc/videoIpc";
+import { registerVstEngineIpc } from "./ipc/vstEngineIpc";
 import { registerVstPluginIpc } from "./ipc/vstPluginIpc";
 import { registerWindowControlsIpc } from "./ipc/windowControlsIpc";
 import { registerDesktopPreferencesIpc } from "./ipc/desktopPreferencesIpc";
@@ -69,7 +67,7 @@ import { registerLyricsIpc } from "./ipc/lyricsIpc";
 import { registerAppearanceIpc, customBackgroundDirectory } from "./ipc/appearanceIpc";
 import { registerSystemAccentIpc } from "./ipc/systemAccentIpc";
 import { registerFileAssociationIpc } from "./ipc/fileAssociationIpc";
-import { currentPluginWindowAppearance, pluginWindowEditorArgument, registerPluginWindowAppearanceIpc } from "./ipc/pluginWindowAppearanceIpc";
+import { registerPluginWindowAppearanceIpc } from "./ipc/pluginWindowAppearanceIpc";
 import { registerQueueIpc } from "./ipc/queueIpc";
 import { registerLiveOutput, type LiveOutputHandle } from "./liveOutput/liveOutputIpc";
 import { registerUpdateCheckIpc } from "./ipc/updateCheckIpc";
@@ -77,17 +75,11 @@ import { loadSpoutModule, openSpoutPage } from "./liveOutput/spoutPage";
 import { QueueStore } from "./queue/QueueStore";
 import { registerMediaProtocols } from "./mediaProtocols";
 import {
-  assertNativeHostCompatibility,
   configureNativePlaybackEngine,
-  ensureNativeOutputRestored,
   pcmTransportStats,
   playbackEngineGate,
   pushPluginWindowStyle,
-  resetNativeRuntimeAfterEngineLoss,
-  resetPcmTransportStats,
-  sendPlaybackCommand,
-  sendPlaybackPcm,
-  stopPlaybackEngine
+  sendPlaybackCommand
 } from "./nativePlaybackEngine";
 import { mediaUrl } from "./mediaUrls";
 import { MetadataProcess } from "./library/media/MetadataProcess";
@@ -170,23 +162,17 @@ const desktopPreferences = new DesktopPreferenceService(path.join(app.getPath("u
   setAlwaysOnTop: enabled => windowModes.setAlwaysOnTop(enabled),
   setMediaKeysEnabled: enabled => desktopMediaKeys.setEnabled(enabled)
 });
-let nativeAudioActive = false;
-let videoPlayer: VideoPlayer | undefined;
-
-let videoSurface: VideoSurface | undefined;
-let videoReserved = false;
-let rendererPcmCaptureActive = false;
+/** Set in startup; they own the native host's command queue and the video player. */
+let nativeAudio: NativeAudio | undefined;
+let video: VideoIpc | undefined;
 let pcmDiagnostics: PcmDiagnostics | null = null;
 let pluginStateFlushStarted = false;
-let nativeAudioCommandQueue: Promise<void> = Promise.resolve();
-const audioRoutes = new AudioRouteCoordinator();
 // Plugin paths from a renderer are loaded by the unsandboxed native host only after a scan accepted them.
 const pluginPolicy = new ScannedPluginPolicy(pluginScanCachePath, pluginQuarantinePath);
-let nativeOutputGeneration = 0;
 configureNativePlaybackEngine({
   writeLog,
   getPcmDiagnostics: () => pcmDiagnostics,
-  onEngineLost: () => { nativeAudioActive = false; }
+  onEngineLost: () => nativeAudio?.engineLost()
 });
 
 type WindowState = ViewBounds & { maximized: boolean };
@@ -901,7 +887,6 @@ app.whenReady().then(async () => {
     dialog.showErrorBox("媒体记录恢复未完成", "原文件和旧记录已保留，可重新扫描原目录恢复显示。\n" + String(error));
   }
   const audioCache = new AudioCacheMaintenance(app.getPath("userData"));
-  let directGeneration = 0;
   const decodedAudioCache = new DecodedAudioCache(path.join(app.getPath("userData"), "decoded-audio"),
     (sourcePath, outputPath) => execFileAsync(findFfmpeg(), ["-v", "error", "-nostdin", "-y", "-i", sourcePath,
       "-map", "0:a:0", "-threads", "1", "-c:a", "pcm_f32le", "-rf64", "auto", "-f", "wav", outputPath],
@@ -964,357 +949,13 @@ app.whenReady().then(async () => {
   };
   const trustedCacheRequest = (event: Electron.IpcMainInvokeEvent) => event.sender === mainWindow?.webContents
     && event.senderFrame === mainWindow.webContents.mainFrame;
-  let videoDetached = false, videoReturning = false;
-  // The renderer always closes before opening the next queue item. A close
-  // during standalone fullscreen leaves this intent behind so the next video
-  // opens fullscreen too; if no video follows soon, the main window returns.
-  let videoStandaloneLanguage = "zh-CN";
-  let videoStandaloneCarry: { language: string; volume: number; muted: boolean } | undefined;
-  let videoStandaloneCarryTimer: NodeJS.Timeout | undefined;
-  let videoRackAudio = false, videoRackFile = "", videoRackAudioIndex = 0;
-  let videoRackPluginIds = new Set<string>();
-  let videoRackKnownIds = new Set<string>();
-  let videoClockCorrecting = false;
-  let videoRackLastPaused = true, videoRackLastPosition = 0, videoRackLastLevel = -1, videoRackTransition = false;
-  let videoPcm: VideoPcmBridge | undefined;
-  let videoPcmQueue: Promise<unknown> = Promise.resolve();
-  const enqueueVideoPcm = <T>(task: () => Promise<T>) => {
-    const next = videoPcmQueue.catch(() => undefined).then(task);
-    videoPcmQueue = next.catch(() => undefined);
-    return next;
-  };
-  const startVideoPcm = async (position: number) => {
-    if (!videoPcm || !videoPlayer?.state.ready) throw new Error("VIDEO_PCM_NOT_READY");
-    const state = videoPlayer.state;
-    if (!state.tracks.some(track => track.type === "audio")) throw new Error("VIDEO_PCM_NO_AUDIO_TRACK");
-    await videoPcm.start(videoRackFile, videoRackAudioIndex, Math.max(0, position), state.muted ? 0 : state.volume / 100);
-  };
-  const resyncVideoPcm = (position: number) => enqueueVideoPcm(async () => {
-    if (!videoRackAudio || !videoPcm || !videoPlayer?.state.active) return;
-    videoRackTransition = true;
-    try {
-      const wasPlaying = !videoPlayer.state.paused;
-      if (wasPlaying) await videoPlayer.control("pause");
-      await videoPcm.stop();
-      if (wasPlaying) { await startVideoPcm(position); await videoPlayer.control("play"); }
-      videoRackLastPaused = !wasPlaying;
-      videoRackLastPosition = position;
-    } finally { videoRackTransition = false; }
+  nativeAudio = registerNativeAudioIpc({
+    getMainWindow: () => mainWindow, mainWindowHandle, getLocalMediaAccess: () => localMediaAccess, pluginPolicy,
+    audioCache, decodedAudioCache, prepareHdmiSource, trustedCacheRequest, videoOwnsOutput: () => Boolean(video?.reserved()), writeLog
   });
-  let videoWindowQueue: Promise<unknown> = Promise.resolve();
-  const switchVideoWindow = (detached: boolean, language = "zh-CN") => {
-    const task = videoWindowQueue.catch(()=>undefined).then(async()=>{
-      try {
-        // An explicit seek may still be priming PCM while detach is requested.
-        // Observe the final playback state only after that lane has settled.
-        if (videoRackAudio) await enqueueVideoPcm(async () => undefined);
-        const resumeRack = videoRackAudio && videoPlayer!.state.ready && !videoPlayer!.state.paused;
-        const resumePosition = videoPlayer!.state.position;
-        writeLog("VIDEO", `rehost ${detached ? "standalone" : "embedded"}: ready=${videoPlayer!.state.ready} paused=${videoPlayer!.state.paused} pcm=${videoPcm?.running} resume=${resumeRack}`);
-        if (videoRackAudio) {
-          videoRackTransition = true;
-          const bridge = videoPcm;
-          if (bridge) await enqueueVideoPcm(() => bridge.stop());
-        }
-        await videoPlayer!.rehost(detached,language);
-        if (resumeRack) {
-          await enqueueVideoPcm(() => startVideoPcm(resumePosition));
-          await videoPlayer!.control("play");
-          const deadline = Date.now() + 2000;
-          while (videoPlayer!.state.paused && Date.now() < deadline)
-            await new Promise(resolve => setTimeout(resolve, 20));
-          if (videoPlayer!.state.paused) throw new Error("VIDEO_REHOST_RESUME_FAILED");
-        }
-        videoRackLastPaused = !resumeRack;
-        videoRackLastPosition = resumePosition;
-        videoRackTransition = false;
-        if (videoRackAudio && mainWindow && !mainWindow.isDestroyed())
-          sendToMainWindow("video:state", videoPlayer!.state);
-        videoDetached=detached;
-        if (detached) { videoSurface?.hide();mainWindow?.hide(); }
-        else { mainWindow?.show();mainWindow?.focus(); }
-      } catch(error) { videoRackTransition=false;videoDetached=false;mainWindow?.show();throw error; }
-    });
-    videoWindowQueue=task;return task;
-  };
-  videoPlayer = new VideoPlayer(
-    path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), "video-engine", "mpv.exe"),
-    path.join(app.getPath("userData"), "logs", "video-player.log"),
-    state => {
-      if (state.standalone && (state.returnRequested || (!state.active && videoDetached)) && !videoReturning && !isQuitting) {
-        videoReturning=true;
-        void switchVideoWindow(false).catch(error=>writeLog("VIDEO",String(error))).finally(()=>{videoReturning=false;});
-        return;
-      }
-      if (!state.active) {
-        videoSurface?.hide();
-        if (videoPcm) {
-          const bridge = videoPcm; videoPcm = undefined; videoRackAudio = false; videoRackPluginIds.clear(); videoRackKnownIds.clear();
-          void enqueueVideoPcm(() => bridge.stop()).finally(() => { videoReserved = false; });
-        } else videoReserved = false;
-      } else if (videoRackAudio && state.ready && !videoRackTransition) {
-        const selected = state.tracks.filter(track => track.type === "audio").findIndex(track => track.selected);
-        const trackChanged = selected >= 0 && selected !== videoRackAudioIndex;
-        const pauseChanged = state.paused !== videoRackLastPaused;
-        const jumped = !videoClockCorrecting && !state.paused && Math.abs(state.position - videoRackLastPosition) > 3 && videoRackLastPosition > 0;
-        if (trackChanged) videoRackAudioIndex = selected;
-        videoRackLastPaused = state.paused;
-        if (state.paused && pauseChanged) {
-          const bridge = videoPcm;
-          if (bridge) void enqueueVideoPcm(() => bridge.stop()).catch(error => writeLog("VIDEO", String(error)));
-        }
-        else if (!state.paused && (trackChanged || jumped || (pauseChanged && !videoPcm?.running)))
-          void resyncVideoPcm(state.position).catch(error => {
-            writeLog("VIDEO", String(error)); videoPlayer?.reportError(String(error));
-            void videoPlayer?.control("pause").catch(() => undefined);
-          });
-        videoRackLastPosition = state.position;
-        const level = state.muted ? 0 : state.volume / 100;
-        if (videoPcm?.running && level !== videoRackLastLevel) {
-          videoRackLastLevel = level;
-          void videoPcm.setVolume(level).catch(error => writeLog("VIDEO", String(error)));
-        }
-      }
-      if (mainWindow && !mainWindow.isDestroyed() && !(videoRackAudio && videoRackTransition))
-        sendToMainWindow("video:state", state);
-    }, path.join(app.getPath("userData"), "video-dsp.json"));
-  ipcMain.handle("video:choose", async event => {
-    if (!trustedCacheRequest(event)) return { ok: false, error: "UNTRUSTED_SENDER" };
-    const picked = await dialog.showOpenDialog(mainWindow!, { properties: ["openFile"], filters: [{ name: "Video", extensions: videoExtensions }] });
-    if (picked.canceled || !picked.filePaths[0]) return { ok: true, canceled: true };
-    try {
-      const file = await validateVideoFile(picked.filePaths[0]);
-      localMediaAccess?.authorizeFile(file);
-      return { ok: true, path: file };
-    } catch (error) { return { ok: false, error: String(error) }; }
-  });
-  videoPlayer.onInput = input => {
-    if (mainWindow && !mainWindow.isDestroyed()) sendToMainWindow("video:input", input);
-  };
-  ipcMain.handle("video:state", event => trustedCacheRequest(event) ? videoPlayer?.state : emptyVideoState());
-  // A refused or failed open is published, so the video surface shows the
-  // reason instead of "preparing" forever. Only a failure of the file or its
-  // engine carries the play request's token: the surface then says the video
-  // cannot be played and offers Retry. A refusal of the path, the plugin
-  // rack or the native host shows its reason without blaming the file, and
-  // Play opens the item again. A refusal comes before any engine work and
-  // never touches a live engine (another video).
-  const refuseVideoOpen = (playbackToken: unknown, error: string) => {
-    if (typeof playbackToken === "string" && playbackToken && !videoPlayer?.state.active) videoPlayer?.fail(undefined, error);
-    return { ok: false, error };
-  };
-  ipcMain.handle("video:open", async (event, file: unknown, direct: unknown, playbackToken: unknown, rackPlugins: unknown) => {
-    if (!trustedCacheRequest(event)) return { ok: false, error: "UNTRUSTED_SENDER" };
-    // Checked before the reservation test: nothing may await between that test and taking the reservation.
-    const allowed = typeof file === "string" && await localMediaAccess?.isAllowedAsync(file) === true;
-    if (videoReserved) return { ok: false, error: "VIDEO_ALREADY_ACTIVE" };
-    if (typeof file !== "string" || !allowed || typeof direct !== "boolean" || typeof playbackToken !== "string") return refuseVideoOpen(playbackToken, "VIDEO_FILE_NOT_AUTHORIZED");
-    const requestedRack = rackPlugins !== null && rackPlugins !== undefined;
-    if (requestedRack) {
-      const rejected = direct ? "DIRECT_OUTPUT_HAS_NO_RACK" : pluginPolicy.checkRack(rackPlugins);
-      if (rejected) {
-        writeLog("VST", `video rack refused: ${rejected}`);
-        return refuseVideoOpen(playbackToken, "VIDEO_RACK_INVALID");
-      }
-    }
-    videoReserved = true;
-    const standalone = videoStandaloneCarry;
-    videoStandaloneCarry = undefined; clearTimeout(videoStandaloneCarryTimer);
-    ++directGeneration; // Invalidate an outstanding music analysis decode before retiring its host.
-    // Whether a failure concerns the file (checking it, or the engine opening
-    // it) rather than the rack, the plugins or the native host before it.
-    let openingFile = false;
-    try {
-      // Drain earlier native work; prevent later requests from reopening WASAPI.
-      await nativeAudioCommandQueue.catch(() => undefined);
-      if (requestedRack) {
-        // Checked before the native host is touched: a missing file is the file's failure.
-        openingFile = true;
-        const rackFile = await validateVideoFile(file);
-        openingFile = false;
-        await ensureNativeOutputRestored();
-        await sendPlaybackCommand({ type: "pause" });
-        await switchVstProfile("video");
-        const loaded = await sendPlaybackCommand({ type: "rack", plugins: rackPlugins, stateDirectory: vstStateDirectory() }) as { ok?: boolean; error?: string };
-        if (!loaded.ok) throw new Error(loaded.error || "VIDEO_RACK_LOAD_FAILED");
-        videoRackPluginIds = new Set((rackPlugins as { id: string; enabled: boolean }[]).filter(plugin => plugin.enabled).map(plugin => plugin.id));
-        videoRackKnownIds = new Set((rackPlugins as { id: string }[]).map(plugin => plugin.id));
-        videoRackAudio = true; videoRackFile = rackFile;
-        videoRackAudioIndex = 0; videoRackLastPaused = true; videoRackLastPosition = 0; videoRackLastLevel = -1;
-        videoPcm = new VideoPcmBridge(
-          findFfmpeg(),
-          async command => await sendPlaybackCommand(command) as { ok?: boolean; error?: string },
-          packet => sendPlaybackPcm(packet),
-          error => { writeLog("VIDEO", String(error)); videoPlayer?.reportError(error.message); void videoPlayer?.control("pause"); },
-          clock => {
-            if (videoRackTransition || videoClockCorrecting || !videoPlayer || videoPlayer.state.paused) return;
-            videoClockCorrecting = true;
-            void videoPlayer.synchronizeAudioClock(clock).catch(error => writeLog("VIDEO_CLOCK", String(error)))
-              .finally(() => { videoRackLastPosition = videoPlayer?.state.position || 0; videoClockCorrecting = false; });
-          }
-        );
-      } else {
-        const engine = playbackEngineGate?.current();
-        if (engine && !engine.killed) {
-          const saved = await sendPlaybackCommand({ type: "state-save", stateDirectory: vstStateDirectory(), closeEditors: true }) as { ok?: boolean; error?: string };
-          if (!saved.ok) throw new Error(saved.error || "VST_STATE_SAVE_FAILED");
-          await stopPlaybackEngine(engine);
-          playbackEngineGate?.clearIfCurrent(engine);
-          resetNativeRuntimeAfterEngineLoss();
-        }
-      }
-      rendererPcmCaptureActive = false;
-      openingFile = true;
-      videoSurface ??= new VideoSurface(mainWindow!);
-      const parent = videoSurface.attach();
-      // A queue advance inside standalone fullscreen stays fullscreen, with
-      // the main window still hidden and the viewer's volume carried over.
-      if (standalone) videoDetached = true;
-      await videoPlayer!.open(file, direct, standalone ? undefined : parent, playbackToken, Boolean(standalone), standalone?.language ?? "zh-CN", requestedRack, standalone);
-      {
-        const deadline = Date.now() + 10000;
-        while (!videoPlayer!.state.ready || (requestedRack && !videoPlayer!.state.tracks.some(track => track.type === "audio"))) {
-          if (!videoPlayer!.state.active || videoPlayer!.state.error || Date.now() > deadline)
-            throw new Error(videoPlayer!.state.error || (requestedRack ? "VIDEO_PCM_AUDIO_TRACK_UNAVAILABLE" : "VIDEO_PREPARE_TIMEOUT"));
-          await new Promise(resolve => setTimeout(resolve, 40));
-        }
-      }
-      // The renderer copies a standalone engine's paused state. A rack engine
-      // starts paused until its audio track is known, so resume the carried
-      // advance before video:open returns instead of reading it as a pause.
-      if (standalone && videoPlayer!.state.paused) {
-        await videoPlayer!.control("play");
-        const deadline = Date.now() + 2000;
-        while (videoPlayer!.state.paused && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
-      }
-      return { ok: true };
-    } catch (error) {
-      // A carried fullscreen advance hid the main window before this open; it
-      // comes back whether the failure came before or after the engine started.
-      if (standalone) { videoDetached = false; if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show(); }
-      if (videoPcm) { await videoPcm.stop().catch(() => undefined); videoPcm = undefined; }
-      videoRackAudio = false; videoRackPluginIds.clear(); videoRackKnownIds.clear();
-      await videoPlayer?.close().catch(() => undefined);
-      // The plain code: the renderer wraps it in its own Error, so String(error)
-      // would read "Error: Error: …". A failure before the engine ran (the rack,
-      // the native host, a timeout) is recorded here, after close() published
-      // the engine's exit, so the surface keeps the reason; with this token
-      // only when the file or its engine failed (see refuseVideoOpen).
-      const message = error instanceof Error ? error.message : String(error);
-      videoPlayer?.fail(openingFile ? playbackToken : undefined, message);
-      videoReserved = false;
-      writeLog("VIDEO", `open failed: ${message}`);
-      return { ok: false, error: message };
-    }
-  });
-  ipcMain.on("video:bounds", (event, bounds: unknown) => {
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) return;
-    try { if (videoDetached) return; videoSurface ??= new VideoSurface(mainWindow); videoSurface.set(bounds); }
-    catch (error) { writeLog("VIDEO", String(error)); }
-  });
-  ipcMain.handle("video:control", async (event, action: unknown, value: unknown) => {
-    if (!trustedCacheRequest(event)) return { ok: false, error: "UNTRUSTED_SENDER" };
-    try {
-      if (action === "detach") {
-        if (!["zh-CN","en-US","ja-JP"].includes(String(value))) throw new Error("VIDEO_VALUE_INVALID");
-        videoStandaloneLanguage = String(value);
-        await switchVideoWindow(true,String(value));
-      } else if (action === "return") await switchVideoWindow(false);
-      else if (action === "close") {
-        await videoWindowQueue.catch(()=>undefined);
-        const wasDetached=videoDetached;videoDetached=false;
-        const carry = wasDetached && videoPlayer?.state.standalone
-          ? { language: videoStandaloneLanguage, volume: videoPlayer.state.volume, muted: Boolean(videoPlayer.state.muted) } : undefined;
-        const bridge = videoPcm;
-        if (bridge) await enqueueVideoPcm(() => bridge.stop());
-        videoPcm = undefined; videoRackAudio = false; videoRackPluginIds.clear(); videoRackKnownIds.clear();
-        await videoPlayer?.close();
-        if (carry) {
-          // Wait briefly for the next video:open (a queue advance) before
-          // showing the main window for music, a stop or the end of the queue.
-          clearTimeout(videoStandaloneCarryTimer);
-          videoStandaloneCarry = carry;
-          videoStandaloneCarryTimer = setTimeout(() => {
-            videoStandaloneCarry = undefined;
-            if (!isQuitting && mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
-          }, 1500);
-        } else if (wasDetached) mainWindow?.show();
-      } else if (action === "editor") {
-        if (!videoRackAudio || !videoPlayer?.state.active || !videoPlayer.state.ready || videoPlayer.state.standalone)
-          throw new Error("VIDEO_RACK_EDITOR_UNAVAILABLE");
-        if (typeof value !== "string" || !videoRackPluginIds.has(value)) throw new Error("PLUGIN_NOT_IN_LIVE_CHAIN");
-        await enqueueVideoPcm(async () => {
-          if (!videoRackAudio || !videoPcm || !videoRackPluginIds.has(value)) throw new Error("VIDEO_RACK_EDITOR_UNAVAILABLE");
-          const result = await videoPcm.withStatusPaused(() => sendPlaybackCommand({ type: "editor", id: value, owner: mainWindowHandle(), appearance: currentPluginWindowAppearance() })) as { ok?: boolean; error?: string };
-          if (!result.ok) throw new Error(result.error || "VIDEO_RACK_EDITOR_FAILED");
-        });
-      } else if (action === "rack") {
-        if (!videoRackAudio || !videoPlayer?.state.active || !videoPlayer.state.ready || videoPlayer.state.standalone)
-          throw new Error("VIDEO_RACK_UNAVAILABLE");
-        if (typeof value !== "string" || value.length > 131072) throw new Error("VIDEO_RACK_INVALID");
-        const request: unknown = JSON.parse(value);
-        if (!request || typeof request !== "object") throw new Error("VIDEO_RACK_INVALID");
-        const { plugins, removedId } = request as { plugins?: unknown; removedId?: unknown };
-        if (!Array.isArray(plugins) || pluginPolicy.checkRack(plugins) ||
-          (removedId !== undefined && (typeof removedId !== "string" || !videoRackKnownIds.has(removedId) || plugins.some(plugin => plugin.id === removedId))))
-          throw new Error("VIDEO_RACK_INVALID");
-        await enqueueVideoPcm(async () => {
-          if (!videoRackAudio || !videoPlayer?.state.active || !videoPlayer.state.ready) throw new Error("VIDEO_RACK_UNAVAILABLE");
-          if (!videoPcm) throw new Error("VIDEO_RACK_UNAVAILABLE");
-          const result = await videoPcm.withStatusPaused(() => sendPlaybackCommand({ type: "rack", plugins, stateDirectory: vstStateDirectory() })) as { ok?: boolean; error?: string };
-          if (!result.ok) throw new Error(result.error || "VIDEO_RACK_UPDATE_FAILED");
-          videoRackPluginIds = new Set(plugins.filter(plugin => plugin.enabled).map(plugin => plugin.id));
-          videoRackKnownIds = new Set(plugins.map(plugin => plugin.id));
-          if (typeof removedId === "string") fs.rmSync(vstStateFileForPlugin(removedId), { force: true });
-        });
-      } else if (videoRackAudio && ["play", "pause", "toggle", "seek", "audio", "volume"].includes(String(action))) {
-        await enqueueVideoPcm(async () => {
-          const player = videoPlayer!;
-          const resume = action === "play" || (action === "toggle" && (player.state.paused || player.state.ended));
-          const suspend = action === "pause" || (action === "toggle" && !resume);
-          videoRackTransition = true;
-          try {
-            if (resume) {
-              if (!player.state.paused && videoPcm?.running) return;
-              const position = player.state.ended ? 0 : player.state.position;
-              await startVideoPcm(position);
-              await player.control("play");
-              videoRackLastPaused = false; videoRackLastPosition = position;
-            } else if (suspend) {
-              await player.control("pause"); await videoPcm?.stop();
-              videoRackLastPaused = true;
-            } else if (action === "seek" || action === "audio") {
-              const wasPlaying = !player.state.paused;
-              if (wasPlaying) await player.control("pause");
-              await videoPcm?.stop();
-              await player.control(action, value);
-              if (action === "audio") videoRackAudioIndex = player.state.tracks.filter(track => track.type === "audio").findIndex(track => track.id === value);
-              const position = action === "seek" ? Math.max(0, Math.min(player.state.duration, Number(value))) : player.state.position;
-              videoRackLastPosition = position;
-              if (wasPlaying) { await startVideoPcm(position); await player.control("play"); }
-              videoRackLastPaused = !wasPlaying;
-            } else if (action === "volume") {
-              const level = player.state.muted ? 0 : Number(value) / 100;
-              videoRackLastLevel = level;
-              await player.control("volume", value);
-              if (videoPcm?.running) await videoPcm.setVolume(level);
-            }
-          } catch (error) {
-            await videoPcm?.stop().catch(() => undefined);
-            await player.control("pause").catch(() => undefined);
-            throw error;
-          } finally { videoRackTransition = false; }
-        });
-      } else await videoPlayer?.control(action, value);
-      return { ok: true };
-    } catch (error) { return { ok: false, error: String(error) }; }
-  });
-  ipcMain.handle("video:subtitle", async event => {
-    if (!trustedCacheRequest(event) || !videoPlayer?.state.ready) return { ok: false, error: "VIDEO_NOT_READY" };
-    const picked = await dialog.showOpenDialog(mainWindow!, { properties: ["openFile"], filters: [{ name: "Subtitles", extensions: ["srt", "ass", "ssa", "vtt", "sub"] }] });
-    if (picked.canceled || !picked.filePaths[0]) return { ok: true, canceled: true };
-    try { await videoPlayer.addSubtitle(picked.filePaths[0]); return { ok: true }; }
-    catch (error) { return { ok: false, error: String(error) }; }
+  video = registerVideoIpc({
+    getMainWindow: () => mainWindow, mainWindowHandle, getLocalMediaAccess: () => localMediaAccess, pluginPolicy, nativeAudio,
+    findFfmpeg, isQuitting: () => isQuitting, trustedCacheRequest, sendToMainWindow, writeLog
   });
   registerAudioCacheIpc({
     audioCache, decodedAudioCache, trustedCacheRequest, authorisedAudio, prepareLocalSource, prepareHdmiSource
@@ -1343,10 +984,6 @@ app.whenReady().then(async () => {
   registerDesktopPreferencesIpc({ getMainWindow: () => mainWindow, desktopPreferences, syncWindowFit, sendToMainWindow, writeLog });
   registerExternalOpenIpc({ getMainWindow: () => mainWindow, externalOpens, writeLog });
   registerOnlineViewIpc({ getMainWindow: () => mainWindow, online, youtubeEnabled, sendToMainWindow, writeLog });
-  ipcMain.on("native-audio:pcm-data", (event, packet) => {
-    if (event.sender !== mainWindow?.webContents || !rendererPcmCaptureActive) return;
-    sendPlaybackPcm(packet || {});
-  });
   registerOnlineSourceIpc({
     registry: onlineRegistry, streamCache: onlineStreamCache, trustedCacheRequest, writeLog,
     // Both YouTube switches off: the embedded view goes too, not only its next show.
@@ -1384,261 +1021,7 @@ app.whenReady().then(async () => {
     catch { /* Ignore an obsolete or malformed cancellation. */ }
   });
   registerVstPluginIpc({ getMainWindow: () => mainWindow });
-  ipcMain.handle("vst:engine-status", async () => {
-    const executable = nativePluginHostPath();
-    if (!fs.existsSync(executable)) return { available: false, backend: "JUCE HOST NOT INSTALLED", detail: "原生宿主程序不可用。" };
-    try {
-      assertNativeHostCompatibility(executable);
-      const { stdout } = await execFileAsync(executable, ["--engine-info"], { windowsHide: true, timeout: 8000 });
-      const info = JSON.parse(stdout) as { ready: boolean; device?: string; type?: string; sampleRate?: number; bufferSize?: number; outputs?: number; error?: string };
-      return {
-        available: info.ready,
-        backend: info.ready ? "JUCE AUDIO DEVICE READY" : "JUCE DEVICE ERROR",
-        detail: info.ready
-          ? `${info.device} · ${info.sampleRate} Hz · ${info.bufferSize} samples · ${info.outputs} ch；插件图正在接入播放链。`
-          : info.error || "Windows 原生音频设备初始化失败。"
-      };
-    } catch {
-      return { available: false, backend: "JUCE HOST OFFLINE", detail: "无法启动原生音频引擎探测。" };
-    }
-  });
-  ipcMain.handle("vst:open-editor", (event, pluginPath: string, pluginId: string) => {
-    if (!trustedCacheRequest(event)) return { ok: false, error: "UNTRUSTED_SENDER" };
-    const executable = nativePluginHostPath();
-    if (!fs.existsSync(executable)) return { ok: false, error: "JUCE 原生宿主不可用" };
-    const formatAdapter = typeof pluginPath === "string" ? pluginFormatAdapterForPath(pluginPath) : undefined;
-    if (typeof pluginPath !== "string" || !path.isAbsolute(pluginPath) || !formatAdapter?.runtimeAvailable) {
-      return { ok: false, error: "该插件格式尚未提供可用的原生运行适配器" };
-    }
-    const rejected = pluginPolicy.check(pluginPath);
-    if (rejected) {
-      writeLog("VST", `editor refused for ${pluginPath}: ${rejected}`);
-      return { ok: false, error: rejected === "PLUGIN_NOT_SCANNED" ? "该插件尚未通过扫描，请先重新扫描插件" : rejected };
-    }
-    try {
-      const child = spawn(executable, ["--editor", pluginPath, typeof pluginId === "string" ? pluginId : "", String(mainWindowHandle()), pluginWindowEditorArgument()], { detached: true, stdio: "ignore", windowsHide: false });
-      child.unref();
-      return { ok: true };
-    } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : "插件编辑器启动失败" };
-    }
-  });
-  const handleNativeAudioCommand = async (command: Record<string, unknown>) => {
-    if (!command || typeof command !== "object") return { ok: false, error: "无效的原生音频命令" };
-    if (command.type === "direct-load" || command.type === "direct-analysis") return { ok: false, error: "DIRECT_LOAD_REQUIRES_AUTHORISED_SOURCE" };
-    if (command.type === "rack" || (command.type === "state-remove" && command.plugins !== undefined)) {
-      const rejected = pluginPolicy.checkRack(command.plugins);
-      if (rejected) {
-        writeLog("VST", `${String(command.type)} refused: ${rejected}`);
-        return { ok: false, error: rejected };
-      }
-    }
-    if (["rack", "state-delete", "state-remove"].includes(String(command.type))) await switchVstProfile("music");
-    if (command.type === "state-delete" || command.type === "state-remove") {
-      const pluginId = typeof command.id === "string" ? command.id.trim() : "";
-      if (!pluginId || pluginId.length > 4096) return { ok: false, error: "INVALID_PLUGIN_STATE_ID" };
-      let rackUpdated = false;
-      if (command.type === "state-remove" && playbackEngineGate?.current() && !playbackEngineGate.current()?.killed) {
-        const plugins = Array.isArray(command.plugins) ? command.plugins : null;
-        if (!plugins) return { ok: false, error: "INVALID_PLUGIN_RACK" };
-        const rackResult = await sendPlaybackCommand({
-          type: "rack",
-          plugins,
-          stateDirectory: vstStateDirectory()
-        }) as { ok?: boolean; error?: string };
-        if (!rackResult?.ok) return { ok: false, error: rackResult?.error || "PLUGIN_RACK_REMOVE_FAILED" };
-        rackUpdated = true;
-      }
-      const stateFile = vstStateFileForPlugin(pluginId);
-      const existed = fs.existsSync(stateFile);
-      try {
-        fs.rmSync(stateFile, { force: true });
-        writeLog("VST", `Cleared parameter memory for removed plugin ${pluginId}; existed=${existed}; rackUpdated=${rackUpdated}`);
-        if (command.type === "state-remove") {
-          mainWindow?.focus();
-          mainWindow?.webContents.focus();
-        }
-        return { ok: true, deleted: existed, rackUpdated };
-      } catch (error) {
-        return { ok: false, error: error instanceof Error ? error.message : "PLUGIN_STATE_DELETE_FAILED" };
-      }
-    }
-    if (command.type === "enable") {
-      nativeAudioActive = Boolean(command.enabled);
-      // Disabling the native path must also stop its transport. Otherwise the
-      // renderer switches back to Web Audio while JUCE keeps playing invisibly.
-      if (!nativeAudioActive && playbackEngineGate?.current() && !playbackEngineGate.current()?.killed) {
-        try { await sendPlaybackCommand({ type: "pause" }); }
-        catch { /* The engine may already be shutting down. */ }
-      }
-      return { ok: true, enabled: nativeAudioActive };
-    }
-    try {
-      // Restore the persisted healthy route before evaluating a new intent.
-      // The restore command talks directly to the host, so this cannot recurse
-      // through the IPC command handler.
-      await ensureNativeOutputRestored();
-      const generation = ["load", "direct-close", "device-apply", "output"].includes(String(command.type)) ? ++directGeneration : directGeneration;
-      let enriched: Record<string, unknown> = command.type === "editor" ? { ...command, owner: mainWindowHandle(), appearance: currentPluginWindowAppearance() } : { ...command };
-      if (command.type === "load" && command.direct === true) {
-        const source = parseAbsolutePath(command.sourcePath, "direct audio source");
-        if (!AUDIO_EXTENSIONS.has(path.extname(source).toLowerCase()) || !(await localMediaAccess?.isAllowedAsync(source)))
-          return { ok: false, error: "直通音源未授权" };
-        const probe = await sendPlaybackCommand({ type: "direct-probe", endpointId: command.endpointId }) as { ok?: boolean; error?: string };
-        if (!probe.ok) return probe;
-        // Stop the outgoing source before slow preparation. Never keep stale audio audible.
-        await sendPlaybackCommand({ type: "pause" });
-        const directFormat = await audioCache.use(async () => {
-          const prepared = await prepareHdmiSource(source);
-          audioCache.protect("prepared-direct", [prepared.path, ...(prepared.analysisPath ? [prepared.analysisPath] : [])]);
-          return prepared;
-        });
-        enriched = { ...enriched, type: "direct-load", directFormat };
-      }
-      let streamStopStatus: Record<string, unknown> | undefined;
-      if (command.type === "device-apply" || command.type === "output")
-        enriched = { ...enriched, generation: ++nativeOutputGeneration };
-      if (command.type === "rack" || command.type === "state-save")
-        enriched = { ...enriched, stateDirectory: vstStateDirectory() };
-      if (["online-start", "online-stop", "process-start", "process-stop"].includes(String(command.type)))
-        return { ok: false, error: "YouTube 仅支持网页直出；实验性 Native/VST 捕获已移除" };
-      if (command.type === "stream-start") {
-        rendererPcmCaptureActive = true;
-        enriched = { ...command, type: "pcm-start" };
-        resetPcmTransportStats();
-        nativeAudioActive = true;
-      } else if (command.type === "stream-stop") {
-        try { streamStopStatus = await sendPlaybackCommand({ type: "status" }) as Record<string, unknown>; }
-        catch { /* Diagnostics must not prevent stopping playback. */ }
-        rendererPcmCaptureActive = false;
-        nativeAudioActive = false;
-        enriched = { ...command, type: "pcm-stop" };
-      }
-      const response = await sendPlaybackCommand(enriched) as { ok?: boolean; error?: string; [key: string]: unknown };
-      if (command.type === "load" && response?.ok) {
-        const format = enriched.directFormat as { path: string; codec: string; analysisPath?: string } | undefined;
-        audioCache.protect("native", format ? [format.path, ...(format.analysisPath ? [format.analysisPath] : [])] : [String(command.path || "")]);
-        if (format && !format.codec.startsWith("pcm") && !format.analysisPath) {
-          // Audio is already ready; preparation of visualization never delays the load reply.
-          void audioCache.use(async () => {
-            const analysisPath = await decodedAudioCache.prepare(String(command.sourcePath));
-            if (generation !== directGeneration) return;
-            audioCache.protect("native-analysis", [analysisPath]);
-            await sendPlaybackCommand({ type: "direct-analysis", playbackToken: command.playbackToken, path: analysisPath });
-          }).catch(error => writeLog("AUDIO", "HDMI_ANALYSIS_UNAVAILABLE: " + String(error)));
-        }
-      }
-      if ((command.type === "device-apply" || command.type === "output") && response?.ok
-          && Boolean((response as Record<string, unknown>).committed)) {
-        const responseRecord = response as Record<string, unknown>;
-        const lkg = responseRecord.lastKnownGood as NativeOutputCandidate | undefined;
-        const preferred = command.type === "device-apply"
-          ? command.candidate as NativeOutputCandidate | undefined : lkg;
-        if (lkg?.juceDeviceName) {
-          writeNativeOutputState(app.getPath("userData"), {
-            schemaVersion: 1,
-            preferred: preferred?.juceDeviceName ? preferred : lkg,
-            lastKnownGood: lkg,
-            updatedAt: new Date().toISOString()
-          });
-        }
-      }
-      if (command.type === "stream-start" && !response?.ok) rendererPcmCaptureActive = false;
-      if (command.type === "stream-start" && response?.ok)
-        writeLog("AUDIO", "Renderer stream PCM engine ready");
-      if (command.type === "stream-stop")
-        writeLog("AUDIO", `Renderer stream PCM stopped after ${pcmTransportStats().packets} packets / ${pcmTransportStats().frames} frames; transport drops=${pcmTransportStats().transportDrops}; native underruns=${Number(streamStopStatus?.captureUnderruns) || 0}; buffer=${Number(streamStopStatus?.captureBufferFrames) || 0}/${Number(streamStopStatus?.captureTargetFrames) || 0}`);
-      if (!response?.ok && ["rack", "load", "play", "editor"].includes(String(command.type)))
-        writeLog("VST", `${String(command.type)} failed: ${response?.error || "unknown error"}`);
-      return response;
-    } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : "原生音频引擎通信失败" };
-    }
-  };
-  ipcMain.handle("native-audio:command", (event, command: Record<string, unknown>) => {
-    // Only the player page drives the engine; the YouTube view must not reach the native host.
-    if (!trustedCacheRequest(event)) return Promise.resolve({ ok: false, error: "UNTRUSTED_SENDER" });
-    if (!command || typeof command !== "object") return Promise.resolve({ ok: false, error: "无效的原生音频命令" });
-    // All source and transport mutations share one ordered lane. Without this,
-    // a late stop/enable(false) from the outgoing source can overtake pcm-start
-    // or load/play for the incoming source.
-    const result = nativeAudioCommandQueue
-      .catch(() => undefined)
-      .then(async () => {
-        if (videoReserved) return { ok: false, error: "VIDEO_OWNS_AUDIO_OUTPUT" };
-        if (command.type === "route-status") return { ok: true, route: audioRoutes.snapshot() };
-        const source = typeof command.routeSource === "string" ? command.routeSource as AudioRouteSource : undefined;
-        const sessionId = typeof command.routeSessionId === "string" ? command.routeSessionId : undefined;
-        const action = command.routeAction;
-        if (!source || !sessionId || !["local", "netease", "youtube", "web-direct"].includes(source))
-          return handleNativeAudioCommand(command);
-
-        if (action === "prepare") {
-          const prepared = audioRoutes.prepare(source, sessionId);
-          if (!prepared.ok) return prepared;
-          const response = await handleNativeAudioCommand(command) as { ok?: boolean; [key: string]: unknown };
-          if (prepared.alreadyActive)
-            return { ...response, route: audioRoutes.snapshot(), routeGeneration: prepared.generation };
-          const transition = response?.ok
-            ? audioRoutes.commit(prepared.generation)
-            : audioRoutes.abort(prepared.generation);
-          return { ...response, route: transition.snapshot, routeGeneration: prepared.generation };
-        }
-        if (action === "release") {
-          if (!audioRoutes.owns(source, sessionId))
-            return { ok: true, stale: true, ignored: "STALE_ROUTE_RELEASE", route: audioRoutes.snapshot() };
-          const response = await handleNativeAudioCommand(command) as { ok?: boolean; [key: string]: unknown };
-          const transition = response?.ok ? audioRoutes.release(source, sessionId) : { snapshot: audioRoutes.snapshot() };
-          return { ...response, route: transition.snapshot };
-        }
-        if (action === "transport" && !audioRoutes.owns(source, sessionId))
-          return { ok: true, stale: true, ignored: "STALE_ROUTE_TRANSPORT", route: audioRoutes.snapshot() };
-        return handleNativeAudioCommand(command);
-      });
-    nativeAudioCommandQueue = result.then(() => undefined, () => undefined);
-    return result;
-  });
-  ipcMain.handle("audio-route:claim", (_, source: AudioRouteSource, sessionId: string) => {
-    const result = nativeAudioCommandQueue.catch(() => undefined).then(() => {
-      if (!["local", "netease", "youtube", "web-direct"].includes(source))
-        return { ok: false, error: "INVALID_ROUTE_SOURCE", route: audioRoutes.snapshot() };
-      const prepared = audioRoutes.prepare(source, sessionId);
-      if (!prepared.ok) return prepared;
-      if (prepared.alreadyActive) return { ok: true, route: audioRoutes.snapshot() };
-      const committed = audioRoutes.commit(prepared.generation);
-      return { ...committed, route: committed.snapshot };
-    });
-    nativeAudioCommandQueue = result.then(() => undefined, () => undefined);
-    return result;
-  });
-  ipcMain.handle("audio-route:release", (_, source: AudioRouteSource, sessionId: string) => {
-    const result = nativeAudioCommandQueue.catch(() => undefined).then(() => {
-      const released = audioRoutes.release(source, sessionId);
-      return released.ok
-        ? { ok: true, route: released.snapshot }
-        : { ok: true, stale: true, ignored: released.error, route: released.snapshot };
-    });
-    nativeAudioCommandQueue = result.then(() => undefined, () => undefined);
-    return result;
-  });
-  ipcMain.handle("audio-route:status", () => ({ ok: true, route: audioRoutes.snapshot() }));
-  ipcMain.handle("dialog:confirm-plugin-removal", async (_, rawName: unknown) => {
-    if (!mainWindow) return false;
-    const name = typeof rawName === "string" && rawName.trim() ? rawName.trim().slice(0, 180) : "该插件";
-    const result = await dialog.showMessageBox(mainWindow, {
-      type: "warning",
-      title: "移除插件",
-      message: `从机架中移除“${name}”？`,
-      detail: "删除后会同时清除该插件的参数记忆；以后重新添加时将从插件默认状态开始。",
-      buttons: ["删除并清除记忆", "取消"],
-      defaultId: 1,
-      cancelId: 1,
-      noLink: true
-    });
-    mainWindow.focus();
-    mainWindow.webContents.focus();
-    return result.response === 0;
-  });
+  registerVstEngineIpc({ getMainWindow: () => mainWindow, mainWindowHandle, pluginPolicy, trustedCacheRequest, writeLog });
   registerAppearanceIpc({ getMainWindow: () => mainWindow });
   queueStore = new QueueStore(app.getPath("userData"));
   registerQueueIpc({ getMainWindow: () => mainWindow, queueStore, writeLog });
@@ -1724,7 +1107,7 @@ app.on("before-quit", event => {
 app.on("will-quit", () => {
   authorizedFiles?.flush();
   queueStore?.flush();
-  videoPlayer?.dispose();
+  video?.dispose();
   // The hidden sandbox page of the YouTube stream source goes with the app.
   youtubeStreamHost?.dispose();
   // The OBS pages lose their stream, the Spout senders leave the receivers' lists and the ports close with the app.

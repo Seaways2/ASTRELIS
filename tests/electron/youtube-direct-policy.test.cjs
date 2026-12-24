@@ -16,6 +16,6 @@ test('volume uses player API while custom output and native capture remain disab
  assert.equal(scripts.length,1);
  assert.ok(scripts[0].includes('__astrelisVolumeRequest'));
  assert.equal(typeof h.handles.get('browser:set-output'),'function');
- const source=fs.readFileSync(require.resolve('../../dist-electron/main.js'),'utf8');
+ const source=fs.readFileSync(require.resolve('../../dist-electron/ipc/nativeAudioIpc.js'),'utf8');
  assert.ok(source.includes('实验性 Native/VST 捕获已移除'));
 });

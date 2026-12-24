@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { readMainProcessSource } = require("../helpers/mainProcessSource.cjs");
 const { ScannedPluginPolicy, isUncOrDevicePath } = require("../../dist-electron/security/PluginPathPolicy");
 const { PluginScanCache, PluginQuarantineStore } = require("../../dist-electron/pluginScanPersistence");
 const { createPluginModule } = require("../../dist-electron/pluginDomain");
@@ -99,20 +100,22 @@ test("UNC and device paths are recognised", () => {
 });
 
 test("every renderer route to the native host goes through the policy and checks the sender", () => {
-  const main = fs.readFileSync(path.resolve(__dirname, "../../electron/main.ts"), "utf8");
-  const editor = main.slice(main.indexOf('ipcMain.handle("vst:open-editor"'), main.indexOf("const handleNativeAudioCommand"));
+  // The checks themselves run in native-audio-ipc.test.cjs and video-ipc.test.cjs.
+  const source = file => fs.readFileSync(path.resolve(__dirname, "../../electron/ipc", file), "utf8");
+  const engineIpc = source("vstEngineIpc.ts"), nativeIpc = source("nativeAudioIpc.ts"), videoIpc = source("videoIpc.ts");
+  const editor = engineIpc.slice(engineIpc.indexOf('ipcMain.handle("vst:open-editor"'), engineIpc.indexOf('ipcMain.handle("dialog:confirm-plugin-removal"'));
   assert.match(editor, /if \(!trustedCacheRequest\(event\)\) return \{ ok: false, error: "UNTRUSTED_SENDER" \};/);
   assert.match(editor, /pluginPolicy\.check\(pluginPath\)/);
   assert.ok(editor.indexOf("pluginPolicy.check(pluginPath)") < editor.indexOf("spawn("));
-  const command = main.slice(main.indexOf("const handleNativeAudioCommand"), main.indexOf('ipcMain.handle("audio-route:claim"'));
+  const command = nativeIpc.slice(nativeIpc.indexOf("const handleNativeAudioCommand"), nativeIpc.indexOf('ipcMain.handle("audio-route:claim"'));
   assert.match(command, /command\.type === "rack" \|\| \(command\.type === "state-remove" && command\.plugins !== undefined\)/);
   assert.match(command, /pluginPolicy\.checkRack\(command\.plugins\)/);
   assert.match(command, /ipcMain\.handle\("native-audio:command", \(event, command[^)]*\) => \{\s*\/\/[^\n]*\n\s*if \(!trustedCacheRequest\(event\)\)/);
-  const videoOpen = main.slice(main.indexOf('ipcMain.handle("video:open"'), main.indexOf('ipcMain.on("video:bounds"'));
+  const videoOpen = videoIpc.slice(videoIpc.indexOf('ipcMain.handle("video:open"'), videoIpc.indexOf('ipcMain.on("video:bounds"'));
   assert.match(videoOpen, /pluginPolicy\.checkRack\(rackPlugins\)/);
-  const videoControl = main.slice(main.indexOf('ipcMain.handle("video:control"'), main.indexOf('ipcMain.handle("video:subtitle"'));
+  const videoControl = videoIpc.slice(videoIpc.indexOf('ipcMain.handle("video:control"'), videoIpc.indexOf('ipcMain.handle("video:subtitle"'));
   assert.match(videoControl, /pluginPolicy\.checkRack\(plugins\)/);
-  assert.doesNotMatch(main, /path\.isAbsolute\(plugin\.path\)/, "absolute-path checks alone are gone");
+  assert.doesNotMatch(readMainProcessSource(), /path\.isAbsolute\(plugin\.path\)/, "absolute-path checks alone are gone");
   const ipc = fs.readFileSync(path.resolve(__dirname, "../../electron/ipc/vstPluginIpc.ts"), "utf8");
   for (const channel of ["vst:scan", "vst:scan-control", "vst:quarantine-reset", "vst:directory-import", "vst:directory-add", "vst:directory-remove", "vst:directory-enabled", "vst:choose-folder"]) {
     const start = ipc.indexOf(`ipcMain.handle("${channel}"`);

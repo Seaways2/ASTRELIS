@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -29,10 +30,15 @@ test("settings from before 2.18.40 keep the background's look and start unblurre
     { backgroundOpacity: 1, blurStrength: 30, backgroundFraming: "center", backgroundOrder: "sequential" });
   assert.equal(display.storedBackgroundSettings({ backgroundOpacity: .5, blurStrength: "x" }).blurStrength, 0);
 
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store, /blurStrength: 0,/);
-  assert.match(store, /backgroundOpacity: DEFAULT_BACKGROUND_OPACITY,\n\s*backgroundFraming: "center",\n\s*backgroundOrder: "sequential"/);
-  assert.match(store, /\.\.\.storedBackgroundSettings\(stored\)\n\s*\};/, "the migration runs last, over the spread stored values");
+  // The store: these defaults on a first start, and the migrated values win over the stored ones.
+  const backgroundOf = stored => {
+    const { backgroundOpacity, blurStrength, backgroundFraming, backgroundOrder } = loadPlayerStore({
+      initialStorage: stored ? [["auralis.ui.settings", JSON.stringify(stored)]] : [] }).store.getState().uiSettings;
+    return { backgroundOpacity, blurStrength, backgroundFraming, backgroundOrder };
+  };
+  assert.deepEqual(backgroundOf(null), { backgroundOpacity: display.DEFAULT_BACKGROUND_OPACITY, blurStrength: 0, backgroundFraming: "center", backgroundOrder: "sequential" });
+  assert.deepEqual(backgroundOf({ windowOpacity: .94, blurStrength: 18, backgroundFraming: "left", backgroundOrder: "shuffle", customBackgroundUrl: "auralis-media://local/a.jpg" }),
+    { backgroundOpacity: 1 - .94, blurStrength: 0, backgroundFraming: "center", backgroundOrder: "sequential" });
 });
 
 test("random rotation never repeats the current picture; sequential wraps", () => {

@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
@@ -34,9 +35,16 @@ test("the tab's mode: remembered, and the old web tab keeps the web player", () 
   assert.equal(tabs.youtubeWebModeFrom(null, "youtube"), true, "the old YouTube web tab was open");
   assert.equal(tabs.youtubeWebModeFrom(null, "youtube-stream"), false);
   assert.equal(tabs.youtubeWebModeFrom("junk", null), false);
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store, /youtubeWebMode: storedYoutubeWebMode\(\),/);
-  assert.match(store, /localStorage\.setItem\(YOUTUBE_MODE_STORAGE_KEY, youtubeWebMode \? "web" : "stream"\)/);
+  // The store opens with it, writes the migrated value once and remembers a change.
+  const modeKey = "auralis.online.youtubeMode";
+  const { store, persisted } = loadPlayerStore({ initialStorage: [["auralis.online.provider", "youtube"]] });
+  assert.equal(store.getState().youtubeWebMode, true);
+  assert.equal(persisted.get(modeKey), "web");
+  store.getState().setYoutubeWebMode(false);
+  assert.equal(persisted.get(modeKey), "stream");
+  assert.equal(loadPlayerStore({ initialStorage: [...persisted] }).store.getState().youtubeWebMode, false);
+  store.getState().setYoutubeWebMode(true);
+  assert.equal(persisted.get(modeKey), "web");
 });
 
 test("a tab that is on closes another source's consent dialog; the highlight follows the dialog", () => {

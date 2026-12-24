@@ -165,7 +165,7 @@ test(".wv and .tta are imported and prepared like the other decoded formats (LL1
   const formats = read("electron/library/media/audioFormats.ts");
   const audio = formats.slice(formats.indexOf("AUDIO_EXTENSIONS"), formats.indexOf("]);"));
   for (const extension of audio.match(/\.[a-z0-9]+/g)) assert.match(`x${extension}`, exports.AUDIO_FILE_PATTERN, extension);
-  const main = read("electron/main.ts");
+  const main = read("electron/audioSources.ts");
   const decoded = main.match(/const ffmpegDecodedExtensions = \[([^\]]+)\]/)[1].match(/\.[a-z0-9]+/g);
   for (const extension of decoded) assert.match(`x${extension}`, exports.WEB_DECODED_AUDIO_PATTERN, extension);
   assert.match(read("src/App.tsx"), /\.eac3,\.wv,\.tta" hidden/);
@@ -214,16 +214,25 @@ test("scan failures are reported by kind and in the selected language (LL01/B03)
   assert.equal(translator("en-US").translateMessage("未知；文本"), "未知；文本", "unknown parts are left alone");
 });
 
-test("drive roots keep their separator and junction sub-roots are not folded away (B01/B03)", () => {
+test("drive roots keep their separator and junction sub-roots are not folded away (B01/B03)", async () => {
   const { sanitizeLibraryFolders, libraryFolderPath } = loadModule("src/utils/libraryCoverMerge.ts");
   assert.equal(libraryFolderPath("E:"), "E:\\");
   assert.equal(libraryFolderPath("e:/"), "e:\\");
   assert.equal(libraryFolderPath("D:\\Music\\"), "D:\\Music");
   // The snapshot of a library with a junction kept as its own root.
   assert.deepEqual([...sanitizeLibraryFolders(["D:\\Music", "D:\\Music\\Classical", "E:\\", "d:/music/"])], ["D:\\Music", "D:\\Music\\Classical", "E:\\"]);
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store, /const libraryFolders = sanitizeLibraryFolders\(Array\.isArray\(library\.folders\) \? library\.folders : \[\]\);/);
-  assert.match(store, /const folders = sanitizeLibraryFolders\(get\(\)\.libraryFolders\);/);
+  // The store shows and rescans them sanitized.
+  const rescanned = [];
+  const folders = ["D:\\Music", "D:\\Music\\Classical", "e:/", "d:/music/"], clean = ["D:\\Music", "D:\\Music\\Classical", "e:\\"];
+  const { store } = loadPlayerStore({ modules: { "src/utils/libraryCoverMerge": undefined }, desktop: { library: {
+    load: async () => ({ status: "ok", tracks: [], folders, revision: 1 }), loadDerivedIndex: async () => null,
+    onScanProgress: () => () => {}, rescan: async paths => { rescanned.push(paths); return null; }
+  } } });
+  await store.getState().hydrateLibrary();
+  assert.deepEqual(store.getState().libraryFolders, clean);
+  store.setState({ libraryFolders: folders });
+  await store.getState().rescanLibrary();
+  assert.deepEqual(rescanned, [clean]);
 });
 
 test("a saved queue that fails to load is kept until the playlist is changed on purpose (P01/S03)", async () => {

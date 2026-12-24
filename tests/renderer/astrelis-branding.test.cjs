@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
@@ -36,7 +37,6 @@ test("product-facing metadata is renamed while legacy identity keys remain compa
   const appPackage = JSON.parse(read("package.json"));
   const html = read("index.html");
   const main = read("electron/main.ts");
-  const store = read("src/stores/playerStore.ts");
   assert.equal(appPackage.name, "astrelis");
   assert.equal(appPackage.productName, "ASTRELIS");
   assert.equal(appPackage.build.productName, "ASTRELIS");
@@ -45,7 +45,7 @@ test("product-facing metadata is renamed while legacy identity keys remain compa
   assert.match(main, /tray\.setToolTip\(displayName\(\)\)/);
   assert.doesNotMatch(main, /setToolTip\("Auralis/);
   assert.equal(appPackage.build.appId, "com.auralis.player", "the app identity must stay stable for upgrades");
-  assert.match(store, /localStorage\.getItem\("auralis\.ui\.settings"\)/,
+  assert.equal(loadPlayerStore({ initialStorage: [["auralis.ui.settings", JSON.stringify({ colorMode: "light" })]] }).store.getState().uiSettings.colorMode, "light",
     "the established profile must remain readable after the rename");
 });
 
@@ -56,6 +56,6 @@ test("current user-facing renderer copy no longer names the old product", () => 
 });
 
 test("a fresh profile starts with the Monochrome accent without replacing saved preferences", () => {
-  const store = read("src/stores/playerStore.ts");
-  assert.match(store, /accent:\s*localStorage\.getItem\("auralis\.accent"\)\s*\|\|\s*"#d7dde2"/);
+  assert.equal(loadPlayerStore().store.getState().accent, "#d7dde2");
+  assert.equal(loadPlayerStore({ initialStorage: [["auralis.accent", "#ff8800"]] }).store.getState().accent, "#ff8800");
 });

@@ -6,7 +6,7 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
  * range maps onto thin glass. The compact player is all text: thicker there.
  */
 export const aeroTint = (windowOpacity: number, compact = false) =>
-  Math.max(compact ? .6 : 0, .18 + .42 * clamp(windowOpacity));
+  Math.max(compact ? .5 : 0, .1 + .34 * clamp(windowOpacity));
 
 /** The denser sheet under pages of text (playlists, library, settings). */
-export const aeroSheet = (windowOpacity: number) => .6 + .25 * clamp(windowOpacity);
+export const aeroSheet = (windowOpacity: number) => .5 + .22 * clamp(windowOpacity);

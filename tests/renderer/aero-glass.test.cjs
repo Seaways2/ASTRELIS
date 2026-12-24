@@ -16,20 +16,22 @@ const { aeroTint, aeroSheet } = load("src/utils/aeroGlass.ts");
 const app = read("src/App.tsx"), styles = read("src/styles/appearance/aero.css");
 
 test("the glass is see-through at the default opacity and text keeps a denser sheet", () => {
-  assert.ok(aeroTint(.94) < .6 && aeroTint(.94) > .5);
+  assert.ok(aeroTint(.94) < .45 && aeroTint(.94) > .35);
   assert.ok(aeroTint(.2) < aeroTint(.6) && aeroTint(.6) < aeroTint(1));
-  for (const opacity of [.2, .32, .94, 1]) assert.ok(aeroSheet(opacity) > aeroTint(opacity) && aeroSheet(opacity) <= .85, String(opacity));
-  assert.equal(aeroTint(.2, true), .6, "the compact player is all text");
+  for (const opacity of [.2, .32, .94, 1]) assert.ok(aeroSheet(opacity) > aeroTint(opacity) && aeroSheet(opacity) <= .75, String(opacity));
+  assert.equal(aeroTint(.2, true), .5, "the compact player is all text");
 });
 
 test("a page of text stays readable over any desktop at the default opacity", () => {
   const channel = value => { const c = value / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; };
   const luminance = rgb => .2126 * channel(rgb[0]) + .7152 * channel(rgb[1]) + .0722 * channel(rgb[2]);
   const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  // The quieter ink tiers are the ones aero.css sets for these surfaces.
+  const hex = value => { assert.ok(styles.includes(value), value); return [1, 3, 5].map(at => parseInt(value.slice(at, at + 2), 16)); };
   const over = (top, alpha, below) => top.map((value, index) => value * alpha + below[index] * (1 - alpha));
   for (const [name, tint, desktop, inks] of [
-    ["dark", [8, 14, 17], [255, 255, 255], [[219, 229, 232], [138, 157, 161]]],
-    ["light", [239, 247, 248], [0, 0, 0], [[14, 28, 33], [53, 80, 90]]]
+    ["dark", [8, 14, 17], [255, 255, 255], [[219, 229, 232], hex("#bccace"), hex("#a9babf")]],
+    ["light", [239, 247, 248], [0, 0, 0], [[14, 28, 33], hex("#243e47"), hex("#33505a")]]
   ]) {
     const page = over(tint, aeroSheet(.94), over(tint, aeroTint(.94), desktop));
     for (const ink of inks) assert.ok(contrast(ink, page) >= 4.5, `${name} ${ink}: ${contrast(ink, page).toFixed(2)}`);

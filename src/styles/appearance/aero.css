@@ -19,23 +19,13 @@
   --aero-edge-shade: rgba(44, 83, 92, .3);
 }
 
-/* Diagonal reflections across the whole pane, behind every page. */
+/* The polish lies on the bare glass, behind every page. */
 .aero-sheen {
   position: absolute;
   z-index: 0;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  background: linear-gradient(112deg,
-    transparent 7%,
-    rgb(255 255 255 / calc(.075 * var(--aero-gloss))) 13%,
-    rgb(255 255 255 / calc(.03 * var(--aero-gloss))) 21%,
-    transparent 21.4%, transparent 27%,
-    rgb(255 255 255 / calc(.055 * var(--aero-gloss))) 27.4%,
-    transparent 36%, transparent 66%,
-    rgb(255 255 255 / calc(.06 * var(--aero-gloss))) 73%,
-    rgb(255 255 255 / calc(.02 * var(--aero-gloss))) 84%,
-    transparent 84.4%);
 }
 /* The title bar's gloss: bright upper half with the hard break of polished glass. */
 .aero-sheen::before {
@@ -44,9 +34,9 @@
   inset: 0 0 auto;
   height: 56px;
   background: linear-gradient(to bottom,
-    rgb(255 255 255 / calc(.24 * var(--aero-gloss))) 0,
-    rgb(255 255 255 / calc(.1 * var(--aero-gloss))) 46%,
-    rgb(255 255 255 / calc(.02 * var(--aero-gloss))) 48%,
+    rgb(255 255 255 / calc(.36 * var(--aero-gloss))) 0,
+    rgb(255 255 255 / calc(.16 * var(--aero-gloss))) 46%,
+    rgb(255 255 255 / calc(.03 * var(--aero-gloss))) 48%,
     transparent 100%);
 }
 /* The bright line inside a thin dark one. DWM clips the corners at 8 pixels. */
@@ -59,12 +49,12 @@
 .app-shell.maximized > .aero-sheen i { display: none; }
 .app-shell.compact-mode > .aero-sheen::before { height: 50%; }
 
-/* Straight on the glass, the quieter ink tiers move a step towards the main one... */
-.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) :is(.titlebar, .sidebar, .visual-head, .meters, .transport) {
+/* On the glass and its thin sheets, the quieter ink tiers move a step towards the main one... */
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) :is(.titlebar, .sidebar, .visual-head, .meters, .transport, .workspace-page) {
   --ink-secondary: #bccace;
   --ink-tertiary: #a9babf;
 }
-.app-shell.aero-glass.theme-light:not(.obs-mode):not(.immersive-mode) :is(.titlebar, .sidebar, .visual-head, .meters, .transport) {
+.app-shell.aero-glass.theme-light:not(.obs-mode):not(.immersive-mode) :is(.titlebar, .sidebar, .visual-head, .meters, .transport, .workspace-page) {
   --ink-secondary: #243e47;
   --ink-tertiary: #33505a;
 }

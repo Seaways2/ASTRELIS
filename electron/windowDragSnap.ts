@@ -10,7 +10,7 @@ import { fitWindowBounds, type FitBounds } from "./windowFit";
  * the work area), so Windows does none of it. A caption drag is still Windows'
  * own move loop (WM_SYSCOMMAND SC_MOVE|HTCAPTION … WM_EXITSIZEMOVE, with
  * WM_MOVING on every step, Electron's "will-move"): this follows that loop.
- * Pure decisions only; main.ts wires the window, the cursor and the preview.
+ * Pure decisions only; captionDragSnap.ts wires the window, the cursor and the preview.
  */
 
 export interface Point { x: number; y: number }

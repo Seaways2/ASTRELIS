@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const Module = require("node:module");
+const { mainProcessModules } = require("../helpers/mainProcessSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 
@@ -149,7 +150,7 @@ test("upstream failures reply with a code and log redacted detail", async t => {
 test("the NetEase-only channels and preload API are gone", () => {
   const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
   assert.equal(fs.existsSync(path.join(root, "electron/ipc/neteaseIpc.ts")), false);
-  for (const file of ["electron/main.ts", "electron/preload.ts", "src/types/global.d.ts"]) {
+  for (const file of [...mainProcessModules, "electron/preload.ts", "src/types/global.d.ts"]) {
     assert.doesNotMatch(read(file), /"netease:|desktop\.netease|registerNeteaseIpc/, file);
   }
   const preload = read("electron/preload.ts");

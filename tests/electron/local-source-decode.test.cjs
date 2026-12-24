@@ -6,16 +6,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
-const { WavCodecProbe } = require("../../dist-electron/library/media/WavCodecProbe");
-
-const mainSource = fs.readFileSync(path.resolve(__dirname, "../../electron/main.ts"), "utf8");
-const start = mainSource.indexOf("  const audioStreamReport =");
-const end = mainSource.indexOf("  const prepareHdmiSource =", start);
+const { promisify } = require("node:util");
+const { loadMainModule } = require("../helpers/loadMainModule.cjs");
 
 function harness(t) {
-  assert.ok(start > 0 && end > start);
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "astrelis-decode-route-"));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const probes = [], decoded = [];
@@ -23,24 +17,23 @@ function harness(t) {
     : /dts/i.test(path.basename(file)) ? "dts (DTS), 48000 Hz, 5.1(side), fltp" : /broken/i.test(path.basename(file)) ? null
       : path.extname(file) === ".wav" ? "pcm_s16le ([1][0][0][0] / 0x0001), 44100 Hz, stereo, s16, 1411 kb/s"
         : "aac (LC) (mp4a / 0x6134706D), 44100 Hz, stereo, fltp, 256 kb/s";
-  const context = vm.createContext({
-    path, fs, WavCodecProbe, findFfmpeg: () => "ffmpeg.exe",
-    execFileAsync: async (_executable, args) => {
-      const file = args[args.indexOf("-i") + 1];
-      probes.push(path.basename(file));
-      const codec = codecOf(file);
-      if (!codec) throw Object.assign(new Error("ffmpeg failed"), { stderr: "Invalid data found" });
-      return { stdout: "", stderr: `Input #0, x, from '${file}':\n  Stream #0:0[0x1](und): Audio: ${codec} (default)\n` };
-    },
-    DirectAudioCache: class {}, app: { getPath: () => directory }, writeLog() {},
-    decodedAudioCache: { prepare: async source => { decoded.push(path.basename(source)); return `${source}.decoded.wav`; } },
-    parseAbsolutePath: value => value, AUDIO_EXTENSIONS: new Set(), localMediaAccess: undefined
-  });
-  vm.runInContext(ts.transpileModule(`${mainSource.slice(start, end)}\nglobalThis.prepareLocalSource = prepareLocalSource;`, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
-  }).outputText, context);
+  const execFile = Object.assign(() => {}, { [promisify.custom]: async (_executable, args) => {
+    const file = args[args.indexOf("-i") + 1];
+    probes.push(path.basename(file));
+    const codec = codecOf(file);
+    if (!codec) throw Object.assign(new Error("ffmpeg failed"), { stderr: "Invalid data found" });
+    return { stdout: "", stderr: `Input #0, x, from '${file}':\n  Stream #0:0[0x1](und): Audio: ${codec} (default)\n` };
+  } });
+  const allowed = new Set();
+  const sources = loadMainModule("audioSources", {
+    electron: { app: { getPath: () => directory } },
+    modules: {
+      "node:child_process": { execFile },
+      "library/media/DecodedAudioCache": { DecodedAudioCache: class { async prepare(source) { decoded.push(path.basename(source)); return `${source}.decoded.wav`; } } }
+    }
+  }).createAudioSources({ findFfmpeg: () => "ffmpeg.exe", getLocalMediaAccess: () => ({ isAllowedAsync: async file => allowed.has(file) }), writeLog() {} });
   const file = name => { const target = path.join(directory, name); fs.writeFileSync(target, name); return target; };
-  return { prepare: source => context.prepareLocalSource(source), file, probes, decoded };
+  return { prepare: sources.prepareLocalSource, authorised: sources.authorisedAudio, allowed, file, probes, decoded };
 }
 
 test("AIFF, WavPack, TTA and the existing ffmpeg formats are decoded without probing", async t => {
@@ -72,4 +65,11 @@ test("formats Chromium plays stay direct; a DTS stream in a .wav is still decode
   }
   const dts = h.file("dts.wav");
   assert.equal(await h.prepare(dts), `${dts}.decoded.wav`);
+});
+
+test("only authorised files with an audio extension are handed to the decoders", async t => {
+  const h = harness(t), song = h.file("a.flac"), other = h.file("b.flac"), text = h.file("c.txt");
+  h.allowed.add(song).add(text);
+  assert.equal(await h.authorised(song), song);
+  for (const refused of [other, text, "relative.flac", "https://example.com/a.flac", undefined]) await assert.rejects(h.authorised(refused), String(refused));
 });

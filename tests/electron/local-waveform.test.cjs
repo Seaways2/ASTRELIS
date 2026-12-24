@@ -4,10 +4,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
+const { loadMainModule } = require("../helpers/loadMainModule.cjs");
 const { LocalWaveformService, WaveformPeakAccumulator, streamWaveform } = require("../../dist-electron/library/media/LocalWaveformService.js");
-const { parseAbsolutePath } = require("../../dist-electron/library/validation/LibraryIpcValidator.js");
 const peakValues = value => Array(720).fill(value);
 
 function sources(t) {
@@ -133,16 +131,11 @@ test("the waveform deadline covers the final source-version stat after decoding"
   assert.equal(result.ok, false); assert.match(result.error, /超时/);
 });
 test("waveform IPC accepts only authorized local audio and the main renderer", async () => {
-  const main = fs.readFileSync(path.resolve(__dirname, "../../electron/main.ts"), "utf8");
-  const start = main.indexOf('  ipcMain.handle("library:waveform",');
-  const end = main.indexOf('  registerVstPluginIpc(', start);
-  assert.ok(start > 0 && end > start);
   const handlers = new Map(), sender = {}, accepted = [], cancelled = [], source = path.resolve("synthetic-authorized.flac");
-  vm.runInNewContext(ts.transpileModule(main.slice(start, end), { compilerOptions: { target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.CommonJS } }).outputText, {
-    ipcMain: { handle: (name, handler) => handlers.set(name, handler), on: (name, handler) => handlers.set(name, handler) },
-    mainWindow: { webContents: sender }, parseAbsolutePath, path, AUDIO_EXTENSIONS: new Set([".flac"]),
-    localMediaAccess: { isAllowedAsync: async file => file === source }, localWaveformService: {
+  const register = (name, handler) => handlers.set(name, handler);
+  loadMainModule("ipc/waveformIpc", { electron: { ipcMain: { handle: register, on: register } } }).registerWaveformIpc({
+    getMainWindow: () => ({ webContents: sender }), getLocalMediaAccess: () => ({ isAllowedAsync: async file => file === source }),
+    localWaveformService: {
       request: async (file, id) => { accepted.push([file, id]); return { ok: true, peaks: peakValues(1) }; },
       cancel: (file, id) => cancelled.push([file, id])
     }

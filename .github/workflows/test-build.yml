@@ -1,0 +1,56 @@
+name: Test build
+
+# Run by hand for a branch: an unpacked, unsigned build to try on a real
+# computer. It is not a release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/cache@v6
+        with:
+          path: native-host/third_party/JUCE
+          key: juce-${{ hashFiles('scripts/setup-juce.ps1') }}
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ffmpeg/ffmpeg.exe
+            video-engine/mpv.exe
+            video-engine/d3dcompiler_43.dll
+          key: runtime-${{ hashFiles('video-engine/runtime.json', 'scripts/setup-ffmpeg.ps1', 'scripts/lib/PublishedInstaller.ps1') }}
+      - run: pnpm install --frozen-lockfile
+      - name: Restore JUCE, FFmpeg and mpv
+        shell: powershell
+        run: |
+          ./scripts/setup-juce.ps1
+          ./scripts/setup-ffmpeg.ps1
+          ./scripts/setup-video-engine.ps1
+      - name: Build
+        shell: pwsh
+        run: |
+          pnpm build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm build:native
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm exec electron-builder --win dir --publish never
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ASTRELIS-test-${{ github.run_number }}
+          path: release/win-unpacked
+          if-no-files-found: error
+          retention-days: 14

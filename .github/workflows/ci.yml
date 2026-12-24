@@ -48,23 +48,25 @@ jobs:
       - run: pnpm lint
       - run: pnpm build
       - run: pnpm test:renderer
-      - name: Install FFmpeg for the decoding tests
-        shell: pwsh
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ffmpeg/ffmpeg.exe
+            video-engine/mpv.exe
+            video-engine/d3dcompiler_43.dll
+          key: runtime-${{ hashFiles('video-engine/runtime.json', 'scripts/setup-ffmpeg.ps1', 'scripts/lib/PublishedInstaller.ps1') }}
+      - name: Restore the shipped FFmpeg and mpv
+        shell: powershell
         run: |
-          choco install ffmpeg --yes --no-progress
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          # Where a source checkout keeps it; one test looks nowhere else.
-          New-Item -ItemType Directory -Force ffmpeg | Out-Null
-          Copy-Item "$env:ChocolateyInstall/lib/ffmpeg/tools/ffmpeg/bin/ffmpeg.exe" ffmpeg/ffmpeg.exe
-      # video-overlay.test.cjs needs mpv.exe, which is neither in the repository
-      # nor still offered at the address pinned in video-engine/runtime.json.
+          ./scripts/setup-ffmpeg.ps1
+          ./scripts/setup-video-engine.ps1
       - name: Electron tests
         shell: pwsh
         run: |
           # The runner's own temp path is an 8.3 short one (RUNNER~1), which some
           # tests compare with the full path; it must stay on the system drive.
           $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Force "$env:SystemDrive\ci-temp").FullName
-          $tests = Get-ChildItem tests/electron/*.test.cjs | Where-Object Name -ne 'video-overlay.test.cjs' | ForEach-Object FullName
+          $tests = Get-ChildItem tests/electron/*.test.cjs | ForEach-Object FullName
           node --test $tests
 
   native-host:

@@ -388,7 +388,7 @@ test("sign-out is the embedded browser's: its session is cleared through main; w
   assert.equal(signOuts, 1);
   await assert.rejects(createYouTubeStreamProvider(fakeDeps().deps).logout(), error => error.code === "UNSUPPORTED");
   // main: the view closes and the whole embedded session is cleared.
-  const main = fs.readFileSync(path.join(root, "electron/main.ts"), "utf8");
+  const main = fs.readFileSync(path.join(root, "electron/onlineSources.ts"), "utf8");
   assert.match(main, /signOut: online\.signOut,/);
   const view = fs.readFileSync(path.join(root, "electron/onlineView.ts"), "utf8");
   assert.match(view, /signOut: async \(\) => \{\s*destroyOnlineView\(\);\s*watchOnlineSignIn\(\);\s*await session\.fromPartition\(ONLINE_PARTITION\)\.clearStorageData\(\);/);
@@ -660,9 +660,10 @@ test("the registry and the IPC treat it as a stream source with its own playlist
 });
 
 test("main wires the source lazily and the sandbox page is locked down", () => {
-  const main = fs.readFileSync(path.join(root, "electron/main.ts"), "utf8");
+  const main = fs.readFileSync(path.join(root, "electron/onlineSources.ts"), "utf8");
+  assert.match(fs.readFileSync(path.join(root, "electron/main.ts"), "utf8"), /app\.on\("will-quit", \(\) => \{[\s\S]*?\n  onlineSources\?\.dispose\(\);[\s\S]*?\n\}\);/);
   assert.match(main, /youtubeStream: \(\) => \{\s*youtubeStreamHost \?\?= createYouTubeStreamHost\(/);
-  assert.match(main, /youtubeStreamHost\?\.dispose\(\);/);
+  assert.match(main, /dispose: \(\) => youtubeStreamHost\?\.dispose\(\)/);
   const host = fs.readFileSync(path.join(root, "electron/online/youtube/electronHost.ts"), "utf8");
   for (const pattern of [
     /show: false/, /sandbox: true/, /contextIsolation: true/, /nodeIntegration: false/, /partition: SANDBOX_PARTITION/,

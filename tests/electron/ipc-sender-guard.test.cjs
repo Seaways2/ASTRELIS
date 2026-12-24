@@ -68,8 +68,15 @@ test("the guard is in place before main registers its first channel", () => {
   const main = fs.readFileSync(path.join(root, "electron/main.ts"), "utf8");
   const guard = main.indexOf("guardIpcSenders(ipcMain");
   assert.ok(guard > 0);
-  assert.ok(guard < main.search(/ipcMain\.(handle|on)\(/));
-  assert.ok(guard < main.search(/^ {2}register\w+Ipc\(/m));
+  // main registers through register…Ipc() only, and hands ipcMain to nobody before the guard has it.
+  assert.doesNotMatch(main, /ipcMain\.(handle|on)\(/);
+  assert.ok(guard < main.search(/^[^/\n]*\bregister\w+Ipc\(/m));
+  assert.equal(main.slice(main.indexOf("\nprotocol.registerSchemesAsPrivileged")).search(/\bipcMain\b/) + main.indexOf("\nprotocol.registerSchemesAsPrivileged"), guard + "guardIpcSenders(".length);
+  // Nor does any module register one while it is being loaded, before main runs.
+  const folder = path.join(root, "electron");
+  const files = fs.readdirSync(folder, { recursive: true }).map(String).filter(file => file.endsWith(".ts") && !file.endsWith("preload.ts"));
+  assert.ok(files.some(file => file.endsWith("videoIpc.ts")));
+  for (const file of files) assert.doesNotMatch(fs.readFileSync(path.join(folder, file), "utf8"), /^ipcMain\b/m, file);
 });
 
 test("the embedded page's preload sends no channel the guard would refuse", () => {

@@ -116,7 +116,7 @@ test("the QQ source code never requires the package root, opens no port and keep
   }
   const provider = fs.readFileSync(path.join(root, "electron/online/providers/qq.ts"), "utf8");
   assert.match(provider, /if \(!ROUTES\.has\(route\)\) throw/);
-  const main = fs.readFileSync(path.join(root, "electron/main.ts"), "utf8");
+  const main = fs.readFileSync(path.join(root, "electron/onlineSources.ts"), "utf8");
   assert.match(main, /"online-sessions", "qq\.bin"/, "the session file is the encrypted one in userData");
   assert.match(main, /validateQqSession/);
 });

@@ -6,13 +6,16 @@ import { WindowSurface } from "./windowSurface";
 import { FolderVisibility } from "./FolderVisibility";
 import { restoreVisibleLibrary } from "./library/migration/RestoreVisibleLibrary";
 import { vstStateDirectory } from "./vstProfiles";
-import { VideoLibraryProbe } from "./library/media/VideoLibraryProbe";
 import { AudioCacheMaintenance } from "./audioCacheMaintenance";
 import { videoExtensions } from "./videoPlayer";
 import { DipWindowResize } from "./windowGeometry";
-import { createOnlineView, youtubeSignedIn, type ViewBounds } from "./onlineView";
+import { createOnlineView, type ViewBounds } from "./onlineView";
+import { createOnlineSources, type OnlineSources } from "./onlineSources";
+import { createAppTray, resolveAppIconPath } from "./appTray";
+import { createAudioSources } from "./audioSources";
+import { createLibraryScanner, openLibrary } from "./libraryStartup";
 import { installedDataPath } from "./installedDataPath";
-import { app, BrowserWindow, safeStorage, dialog, globalShortcut, ipcMain, Menu, nativeImage, protocol, screen, session, shell, Tray, utilityProcess, type Display } from "electron";
+import { app, BrowserWindow, safeStorage, dialog, globalShortcut, ipcMain, protocol, screen, session, shell, utilityProcess, type Display } from "electron";
 import { createDisplayLogging } from "./displayLogging";
 import { configureNeteaseSession } from "./neteaseApi";
 import fs from "node:fs";
@@ -21,17 +24,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 import { PcmDiagnostics } from "./pcmDiagnostics";
-import { LibraryService } from "./library/LibraryService";
-import { WavCodecProbe } from "./library/media/WavCodecProbe";
-import { DirectAudioCache } from "./library/media/DirectAudioCache";
-import { JsonLibraryRepository } from "./library/repository/JsonLibraryRepository";
-import { LibraryScanner } from "./library/scanner/LibraryScanner";
-import { cacheArtworkThumbnail } from "./library/media/ArtworkCache";
-import { DecodedAudioCache } from "./library/media/DecodedAudioCache";
 import { LocalWaveformService } from "./library/media/LocalWaveformService";
-import { LibraryMigrator } from "./library/migration/LibraryMigrator";
-import { LibraryDerivedIndexCache } from "./library/derived/LibraryDerivedIndexCache";
-import { parseAbsolutePath } from "./library/validation/LibraryIpcValidator";
 import { LocalMediaAccessPolicy, safeExternalUrl, sameOriginNavigation } from "./security/ElectronSecurity";
 import { removeDevelopmentSwitches } from "./security/DevelopmentSwitches";
 import { ScannedPluginPolicy } from "./security/PluginPathPolicy";
@@ -44,14 +37,6 @@ import { pluginQuarantinePath, pluginScanCachePath } from "./pluginScanService";
 import { registerOnlineViewIpc } from "./ipc/onlineViewIpc";
 import { registerOnlineSourceIpc } from "./ipc/onlineSourceIpc";
 import { registerOnlineRackDemo } from "./online/rackDemo"; // ONLINE-RACK-DEMO
-import { createDefaultOnlineRegistry } from "./online/registry";
-import { StreamUrlCache } from "./online/streamUrlCache";
-import { createYouTubeStreamHost, type YouTubeStreamHost } from "./online/youtube/electronHost";
-import { EncryptedSessionFile } from "./online/EncryptedSessionFile";
-import { loadKugouApi } from "./online/kugou/loader";
-import { validateKugouSession } from "./online/providers/kugou";
-import { loadQqApi } from "./online/qq/loader";
-import { validateQqSession } from "./online/providers/qq";
 import { registerMediaMetadataIpc } from "./ipc/mediaMetadataIpc";
 import { registerNativeAudioIpc, type NativeAudio } from "./ipc/nativeAudioIpc";
 import { registerVideoIpc, type VideoIpc } from "./ipc/videoIpc";
@@ -63,6 +48,8 @@ import { registerExternalOpenIpc } from "./ipc/externalOpenIpc";
 import { registerAudioCacheIpc } from "./ipc/audioCacheIpc";
 import { registerAudioConvertIpc } from "./ipc/audioConvertIpc";
 import { registerLibraryIpc } from "./ipc/libraryIpc";
+import { registerLibraryVisibilityIpc } from "./ipc/libraryVisibilityIpc";
+import { registerWaveformIpc } from "./ipc/waveformIpc";
 import { registerLyricsIpc } from "./ipc/lyricsIpc";
 import { registerAppearanceIpc, customBackgroundDirectory } from "./ipc/appearanceIpc";
 import { registerSystemAccentIpc } from "./ipc/systemAccentIpc";
@@ -86,7 +73,6 @@ import { MetadataProcess } from "./library/media/MetadataProcess";
 import { metadataEnvironment, type MetadataReader } from "./library/media/metadataProtocol";
 import { guardIpcSenders } from "./security/ipcSenderGuard";
 
-const execFileAsync = promisify(execFile);
 // Audio tags are parsed in a separate process: some damaged files can end the
 // process that reads them, and that must not be the app.
 const metadataProcess = new MetadataProcess({
@@ -150,12 +136,11 @@ const windowResize: DipWindowResize = new DipWindowResize(() => mainWindow, () =
   () => Boolean(mainWindow && !mainWindow.isDestroyed() && !mainWindow.isMaximized()
     && !mainWindow.isMinimized() && !windowInFullscreen && !windowModes.compact && !windowModes.clickThrough
     && (windowModes.immersive || windowSurface.hasEars(mainWindow))));
-let youtubeStreamHost: YouTubeStreamHost | undefined;
+let onlineSources: OnlineSources | undefined;
 /** The OBS pages and Spout senders (liveOutput/): off unless the user turned them on. */
 let liveOutput: LiveOutputHandle | undefined;
 
 let trayConcealed = false;
-let tray: Tray | null = null;
 let isQuitting = false;
 const desktopMediaKeys = new DesktopMediaKeys(globalShortcut, action => sendToMainWindow("media-key", action));
 const desktopPreferences = new DesktopPreferenceService(path.join(app.getPath("userData"), "desktop-preferences.json"), {
@@ -213,7 +198,7 @@ function currentOnlineWindowState() {
     onlineViewAvailable,
     onlineRendererPid: onlineViewAvailable ? onlineView!.webContents.getOSProcessId() : 0,
     stdinBackpressured: pcmTransportStats().backpressured,
-    trayActive: Boolean(tray && !tray.isDestroyed())
+    trayActive: appTray.active()
   };
 }
 
@@ -221,9 +206,6 @@ function windowStatePath() {
   return path.join(app.getPath("userData"), "window-state.json");
 }
 
-function libraryIndexPath() {
-  return path.join(app.getPath("userData"), "music-library.json");
-}
 
 function loadWindowState(): WindowState {
   const fallback = { x: 80, y: 60, width: 1500, height: 940, maximized: false };
@@ -647,74 +629,10 @@ function showMainWindow() {
   sendToMainWindow("window:presentation-state", { minimized: false, trayConcealed: false });
 }
 
-/**
- * The window icon. From source, the full art (build/icon.png); packaged, none of
- * these exists, so the window takes the exe's own icon: the ICO, whose small
- * sizes (16-48 px) are the simplified art (2.18.46).
- */
-function resolveAppIconPath() {
-  const candidates = app.isPackaged
-    ? [path.join(process.resourcesPath, "build", "icon.png")]
-    : [path.join(__dirname, "../build/icon.png"), path.join(app.getAppPath(), "build", "icon.png")];
-  return candidates.find(candidate => fs.existsSync(candidate)) || "";
-}
-
-/** The tray icon: the simplified small art at 64 px (build/tray-icon.png), which stays clear at 16-36 px. */
-function resolveTrayIconPath() {
-  const candidates = app.isPackaged
-    ? [path.join(process.resourcesPath, "tray-icon.png")]
-    : [path.join(__dirname, "../build/tray-icon.png"), path.join(app.getAppPath(), "build", "tray-icon.png")];
-  return candidates.find(candidate => fs.existsSync(candidate)) || resolveAppIconPath();
-}
-
-let displayLanguage = "en-US";
-let installNameUpdate: Promise<void> = Promise.resolve();
-let lastInstallLanguage = "";
-function updateInstallDisplayName(language: string) {
-  if (!app.isPackaged || process.platform !== "win32" || lastInstallLanguage === language) return;
-  lastInstallLanguage = language;
-  installNameUpdate = installNameUpdate.then(async () => {
-    try {
-      await promisify(execFile)(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
-        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(process.resourcesPath, "localize-install.ps1"), "-Executable", process.execPath, "-Language", language],
-        { windowsHide: true, timeout: 15000 });
-    } catch (error) {
-      lastInstallLanguage = "";
-      writeLog("WINDOW", "Install display-name update failed: " + String(error));
-    }
-  });
-}
-const displayName = () => displayLanguage === "zh-CN" ? "星律" : displayLanguage === "ja-JP" ? "アストレリス" : "ASTRELIS";
-function refreshDisplayName() {
-  mainWindow?.setTitle(displayName());
-  if (!tray) return;
-  tray.setToolTip(displayName());
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: (displayLanguage === "zh-CN" ? "显示 " : displayLanguage === "ja-JP" ? "表示 " : "Show ") + displayName(), click: showMainWindow },
-    { type: "separator" },
-    { label: displayLanguage === "zh-CN" ? "完全退出" : displayLanguage === "ja-JP" ? "終了" : "Quit", click: () => { isQuitting = true; app.quit(); } }
-  ]));
-}
-async function createTray() {
-  if (tray) return;
-  try {
-    const iconPath = resolveTrayIconPath();
-    let trayIcon = iconPath ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
-    if (trayIcon.isEmpty()) {
-      writeLog("INFO", `Tray icon asset unavailable at ${iconPath || "all configured paths"}; using executable icon fallback`);
-      trayIcon = await app.getFileIcon(process.execPath, { size: "small" });
-    }
-    if (trayIcon.isEmpty()) throw new Error("TRAY_ICON_UNAVAILABLE");
-    tray = new Tray(trayIcon.resize({ width: 32, height: 32, quality: "best" }));
-    refreshDisplayName();
-    tray.on("click", showMainWindow);
-    tray.on("double-click", showMainWindow);
-    writeLog("INFO", `Tray ready: ${iconPath || "executable fallback"}`);
-  } catch (error) {
-    tray = null;
-    writeLog("ERROR", `Tray creation failed: ${error instanceof Error ? error.message : String(error)}`);
-  }
-}
+const appTray = createAppTray({
+  getMainWindow: () => mainWindow, showMainWindow, writeLog,
+  quit: () => { isQuitting = true; app.quit(); }
+});
 
 function mainWindowHandle() {
   if (!mainWindow) return 0;
@@ -746,46 +664,8 @@ app.whenReady().then(async () => {
   configureNeteaseSession(path.join(app.getPath("userData"), "netease-session.bin"), path.join(app.getPath("userData"), "netease-session.json"), {
     available: () => safeStorage.isEncryptionAvailable(), encrypt: text => safeStorage.encryptString(text), decrypt: bytes => safeStorage.decryptString(bytes)
   });
-  // Online sources: providers are created on first use, so nothing here loads an API package.
-  const onlineRegistry = createDefaultOnlineRegistry({
-    settingsFile: path.join(app.getPath("userData"), "online-sources.json"),
-    youtube: {
-      hasLoginCookie: youtubeSignedIn,
-      openSearch: online.openSearch
-    },
-    // YouTube Music as a stream (off until the user accepts the risk). Its
-    // sign-in is the embedded view's: the same SAPISID check; the cookies stay in main.
-    youtubeStream: () => {
-      youtubeStreamHost ??= createYouTubeStreamHost({
-        hasLoginCookie: youtubeSignedIn,
-        signOut: online.signOut,
-        writeLog
-      });
-      return youtubeStreamHost.deps();
-    },
-    // QQ Music (off until the user accepts the risk). Its session secret (the
-    // device identity QQ sees) and sealed token stay in main, encrypted with
-    // safeStorage; without it, memory only.
-    qq: () => ({
-      loadApi: () => loadQqApi(writeLog),
-      session: new EncryptedSessionFile(path.join(app.getPath("userData"), "online-sessions", "qq.bin"), {
-        available: () => safeStorage.isEncryptionAvailable(), encrypt: text => safeStorage.encryptString(text), decrypt: bytes => safeStorage.decryptString(bytes)
-      }, validateQqSession),
-      writeLog
-    }),
-    // Kugou (off until the user accepts the risk). Its device ids and login
-    // stay in main, encrypted with safeStorage; without it, memory only.
-    kugou: () => ({
-      loadApi: loadKugouApi,
-      session: new EncryptedSessionFile(path.join(app.getPath("userData"), "online-sessions", "kugou.bin"), {
-        available: () => safeStorage.isEncryptionAvailable(), encrypt: text => safeStorage.encryptString(text), decrypt: bytes => safeStorage.decryptString(bytes)
-      }, validateKugouSession),
-      writeLog
-    })
-  });
-  const onlineStreamCache = new StreamUrlCache((provider, id) => onlineRegistry.resolveStream(provider, id));
-  // Either YouTube source keeps the embedded view in use: the stream source signs in through it, the web player is it.
-  const youtubeEnabled = () => onlineRegistry.isEnabled("youtube") || onlineRegistry.isEnabled("youtube-stream");
+  onlineSources = createOnlineSources({ online, writeLog });
+  const { onlineRegistry, onlineStreamCache, youtubeEnabled } = onlineSources;
   const folderVisibility = new FolderVisibility(path.join(app.getPath("userData"), "folder-visibility.bin"),
     text => { if (!safeStorage.isEncryptionAvailable()) throw Error("系统密码保护不可用"); return safeStorage.encryptString(text); }, bytes => safeStorage.decryptString(bytes));
   localMediaAccess.blocked = file => folderVisibility.blocked(file);
@@ -795,58 +675,9 @@ app.whenReady().then(async () => {
     getEmbeddedContents: () => online.current()?.webContents,
     onRejected: channel => writeLog("SECURITY", `Refused ${channel} from a page that is not the app window`)
   });
-  let visibilityQueue: Promise<unknown> = Promise.resolve();
-  ipcMain.handle("library:visibility", (event, request: Record<string, unknown>) => {
-    if (!trustedCacheRequest(event)) return {ok:false,error:"UNTRUSTED_SENDER"};
-    const operation = visibilityQueue.catch(() => undefined).then(async () => {
-      try {
-        switch (request?.action) {
-          case "status": break;
-          case "hide": {
-            const folder = parseAbsolutePath(request.folder, "folder");
-            if (!(await localMediaAccess?.isAllowedAsync(folder)) && !folderVisibility.blocked(folder)) throw Error("请先扫描该文件夹");
-            await folderVisibility.hide(folder, request.password); break;
-          }
-          case "hide-file": {
-            const snapshot = await libraryService.getSnapshot();
-            const track = (snapshot.snapshot?.tracks as Array<Record<string, unknown>> | undefined)?.find(item => item.id === request.id);
-            const file = track && typeof track.sourcePath === "string" ? track.sourcePath : "";
-            if (!file || !(await localMediaAccess?.isAllowedAsync(file))) throw Error("文件不存在于可访问的媒体库");
-            await folderVisibility.hide(file, request.password); break;
-          }
-          case "unlock": await folderVisibility.unlock(request.password); break;
-          case "lock": folderVisibility.lock(); break;
-          case "unhide": folderVisibility.unhide(parseAbsolutePath(request.folder,"folder")); break;
-          case "change": await folderVisibility.change(request.password,request.nextPassword); break;
-          default: throw Error("未知操作");
-        }
-        return {ok:true,...folderVisibility.status()};
-      } catch (error) { return {ok:false,error:error instanceof Error ? error.message : String(error)}; }
-    });
-    visibilityQueue = operation; return operation;
-  });
-  const libraryStorageDirectory = path.join(app.getPath("userData"), "library-v2");
-  const libraryDerivedIndexCache = new LibraryDerivedIndexCache(libraryStorageDirectory);
-  const libraryRepository = new JsonLibraryRepository({
-    storageDirectory: libraryStorageDirectory,
-    legacyPath: libraryIndexPath(),
-    retentionCount: 5,
-    failpoint(point) {
-      if (process.env.AURALIS_LIBRARY_FAILPOINT === "AFTER_TMP_WRITE" && point === "after-temp-sync") {
-        throw new Error("Simulated library migration interruption at AFTER_TMP_WRITE");
-      }
-    }
-  });
-  const libraryMigrator = new LibraryMigrator(libraryRepository, {
-    storageDirectory: libraryStorageDirectory,
-    legacyPath: libraryIndexPath()
-  });
-  const libraryService = new LibraryService(
-    libraryRepository,
-    event => writeLog("LIBRARY", JSON.stringify(event)),
-    undefined,
-    libraryMigrator
-  );
+  const trustedCacheRequest = (event: Electron.IpcMainInvokeEvent) => event.sender === mainWindow?.webContents
+    && event.senderFrame === mainWindow.webContents.mainFrame;
+  const { libraryDerivedIndexCache, libraryService } = openLibrary(writeLog);
   // Register the persisted library folders at startup. Until now they were
   // registered only by the renderer's library:load, so anything that ran
   // earlier (queue restore, media protocol, waveform) saw library files as
@@ -854,32 +685,8 @@ app.whenReady().then(async () => {
   const libraryRootsReady: Promise<void> = libraryService.getSnapshot()
     .then(result => { (result.snapshot?.folders || []).forEach(folder => localMediaAccess?.registerRoot(folder)); })
     .catch(error => writeLog("LIBRARY", `Startup root registration failed: ${error instanceof Error ? error.message : String(error)}`));
-  const videoLibraryProbe = new VideoLibraryProbe(findFfmpeg(), path.join(app.getPath("userData"), "artwork-cache"), mediaUrl);
-  const libraryScanner = new LibraryScanner({
-    videoExtensions: new Set(videoExtensions.map(ext => "." + ext)),
-    probeVideo: (file, signal) => videoLibraryProbe.probe(file, false, signal),
-    ensureCoverThumbnail: async coverUrl => {
-      const parsed = (() => { try { return new URL(coverUrl); } catch { return undefined; } })();
-      if (!parsed) return;
-      if (parsed.protocol !== "auralis-media:" || parsed.hostname !== "local" || parsed.search || parsed.hash) return;
-      const coverPath = decodeURIComponent(parsed.pathname.slice(1));
-      if (path.isAbsolute(coverPath) && fs.existsSync(coverPath)) await cacheArtworkThumbnail(coverPath);
-    },
-    artworkDirectory: path.join(app.getPath("userData"), "artwork-cache"),
-    mediaUrl,
-    metadataLoader: importMusicMetadata,
-    probeRawAudio: async sourcePath => {
-      const { stderr } = await execFileAsync(findFfmpeg(), ["-hide_banner", "-nostdin", "-i", sourcePath,
-        "-map", "0:a:0", "-c:a", "copy", "-frames:a", "1", "-f", "null", "-"],
-      { windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024 });
-      if (!/Stream #0:\d+.*Audio:\s*(dts|ac3|eac3)\b/i.test(stderr)) throw new Error("未识别到有效的 DTS/Dolby 音频流");
-      const time = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(stderr);
-      return { duration: time ? Number(time[1]) * 3600 + Number(time[2]) * 60 + Number(time[3]) : undefined };
-    },
-    audioExtensions: AUDIO_EXTENSIONS,
-    directoryConcurrency: 8,
-    metadataConcurrency: 8
-  });
+  registerLibraryVisibilityIpc({ folderVisibility, libraryService, localMediaAccess, trustedCacheRequest });
+  const { videoLibraryProbe, libraryScanner } = createLibraryScanner({ findFfmpeg, importMusicMetadata });
   try {
     await restoreVisibleLibrary(app.getPath("userData"), bytes => safeStorage.decryptString(bytes), libraryService, libraryScanner);
   } catch (error) {
@@ -887,68 +694,9 @@ app.whenReady().then(async () => {
     dialog.showErrorBox("媒体记录恢复未完成", "原文件和旧记录已保留，可重新扫描原目录恢复显示。\n" + String(error));
   }
   const audioCache = new AudioCacheMaintenance(app.getPath("userData"));
-  const decodedAudioCache = new DecodedAudioCache(path.join(app.getPath("userData"), "decoded-audio"),
-    (sourcePath, outputPath) => execFileAsync(findFfmpeg(), ["-v", "error", "-nostdin", "-y", "-i", sourcePath,
-      "-map", "0:a:0", "-threads", "1", "-c:a", "pcm_f32le", "-rf64", "auto", "-f", "wav", outputPath],
-    { windowsHide: true, timeout: 30 * 60 * 1000, maxBuffer: 4 * 1024 * 1024 }));
-  const audioStreamReport = async (sourcePath: string) => {
-    const result = await execFileAsync(findFfmpeg(), ["-hide_banner", "-nostdin", "-i", sourcePath,
-      "-map", "0:a:0", "-c:a", "copy", "-frames:a", "1", "-f", "null", "-"],
-      { windowsHide: true, timeout: 30_000, maxBuffer: 1024 * 1024 });
-    return result.stderr;
-  };
-  const wavCodecProbe = new WavCodecProbe(audioStreamReport);
-  // An .m4a holds AAC, which Chromium plays, or ALAC, which it cannot decode.
-  const m4aCodecProbes = new Map<string, Promise<boolean>>();
-  const m4aIsAlac = async (source: string) => {
-    try {
-      const stat = await fs.promises.stat(source);
-      const key = `${source}|${stat.size}|${stat.mtimeMs}`;
-      let probe = m4aCodecProbes.get(key);
-      if (!probe) {
-        probe = audioStreamReport(source).then(report => /Stream #0:\d+[^\r\n]*Audio:\s*alac\b/i.test(report));
-        m4aCodecProbes.set(key, probe);
-        if (m4aCodecProbes.size > 256) m4aCodecProbes.delete(m4aCodecProbes.keys().next().value!);
-        probe.catch(() => { if (m4aCodecProbes.get(key) === probe) m4aCodecProbes.delete(key); });
-      }
-      return await probe;
-    } catch { return false; /* Unprobeable: let Chromium try it, as before. */ }
-  };
-  // Formats Chromium's decoder cannot play are turned into a cached WAV by
-  // ffmpeg. This is the web-playback list: AIFF is here although the native
-  // host reads it itself (needsDecodedAudio is the native-host list).
-  const ffmpegDecodedExtensions = [".ape", ".dsf", ".wma", ".dts", ".ac3", ".eac3", ".aiff", ".aif", ".wv", ".tta"];
-  const directAudioCache = new DirectAudioCache(path.join(app.getPath("userData"), "direct-audio"), async args => {
-    try {
-      const result = await execFileAsync(findFfmpeg(), args, { windowsHide: true, timeout: 30 * 60 * 1000, maxBuffer: 4 * 1024 * 1024 });
-      return result.stderr;
-    } catch (error) {
-      const failure = error as Error & { code?: string | number; signal?: string; stderr?: string };
-      const details = String(failure.stderr || failure.message || error).slice(-12000);
-      writeLog("AUDIO", `HDMI_PREPARATION_FAILED ${JSON.stringify({ code: failure.code, signal: failure.signal, args, details })}`);
-      throw new Error(`HDMI_PREPARATION_FAILED: 音频准备失败（${failure.code ?? failure.signal ?? "unknown"}），请查看 auralis.log 中的详细原因。`);
-    }
+  const { decodedAudioCache, authorisedAudio, prepareLocalSource, prepareHdmiSource } = createAudioSources({
+    findFfmpeg, getLocalMediaAccess: () => localMediaAccess, writeLog
   });
-  const authorisedAudio = async (input: unknown) => {
-    const source = parseAbsolutePath(input, "audio source");
-    if (!AUDIO_EXTENSIONS.has(path.extname(source).toLowerCase()) || !(await localMediaAccess?.isAllowedAsync(source)))
-      throw new Error("音源未授权 / Audio source is not authorised");
-    return source;
-  };
-  const prepareLocalSource = async (source: string) => {
-    const extension = path.extname(source).toLowerCase();
-    const decode = ffmpegDecodedExtensions.includes(extension)
-      || (extension === ".wav" && await wavCodecProbe.isDts(source))
-      || (extension === ".m4a" && await m4aIsAlac(source));
-    return decode ? decodedAudioCache.prepare(source) : source;
-  };
-  const prepareHdmiSource = async (source: string) => {
-    const direct = await directAudioCache.prepare(source);
-    const analysisPath = direct.codec.startsWith("pcm") ? undefined : await decodedAudioCache.cached(source);
-    return { ...direct, analysisPath };
-  };
-  const trustedCacheRequest = (event: Electron.IpcMainInvokeEvent) => event.sender === mainWindow?.webContents
-    && event.senderFrame === mainWindow.webContents.mainFrame;
   nativeAudio = registerNativeAudioIpc({
     getMainWindow: () => mainWindow, mainWindowHandle, getLocalMediaAccess: () => localMediaAccess, pluginPolicy,
     audioCache, decodedAudioCache, prepareHdmiSource, trustedCacheRequest, videoOwnsOutput: () => Boolean(video?.reserved()), writeLog
@@ -975,11 +723,7 @@ app.whenReady().then(async () => {
   registerWindowControlsIpc({
     getMainWindow: () => mainWindow, windowModes, windowSurface, windowResize, toggleMaximize,
     rememberNormalSize: size => { preferredNormalSize = size; },
-    setDisplayLanguage(language) {
-      displayLanguage = language;
-      refreshDisplayName();
-      updateInstallDisplayName(language);
-    }
+    setDisplayLanguage: appTray.setLanguage
   });
   registerDesktopPreferencesIpc({ getMainWindow: () => mainWindow, desktopPreferences, syncWindowFit, sendToMainWindow, writeLog });
   registerExternalOpenIpc({ getMainWindow: () => mainWindow, externalOpens, writeLog });
@@ -1002,24 +746,7 @@ app.whenReady().then(async () => {
     libraryService, videoLibraryProbe, trustedCacheRequest, mediaUrl, writeLog,
     getLocalMediaAccess: () => localMediaAccess
   });
-  ipcMain.handle("library:waveform", async (event, input: unknown, requestId?: unknown) => {
-    try {
-      const sourcePath = parseAbsolutePath(input, "waveform source");
-      if (event.sender !== mainWindow?.webContents || !AUDIO_EXTENSIONS.has(path.extname(sourcePath).toLowerCase())
-        || !(await localMediaAccess?.isAllowedAsync(sourcePath))) return { ok: false, error: "波形源文件未授权" };
-      if (requestId !== undefined && (typeof requestId !== "string" || !requestId || requestId.length > 200))
-        return { ok: false, error: "波形请求标识无效" };
-      return await localWaveformService!.request(sourcePath, requestId as string | undefined);
-    } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : "波形生成失败" };
-    }
-  });
-  ipcMain.on("library:waveform-cancel", (event, input: unknown, requestId?: unknown) => {
-    if (event.sender !== mainWindow?.webContents) return;
-    if (requestId !== undefined && (typeof requestId !== "string" || !requestId || requestId.length > 200)) return;
-    try { localWaveformService?.cancel(parseAbsolutePath(input, "waveform source"), requestId as string | undefined); }
-    catch { /* Ignore an obsolete or malformed cancellation. */ }
-  });
+  registerWaveformIpc({ getMainWindow: () => mainWindow, getLocalMediaAccess: () => localMediaAccess, localWaveformService });
   registerVstPluginIpc({ getMainWindow: () => mainWindow });
   registerVstEngineIpc({ getMainWindow: () => mainWindow, mainWindowHandle, pluginPolicy, trustedCacheRequest, writeLog });
   registerAppearanceIpc({ getMainWindow: () => mainWindow });
@@ -1045,7 +772,7 @@ app.whenReady().then(async () => {
     },
     openExternal: url => shell.openExternal(url),
     executable: () => process.execPath,
-    language: () => displayLanguage,
+    language: appTray.language,
     log: message => writeLog("WINDOW", message)
   });
   // The plugin windows follow the player's dark/light mode and theme accent (open ones live).
@@ -1075,7 +802,7 @@ app.whenReady().then(async () => {
   createWindow();
   displayLog.logDisplays(["startup"]);
   displayLog.logGpu();
-  void createTray();
+  void appTray.create();
   windowSurface.setGlass("mica");
   mainWindow?.webContents.on("render-process-gone", (_, details) =>
     writeLog("RENDERER", `${details.reason} (${details.exitCode})`)
@@ -1109,7 +836,7 @@ app.on("will-quit", () => {
   queueStore?.flush();
   video?.dispose();
   // The hidden sandbox page of the YouTube stream source goes with the app.
-  youtubeStreamHost?.dispose();
+  onlineSources?.dispose();
   // The OBS pages lose their stream, the Spout senders leave the receivers' lists and the ports close with the app.
   void liveOutput?.dispose();
   localWaveformService?.cancel();
@@ -1122,6 +849,5 @@ app.on("will-quit", () => {
     playbackEngineGate?.clearIfCurrent(engine);
     try { engine.kill(); } catch { /* App shutdown will release the process. */ }
   }
-  tray?.destroy();
-  tray = null;
+  appTray.dispose();
 });

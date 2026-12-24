@@ -136,7 +136,9 @@ test("a switched-off YouTube Music source is enforced in main, not only by the r
   assert.deepEqual(off.loaded, []);
   const main = fs.readFileSync(path.resolve(__dirname, "../../electron/main.ts"), "utf8");
   // One YouTube Music tab: either source on lets the view open (the stream source signs in through it).
-  assert.match(main, /const youtubeEnabled = \(\) => onlineRegistry\.isEnabled\("youtube"\) \|\| onlineRegistry\.isEnabled\("youtube-stream"\);/);
+  const sources = fs.readFileSync(path.resolve(__dirname, "../../electron/onlineSources.ts"), "utf8");
+  assert.match(sources, /youtubeEnabled: \(\) => onlineRegistry\.isEnabled\("youtube"\) \|\| onlineRegistry\.isEnabled\("youtube-stream"\),/);
+  assert.match(main, /const \{ onlineRegistry, onlineStreamCache, youtubeEnabled \} = onlineSources;/);
   // Both switched off: the view is closed too, not only refused next time.
   assert.match(main, /onEnabledChanged: \(\) => \{ if \(!youtubeEnabled\(\)\) online\.destroy\(\); \}/);
   assert.match(main, /registerOnlineViewIpc\(\{ getMainWindow: \(\) => mainWindow, online, youtubeEnabled,/);

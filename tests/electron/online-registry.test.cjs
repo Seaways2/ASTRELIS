@@ -194,7 +194,7 @@ test("YouTube Music: login state is a boolean from the view's cookie jar; search
   for (const id of ["dQw4w9WgXcQ", "a-b_c-d_e-f"]) assert.equal(isYouTubeVideoId(id), true, id);
   for (const id of ["short", "dQw4w9WgXcQx", "dQw4w9WgX/Q", ""]) assert.equal(isYouTubeVideoId(id), false, id);
   // onlineView.ts asks the session for SAPISID and answers only whether it exists.
-  const main = fs.readFileSync(path.join(__dirname, "../../electron/main.ts"), "utf8");
+  const main = fs.readFileSync(path.join(__dirname, "../../electron/onlineSources.ts"), "utf8");
   const view = fs.readFileSync(path.join(__dirname, "../../electron/onlineView.ts"), "utf8");
   assert.match(view, /const youtubeSignedIn = async \(\) => \(await session\.fromPartition\(ONLINE_PARTITION\)\.cookies\.get\(\{ domain: "youtube\.com", name: "SAPISID" \}\)\)\.length > 0;/);
   assert.match(view, /const ONLINE_PARTITION = "persist:auralis-online";/);

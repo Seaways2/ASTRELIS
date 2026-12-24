@@ -96,14 +96,14 @@ function harness(t, { work = { x: 0, y: 0, width: 1280, height: 672 }, stored, p
     screen, cursor: { x: 0, y: 0 },
     BrowserWindow: FakeWindow, mainWindow: null, mainWindowStartupComplete: startupComplete, externalOpens: { rendererLoading() {} },
     trayConcealed: false, isQuitting: false,
-    resolveAppIconPath: () => null, app: { quit() {} },
+    resolveAppIconPath: () => null, appTray: { setLanguage() {} }, app: { quit() {} },
     safeExternalUrl: () => false, sameOriginNavigation: () => false, shell: { openExternal() {} },
     online: { scheduleBoundsResync() {} },
     setTimeout: callback => { timers.add(callback); return callback; }, clearTimeout: callback => timers.delete(callback),
     setImmediate: fakeSetImmediate
   });
   vm.runInContext(sourceBlock("function loadWindowState()", "const online = createOnlineView(")
-    + sourceBlock("function createWindow()", "function resolveAppIconPath()")
+    + sourceBlock("function createWindow()", "const appTray = createAppTray(")
     + sourceBlock("  registerWindowControlsIpc({", "  registerDesktopPreferencesIpc("), context);
   return {
     context, constructed, handlers, stateFile,

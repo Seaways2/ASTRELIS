@@ -5,3 +5,16 @@ allowBuilds:
 onlyBuiltDependencies:
   - electron
   - esbuild
+# Fixed versions of packages the online music clients bring in. Their own
+# version ranges would still accept the vulnerable releases.
+overrides:
+  "axios@1": ~1.22.0
+  # get-uri 6 asks for basic-ftp 5, which has no fixed release.
+  "basic-ftp@5": ^6.2.6
+  "body-parser@1": ^1.20.9
+  "body-parser@2": ^2.4.0
+  "follow-redirects@1": ^1.16.3
+  "ip-address@10": ^10.7.7
+  "node-forge@1": ^1.4.4
+  "proxy-addr@2": ^2.0.8
+  "qs@6": ~6.16.3

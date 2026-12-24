@@ -60,7 +60,7 @@ static napi_value apply(napi_env env, napi_callback_info info) {
  napi_value result; napi_get_boolean(env,ok,&result); return result;
 }
 
-static napi_value setAccentAcrylic(napi_env env, napi_callback_info info) {
+static napi_value setAccent(napi_env env, napi_callback_info info, int state, DWORD tint) {
  size_t count=2; napi_value args[2]; napi_get_cb_info(env,info,&count,args,nullptr,nullptr);
  bool enabled=false; HWND hwnd=nullptr;
  if(count!=2 || !readOwnedWindow(env,args[0],hwnd) || napi_get_value_bool(env,args[1],&enabled)!=napi_ok) {napi_throw_type_error(env,nullptr,"Expected owned HWND Buffer and enabled boolean");return nullptr;}
@@ -68,14 +68,19 @@ static napi_value setAccentAcrylic(napi_env env, napi_callback_info info) {
  auto setter=user32?reinterpret_cast<SetWindowCompositionAttributeFn>(GetProcAddress(user32,"SetWindowCompositionAttribute")):nullptr;
  bool ok=false;
  if(setter) {
-  // WCA_ACCENT_POLICY=19; state 4 is Accent Acrylic and state 0 disables it.
-  // Gradient color uses AABBGGRR. The renderer supplies the remaining tint.
-  AccentPolicy policy{enabled?4:0,0,enabled?0x99110E08u:0u,0};
+  // WCA_ACCENT_POLICY=19; state 0 removes either material.
+  AccentPolicy policy{enabled?state:0,0,enabled?tint:0u,0};
   WindowCompositionAttributeData data{19,&policy,sizeof(policy)};
   ok=setter(hwnd,&data)!=FALSE;
  }
  napi_value result; napi_get_boolean(env,ok,&result); return result;
 }
+
+// State 4 is Accent Acrylic. Gradient color uses AABBGGRR; the renderer supplies the remaining tint.
+static napi_value setAccentAcrylic(napi_env env, napi_callback_info info) { return setAccent(env,info,4,0x99110E08u); }
+// State 3 is the plain blur behind Windows 7-style glass. It has no tint of its own:
+// the renderer paints a light one for the dark and the light theme.
+static napi_value setAccentBlur(napi_env env, napi_callback_info info) { return setAccent(env,info,3,0u); }
 
 // Removing a system backdrop can leave DWM's backing opaque even though the
 // Chromium surface contains alpha. Re-establish full-client alpha composition.
@@ -129,6 +134,9 @@ NAPI_MODULE_INIT(){
  napi_create_function(env,"setAccentAcrylic",NAPI_AUTO_LENGTH,setAccentAcrylic,nullptr,&acrylicFn);
  napi_set_named_property(env,exports,"apply",applyFn);
  napi_set_named_property(env,exports,"setAccentAcrylic",acrylicFn);
+ napi_value blurFn;
+ napi_create_function(env,"setAccentBlur",NAPI_AUTO_LENGTH,setAccentBlur,nullptr,&blurFn);
+ napi_set_named_property(env,exports,"setAccentBlur",blurFn);
  napi_value transparentFn;
  napi_create_function(env,"restoreTransparency",NAPI_AUTO_LENGTH,restoreTransparency,nullptr,&transparentFn);
  napi_set_named_property(env,exports,"restoreTransparency",transparentFn);

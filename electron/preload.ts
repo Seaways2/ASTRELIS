@@ -40,7 +40,7 @@ contextBridge.exposeInMainWorld("desktop", {
     onChanged: (listener: (state: unknown) => void) => subscribe("update-check:changed", listener)
   },
   setPawBand: (fraction: number) => ipcRenderer.invoke("window:paw-band",fraction),
-  setWindowGlass: (material: "acrylic" | "mica" | "none") => ipcRenderer.send("window:glass", material),
+  setWindowGlass: (material: "aero" | "acrylic" | "mica" | "none") => ipcRenderer.send("window:glass", material),
   setColorTheme: (theme: "dark" | "light" | "system") => ipcRenderer.send("window:theme", theme),
   setPluginWindowAppearance: (appearance: { theme: "dark" | "light"; accent: string; accentText: string }) => ipcRenderer.send("window:plugin-appearance", appearance),
   systemAccent: {

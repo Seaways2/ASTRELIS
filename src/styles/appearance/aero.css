@@ -1,0 +1,94 @@
+/* Windows 7-style glass ("aero"). Windows only blurs what is behind the window;
+   the tint, the gloss and the bright edge are painted here, all of it static.
+   The title bar and sidebar are the clearest part, pages of text sit on a denser
+   sheet. --aero-tint and --aero-sheet come from utils/aeroGlass.ts. */
+.app-shell.aero-glass {
+  --aero-rgb: 8 14 17;
+  --aero-gloss: 1;
+  --aero-halo: rgba(3, 8, 11, .9);
+  --aero-edge: rgba(255, 255, 255, .42);
+  --aero-edge-shade: rgba(0, 0, 0, .38);
+  /* Until the ambient canvas has painted the same tint. */
+  background: rgb(var(--aero-rgb) / var(--aero-tint));
+}
+.app-shell.aero-glass.theme-light {
+  --aero-rgb: 239 247 248;
+  --aero-gloss: 1.9;
+  --aero-halo: rgba(255, 255, 255, .95);
+  --aero-edge: rgba(255, 255, 255, .85);
+  --aero-edge-shade: rgba(44, 83, 92, .3);
+}
+
+/* Diagonal reflections across the whole pane, behind every page. */
+.aero-sheen {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(112deg,
+    transparent 7%,
+    rgb(255 255 255 / calc(.075 * var(--aero-gloss))) 13%,
+    rgb(255 255 255 / calc(.03 * var(--aero-gloss))) 21%,
+    transparent 21.4%, transparent 27%,
+    rgb(255 255 255 / calc(.055 * var(--aero-gloss))) 27.4%,
+    transparent 36%, transparent 66%,
+    rgb(255 255 255 / calc(.06 * var(--aero-gloss))) 73%,
+    rgb(255 255 255 / calc(.02 * var(--aero-gloss))) 84%,
+    transparent 84.4%);
+}
+/* The title bar's gloss: bright upper half with the hard break of polished glass. */
+.aero-sheen::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 56px;
+  background: linear-gradient(to bottom,
+    rgb(255 255 255 / calc(.24 * var(--aero-gloss))) 0,
+    rgb(255 255 255 / calc(.1 * var(--aero-gloss))) 46%,
+    rgb(255 255 255 / calc(.02 * var(--aero-gloss))) 48%,
+    transparent 100%);
+}
+/* The bright line inside a thin dark one. DWM clips the corners at 8 pixels. */
+.aero-sheen i {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--aero-edge-shade), inset 0 0 0 2px var(--aero-edge), inset 0 0 14px rgb(255 255 255 / calc(.07 * var(--aero-gloss)));
+}
+.app-shell.maximized > .aero-sheen i { display: none; }
+.app-shell.compact-mode > .aero-sheen::before { height: 50%; }
+
+/* Straight on the glass, the quieter ink tiers move a step towards the main one... */
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) :is(.titlebar, .sidebar, .visual-head, .meters, .transport) {
+  --ink-secondary: #bccace;
+  --ink-tertiary: #a9babf;
+}
+.app-shell.aero-glass.theme-light:not(.obs-mode):not(.immersive-mode) :is(.titlebar, .sidebar, .visual-head, .meters, .transport) {
+  --ink-secondary: #243e47;
+  --ink-tertiary: #33505a;
+}
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) :is(.sidebar nav button:not(.active), .window-actions button:not(:hover)) { color: #cfdadd; }
+.app-shell.aero-glass.theme-light:not(.obs-mode):not(.immersive-mode) :is(.sidebar nav button:not(.active), .window-actions button:not(:hover)) { color: #1b333b; }
+/* ...and text keeps a halo, as Windows 7 titles did. */
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) :is(.now-status, .sidebar nav button, .visual-head > div:first-child, .transport-track-copy) {
+  text-shadow: 0 0 3px var(--aero-halo), 0 0 8px var(--aero-halo);
+}
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) .window-actions svg { filter: drop-shadow(0 0 2px var(--aero-halo)); }
+
+/* Denser sheets where there is much to read. */
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) .sidebar .import-button {
+  background: rgb(var(--aero-rgb) / calc(var(--aero-sheet) * .6));
+}
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) .workspace-page {
+  background: rgb(var(--aero-rgb) / var(--aero-sheet));
+  border-radius: 8px;
+}
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) > .transport {
+  background: rgb(var(--aero-rgb) / calc(var(--aero-sheet) * .55));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / calc(.09 * var(--aero-gloss)));
+}
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) .workspace > .meters {
+  --surface-glass-fill: rgb(var(--aero-rgb) / calc(var(--aero-sheet) * .8));
+  --light-control-fill: rgb(var(--aero-rgb) / calc(var(--aero-sheet) * .8));
+}

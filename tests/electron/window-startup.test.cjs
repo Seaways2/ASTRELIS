@@ -79,7 +79,7 @@ function harness(t, { work = { x: 0, y: 0, width: 1280, height: 672 }, stored, p
       ipcMain: { on: (name, handler) => handlers.set(name, handler), handle: (name, handler) => handlers.set(name, handler) }
     },
     modules: {
-      nativeWindowOutline: { applyNativeWindowOutline() {}, setNativeAccentAcrylic() {}, restoreNativeTransparency() {} },
+      nativeWindowOutline: { applyNativeWindowOutline() {}, setNativeAccentAcrylic() {}, setNativeAccentBlur() {}, restoreNativeTransparency() {} },
       windowDragSnap: { ...require("../../dist-electron/windowDragSnap"), readWindowsSnapEnabled: async () => snapEnabled }
     },
     globals: { setImmediate: fakeSetImmediate, process: { platform: "win32", env: {} } }

@@ -80,7 +80,7 @@ declare global {
         onChanged(listener: (state: UpdateState) => void): () => void;
       };
       setPawBand?(fraction: number): Promise<boolean>;
-      setWindowGlass(material: "acrylic" | "mica" | "none"): void;
+      setWindowGlass(material: "aero" | "acrylic" | "mica" | "none"): void;
       setColorTheme(theme: "dark" | "light" | "system"): void;
       /** The native plugin windows' title bar follows this (dark/light, theme accent, readable accent). */
       setPluginWindowAppearance?(appearance: { theme: "dark" | "light"; accent: string; accentText: string }): void;

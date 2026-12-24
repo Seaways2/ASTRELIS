@@ -220,13 +220,21 @@ test("acrylic clears the opaque backing Electron leaves after removing a materia
     electron: { screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 2200, height: 1400 } }) } },
     modules: { nativeWindowOutline: {
       applyNativeWindowOutline() {}, restoreNativeTransparency: () => calls.push("transparent"),
-      setNativeAccentAcrylic: (_window, enabled) => calls.push(`accent ${enabled}`)
+      setNativeAccentAcrylic: (_window, enabled) => calls.push(`accent ${enabled}`), setNativeAccentBlur: () => calls.push("blur")
     } },
     globals: { process: { platform: "win32", env: {} } }
   });
   const surface = new WindowSurface({ getMainWindow: () => window, isImmersive: () => false, isInFullscreen: () => false, writeLog() {} });
   surface.setGlass("acrylic");
   assert.deepEqual(calls, ["material none", "transparent", "accent true"]);
+  // Aero glass takes the same path with the plain blur, and a maximize puts it back.
+  calls.length = 0;
+  surface.setGlass("aero");
+  surface.reapplyGlass();
+  assert.deepEqual(calls, ["material none", "transparent", "blur", "material none", "transparent", "blur"]);
+  calls.length = 0;
+  surface.setGlass("mica");
+  assert.deepEqual(calls, ["accent false", "material mica"], "leaving it removes the blur");
 });
 
 function windowHarness(t, preferences = {}) {
@@ -262,7 +270,7 @@ function windowHarness(t, preferences = {}) {
   const fakes = {
     electron: { BrowserWindow: FakeWindow, screen },
     modules: {
-      nativeWindowOutline: { applyNativeWindowOutline() {}, setNativeAccentAcrylic() {}, restoreNativeTransparency() {} },
+      nativeWindowOutline: { applyNativeWindowOutline() {}, setNativeAccentAcrylic() {}, setNativeAccentBlur() {}, restoreNativeTransparency() {} },
       windowDragSnap: { ...require("../../dist-electron/windowDragSnap"), readWindowsSnapEnabled: async () => true }
     },
     globals: { setImmediate: callback => quitCallbacks.push(callback), process: { platform: "win32", env: {} } }

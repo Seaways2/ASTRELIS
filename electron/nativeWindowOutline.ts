@@ -5,6 +5,7 @@ type OutlineModule = {
   restoreTransparency(handle: Buffer): boolean;
   apply(handle: Buffer, square: boolean, raisedEars?: boolean): boolean;
   setAccentAcrylic(handle: Buffer, enabled: boolean): boolean;
+  setAccentBlur(handle: Buffer, enabled: boolean): boolean;
 };
 let outline: OutlineModule | undefined;
 
@@ -38,6 +39,12 @@ export function setNativeAccentAcrylic(window: BrowserWindow, enabled: boolean):
   if (!outline.setAccentAcrylic(window.getNativeWindowHandle(), enabled)) {
     throw new Error("Windows rejected the Accent Acrylic policy");
   }
+}
+
+/** Plain Win32 blur behind the window, without a tint: the page paints the glass. The outline loads the module first. */
+export function setNativeAccentBlur(window: BrowserWindow): void {
+  if (!outline || !outline.setAccentBlur(window.getNativeWindowHandle(), true))
+    throw new Error("Windows rejected the Accent Blur policy");
 }
 
 /** Restore per-pixel alpha after Mica/Accent Acrylic has been disabled. */

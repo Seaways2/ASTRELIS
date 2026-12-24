@@ -20,7 +20,7 @@ function harness({ fullscreen = false } = {}) {
       ipcMain: { on: (channel, handler) => handlers.set(channel, handler), handle: (channel, handler) => handlers.set(channel, handler) }
     },
     modules: {
-      nativeWindowOutline: { applyNativeWindowOutline: (_window, _covers, raised) => outlines.push(raised), setNativeAccentAcrylic() {}, restoreNativeTransparency() {} },
+      nativeWindowOutline: { applyNativeWindowOutline: (_window, _covers, raised) => outlines.push(raised), setNativeAccentAcrylic() {}, setNativeAccentBlur() {}, restoreNativeTransparency() {} },
       pawOutline: { attachPawOutline: (_window, refresh) => {
         const controller = fraction => { bands.push(fraction); refresh(); return fraction > 0; };
         return Object.assign(controller, { raised: () => bands.at(-1) > 0, sync() {} });

@@ -8,7 +8,7 @@ export const AUDIO_EXTENSIONS: ReadonlySet<string> = new Set([
 
 /**
  * Formats Chromium and the native host cannot play: they are decoded to WAV
- * through ffmpeg (DecodedAudioCache) before playback. main.ts prepareLocalSource
+ * through ffmpeg (DecodedAudioCache) before playback. audioSources.ts prepareLocalSource
  * should use this set rather than its own list.
  */
 export const FFMPEG_DECODED_AUDIO_EXTENSIONS: ReadonlySet<string> = new Set([

@@ -206,7 +206,6 @@ function windowStatePath() {
   return path.join(app.getPath("userData"), "window-state.json");
 }
 
-
 function loadWindowState(): WindowState {
   const fallback = { x: 80, y: 60, width: 1500, height: 940, maximized: false };
   if (!desktopPreferences.get().preferences.rememberWindowState) return fallback;

@@ -19,6 +19,7 @@ export type OnlineSources = ReturnType<typeof createOnlineSources>;
 
 /** The online sources and what each one is given: its session file, its API loader, or the embedded YouTube view. */
 export function createOnlineSources({ online, writeLog }: OnlineSourcesDeps) {
+  /** The YouTube stream source's network session and sandbox page; created on its first use only. */
   let youtubeStreamHost: YouTubeStreamHost | undefined;
   // Online sources: providers are created on first use, so nothing here loads an API package.
   const onlineRegistry = createDefaultOnlineRegistry({

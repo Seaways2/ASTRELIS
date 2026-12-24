@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { mainProcessModules } = require('../helpers/mainProcessSource.cjs');
 const read = name => fs.readFileSync(path.join(__dirname, '../..', name), 'utf8');
 
 test('ordinary and compact titlebars use native dragging with no renderer move IPC', () => {
@@ -14,7 +15,7 @@ test('ordinary and compact titlebars use native dragging with no renderer move I
   assert.match(css, /\.titlebar\s*\{\s*-webkit-app-region: drag/);
   assert.match(css, /\.window-actions\s*\{[^}]*-webkit-app-region: no-drag/);
   assert.match(css, /\.titlebar :is\(button, input, select, textarea, a,[\s\S]*?-webkit-app-region: no-drag/);
-  for (const name of ['src/App.tsx', 'electron/preload.ts', 'electron/main.ts', 'src/types/global.d.ts'])
+  for (const name of ['src/App.tsx', 'electron/preload.ts', ...mainProcessModules, 'src/types/global.d.ts'])
     assert.doesNotMatch(read(name), /window:move|startWindowDrag|moveTo\(|\.setPosition\(/, name);
 });
 

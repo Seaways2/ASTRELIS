@@ -7,3 +7,6 @@
 *.jpeg binary
 *.ico binary
 *.webp binary
+
+# cmd.exe misreads some LF-only batch files.
+*.cmd text eol=crlf

@@ -51,8 +51,8 @@ test("MeterPanel writes the marks without extra renders and the CSS snaps them t
   // No state setter for the holds: they never re-render the panel.
   assert.doesNotMatch(panel, /setHold|useState\([^)]*PEAK_HOLD/);
   const css = read("src/styles/appearance/chrome.css");
-  assert.match(css, /\.meter-track \.meter-hold \{[^}]*round\(down, calc\(var\(--meter-hold, 0%\) \+ \.02px\), var\(--led-pitch\)\)/);
-  assert.match(css, /\.meter-track::before \{[^}]*inset: 0 0 0 auto;\s*width: var\(--led-cell\);/, "the clip light is one cell, without its gap");
+  assert.match(css, /\.meter-track \.meter-hold \{[^}]*mask: linear-gradient\(to right, transparent calc\(round\(down, calc\(var\(--meter-hold, 0%\) \+ var\(--device-px, 1px\) \/ 2\), var\(--led-pitch\)\) - var\(--led-pitch\)\), #000 0 /);
+  assert.match(css, /\.meter-track::before \{[^}]*linear-gradient\(to left, var\(--meter-clip\) var\(--led-cell\), transparent 0\)/, "the clip light is one cell, without its gap");
   assert.match(css, /\.meter-track\[data-clip="true"\]::before \{ opacity: 1;/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.meter-track::before \{ transition: none; \}/);
 });
@@ -69,7 +69,7 @@ test("the channel strip's level columns hold their peaks too, upright and withou
   assert.match(strip, /\}, \[open, lowPerformance, visible\]\);/, "the meter timer does not restart while typing in the plug-in search");
   assert.doesNotMatch(strip, /setHold|useState\([^)]*PEAK_HOLD/);
   const css = read("src/styles/appearance/chrome.css");
-  assert.match(css, /\.channel-meter i \.channel-meter-hold \{[^}]*clip-path: inset\(calc\(100% - round\(down, var\(--meter-hold, 0%\), var\(--led-pitch\)\)\) 0 calc\(round\(down, var\(--meter-hold, 0%\), var\(--led-pitch\)\) - var\(--led-pitch\)\) 0\);[^}]*linear-gradient\(to top,/);
+  assert.match(css, /\.channel-meter i \.channel-meter-hold \{[^}]*mask: linear-gradient\(to top, transparent calc\(round\(down, [^;]*#000 0 [^}]*linear-gradient\(to top,/);
   assert.match(css, /\.channel-meter i \.channel-meter-hold \{[^}]*filter: brightness\(calc\(1 \+ \(\.1 \* var\(--glow-strength\)\)\)\);/, "as bright as the lit run it caps");
   assert.match(css, /\.channel-meter i\[data-clip="true"\]::before \{ opacity: 1;/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.channel-meter i::before \{ transition: none; \}/);

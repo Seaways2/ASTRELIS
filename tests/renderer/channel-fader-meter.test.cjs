@@ -19,8 +19,13 @@ test("the channel monitor draws each channel as a row of LED cells", () => {
   assert.match(track, /width: calc\(round\(down, 100% \+ var\(--led-gap\), var\(--led-pitch\)\) - var\(--led-gap\)\);/);
   assert.match(track, /background: repeating-linear-gradient\(to right, var\(--led-off\) 0 var\(--led-cell\), var\(--led-off-gap\) var\(--led-cell\) var\(--led-pitch\)\);/);
   assert.doesNotMatch(track, /border|padding|box-shadow/);
-  // The lit run shares the row's edges; its clip only cuts the right end, on a cell.
-  assert.match(css, /\.meter-track i \{[^}]*inset: 0 calc\(-1 \* var\(--led-gap\)\) 0 0;[^}]*clip-path: inset\(-1px calc\(100% \+ var\(--led-gap\) - round\(down, calc\(var\(--meter-level, 0%\) \+ \.02px\), var\(--led-pitch\)\)\) -1px 0\);/);
+  // The lit run shares the row's edges and is cut by a mask, on a cell. clip-path and
+  // transitions stop between pixels and would leave a thinner last cell.
+  assert.match(css, /\.meter-track i \{[^}]*inset: 0 calc\(-1 \* var\(--led-gap\)\) 0 0;[^}]*mask: linear-gradient\(to right, #000 min\(round\(down, calc\(var\(--meter-level, 0%\) \+ var\(--device-px, 1px\) \/ 2\), var\(--led-pitch\)\), 100% - var\(--led-gap\)\), transparent 0\);/);
+  assert.doesNotMatch(css, /clip-path: inset\([^;]*--led-pitch|\.(?:meter-track i|channel-meter i span) \{[^}]*transition: clip-path/);
+  assert.doesNotMatch(read("src/styles/appearance/chrome.css"), /clip-path: inset\([^;]*--led-pitch/);
+  // A theme with its own cells keeps them on whole device pixels.
+  for (const file of ["skins", "cafe", "snow", "lamb"]) assert.doesNotMatch(read(`src/styles/${file}.css`), /--led-(?:cell|pitch):\s*[\d.]+px/);
   assert.match(css, /repeating-linear-gradient\(to right, transparent 0 var\(--led-cell\), var\(--led-lit-gap\) var\(--led-cell\) var\(--led-pitch\)\),\s*linear-gradient\(90deg,\s*var\(--accent\) 0 78%/);
   // Light theme recolours the cells instead of replacing them with the old block pattern.
   assert.match(css, /\.theme-light \.meter-track \{\s*--led-frame:/);
@@ -32,7 +37,8 @@ test("the channel strip meter draws two dense columns of LED cells", () => {
   assert.match(css, /\.channel-meter i \{[^}]*repeating-linear-gradient\(to top, var\(--led-off\) 0 var\(--led-cell\), var\(--led-off-gap\) var\(--led-cell\) var\(--led-pitch\)\)/);
   assert.match(css, /repeating-linear-gradient\(to top, transparent 0 var\(--led-cell\), var\(--led-lit-gap\) var\(--led-cell\) var\(--led-pitch\)\),\s*linear-gradient\(to top,\s*var\(--accent\) 0 78%,\s*var\(--meter-warning\) 87%/);
   // The lit column ends on a whole cell.
-  assert.match(css, /clip-path: inset\(calc\(100% - round\(down, var\(--meter-level, 0%\), var\(--led-pitch\)\)\) 0 0 0\);/);
+  assert.match(css, /\.channel-meter i \{[^}]*height: calc\(round\(down, 100% \+ var\(--led-gap\), var\(--led-pitch\)\) - var\(--led-gap\)\);/);
+  assert.match(css, /\.channel-meter i span \{[^}]*mask: linear-gradient\(to top, #000 min\(round\(down,/);
   // One frame holds both columns, in the light popover too.
   assert.match(css, /\.channel-fader-section \.channel-meter \{ width: 23px; justify-self: end; grid-template-columns: repeat\(2, 8px\); \}/);
   assert.match(css, /\.channel-strip-popover\.light \.channel-meter \{\s*--led-frame:/);

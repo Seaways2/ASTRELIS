@@ -247,7 +247,10 @@
 /* LED level meters (channel monitor rows and the channel strip columns): cells are
    2 device pixels with a 1 device pixel gap (--device-px), so they stay crisp at any
    display scale; lit cells keep the accent -> warning -> danger colours with darker
-   gaps of the same colour, and a lit run always ends on a whole cell. */
+   gaps of the same colour, and a lit run always ends on a whole cell. Every layer of a
+   meter shares its edges and is cut by a hard-stopped mask, never by clip-path or its own
+   size: those land between pixels and leave a thinner, blurred cell. For the same reason
+   the level steps from cell to cell without a transition. */
 .scale, .channel-meter, .meter-track {
   --led-cell: calc(var(--device-px, 1px) * 2);
   --led-pitch: calc(var(--device-px, 1px) * 3);
@@ -259,9 +262,7 @@
 }
 /* Channel monitor: one row of cells per channel, no frame. The row is a whole number of
    cells wide and ends on a cell, so the last one is as wide as the others. The lit layers
-   lie exactly on it (one gap wider, so levels count in whole pitches): Chromium snaps
-   boxes with the same edges to the same pixels. It does not snap clip-path, which is
-   why the clips below reach past the top and bottom. */
+   are one gap wider, so levels count in whole pitches. */
 .meter-track {
   position: relative;
   overflow: visible;
@@ -273,7 +274,7 @@
   position: absolute;
   inset: 0 calc(-1 * var(--led-gap)) 0 0;
   width: auto;
-  clip-path: inset(-1px calc(100% + var(--led-gap) - round(down, calc(var(--meter-level, 0%) + .02px), var(--led-pitch))) -1px 0);
+  mask: linear-gradient(to right, #000 min(round(down, calc(var(--meter-level, 0%) + var(--device-px, 1px) / 2), var(--led-pitch)), 100% - var(--led-gap)), transparent 0);
   background:
     repeating-linear-gradient(to right, transparent 0 var(--led-cell), var(--led-lit-gap) var(--led-cell) var(--led-pitch)),
     linear-gradient(90deg,
@@ -283,7 +284,7 @@
       var(--meter-clip) 100%);
   z-index: 1;
   filter: none;
-  transition: clip-path .07s linear;
+  transition: none;
 }
 .meter-track::after {
   content: "";
@@ -320,6 +321,8 @@
 }
 .channel-meter i {
   overflow: visible;
+  align-self: end;
+  height: calc(round(down, 100% + var(--led-gap), var(--led-pitch)) - var(--led-gap));
   border: 0;
   background: repeating-linear-gradient(to top, var(--led-off) 0 var(--led-cell), var(--led-off-gap) var(--led-cell) var(--led-pitch));
 }
@@ -338,10 +341,10 @@
   transition: height .07s linear, opacity .12s linear, filter .12s linear;
 }
 .channel-meter i span {
-  top: 0;
+  top: calc(-1 * var(--led-gap));
   height: auto;
   min-height: 0;
-  clip-path: inset(calc(100% - round(down, var(--meter-level, 0%), var(--led-pitch))) 0 0 0);
+  mask: linear-gradient(to top, #000 min(round(down, calc(var(--meter-level, 0%) + var(--device-px, 1px) / 2), var(--led-pitch)), 100% - var(--led-gap)), transparent 0);
   background:
     repeating-linear-gradient(to top, transparent 0 var(--led-cell), var(--led-lit-gap) var(--led-cell) var(--led-pitch)),
     linear-gradient(to top,
@@ -351,7 +354,7 @@
       var(--meter-clip) 100%);
   z-index: 1;
   filter: brightness(calc(1 + (.1 * var(--glow-strength))));
-  transition: clip-path .07s linear;
+  transition: none;
 }
 .channel-strip-popover.light .channel-meter .channel-fader-scale { color: #536a70; }
 .channel-strip-popover.light .channel-meter .channel-fader-scale span::after { border-color: #82979c; }

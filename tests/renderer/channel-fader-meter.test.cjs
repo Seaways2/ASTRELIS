@@ -14,8 +14,13 @@ test("both level meters share one LED cell definition in whole device pixels", (
 });
 
 test("the channel monitor draws each channel as a row of LED cells", () => {
-  assert.match(css, /\.meter-track \{[^}]*height: 10px;[^}]*repeating-linear-gradient\(to right, var\(--led-off\) 0 var\(--led-cell\), var\(--led-off-gap\) var\(--led-cell\) var\(--led-pitch\)\) content-box,\s*var\(--led-frame\);/);
-  assert.match(css, /\.meter-track i \{[^}]*inset: 1px;[^}]*clip-path: inset\(0 calc\(100% - round\(down, var\(--meter-level, 0%\), var\(--led-pitch\)\)\) 0 0\);/);
+  // No frame, and a whole number of cells: the last one is as wide as the others.
+  const track = css.match(/\n\.meter-track \{\n  position: relative;[^}]*\}/)[0];
+  assert.match(track, /width: calc\(round\(down, 100% \+ var\(--led-gap\), var\(--led-pitch\)\) - var\(--led-gap\)\);/);
+  assert.match(track, /background: repeating-linear-gradient\(to right, var\(--led-off\) 0 var\(--led-cell\), var\(--led-off-gap\) var\(--led-cell\) var\(--led-pitch\)\);/);
+  assert.doesNotMatch(track, /border|padding|box-shadow/);
+  // The lit run shares the row's edges; its clip only cuts the right end, on a cell.
+  assert.match(css, /\.meter-track i \{[^}]*inset: 0 calc\(-1 \* var\(--led-gap\)\) 0 0;[^}]*clip-path: inset\(-1px calc\(100% \+ var\(--led-gap\) - round\(down, calc\(var\(--meter-level, 0%\) \+ \.02px\), var\(--led-pitch\)\)\) -1px 0\);/);
   assert.match(css, /repeating-linear-gradient\(to right, transparent 0 var\(--led-cell\), var\(--led-lit-gap\) var\(--led-cell\) var\(--led-pitch\)\),\s*linear-gradient\(90deg,\s*var\(--accent\) 0 78%/);
   // Light theme recolours the cells instead of replacing them with the old block pattern.
   assert.match(css, /\.theme-light \.meter-track \{\s*--led-frame:/);

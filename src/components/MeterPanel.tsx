@@ -79,7 +79,7 @@ export function MeterPanel({ format, device, coverUrl, name, artist, playbackSta
         <div className="meter-track" ref={node => { tracks.current[side] = node; }} style={{ "--meter-level": `${amplitudeToMeterPosition(meter[side])}%` } as CSSProperties}><i /><span className="meter-hold" aria-hidden="true" /></div>
         <b>{db(meter[side])}</b>
       </div>)}
-      <div className="scale">{[...METER_DB_TICKS].reverse().map(tick => <span key={tick} style={{ left: `${dbToMeterPosition(tick)}%` }}>{formatFaderScaleTick(tick)}</span>)}</div>
+      <div className="scale">{[...METER_DB_TICKS].reverse().map(tick => <span key={tick} style={{ "--at": dbToMeterPosition(tick) / 100 } as CSSProperties}>{formatFaderScaleTick(tick)}</span>)}</div>
     </section>
     <section className="panel energy-panel">
       <div className="panel-head"><span className="eyebrow">{t("meter.signalEnergy")}</span><span>{t("meter.live")}</span></div>

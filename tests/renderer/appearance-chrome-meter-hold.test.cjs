@@ -51,7 +51,8 @@ test("MeterPanel writes the marks without extra renders and the CSS snaps them t
   // No state setter for the holds: they never re-render the panel.
   assert.doesNotMatch(panel, /setHold|useState\([^)]*PEAK_HOLD/);
   const css = read("src/styles/appearance/chrome.css");
-  assert.match(css, /\.meter-track \.meter-hold \{[^}]*round\(down, var\(--meter-hold, 0%\), var\(--led-pitch\)\)/);
+  assert.match(css, /\.meter-track \.meter-hold \{[^}]*round\(down, calc\(var\(--meter-hold, 0%\) \+ \.02px\), var\(--led-pitch\)\)/);
+  assert.match(css, /\.meter-track::before \{[^}]*inset: 0 0 0 auto;\s*width: var\(--led-cell\);/, "the clip light is one cell, without its gap");
   assert.match(css, /\.meter-track\[data-clip="true"\]::before \{ opacity: 1;/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.meter-track::before \{ transition: none; \}/);
 });
@@ -104,12 +105,12 @@ test("stream data: the native output's rate and bit depth, never a permanent 'un
 
 test("the channel monitor scale puts each label at its own level on the track", () => {
   const panel = read("src/components/MeterPanel.tsx"), css = read("src/styles/global/workspace.css");
-  assert.match(panel, /<span key=\{tick\} style=\{\{ left: `\$\{dbToMeterPosition\(tick\)\}%` \}\}>/);
-  // 14 + 7 and 54 + 7 (the columns beside the track) + 1 border + 1 padding.
+  assert.match(panel, /<span key=\{tick\} style=\{\{ "--at": dbToMeterPosition\(tick\) \/ 100 \} as CSSProperties\}>/);
+  // 14 + 7 and 54 + 7: the columns beside the track, whose width the scale repeats.
   assert.match(css, /\.channel \{[^}]*grid-template-columns: 14px 1fr 54px; gap: 7px;/);
-  assert.match(css, /\.scale \{[^}]*margin: 7px 63px 0 23px;/);
-  assert.match(css, /\.scale > span \{[^}]*translate: -50%;/);
+  assert.match(css, /\.scale \{[^}]*width: calc\(round\(down, 100% - 82px \+ var\(--led-gap\), var\(--led-pitch\)\) - var\(--led-gap\)\); margin: 7px 0 0 21px;/);
+  assert.match(css, /\.scale > span \{[^}]*display: flex; justify-content: center; width: 0;/);
   // Digits only, so they are centred under their mark.
   assert.match(panel, /\{formatFaderScaleTick\(tick\)\}/);
-  assert.match(css, /\.scale > span::before \{[^}]*left: 50%; bottom: calc\(100% \+ 1px\);/);
+  assert.match(css, /\.scale > span::before \{[^}]*left: 0; bottom: calc\(100% \+ 1px\);/);
 });

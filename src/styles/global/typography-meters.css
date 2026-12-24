@@ -248,32 +248,32 @@
    2 device pixels with a 1 device pixel gap (--device-px), so they stay crisp at any
    display scale; lit cells keep the accent -> warning -> danger colours with darker
    gaps of the same colour, and a lit run always ends on a whole cell. */
-.channel-meter, .meter-track {
+.scale, .channel-meter, .meter-track {
   --led-cell: calc(var(--device-px, 1px) * 2);
   --led-pitch: calc(var(--device-px, 1px) * 3);
+  --led-gap: calc(var(--led-pitch) - var(--led-cell));
   --led-frame: #15191b;
   --led-off: color-mix(in srgb, var(--accent) 13%, #0d1112);
   --led-off-gap: #080b0c;
   --led-lit-gap: rgba(4, 6, 7, .62);
 }
-/* Channel monitor: one row of cells per channel in a dark frame. */
+/* Channel monitor: one row of cells per channel, no frame. The row is a whole number of
+   cells wide and ends on a cell, so the last one is as wide as the others. The lit layers
+   lie exactly on it (one gap wider, so levels count in whole pitches): Chromium snaps
+   boxes with the same edges to the same pixels. It does not snap clip-path, which is
+   why the clips below reach past the top and bottom. */
 .meter-track {
   position: relative;
   overflow: visible;
-  height: 10px;
-  padding: 1px;
-  border: 1px solid #263033;
-  border-radius: 1px;
-  background:
-    repeating-linear-gradient(to right, var(--led-off) 0 var(--led-cell), var(--led-off-gap) var(--led-cell) var(--led-pitch)) content-box,
-    var(--led-frame);
-  box-shadow: inset 0 0 3px #000;
+  width: calc(round(down, 100% + var(--led-gap), var(--led-pitch)) - var(--led-gap));
+  height: 8px;
+  background: repeating-linear-gradient(to right, var(--led-off) 0 var(--led-cell), var(--led-off-gap) var(--led-cell) var(--led-pitch));
 }
 .meter-track i {
   position: absolute;
-  inset: 1px;
+  inset: 0 calc(-1 * var(--led-gap)) 0 0;
   width: auto;
-  clip-path: inset(0 calc(100% - round(down, var(--meter-level, 0%), var(--led-pitch))) 0 0);
+  clip-path: inset(-1px calc(100% + var(--led-gap) - round(down, calc(var(--meter-level, 0%) + .02px), var(--led-pitch))) -1px 0);
   background:
     repeating-linear-gradient(to right, transparent 0 var(--led-cell), var(--led-lit-gap) var(--led-cell) var(--led-pitch)),
     linear-gradient(90deg,
@@ -282,16 +282,16 @@
       var(--meter-danger) 96%,
       var(--meter-clip) 100%);
   z-index: 1;
-  filter: drop-shadow(0 0 calc(4px * var(--glow-strength)) color-mix(in srgb, var(--accent) 78%, transparent));
+  filter: none;
   transition: clip-path .07s linear;
 }
 .meter-track::after {
   content: "";
   position: absolute;
   z-index: 0;
-  left: 1px;
-  top: 1px;
-  bottom: 1px;
+  left: 0;
+  top: 0;
+  bottom: 0;
   width: var(--meter-level, 0%);
   background: var(--accent);
   opacity: clamp(0, calc(.38 * var(--glow-strength)), .9);
@@ -303,8 +303,6 @@
   --led-frame: #a7b8bc;
   --led-off: color-mix(in srgb, var(--accent) 15%, #c9d8db);
   --led-off-gap: #b3c3c7;
-  border-color: #92a6ab;
-  box-shadow: none;
 }
 
 .channel-fader-section { grid-template-columns: 34px 24px 38px; gap: 4px; }

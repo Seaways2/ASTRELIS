@@ -175,10 +175,10 @@
    0 dBFS the last cell lights in the clip colour and fades out after 1.5 s. */
 .meter-track .meter-hold {
   position: absolute;
-  inset: 1px;
+  inset: 0 calc(-1 * var(--led-gap)) 0 0;
   z-index: 2;
   pointer-events: none;
-  clip-path: inset(0 calc(100% - round(down, var(--meter-hold, 0%), var(--led-pitch))) 0 calc(round(down, var(--meter-hold, 0%), var(--led-pitch)) - var(--led-pitch)));
+  clip-path: inset(-1px calc(100% + var(--led-gap) - round(down, calc(var(--meter-hold, 0%) + .02px), var(--led-pitch))) -1px calc(round(down, calc(var(--meter-hold, 0%) + .02px), var(--led-pitch)) - var(--led-pitch)));
   background:
     repeating-linear-gradient(to right, transparent 0 var(--led-cell), var(--led-lit-gap) var(--led-cell) var(--led-pitch)),
     linear-gradient(90deg, var(--accent) 0 78%, var(--meter-warning) 87%, var(--meter-danger) 96%, var(--meter-clip) 100%);
@@ -187,10 +187,10 @@
 .meter-track::before {
   content: "";
   position: absolute;
-  inset: 1px;
+  inset: 0 0 0 auto;
+  width: var(--led-cell);
   z-index: 3;
   pointer-events: none;
-  clip-path: inset(0 calc(100% - round(down, 100%, var(--led-pitch))) 0 calc(round(down, 100%, var(--led-pitch)) - var(--led-pitch)));
   background: var(--meter-clip);
   opacity: 0;
   transition: opacity .6s ease-out;

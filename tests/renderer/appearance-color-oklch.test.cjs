@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { mountShellAccent } = require("./helpers/hook-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -97,10 +98,13 @@ test("OKLab mixing and artwork accents", () => {
 });
 
 test("the app corrects the accent in both themes", () => {
-  const app = read("src/App.tsx");
-  assert.match(app, /const accentSurface = lightTheme \? lightSurface : DARK_THEME_SURFACE;/);
-  assert.match(app, /const interfaceAccent = useMemo\(\(\) => readableAccent\(accentTarget, accentSurface\), \[accentTarget, accentSurface\]\);/);
-  // The stepped shell variables are corrected against the same surface.
-  assert.match(app, /useSteppedAccent\(shellRef, accentTarget, accentSurface,/);
+  const light = "#f4f6f8";
+  for (const accent of ["#10206e", "#f2f0b0"]) for (const lightTheme of [false, true]) {
+    const surface = lightTheme ? light : color.DARK_THEME_SURFACE;
+    const { result, steps } = mountShellAccent({ state: { accent, uiSettings: { accentSource: "manual" } }, lightTheme, lightSurface: light, motionEnabled: true, reducedMotion: false });
+    assert.equal(result.interfaceAccent, color.readableAccent(accent, surface));
+    // The stepped shell variables are corrected against the same surface.
+    assert.deepEqual([steps[0].target, steps[0].surface], [accent, surface]);
+  }
   assert.match(read("src/app/useSteppedAccent.ts"), /readableAccent\(raw, surface\)/);
 });

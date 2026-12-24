@@ -1,4 +1,5 @@
 const { readAppSource } = require("./helpers/appSource.cjs");
+const { createPlayback, fakeWindow, moduleLoader, mountHook, settle } = require("./helpers/hook-harness.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -8,13 +9,31 @@ const ts = require("typescript");
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
 
-test("other output selection updates Web Audio and YouTube together", () => {
+const flac = id => ({ id, name: id, format: "FLAC", url: `url:${id}`, sourcePath: `C:/${id}.flac`, nativePath: `C:/${id}.flac` });
+const desktop = { library: { prepare: async source => ({ ok: true, url: `url:${source.slice(3, 4)}`, path: source }) } };
+// useOutputDevice with the given saved choice; `fail` makes the engine refuse a device.
+async function outputDevice({ saved = {}, devices, listed = devices, fail = () => false }) {
+  const storage = new Map(Object.entries(saved)), calls = [], errors = [], window = fakeWindow();
+  window.desktop = { browser: { setOutput: async (label, isDefault) => { calls.push(["page", label, isDefault]); return { ok: true }; } } };
+  const props = { devices, setDevices() {}, setDeviceError: message => errors.push(message) };
+  const mounted = mountHook({ file: "src/hooks/useOutputDevice",
+    globals: { window, localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) } },
+    stubs: { "src/audio/AudioEngine": { audioEngine: { listOutputs: async () => listed, setOutput: async id => { calls.push(["web", id]); if (fail(id)) throw new Error("no sink"); } } } }
+  }, props);
+  await settle();
+  return { mounted, storage, calls, errors, window, props };
+}
+
+test("other output selection updates Web Audio and YouTube together", async () => {
   const engine = read("src/audio/AudioEngine.ts");
-  const app = readAppSource();
   assert.match(engine, /enumerateDevices\(\)/);
   assert.match(engine, /setSinkId/);
-  assert.match(app, /audioEngine\.setOutput\(id\)/);
-  assert.match(app, /browser\.setOutput/);
+  const output = await outputDevice({ devices: [{ id: "default", label: "" }, { id: "dac", label: "USB DAC" }] });
+  output.calls.length = 0;
+  await output.mounted.result.selectDevice("dac");
+  assert.deepEqual(output.calls, [["web", "dac"], ["page", "USB DAC", false]]);
+  assert.equal(output.mounted.update().deviceId, "dac");
+  assert.equal(output.storage.get("auralis.output"), "dac");
 });
 
 test("Web fallback maps the logical default output to Chromium's default sink", () => {
@@ -23,12 +42,24 @@ test("Web fallback maps the logical default output to Chromium's default sink", 
   assert.match(engine, /setSinkId\(sinkId\)/);
 });
 
-test("stable online routes cannot enter Native capture while local guards remain", () => {
+test("stable online routes cannot enter Native capture while local guards remain", async () => {
   const app = readAppSource();
   assert.doesNotMatch(app, /onlineRecoveryPending|neteaseRecoveryPending|onlineNativeGeneration/);
   assert.doesNotMatch(app, /neteaseCaptureDesired|type: "online-start"|type: "stream-start"/);
-  assert.match(app, /localBackendGeneration/);
-  assert.match(app, /routeSource: "local"/);
+  // A load that was overtaken by the next one sends nothing further, and
+  // what addresses a source names the local route and its session.
+  const enables = [];
+  const player = createPlayback({ tracks: [flac("A"), flac("B")], state: { playing: true }, props: { nativePlayback: true },
+    reply: command => command.type === "enable" ? new Promise(resolve => enables.push(resolve)) : { ok: true } });
+  await player.settle();
+  player.s().setCurrentIndex(1);
+  await player.settle();
+  for (const enable of enables) enable({ ok: true });
+  await player.settle();
+  const routed = player.of("native").map(entry => entry[2]).filter(command => ["load", "play"].includes(command.type));
+  assert.deepEqual(routed.map(command => [command.type, command.routeSource, command.routeSessionId]),
+    [["load", "local", "local:2"], ["play", "local", "local:2"]]);
+  assert.equal(routed[0].path, "C:/B.flac");
 });
 
 test("stable renderer does not subscribe to or start the experimental online Native path", () => {
@@ -47,12 +78,30 @@ test("stable renderer does not subscribe to or start the experimental online Nat
   assert.equal((dictionary.match(/"vst\.onlineWebDirect"/g) || []).length, 3);
 });
 
-test("a stale Native status reply cannot reclaim visualization after a backend handoff", () => {
-  const app = readAppSource();
-  assert.match(app, /let nativeStatusCancelled = false/);
-  assert.match(app, /cancelled: nativeStatusCancelled, ready: localNativeReady.current/);
-  assert.match(app, /return \(\) => \{\s*nativeStatusCancelled = true;\s*window\.clearInterval\(timer\)/);
-  assert.match(app, /if \(!statusStillCurrent\(\)\) return;/);
+test("a stale Native status reply cannot reclaim visualization after a backend handoff", async () => {
+  const track = { id: "A", name: "A", format: "FLAC", url: "a", sourcePath: "C:/a.flac", nativePath: "C:/a.flac" };
+  let finish;
+  const player = createPlayback({ tracks: [track], state: { playing: true }, props: { nativePlayback: true, analysisNeeded: true },
+    reply: command => command.type === "status" ? new Promise(resolve => { finish = resolve; }) : { ok: true } });
+  await player.settle();
+  void player.window.run("interval");
+  // The route changes while the status is on its way.
+  player.props = { ...player.props, nativePlayback: false };
+  player.stale = true;
+  await player.settle();
+  finish({ ok: true, position: 90, duration: 200 });
+  await player.settle();
+  assert.deepEqual(player.analysis, [], "the late reply does not bring the native spectrum back");
+  assert.equal(player.s().currentTime, 0, "nor its position");
+  assert.deepEqual(player.window.delays("interval"), [], "and the poll is gone");
+  // While a source is still being loaded nothing is asked at all.
+  player.props = { ...player.props, nativePlayback: true };
+  player.stale = true;
+  await player.settle();
+  const asked = player.commands().filter(type => type === "status").length;
+  player.playback.localNativeReady.current = false;
+  await player.window.run("interval");
+  assert.equal(player.commands().filter(type => type === "status").length, asked);
 });
 
 test("device page separates requested Native intent from actual state", () => {
@@ -66,17 +115,29 @@ test("device page separates requested Native intent from actual state", () => {
   assert.match(page, /result\.degraded/);
 });
 
-test("Native playback never inherits the Web fallback output selection", () => {
+test("Native playback never inherits the Web fallback output selection", async () => {
   const app = readAppSource();
   const page = read("src/components/WorkspacePage.tsx");
-  assert.match(app, /selectedOutputLabelRef/,
-    "the chosen endpoint label must survive a temporary enumerateDevices gap");
+  const saved = { "auralis.output": "dac", "auralis.output.label": "USB DAC" }, speakers = { id: "speakers", label: "Speakers" };
+  // A missing endpoint is confirmed by a delayed fresh enumeration; one
+  // transient device list does not overwrite the selected output.
+  const gap = await outputDevice({ saved, devices: [speakers], listed: [speakers, { id: "dac", label: "USB DAC" }] });
+  assert.deepEqual([gap.calls, gap.storage.get("auralis.output")], [[], "dac"]);
+  assert.deepEqual(gap.window.delays("timeout"), [2500]);
+  await gap.window.run("timeout");
+  // The chosen endpoint's label survives the gap: the page is given it although `devices` lacks it.
+  assert.deepEqual(gap.calls, [["web", "dac"], ["page", "USB DAC", false]]);
+  const renamed = await outputDevice({ saved, devices: [speakers], listed: [speakers, { id: "dac-2", label: "Default - USB DAC" }] });
+  await renamed.window.run("timeout");
+  assert.equal(renamed.storage.get("auralis.output"), "dac-2", "the same device under a new id");
+  const gone = await outputDevice({ saved, devices: [speakers] });
+  await gone.window.run("timeout");
+  assert.equal(gone.storage.get("auralis.output"), "default");
+  assert.match(gone.errors.at(-1), /回退到系统默认输出/);
   assert.match(page, /\{nativeOutputOn \? <div className="native-device-picker">[\s\S]*: <div className="native-device-picker web-output-picker">/,
     "the Web output selector remains available in the shared output row while native output is off");
   assert.doesNotMatch(app, /nativeAudio\.command\(\{ type: "output"/,
     "Web fallback selection must not issue Native output commands during selection or track changes");
-  assert.match(app, /outputFallbackTimerRef[\s\S]*audioEngine\.listOutputs\(\)[\s\S]*2500/,
-    "a missing endpoint must be confirmed by a delayed fresh enumeration");
   assert.doesNotMatch(app, /else if \(!available\)[\s\S]{0,120}selectDevice\("default"\)/,
     "one transient device list must not immediately overwrite the selected output");
 });
@@ -94,18 +155,44 @@ test("built-in audio path is dry except for Fade", () => {
   assert.match(engine, /source\.connect\(this\.deckGains\[index\]\)\.connect\(this\.transitionGain/);
 });
 
-test("manual local track changes fade out before replacing the source", () => {
+test("manual local track changes fade out before replacing the source", async () => {
   const engine = read("src/audio/AudioEngine.ts");
-  const app = readAppSource();
   assert.match(engine, /async pause\(\)[\s\S]*linearRampToValueAtTime\(0[\s\S]*await new Promise<void>/,
     "Web fallback pause must be awaitable through the configured fade-out");
-  assert.match(app, /const switchingTrack = Boolean/);
-  assert.match(app, /await fadeOutPreviousTrack\(\);[\s\S]{0,900}audioEngine\.load\(current\.url\)/,
-    "Web fallback must finish the old-track fade before loading the new source");
-  assert.match(app, /type: "pause"[\s\S]{0,400}waitForAudioTransition\(effectiveFadeMs\)/,
-    "Native playback must be allowed to finish its existing pause ramp before load");
-  assert.match(app, /completedLocalPlaybackToken/,
-    "natural completion must not add a redundant fade delay before the next track");
+  const start = async props => {
+    const player = createPlayback({ tracks: [flac("A"), flac("B")], state: { playing: true, fadeMs: 300 }, props, desktop });
+    await player.settle();
+    player.log.length = 0;
+    return player;
+  };
+  const isB = entry => entry[1] === "url:B" || (entry[1] === "load" && entry[2].path === "C:/B.flac");
+  // Web fallback must finish the old-track fade before loading the new source.
+  const web = await start({});
+  let faded;
+  web.audioEngine.pause = () => new Promise(resolve => { faded = resolve; });
+  web.s().setCurrentIndex(1);
+  await web.settle();
+  assert.ok(faded && !web.log.some(isB));
+  faded();
+  await web.settle();
+  assert.ok(web.log.some(isB));
+  // Native playback must be allowed to finish its existing pause ramp before load.
+  const native = await start({ nativePlayback: true });
+  native.s().setCurrentIndex(1);
+  await native.settle();
+  assert.deepEqual(native.of("native").map(entry => [entry[1], entry[2].routeSessionId, entry[2].routeAction]), [["pause", "local:1", "release"]]);
+  assert.deepEqual(native.window.delays("timeout"), [300]);
+  await native.window.run("timeout");
+  await native.settle();
+  assert.ok(native.log.some(isB));
+  // Natural completion must not add a redundant fade delay before the next track.
+  for (const nativePlayback of [false, true]) {
+    const ended = await start({ nativePlayback });
+    ended.playback.handleLocalEnded(ended.token());
+    await ended.settle();
+    assert.ok(ended.log.some(isB));
+    assert.deepEqual(ended.window.delays("timeout"), []);
+  }
 });
 
 test("VST processing switch does not disable the Native output route", () => {
@@ -256,11 +343,17 @@ test("VST entry points require Native output and share one non-automatic guide g
   }
 });
 
-test("startup silently restores the unified Web Audio and YouTube output", () => {
-  const app = readAppSource();
-  assert.match(app, /browser\.setOutput/);
-  assert.match(app, /selectDevice\(deviceId, \{ silent: true \}\)/,
-    "automatic startup restoration must not surface a transient routing toast");
+test("startup silently restores the unified Web Audio and YouTube output", async () => {
+  const saved = { "auralis.output": "dac" }, devices = [{ id: "dac", label: "USB DAC" }];
+  const restored = await outputDevice({ saved, devices });
+  assert.deepEqual(restored.calls, [["web", "dac"], ["page", "USB DAC", false]]);
+  restored.mounted.update({ ...restored.props, devices: [...devices] });
+  await settle();
+  assert.equal(restored.calls.length, 2, "once, not for every device list");
+  const refused = await outputDevice({ saved, devices, fail: () => true });
+  assert.deepEqual(refused.errors, [], "automatic startup restoration must not surface a transient routing toast");
+  await refused.mounted.result.selectDevice("dac");
+  assert.deepEqual(refused.errors, ["", "no sink"], "a choice of the user does");
 });
 
 test("native output controls reject rapid repeated switching", () => {
@@ -275,7 +368,7 @@ test("native output controls reject rapid repeated switching", () => {
   assert.equal((dictionary.match(/"device\.switching"/g) || []).length, 3);
 });
 
-test("a completed track can advance the playlist only once per playback generation", () => {
+test("a completed track can advance the playlist only once per playback generation", async () => {
   const source = read("src/utils/playbackEndLatch.ts");
   const output = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
@@ -300,14 +393,34 @@ test("a completed track can advance the playlist only once per playback generati
   assert.equal(nativeStatusCompletesTrack({ position: 200, duration: 200 }, "track-b:8", true), true,
     "older matching hosts remain compatible after the backend-ready barrier");
 
-  const app = readAppSource();
-  assert.match(app, /handleLocalEnded/);
-  assert.match(app, /expectedToken !== token/);
-  assert.match(app, /latestTrack\.id.*latest\.localPlayRequest/);
-  assert.match(app, /playbackBackend\.current\.native/);
-  assert.match(app, /playbackToken/);
-  assert.match(app, /backendReadyForTrack/);
-  assert.match(app, /type: "seek", position: 0/);
+  // The status poll, on the running shell.
+  let status = { ok: true, position: 200, duration: 200, playbackToken: "earlier:0" };
+  const player = createPlayback({ tracks: ["A", "B", "C"].map(flac), desktop, state: { playing: true }, props: { nativePlayback: true },
+    reply: command => command.type === "status" ? status : { ok: true } });
+  await player.settle();
+  const poll = async () => { await player.window.run("interval"); await player.settle(); };
+  const index = () => player.s().currentIndex;
+  await poll();
+  assert.equal(index(), 0, "the end of another request's source");
+  const first = player.token();
+  status = { ...status, playbackToken: first };
+  await poll();
+  assert.equal(index(), 1);
+  await poll();
+  assert.equal(index(), 1, "the late status of the track that ended");
+  player.playback.handleLocalEnded(first);
+  await player.settle();
+  assert.equal(index(), 1, "a completion names its request");
+  // Repeat one goes back to the start of the reader and plays again.
+  player.s().setPlaying(true);
+  player.store.setState({ repeat: "one" });
+  await player.settle();
+  player.log.length = 0;
+  status = { ...status, playbackToken: player.token() };
+  await player.window.run("interval");
+  await player.settle();
+  assert.deepEqual(player.of("native").filter(entry => entry[1] !== "status").map(entry => [entry[1], entry[2].position]), [["seek", 0], ["play", undefined]]);
+  assert.equal(index(), 1);
 });
 
 test("rescanning the library never erases previously known artwork", () => {
@@ -403,15 +516,27 @@ test("category search cannot expose an unrelated artist for bulk queue insertion
 test("VST status cannot report ON while Native output is disabled", () => {
   const app = readAppSource();
   const styles = read("src/styles/global.css");
-  assert.match(app, /vstControlNativeRequired = Boolean\(!onlineDirectSource && vstControlRequested && !state\.uiSettings\.nativeOutputEnabled\)/);
-  assert.match(app, /!videoActive && !hdmiDirect && !onlineDirectSource && vstControlRequested && state\.uiSettings\.nativeOutputEnabled/);
-  assert.match(app, /vstControlNativeRequired[\s\S]*?"VST · NATIVE OFF"/);
-  assert.match(app, /vstControlActive \? "vst\.processingOn" : "vst\.processingOff"/);
+  const { vstControlState } = moduleLoader({})("src/utils/vstControl");
+  const status = (nativeOutputEnabled, route = {}) => {
+    const vst = vstControlState({ state: { uiSettings: { nativeOutputEnabled } }, videoActive: false, videoRackEnabled: false, videoDirect: false, hdmiDirect: false,
+      onlineDirectSource: false, lowPerformanceMode: false, nativeVstEnabled: true, t: key => key, ...route });
+    return [vst.vstControlActive, vst.vstControlNativeRequired, vst.vstControlLabel, vst.vstControlDetail];
+  };
+  assert.deepEqual(status(false), [false, true, "VST · NATIVE OFF", "vst.nativeOutputRequiredChannelHint"]);
+  assert.deepEqual(status(true), [true, false, "VST · LOCAL ON", "vst.localPlayback · vst.processingOn"]);
+  for (const nativeOutputEnabled of [false, true])
+    assert.deepEqual(status(nativeOutputEnabled, { nativeVstEnabled: false }), [false, false, "VST · LOCAL OFF", "vst.localPlayback · vst.processingOff"]);
+  // Other routes never report the local rack as processing.
+  for (const nativeOutputEnabled of [false, true]) {
+    assert.deepEqual(status(nativeOutputEnabled, { onlineDirectSource: true }), [false, false, "ONLINE · WEB DIRECT", "vst.onlineWebDirect"]);
+    assert.equal(status(nativeOutputEnabled, { hdmiDirect: true })[0], false);
+    assert.equal(status(nativeOutputEnabled, { videoActive: true })[0], false);
+  }
   assert.match(app, /vstControlNativeRequired \? "native-required"/);
   assert.match(styles, /titlebar-vst-mode\.native-required/);
 });
 
-test("YouTube and NetEase always use unfaded Web Direct without changing the local Native preference", () => {
+test("YouTube and NetEase always use unfaded Web Direct without changing the local Native preference", async () => {
   const app = readAppSource();
   const page = read("src/components/WorkspacePage.tsx");
   // Every online stream track (NetEase included) is recognised by one shared check.
@@ -425,13 +550,41 @@ test("YouTube and NetEase always use unfaded Web Direct without changing the loc
     "online playback must not overwrite the saved local Native preference");
   assert.doesNotMatch(app, /type: "online-start"|type: "stream-start"/);
   assert.doesNotMatch(app, /browser\.fade/);
+  // Playing something local pauses the page first.
+  const order = [];
+  const paused = createPlayback({ tracks: [flac("A")], state: { onlineMedia: { playing: true } }, desktop: {
+    browser: { mediaAction: async action => { order.push(action); return { ok: true }; } }, library: { prepare: async source => { order.push("prepare"); return { ok: true, url: "a", path: source }; } } } });
+  await paused.settle();
+  await paused.s().playTrack(0);
+  assert.deepEqual(order, ["pause", "prepare"]);
   assert.match(app, /browser\.mediaAction\("pause"\)/);
-  assert.match(app, /const fadeMs = lowPerformanceMode \|\| streamOnlineSource \? 0 : state\.fadeMs/);
+  for (const [route, fade] of [[{}, 300], [{ streamOnlineSource: true }, 0], [{ lowPerformanceMode: true }, 0]]) {
+    const fades = [];
+    mountHook({ file: "src/hooks/useAnalysisRouting",
+      stubs: { "src/audio/AudioEngine": { audioEngine: { setFade: value => fades.push(value), setAnalysisDemand() {}, setAnalysisConfig() {} } } },
+      globals: { window: { desktop: { nativeAudio: { command: command => fades.push(command.durationMs) }, browser: { setAnalysisConfig() {}, onAnalysis() {}, onAnalysisReset() {} } } } }
+    }, { state: { fadeMs: 300, visualSettings: {} }, lowPerformanceMode: false, streamOnlineSource: false, nativePlayback: true, analysisNeeded: false, ...route });
+    assert.deepEqual(fades, [fade, fade], JSON.stringify(route));
+  }
   // A web-direct online track on either side switches without a fade (a demo entry plays natively).
-  assert.match(app, /const onlineTransition = streamOnlineSource \|\| \(isOnlineStreamTrack\(previousBackend\) && !previousBackend\.native\);/);
+  const netease = { id: "N", name: "N", format: "NETEASE", url: "auralis-online://netease/1", onlineSource: { provider: "netease", id: "1" } };
+  for (const [from, to, native, fades] of [[flac("A"), flac("B"), false, true], [flac("A"), netease, false, false], [netease, flac("A"), false, false], [netease, flac("A"), true, true]]) {
+    const player = createPlayback({ tracks: [from, to], state: { playing: true, fadeMs: 300 }, props: (state, current) => ({ nativePlayback: native, streamOnlineSource: current === netease && !native }) });
+    await player.settle();
+    player.log.length = 0;
+    player.s().setCurrentIndex(1);
+    await player.settle();
+    assert.equal(native ? player.window.delays("timeout").includes(300) : player.log.findIndex(entry => entry[0] === "pause") >= 0, fades, `${from.id} → ${to.id}`);
+  }
   assert.doesNotMatch(app, /format === "NETEASE"/, "NetEase is recognised through isOnlineStreamTrack only");
-  assert.match(app, /const routeSessionId = localRouteSession\.current/,
-    "the outgoing local Native session must survive readiness being cleared by render effects");
+  // The outgoing local Native session must survive readiness being cleared by render effects.
+  const outgoing = createPlayback({ tracks: [flac("A")], state: { playing: true }, props: { nativePlayback: true } });
+  await outgoing.settle();
+  outgoing.playback.localNativeReady.current = false;
+  outgoing.log.length = 0;
+  await outgoing.playback.stopLocalSourceForOnline();
+  assert.deepEqual(outgoing.of("native").filter(entry => entry[1] === "pause").map(entry => entry[2]).at(-1),
+    { type: "pause", routeSource: "local", routeSessionId: "local:1", routeAction: "release" });
   assert.doesNotMatch(app, /if \(!nativeWasReady\) return;/,
     "cleared readiness must not skip pausing an audible native session");
   assert.doesNotMatch(page, /youtubeDirectNativeLocked|youtubeVstLabGuideRef|settings\.youtubeVstLab/);

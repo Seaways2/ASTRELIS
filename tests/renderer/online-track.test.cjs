@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { readAppSource } = require("./helpers/appSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const online = {};
@@ -74,7 +75,7 @@ test("a source signed in through the embedded tab: no login gate or sign-out of 
 
 test("the player, prefetch and favourites use the shared check", () => {
   const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   // ONLINE-RACK-DEMO: the shared check, narrowed only for entries the default-off demo prepared.
   assert.match(app, /const streamOnlineSource = isOnlineStreamTrack\(current\) && !onlineRackDemoReady\(current, state\.uiSettings\);/);
   assert.doesNotMatch(app, /format === "NETEASE"/);

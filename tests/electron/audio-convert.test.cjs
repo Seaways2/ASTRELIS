@@ -11,6 +11,7 @@ const { execFileSync } = require("node:child_process");
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
 const converter = require(path.join(root, "dist-electron/library/media/AudioConverter.js"));
+const { readAppSource } = require("../renderer/helpers/appSource.cjs");
 const ffmpeg = path.join(root, "ffmpeg", "ffmpeg.exe");
 
 const FLAC_REPORT = `Input #0, flac, from 'a.flac':
@@ -333,7 +334,7 @@ test("wiring: preload bridge, main registration, playlist menu for local audio o
   const table = read("src/components/PlaylistTable.tsx");
   // Right-click converts the selection's local audio files; no menu when there are none.
   assert.match(table, /const convertible = picked\.filter\(canConvertTrack\);\s*if \(!convertible\.length\) return;/);
-  assert.match(read("src/App.tsx"), /<ToastStack>[\s\S]*<ConvertToast \/>[\s\S]*<\/ToastStack>/);
+  assert.match(readAppSource(), /<ToastStack>[\s\S]*<ConvertToast \/>[\s\S]*<\/ToastStack>/);
   const feature = read("src/features/audioConvert/audioConvert.ts");
   assert.match(feature, /track\?\.sourcePath && !track\.missing && !isVideoTrack\(track\) && !isOnlineStreamTrack\(track\)/);
   const messagesSource = read("src/i18n/audioConvert.ts");

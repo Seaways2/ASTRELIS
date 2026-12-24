@@ -1,4 +1,5 @@
 const { readAppSource } = require("./helpers/appSource.cjs");
+const { moduleLoader } = require("./helpers/hook-harness.cjs");
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -29,8 +30,10 @@ test('HDMI preserves the source file and does not apply ordinary PCM preparation
 test('online routes stay Web Direct for every local preference; HDMI always bypasses VST',()=>{
   const app=readAppSource();
   const expression=name=>app.match(new RegExp('const '+name+' = (.*);'))[1];
-  const evaluate=Function('state','current','onlineDirectSource','nativeReadable','vstControlRequested',
-    `const videoActive=false,videoRackEnabled=false,videoDirect=false,isVideoTrack=()=>false;const hdmiDirect=${expression('hdmiDirect')}; return {native:${expression('nativePlayback')},vst:${expression('vstControlActive')}};`);
+  const {vstControlState}=moduleLoader({})('src/utils/vstControl');
+  const evaluate=Function('vstControlState','state','current','onlineDirectSource','nativeReadable','nativeVstEnabled',
+    `const videoActive=false,videoRackEnabled=false,videoDirect=false,lowPerformanceMode=false,t=key=>key,isVideoTrack=()=>false;const hdmiDirect=${expression('hdmiDirect')};
+    return {native:${expression('nativePlayback')},vst:vstControlState({state,videoActive,videoRackEnabled,videoDirect,hdmiDirect,onlineDirectSource,lowPerformanceMode,nativeVstEnabled,t}).vstControlActive};`).bind(null,vstControlState);
   for(const nativeOutputEnabled of [false,true])for(const hdmiDirectEnabled of [false,true])for(const online of [false,true]){
     const state={uiSettings:{nativeOutputEnabled,hdmiDirectEnabled}};
     const actual=evaluate(state,{sourcePath:'file.flac'},online,true,true);

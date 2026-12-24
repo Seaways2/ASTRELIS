@@ -2,6 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const ts = require("typescript");
+const { readAppSource } = require("./helpers/appSource.cjs");
+const { mountHook } = require("./helpers/hook-harness.cjs");
 
 function load(file, overrides = {}, globals = {}) {
   const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
@@ -135,7 +137,7 @@ test("the lamb wakes and sleeps with playback, holds still without motion and le
   for (const line of selectors) assert.ok(line.includes("[data-theme-family=lamb]"),line);
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,""),/visualizer|video/);
   for (const [, name] of css.matchAll(/url\("\.\.\/assets\/([^"]+)"\)/g)) assert.ok(lambArt.includes("../assets/"+name),name);
-  const app = fs.readFileSync("src/App.tsx","utf8");
+  const app = readAppSource();
   assert.match(app,/skin\.themeFamily==="pawCafe" \? skin\.pawEars : skin\.themeFamily==="lamb" && skin\.lambEars/);
   // The café palettes tint the cat ears only: the band names the palette in every theme.
   for (const line of fs.readFileSync("src/styles/skins.css","utf8").split("\n").filter(line => /^\.paw-band.*filter:/.test(line)))
@@ -174,7 +176,7 @@ test("each fixed theme keeps its own brightness, clamped to 60–100% in 5% step
   await state().choose({ ...variants[0], brightness:{ reference:.9 } });
   assert.equal(skin.skinBrightness(boot()().active), .9);
   // The shell draws a veil, not a filter, and only below 100%.
-  const app = fs.readFileSync("src/App.tsx","utf8");
+  const app = readAppSource();
   assert.match(app,/const shellDim = shell \? skinBrightness\(skin\) : 1;/);
   assert.match(app,/\{shellDim < 1 && <div className="skin-dimmer" aria-hidden="true" style=\{\{ opacity: 1 - shellDim \}\} \/>\}\s*<\/main>/);
   const css = fs.readFileSync("src/styles/skins.css","utf8");
@@ -254,12 +256,24 @@ test("ear band scales continuously across the old height cutoff and compact mode
 });
 
 test("fixed themes leave the original deck decorations and glass settings dormant", () => {
-  const app = fs.readFileSync("src/App.tsx","utf8");
+  const app = readAppSource();
   const css = fs.readFileSync("src/styles/skins.css","utf8");
   assert.match(app, /<AtmosphereLayer[^>]*disabled=\{fixedShell \|\|/);
   assert.match(css,/\.cd-ticks,\.cd-flow,\.disc-ring,\.laser-spark[^}]*display:none/);
   assert.match(css,/\.compact-cover-tint \{ display:none/);
-  assert.ok(app.indexOf("window.desktop?.setWindowGlass(") < app.indexOf("const band = usePawBand("));
+  // The window's material is set before the band is measured, and a fixed theme takes none.
+  const shellSource = fs.readFileSync("src/App.tsx","utf8"), glassAt = shellSource.indexOf("  useWindowAppearance({");
+  assert.ok(glassAt > 0 && glassAt < shellSource.indexOf("const band = usePawBand("));
+  const materialOf = props => {
+    const glass = [];
+    mountHook({ file:"src/hooks/useWindowAppearance", globals:{ window:{ desktop:{ setWindowGlass:value => glass.push(value), setColorTheme() {} } }, document:{ documentElement:{ style:{} } } } },
+      { state:{ obsMode:false, uiSettings:{ glassMaterial:"acrylic", colorMode:"dark" }, ...props.state }, shell:null, fixedShell:false, shellLight:false, lightTheme:false,
+        accentTarget:"#ffffff", chromeAccent:"#ffffff", lowPerformanceMode:false, customBackgroundActive:false, ...props, ...(props.state ? { state:{ uiSettings:{ glassMaterial:"acrylic", colorMode:"dark" }, ...props.state } } : {}) });
+    return glass;
+  };
+  assert.deepEqual(materialOf({}),["acrylic"]);
+  for (const dormant of [{ fixedShell:true }, { lowPerformanceMode:true }, { customBackgroundActive:true }, { state:{ obsMode:true } }])
+    assert.deepEqual(materialOf(dormant),["none"]);
   const paw = fs.readFileSync("src/app/usePawBand.ts","utf8");
   assert.match(paw,/useEffect\(\(\) => \{\s*const shape/);
 });
@@ -299,7 +313,7 @@ test("the paw title bar resizes northward in DIP without moving the opposite edg
 });
 
 test("immersive and fullscreen keep the active material, visual palette and dimmer without reserving a paw band", () => {
-  const app = fs.readFileSync("src/App.tsx","utf8");
+  const app = readAppSource();
   assert.match(app, /const shell = state\.obsMode \? null : resolveSkin\(skin\);/);
   assert.match(app, /const ears = !immersiveMode && fixedShell &&/);
   assert.ok(app.includes('data-theme-family={shell ? skin.themeFamily : "classic"}'));
@@ -381,10 +395,11 @@ test("seasonal titlebar scenery follows the song title instead of covering it", 
 });
 
 test("a fixed theme's hidden wallpaper is neither shown, sampled by the lens nor offered in the menu", () => {
-  const app = fs.readFileSync("src/App.tsx","utf8");
+  const app = readAppSource();
   assert.match(app,/const wallpaperShown = customBackgroundActive && !fixedShell;/);
   assert.match(app,/\{wallpaperShown && <BackgroundSlideshow /);
-  assert.match(app,/if\(!wallpaperShown \|\| state\.uiSettings\.backgroundImages\.length<2 \|\| !state\.uiSettings\.backgroundInterval\) return;/);
+  // Nor rotated: useBackgroundMenu gets wallpaperShown (its timer: appearance-background-display.test).
+  assert.match(app,/useBackgroundMenu\(state, ?wallpaperShown\)/);
   assert.doesNotMatch(app,/if\(!customBackgroundActive \|\| state\.uiSettings\.backgroundImages/);
   assert.match(app,/renderedPage!=="nowPlaying" \|\| !wallpaperShown \|\|/);
   assert.match(app,/backgroundUrl=\{wallpaperShown && /);

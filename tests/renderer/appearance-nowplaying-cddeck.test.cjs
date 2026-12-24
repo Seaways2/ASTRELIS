@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { readAppSource } = require("./helpers/appSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -126,7 +127,7 @@ test("the deck shows a sliding title and the artist", () => {
   assert.match(deck, /<ScrollingTitle text=\{title\} className="cd-track-title" \/>/);
   assert.match(deck, /<small className="cd-track-artist" title=\{artist\}>\{artist\}<\/small>/);
   assert.match(read("src/components/MeterPanel.tsx"), /<CdDeck coverUrl=\{coverUrl\} name=\{name\} artist=\{artist\}/);
-  assert.match(read("src/App.tsx"), /name=\{displayName \|\| ""\} artist=\{displayArtist\} playbackState=\{playbackState\}/);
+  assert.match(readAppSource(), /name=\{displayName \|\| ""\} artist=\{displayArtist\} playbackState=\{playbackState\}/);
   // The queue uses the same component.
   assert.match(read("src/components/QueuePanel.tsx"), /import \{ ScrollingTitle as QueueTitle \} from "\.\/ScrollingTitle";/);
 });

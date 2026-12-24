@@ -7,6 +7,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { readAppSource } = require("./helpers/appSource.cjs");
+const { mountShellAccent } = require("./helpers/hook-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -45,12 +47,15 @@ test("the accent keeps its hue and is only deepened as far as needed", () => {
 
 // Since 2.18.40 the dark theme corrects too (a deep blue is lifted); see appearance-color-oklch.test.cjs.
 test("the interface uses the readable accent against the theme's surface; visualizers keep the chosen colour", () => {
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   // 2.18.40: the accent may follow the cover or Windows (accentTarget / visualizerAccent,
   // both state.accent with the default manual source), and useSteppedAccent writes
   // --accent (readable) and --accent-raw (as chosen) onto the shell; see
   // appearance-color-accent-source.test.cjs.
-  assert.match(app, /const interfaceAccent = useMemo\(\(\) => readableAccent\(accentTarget, accentSurface\),/);
+  const pale = mountShellAccent({ state: { accent: "#f2f0b0", uiSettings: { accentSource: "manual" } }, lightTheme: true, lightSurface: "#ffffff", motionEnabled: true, reducedMotion: false }).result;
+  assert.equal(pale.interfaceAccent, color.readableAccent("#f2f0b0", "#ffffff"));
+  assert.notEqual(pale.interfaceAccent, "#f2f0b0");
+  assert.equal(pale.accentTarget, "#f2f0b0", "the visualizers' colour");
   const hook = read("src/app/useSteppedAccent.ts");
   assert.match(hook, /setProperty\("--accent", readableAccent\(raw, surface\)\);\n\s*node\.style\.setProperty\("--accent-raw", raw\);/);
   assert.match(app, /<VisualizerCanvas mode=\{displayedVisualizer\} onFallback=\{showGlFallbackNote\} accent=\{visualizerAccent\}/);
@@ -62,7 +67,7 @@ test("in the light theme the visualizers are drawn as ink, with no stage or edge
   // The dark stage that read as an old TV set is gone.
   assert.doesNotMatch(modules, /#08141a|deep-space screen/);
   // The page tells the scene, which paints the black hole's silhouette to show dark after inversion.
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /const visualizerInk = shellLight && aurora\.palette\.preset === "theme" && !studio\.options\s*&& \(fixedShell \? displayedVisualizer !== "liquidAurora" : !customBackgroundActive\) && !state\.obsMode;/);
   assert.match(app, /interactive=\{visualizerInteractive\} ink=\{visualizerInk\} \/>/);
   const canvas = read("src/visualizers/VisualizerCanvas.tsx");

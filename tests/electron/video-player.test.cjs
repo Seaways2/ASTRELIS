@@ -250,7 +250,7 @@ test('a new video does not inherit the previous video\'s level for its fullscree
 });
 
 test('the renderer states its muted level right before detaching into fullscreen',()=>{
- const app=fs.readFileSync(path.join(__dirname,'../../src/App.tsx'),'utf8');
+ const app=readAppSource();
  const detach=app.slice(app.indexOf('const detachVideo = useCallback('),app.indexOf('}, [videoWindowBusy, resolvedLanguage, t]);'));
  const stated=detach.indexOf('video.control("mutedVolume", audio.muted ? audio.volume * 100 : -1)');
  assert.ok(stated>0,'detach states the store level while muted');

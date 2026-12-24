@@ -7,6 +7,7 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { loadPlayerStore, makeTrack } = require("./helpers/player-store-harness.cjs");
+const { createPlayback } = require("./helpers/hook-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const transpile = source => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -19,9 +20,6 @@ function load(relative, globals = {}) {
   return module.exports;
 }
 const { bindWebPlaybackEvents } = load("src/utils/webPlaybackEvents.ts");
-const { PlaybackEndLatch, nextQueueIndexAfterEnd } = load("src/utils/playbackEndLatch.ts");
-const { PlaybackExclusion } = load("src/utils/playbackExclusion.ts");
-const { isVideoTrack } = load("src/utils/videoTrack.ts");
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 // A media element that dispatches its events asynchronously, as Chromium does.
@@ -52,11 +50,8 @@ function loadAudioEngine() {
 }
 
 const appSource = readAppSource();
-const appFunction = (name, deps) => {
-  const body = appSource.match(new RegExp(`const ${name} = useCallback\\(([\\s\\S]+?), \\[\\]\\);`))[1];
-  const names = Object.keys(deps);
-  return Function(...names, transpile(`const fn = ${body};`) + "\nreturn fn;")(...names.map(key => deps[key]));
-};
+const flac = id => ({ id, name: id, format: "FLAC", url: `url:${id}`, sourcePath: `C:/${id}.flac`, nativePath: `C:/${id}.flac` });
+const film = id => ({ id, name: id, format: "MKV", mediaKind: "video", url: "", sourcePath: `C:/${id}.mkv` });
 
 test("Next during playback with a fade keeps playing and starts the new track (LA01/LV01)", async () => {
   const engine = loadAudioEngine();
@@ -175,10 +170,16 @@ test("a seek while the source loads is applied once, before the position is repo
   assert.equal(engine.element.currentTime, 20);
 });
 
-test("a source goes on from its saved position unless the user seeks while it loads", () => {
+test("a source goes on from its saved position unless the user seeks while it loads", async () => {
   // The load chain asks for the saved position right after load(), so it is
   // the waiting seek: a user seek, Stop or the next source replaces it.
-  assert.match(appSource, /audioEngine\.load\(current\.url\);\s*webSeekTarget\.current = resumePosition;\n(?:\s*\/\/[^\n]*\n)*\s*if \(resumePosition > 0\) audioEngine\.seek\(resumePosition\);/);
+  const resumed = createPlayback({ tracks: [flac("A")], state: { currentTime: 60 } });
+  await resumed.settle();
+  assert.deepEqual(resumed.log.slice(-2), [["load", "url:A"], ["seek", 60]]);
+  assert.equal(resumed.playback.webSeekTarget.current, 60);
+  const fresh = createPlayback({ tracks: [flac("A")] });
+  await fresh.settle();
+  assert.deepEqual([fresh.of("load"), fresh.of("seek")], [[["load", "url:A"]], []]);
   assert.doesNotMatch(appSource, /addEventListener\("loadedmetadata"/);
   const engine = loadAudioEngine();
   engine.load("A");
@@ -193,88 +194,123 @@ test("a source goes on from its saved position unless the user seeks while it lo
 });
 
 test("repeat-one replays on the Web output although the element pauses before 'ended' (LA02)", async () => {
-  const { store } = loadPlayerStore();
-  const s = () => store.getState();
-  store.setState({ tracks: [makeTrack("A")], currentIndex: 0, localPlayRequest: 4, playing: true, repeat: "one", currentTime: 199.9, duration: 200 });
-  const calls = [];
-  const listeners = new Map();
-  const audioEngine = {
-    element: { ended: false },
-    on: (event, listener) => { listeners.set(event, listener); return () => listeners.delete(event); },
-    seek: time => calls.push(["seek", time]),
-    play: async () => calls.push(["play"]),
-    pause: async () => calls.push(["pause"]),
-    clearOnlineAnalysis() {}
-  };
-  const refs = { localNativeReady: { current: false }, localRouteSession: { current: "" } };
-  const window = { desktop: { nativeAudio: { command: async () => ({ ok: true }) } } };
-  const playExclusive = appFunction("playExclusive", {
-    usePlayerStore: store, videoActiveRef: { current: false }, playbackExclusion: { current: new PlaybackExclusion() }, window, audioEngine, syncClockToSound() {}, ...refs
-  });
-  const errors = [], clockSeeks = [];
-  const handleLocalEnded = appFunction("handleLocalEnded", {
-    usePlayerStore: store, nextQueueIndexAfterEnd, localPlaybackEndLatch: { current: new PlaybackEndLatch() },
-    playbackClock: { seek: position => clockSeeks.push(position) },
-    completedLocalPlaybackToken: { current: "" }, playbackBackend: { current: { trackId: "A", native: false } },
-    window, setDeviceError: message => errors.push(message), playExclusive, isVideoTrack, audioEngine, ...refs
-  });
-  bindWebPlaybackEvents(audioEngine, "A:4", () => "A:4", {
-    sync() {}, failed() {}, ended: () => handleLocalEnded("A:4"), observed: playing => s().setPlaybackObserved(playing)
-  });
+  const player = createPlayback({ tracks: [flac("A")],
+    state: { localPlayRequest: 4, playing: true, repeat: "one", currentTime: 199.9, duration: 200 } });
+  await player.settle();
+  const { s, listeners, log } = player;
+  log.length = 0;
   // Chromium at the end of the media: paused=true, 'pause', then 'ended'.
-  audioEngine.element.ended = true;
+  player.audioEngine.element.ended = true;
   listeners.get("pause")();
   listeners.get("ended")();
-  await settle(); await settle();
-  assert.deepEqual(calls, [["seek", 0], ["play"]]);
-  assert.deepEqual(clockSeeks, [0], "the lyrics start over with the song");
+  await player.settle();
+  assert.deepEqual(log.filter(([kind]) => ["seek", "play"].includes(kind)), [["seek", 0], ["play"]]);
+  assert.deepEqual(player.of("clock").filter(entry => entry[1] === "seek"), [["clock", "seek", 0]], "the lyrics start over with the song");
   assert.equal(s().playing, true);
   assert.equal(s().currentTime, 0);
-  assert.deepEqual(errors, []);
+  assert.deepEqual(player.notices, []);
 });
 
-test("a natural video ending never loops back to an unrelated first video (LV08)", () => {
-  const video = id => ({ id, format: "MKV", mediaKind: "video" });
-  for (const [index, expected] of [[0, [["play", 1]]], [2, [["playing", false]]]]) {
-    const calls = [];
-    const latest = { tracks: ["film", "E01", "E02"].map(video), currentIndex: index, localPlayRequest: 0, repeat: "all", shuffle: false,
-      hasPendingPlay: () => false, playTrack: next => calls.push(["play", next]), setPlaying: value => calls.push(["playing", value]) };
-    appFunction("handleLocalEnded", {
-      usePlayerStore: { getState: () => latest }, nextQueueIndexAfterEnd, localPlaybackEndLatch: { current: new PlaybackEndLatch() },
-      completedLocalPlaybackToken: { current: "" }, isVideoTrack
-    })();
-    assert.deepEqual(calls, expected);
+test("a natural video ending never loops back to an unrelated first video (LV08)", async () => {
+  for (const [index, expected, playing] of [[0, "E01", true], [2, "E02", false]]) {
+    const player = createPlayback({ tracks: ["film", "E01", "E02"].map(film), props: { videoActive: true },
+      state: { currentIndex: index, playing: true, repeat: "all" } });
+    await player.settle();
+    player.playback.handleLocalEnded(player.token());
+    await player.settle();
+    assert.equal(player.s().tracks[player.s().currentIndex].id, expected);
+    assert.equal(player.s().playing, playing);
   }
 });
 
-test("Play after the queue ended rewinds a native reader and re-arms completion (P06)", () => {
-  // The transport effect needs a window; check its steps in the source.
-  assert.match(appSource, /const playToken = `\$\{current\.id\}:\$\{state\.localPlayRequest\}`;/);
-  assert.match(appSource, /const nativeRewind = startedLocal && nativePlayback && localNativeReady\.current\s*&& timing\.duration > 0 && timing\.currentTime >= timing\.duration - \.05;/);
-  assert.match(appSource, /if \(startedLocal && !nativeRewind\) localPlaybackEndLatch\.current\.release\(playToken\);/,
-    "starting playback releases the completion latch of the same request");
+test("Play after the queue ended rewinds a native reader and re-arms completion (P06)", async () => {
+  let finishSeek;
+  const player = createPlayback({ tracks: [flac("A")], state: { playing: true }, props: { nativePlayback: true },
+    reply: command => command.type === "seek" ? new Promise(resolve => { finishSeek = resolve; }) : { ok: true } });
+  await player.settle();
+  const latch = player.playback.localPlaybackEndLatch.current;
+  const stopAt = async currentTime => {
+    player.store.setState({ playing: false, currentTime, duration: 200 });
+    await player.settle();
+    assert.equal(latch.claim(player.token()), true, "this run completed");
+    player.log.length = 0;
+    player.store.getState().setPlaying(true);
+    await player.settle();
+  };
+  await stopAt(200);
+  assert.deepEqual(player.commands(), ["seek"], "the reader is at its end: it goes back first");
   // A status reply requested before the seek still reports the end: the
   // latch is released only once the reader is back at the start.
-  assert.match(appSource, /if \(nativeRewind\) \{\s*await window\.desktop\?\.nativeAudio\.command\(\{ type: "seek", position: 0 \}\);\s*localPlaybackEndLatch\.current\.release\(playToken\);\s*\}\s*await playExclusive\(true, routeSessionId\);/);
+  assert.equal(latch.claim(player.token()), false);
+  finishSeek({ ok: true });
+  await player.settle();
+  assert.deepEqual(player.commands(), ["seek", "play"]);
+  assert.equal(player.of("native")[0][2].position, 0);
+  assert.equal(latch.claim(player.token()), true, "the new run can complete once more");
+  latch.release(player.token());
+  // Anywhere else Play goes on from there; starting playback releases the
+  // completion latch of the same request at once.
+  await stopAt(90);
+  assert.deepEqual(player.commands(), ["play"]);
+  assert.equal(latch.claim(player.token()), true);
 });
 
-test("the Web source of a play request is recorded before it loads and only that source is started (LA01)", () => {
-  // Load chain: no await between naming the source and loading it, otherwise
-  // events of the new source would be dropped as belonging to an old one.
-  assert.match(appSource, /localWebSourceToken\.current = playbackToken;\s*audioEngine\.load\(current\.url\);/);
+test("the Web source of a play request is recorded before it loads and only that source is started (LA01)", async () => {
+  let finishEnable;
+  const player = createPlayback({ tracks: [flac("A")], state: { playing: true },
+    reply: command => command.type === "enable" ? new Promise(resolve => { finishEnable = resolve; }) : { ok: true } });
+  const named = [], { load } = player.audioEngine;
+  player.audioEngine.load = url => { named.push(player.playback.localWebSourceToken.current); load(url); };
+  await player.settle();
   // Transport: Play addresses only the source loaded for the current request.
-  assert.match(appSource, /const playToken = `\$\{current\.id\}:\$\{state\.localPlayRequest\}`;/);
-  assert.match(appSource, /if \(state\.playing\) \{[^}]*?if \(localWebSourceToken\.current === playToken\) \{/);
-  assert.match(appSource, /useEffect\(\(\) => \{\s*localWebSourceToken\.current = "";\s*if \(!current\) \{/, "a new request forgets the loaded source first");
+  player.s().setPlaying(false); await player.settle();
+  player.s().setPlaying(true); await player.settle();
+  assert.deepEqual([player.of("load"), player.of("play")], [[], []], "nothing is started while the source is still on its way");
+  finishEnable({ ok: true });
+  await player.settle();
+  // Named first, otherwise events of the new source would be dropped as belonging to an old one.
+  assert.deepEqual(named, [player.token()]);
+  assert.deepEqual(player.log.filter(([kind]) => ["load", "play"].includes(kind)), [["load", "url:A"], ["play"]]);
+  player.s().reloadCurrentTrack();
+  await player.settle();
+  assert.equal(player.playback.localWebSourceToken.current, "", "a new request forgets the loaded source first");
+  finishEnable({ ok: true });
+  await player.settle();
+  assert.equal(player.playback.localWebSourceToken.current, player.token());
 });
 
-test("Play on a Web source that failed to load stops and reports again instead of silent playing (LA06)", () => {
+test("Play on a Web source that failed to load stops and reports again instead of silent playing (LA06)", async () => {
   // play() on such an element rejects with NotSupportedError and no new
   // "error" event follows, so the transport effect must not call it.
-  assert.match(appSource, /if \(failedLocalPlaybackToken\.current !== playToken\) playExclusive\(false\)\.catch\(handleWebPlayRejection\);\s*else if \(!usePlayerStore\.getState\(\)\.hasPendingPlay\(\)\) \{\s*state\.setPlaying\(false\);\s*setDeviceError\(t\("playback\.failed", \{ name: current\.name \}\)\);\s*\}/);
+  const player = createPlayback({ tracks: [flac("A")], state: { playing: true }, element: { error: { code: 4, message: "" } } });
+  await player.settle();
+  player.listeners.get("error")();
+  await player.settle();
+  assert.equal(player.s().playing, false);
+  assert.deepEqual(player.notices, ["playback.failed:A"]);
+  const plays = player.of("play").length;
+  player.s().setPlaying(true);
+  await player.settle();
+  assert.equal(player.of("play").length, plays);
+  assert.equal(player.s().playing, false);
+  assert.deepEqual(player.notices, ["playback.failed:A", "playback.failed:A"]);
 });
 
-test("a video resumes only from the store's bookmark, so choosing it again starts from the top (P04)", () => {
+test("a video resumes only from the store's bookmark, so choosing it again starts from the top (P04)", async () => {
   assert.doesNotMatch(appSource, /videoBookmarks/);
-  assert.match(appSource, /const resumePosition = videoState\?\.playbackToken === token \? videoState\.position : positionAtSwitch;/);
+  const player = createPlayback({ tracks: [film("M")], state: { currentTime: 40 }, props: { videoActive: true } });
+  const seeks = () => player.of("video").filter(entry => entry[1] === "seek").map(entry => entry[2]);
+  await player.settle();
+  assert.deepEqual(seeks(), [40]);
+  // Reopened within the same request (direct output switched): from where the player is.
+  player.video.state = { playbackToken: player.token(), position: 77, ready: true };
+  player.props = { ...player.props, videoDirect: true };
+  player.stale = true;
+  await player.settle();
+  assert.deepEqual(seeks(), [40, 77]);
+  // Chosen again: a new request, and the player's old position is not its bookmark.
+  await player.s().playTrack(0);
+  await player.settle();
+  assert.equal(player.of("video").filter(entry => entry[1] === "open").length, 3);
+  assert.deepEqual(seeks(), [40, 77]);
 });

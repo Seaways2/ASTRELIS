@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readAppSource } = require("./helpers/appSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -14,7 +15,7 @@ test("the fade flag reaches the DOM in the same commit as the new theme, and onl
   assert.match(hook, /if \(fade\.light !== light\) setFade\(\{ light, active: enabled \}\);/);
   assert.match(hook, /THEME_FADE_MS \+ 80/);
   assert.match(hook, /return fade\.active && enabled;/);
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /const themeFading = useThemeFade\(lightTheme, motionEnabled && !reducedMotion\);/);
   assert.match(app, /data-theme-fade=\{themeFading \? "true" : undefined\}/);
 });

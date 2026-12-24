@@ -2,10 +2,11 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readAppSource, appModules } = require("./helpers/appSource.cjs");
 const read = name => fs.readFileSync(path.join(__dirname, '../..', name), 'utf8');
 
 test('ordinary and compact titlebars use native dragging with no renderer move IPC', () => {
-  const app = read('src/App.tsx'), css = read('src/styles/global.css');
+  const css = read('src/styles/global.css'), app = read('src/components/AppTitlebar.tsx');
   // Native dragging: the titlebar has no press or move handlers of its own,
   // only the double-click that follows closing a popover (titlebar-double-click.test).
   const header = app.slice(app.indexOf('<header className="titlebar"'), app.indexOf('<div className="brand">'));
@@ -14,13 +15,14 @@ test('ordinary and compact titlebars use native dragging with no renderer move I
   assert.match(css, /\.titlebar\s*\{\s*-webkit-app-region: drag/);
   assert.match(css, /\.window-actions\s*\{[^}]*-webkit-app-region: no-drag/);
   assert.match(css, /\.titlebar :is\(button, input, select, textarea, a,[\s\S]*?-webkit-app-region: no-drag/);
-  for (const name of ['src/App.tsx', 'electron/preload.ts', 'electron/main.ts', 'src/types/global.d.ts'])
+  for (const name of [...appModules, 'electron/preload.ts', 'electron/main.ts', 'src/types/global.d.ts'])
     assert.doesNotMatch(read(name), /window:move|startWindowDrag|moveTo\(|\.setPosition\(/, name);
 });
 
 test('resize bridge transmits intent only and handles lost capture and released buttons', () => {
-  const app = read('src/App.tsx'), main = read('electron/main.ts');
-  assert.doesNotMatch(app, /event\.screen[XY]/);
+  const app = readAppSource(), main = read('electron/main.ts');
+  // useImmersiveMode compares pointer positions to tell when the pointer rests; it moves nothing.
+  for (const name of appModules) if (name !== 'src/app/useImmersiveMode.ts') assert.doesNotMatch(read(name), /event\.screen[XY]/, name);
   assert.match(read('electron/preload.ts'), /resizeTo: \(\) => ipcRenderer.send\("window:resize-move"\)/);
   assert.match(app, /onLostPointerCapture=\{\(\) => window.desktop\?\.endResize\(\)\}/);
   assert.match(app, /event.buttons & 1/);

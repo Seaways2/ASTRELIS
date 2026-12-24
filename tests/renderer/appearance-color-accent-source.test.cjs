@@ -5,6 +5,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readAppSource } = require("./helpers/appSource.cjs");
+const { moduleLoader, mountHook, mountShellAccent } = require("./helpers/hook-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -20,28 +22,55 @@ test("the accent source is a validated ui setting that defaults to manual", () =
 });
 
 test("the app derives the accent without writing it back", () => {
-  const app = read("src/App.tsx");
-  assert.match(app, /const systemAccent = useSystemAccent\(accentSource === "system"\);/);
-  assert.match(app, /const coverAccentColors = useCoverPalette\(displayCover, accentSource === "cover"\);/);
-  assert.match(app, /const dynamicAccent = accentSource === "system" \? systemAccent\n\s*: accentSource === "cover" \? \(coverAccentColors && coverAccent\(coverAccentColors\)\) \?\? undefined\n\s*: undefined;\n\s*const accentTarget = dynamicAccent \?\? state\.accent;/);
+  const app = readAppSource();
+  const { coverAccent, readableAccent } = moduleLoader({})("src/utils/color");
+  const props = (accentSource, more = {}) => ({ state: { accent: "#d7dde2", uiSettings: { accentSource } }, displayCover: "cover.jpg",
+    lightTheme: false, lightSurface: "#ffffff", motionEnabled: true, reducedMotion: false, ...more });
+  const sources = { system: "#0078d4", cover: ["rgb(200, 40, 50)"] };
+  const targetOf = (source, more) => mountShellAccent({ ...sources, ...props(source), ...more }).result.accentTarget;
+  assert.equal(targetOf("manual"), "#d7dde2");
+  assert.equal(targetOf("system"), "#0078d4");
+  assert.equal(targetOf("cover"), coverAccent(sources.cover));
+  // Without a dynamic colour the chosen one is the fallback.
+  assert.equal(targetOf("system", { system: undefined }), "#d7dde2");
+  assert.equal(targetOf("cover", { displayCover: undefined }), "#d7dde2");
+  assert.equal(targetOf("cover", { cover: ["rgb(120, 120, 122)"] }), "#d7dde2", "a grey cover gives none");
   // Stepped only for a dynamic source, with motion allowed, and not for the
   // first dynamic colour after launch (that would morph on every start).
-  assert.match(app, /useEffect\(\(\) => \{ if \(dynamicAccent\) setDynamicAccentSettled\(true\); \}, \[dynamicAccent\]\);/);
-  assert.match(app, /useSteppedAccent\(shellRef, accentTarget, accentSurface,\n\s*accentSource !== "manual" && dynamicAccentSettled && motionEnabled && !reducedMotion\);/);
+  const shell = mountShellAccent({ ...sources, ...props("system") });
+  assert.deepEqual([shell.steps[0].target, shell.steps[0].animate], ["#0078d4", false]);
+  shell.sources.system = "#e81123";
+  shell.update();
+  assert.deepEqual([shell.steps.at(-1).target, shell.steps.at(-1).animate], ["#e81123", true]);
+  for (const still of [{ motionEnabled: false }, { reducedMotion: true }]) {
+    shell.update(props("system", still));
+    assert.equal(shell.steps.at(-1).animate, false, JSON.stringify(still));
+  }
+  shell.update(props("manual"));
+  assert.deepEqual([shell.steps.at(-1).target, shell.steps.at(-1).animate], ["#d7dde2", false]);
+  assert.equal(shell.steps[0].shell, shell.result.shellRef, "written onto the shell element");
   assert.match(app, /<main\n\s*ref=\{shellRef\}/);
   assert.doesNotMatch(app, /setAccent\((accentTarget|systemAccent|dynamicAccent)/);
   // The steps are written onto the shell, not through the style prop (no shell re-render per step).
   assert.doesNotMatch(app, /"--accent(-raw)?":|"--meter-peak":/);
   // Workers take the final colour once, not every step; the ambient backing is
   // only corrected on the light window, as before.
-  assert.match(app, /const ambientAccent = useMemo\(\(\) => lightTheme \? readableAccent\(accentTarget, lightSurface\) : accentTarget,/);
+  assert.equal(shell.result.ambientAccent, "#d7dde2");
+  shell.update(props("manual", { lightTheme: true }));
+  assert.equal(shell.result.ambientAccent, readableAccent("#d7dde2", "#ffffff"));
+  assert.notEqual(shell.result.ambientAccent, "#d7dde2");
   assert.match(app, /<AmbientBackground[^>]*\n\s*accent=\{ambientAccent\}/);
   assert.match(app, /<AtmosphereLayer accent=\{accentTarget\}/);
   // The visualizer scene fades to a new accent in place (merged with the visualizer
   // upgrade), so it follows the cover and Windows colours too.
   assert.match(app, /const visualTheme = shell\?\.visual \?\? accentTarget;/);
-  assert.match(app, /useAurora\(displayedVisualizer, visualTheme,/);
-  assert.match(app, /const visualizerAccent = aurora\.accent;/);
+  const auroras = [];
+  const backend = mountHook({ file: "src/hooks/useVisualizerBackend", globals: { window: {} }, stubs: {
+    "src/app/AuroraControls": { useAurora: (mode, theme) => { auroras.push([mode, theme]); return { accent: `aurora:${theme}`, prefs: {} }; } },
+    "src/app/StarfieldBackend": { useStarfieldBackend() {} }, "src/app/StudioControls": { useStudio() {} }, "src/visualizers/visualizerScene": { GL_VISUALIZER_MODES: ["particleBloom"] }
+  } }, { state: { visualizer: "particleBloom", obsMode: false }, glVisualsAvailable: false, visualTheme: "#e81123" });
+  assert.deepEqual(auroras[0], ["spectrum", "#e81123"], "the mode that is really drawn, in the theme's colour");
+  assert.equal(backend.result.visualizerAccent, "aurora:#e81123");
   assert.match(read("src/visualizers/visualizerScene.ts"), /ACCENT_FADE_STEPS/);
   assert.match(app, /<VisualizerCanvas mode=\{displayedVisualizer\} onFallback=\{showGlFallbackNote\} accent=\{visualizerAccent\}/);
 });

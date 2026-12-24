@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { readAppSource } = require("./helpers/appSource.cjs");
+const { fakeWindow, mountHook } = require("./helpers/hook-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -52,8 +53,17 @@ test("Escape leaves fullscreen before it leaves the immersive view", () => {
   const hook = read("src/app/useImmersiveMode.ts");
   assert.match(hook, /const FULLSCREEN_ESCAPE_GRACE_MS = 400;/);
   assert.match(hook, /if \(documentFullscreen\(\)\) \{ void document\.exitFullscreen\(\)\.catch\(\(\) => undefined\); return true; \}\s*return performance\.now\(\) - fullscreenExitedAt\.current < FULLSCREEN_ESCAPE_GRACE_MS;/);
-  const app = readAppSource();
-  assert.match(app, /else if \(event\.key === "Escape" && immersiveMode\) \{[\s\S]{0,120}if \(!consumeFullscreenEscape\(\)\) void exitImmersiveMode\(\);/);
+  const window = fakeWindow(), calls = [];
+  let fullscreen = true;
+  mountHook({ file: "src/hooks/useWindowModeKeys", globals: { window } }, {
+    state: { obsMode: false }, videoActiveRef: { current: false }, detachVideo: async () => calls.push("detach"), setVisualSettingsOpen() {},
+    immersive: { immersiveMode: true, setImmersiveMode() {}, exitImmersiveMode: async () => calls.push("exit"), consumeFullscreenEscape: () => { const held = fullscreen; fullscreen = false; return held; } }
+  });
+  const escape = () => window.listeners.get("keydown")({ key: "Escape", preventDefault() {} });
+  escape();
+  assert.deepEqual(calls, [], "the first Escape only leaves fullscreen");
+  escape();
+  assert.deepEqual(calls, ["exit"]);
 });
 
 test("the immersive toolbar has a fullscreen button; the tuning panel keeps everything shown", () => {

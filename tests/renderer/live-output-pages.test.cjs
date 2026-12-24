@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const { readAppSource } = require("./helpers/appSource.cjs");
+const { createPlayback } = require("./helpers/hook-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -368,26 +369,117 @@ test("the player and the lyrics page draw the same lines component; each output 
   assert.doesNotMatch(css.replace(/@supports[^{]*\{\s*[^{]*\{[^}]*\}\s*\}/g, "").replace(/\/\*[\s\S]*?\*\//g, ""), /color-mix/);
 });
 
+const song = id => ({ id, name: id, format: "FLAC", url: `url:${id}`, sourcePath: `C:/${id}.flac`, nativePath: `C:/${id}.flac` });
+const withControls = async options => {
+  const player = createPlayback({ tracks: [song("A")], ...options });
+  player.withControls = true;
+  await player.settle();
+  return player;
+};
+const clockCalls = player => player.of("clock").map(([, ...call]) => call);
+
+test("a seek moves the clock only when something loaded really seeks, and it is what is heard", async () => {
+  for (const nativePlayback of [false, true]) {
+    let enable;
+    const player = await withControls({ props: { nativePlayback }, reply: command => command.type === "enable" ? new Promise(resolve => { enable = resolve; }) : { ok: true } });
+    player.log.length = 0;
+    player.controls.seek(30);
+    assert.deepEqual([clockCalls(player), player.s().currentTime], [[], 0], "nothing is loaded yet");
+    enable({ ok: true });
+    await player.settle();
+    player.log.length = 0;
+    player.controls.seek(30);
+    assert.deepEqual(clockCalls(player), [["seek", 30]]);
+    // Play right after a seek whose data is not there yet starts from the new place.
+    assert.equal(player.s().currentTime, nativePlayback ? 0 : 30);
+    assert.equal(player.playback.webSeekTarget.current, nativePlayback ? 0 : 30);
+    // Previous past the first seconds starts the song over.
+    player.store.setState({ currentTime: 20 });
+    await player.settle();
+    player.log.length = 0;
+    player.controls.previous();
+    assert.deepEqual(clockCalls(player), [["seek", 0]]);
+    // The bar controls the paused online page while the local song plays on.
+    await player.update({ onlineSession: true });
+    player.log.length = 0;
+    player.controls.seek(50);
+    assert.deepEqual([clockCalls(player), player.of("browser")], [[], [["browser", "seek"]]]);
+    // The page itself is what is heard.
+    await player.update({ onlinePlaybackSession: true, nativePlayback: false });
+    player.log.length = 0;
+    player.controls.seek(50);
+    assert.deepEqual(clockCalls(player), [["seek", 50]]);
+  }
+});
+
+test("a source going on from a saved position is loaded at 0 first: that is no position to report", async () => {
+  const player = await withControls({ state: { currentTime: 60 } });
+  assert.deepEqual(player.of("load"), [["load", "url:A"]]);
+  player.listeners.get("timeupdate")();
+  assert.equal(player.s().currentTime, 60);
+  player.audioEngine.element.currentTime = 61;
+  player.listeners.get("timeupdate")();
+  assert.equal(player.s().currentTime, 61);
+  assert.equal(player.playback.webSeekTarget.current, 0, "there: from now on 0 means 0");
+});
+
+test("every start waits for its sound, and another source under the same song waits again", async () => {
+  for (const nativePlayback of [false, true]) {
+    const player = await withControls({ props: { nativePlayback }, state: { playing: true } });
+    const start = nativePlayback ? ["native", "play"] : ["play"], sound = ["clock", nativePlayback ? "release" : "sync"];
+    const order = () => player.log.map(entry => entry.slice(0, 2)).filter(([kind, type]) => kind === "clock" || kind === "play" || type === "play" || type === "load" || kind === "load");
+    assert.deepEqual(order(), [["clock", "hold"], nativePlayback ? ["native", "load"] : ["load", "url:A"], start, sound]);
+    player.log.length = 0;
+    player.s().reloadCurrentTrack();
+    await player.settle();
+    assert.deepEqual(order(), [["clock", "hold"], nativePlayback ? ["native", "load"] : ["load", "url:A"], start, sound]);
+  }
+  // A start that was paused before its sound came does not run the clock.
+  let started;
+  const player = await withControls({ props: { nativePlayback: true }, reply: command => command.type === "play" ? new Promise(resolve => { started = resolve; }) : { ok: true }, state: { playing: true } });
+  player.s().setPlaying(false);
+  started({ ok: true });
+  await player.settle();
+  assert.deepEqual(clockCalls(player).filter(([call]) => call === "release"), []);
+});
+
+test("a native position that stands still while playing holds the clock there", async () => {
+  let position = 10;
+  const player = await withControls({ props: { nativePlayback: true }, state: { playing: true }, reply: () => ({ ok: true, position, duration: 200 }) });
+  player.log.length = 0;
+  await player.window.run("interval");
+  assert.deepEqual(clockCalls(player), []);
+  await player.window.run("interval");
+  assert.deepEqual(clockCalls(player), [["hold", 10]]);
+  position = 11;
+  await player.window.run("interval");
+  assert.equal(clockCalls(player).length, 1);
+  // Paused it stands still by right, also for the first report after Play.
+  player.s().setPlaying(false); await player.settle();
+  await player.window.run("interval");
+  player.s().setPlaying(true); await player.settle();
+  player.log.length = 0;
+  await player.window.run("interval");
+  assert.deepEqual(clockCalls(player), []);
+});
+
+test("Stop puts the clock at 0 before the store says so, and the clock follows only its own source", async () => {
+  const player = await withControls({ state: { playing: true, currentTime: 40 } });
+  assert.equal(player.clockIsCurrent(), true);
+  player.log.length = 0;
+  player.store.subscribe((next, previous) => { if (next.currentTime !== previous.currentTime) player.log.push(["time", next.currentTime]); });
+  player.controls.stopPlayback();
+  assert.deepEqual(player.log.filter(([kind]) => ["clock", "time"].includes(kind)), [["clock", "seek", 0], ["time", 0]]);
+  // (Repeat-one starting over: playback-transitions.test, LA02.)
+  const isCurrent = player.clockIsCurrent;
+  player.s().reloadCurrentTrack();
+  await player.settle();
+  assert.equal(isCurrent(), false, "the clock of the earlier request");
+  assert.equal(player.clockIsCurrent(), true);
+});
+
 test("the player sends lyrics and cover images only to pages that show them, and its clock's wall time", () => {
   const app = readAppSource();
-  // A seek moves the clock only when something loaded really seeks, and it is what is heard.
-  assert.match(app, /if \(ready\) playbackClock\.seek\(time\);/);
-  assert.match(app, /localWebSourceToken\.current === `\$\{current\?\.id\}:\$\{state\.localPlayRequest\}`\);\n\s*if \(ready\)/);
-  assert.match(app, /const ready = onlineSession === onlinePlaybackSession && seekClock\(time\);/);
-  // Play right after a seek whose data is not there yet starts from the new place.
-  assert.match(app, /if \(ready && !onlineSession && !nativePlayback\) \{[^}]*webSeekTarget\.current = time;\s*state\.setTiming\(time, state\.duration\);\s*\}/);
-  // A source going on from a saved position is loaded at 0 first: that is no position to report.
-  assert.match(app, /audioEngine\.load\(current\.url\);\s*webSeekTarget\.current = resumePosition;/);
-  assert.match(app, /if \(audioEngine\.element\.currentTime > 0\) webSeekTarget\.current = 0;\n\s*const currentTime = audioEngine\.element\.currentTime \|\| webSeekTarget\.current;/);
-  // Every start waits for its sound; another source under the same song waits again.
-  assert.match(app, /routeAction:"transport"\}\);[\s\S]{0,400}?if \(valid\(\)\) playbackClock\.release\(\);\s*\} else \{\s*await audioEngine\.play\(\);\s*if \(valid\(\)\) syncClockToSound\(audioEngine\.element\);/);
-  assert.match(app, /localNativeReady\.current = false;\n[^\n]*\n\s*playbackClock\.hold\(\);\n\s*const backendSuperseded/);
-  assert.match(app, /if \(latest\.playing && playingAt === status\.position\) playbackClock\.hold\(status\.position\);\n\s*playingAt = latest\.playing \? status\.position : undefined;/);
-  assert.match(app, /if \(usePlayerStore\.getState\(\)\.currentTime > 3\) \{\n\s*seekClock\(0\);/);
-  // Stop, and repeat-one starting over.
-  assert.match(app, /playbackClock\.seek\(0\);\n\s*state\.setTiming\(0, state\.duration\);/);
-  assert.match(app, /playbackClock\.seek\(0\);\n\s*latest\.setTiming\(0, latest\.duration\);/);
-  assert.match(app, /bindClockToSound\(audioEngine\.element, \(\) => localWebSourceToken\.current === token\)/);
   // The clock's effect comes first: the feed then sends the new song's time.
   assert.match(app, /usePlaybackClockFeed\(onlinePlaybackSession\);[\s\S]*?useLiveOutputInfo\(liveOutput, \{\n\s*key: playingKeyOf\(state, onlinePlaybackSession\)/);
   // What is heard, also while the player bar controls the paused YouTube page.

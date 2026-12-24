@@ -8,6 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const { readAppSource } = require("./helpers/appSource.cjs");
+const { createPlayback, moduleLoader, settle } = require("./helpers/hook-harness.cjs");
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
@@ -67,15 +68,16 @@ test("an entry is routed to the rack only while the demo, native output and its 
 test("App routes a prepared entry like a local file and everything else exactly as before", () => {
   const app = readAppSource();
   const expression = name => app.match(new RegExp("const " + name + " = (.*);"))[1];
-  const evaluate = Function("state", "current", "onlinePlaybackSession", "isOnlineStreamTrack", "onlineRackDemoReady", `
+  const { vstControlState } = moduleLoader({})("src/utils/vstControl");
+  const evaluate = Function("state", "current", "onlinePlaybackSession", "isOnlineStreamTrack", "onlineRackDemoReady", "vstControlState", `
     const videoActive = false, videoRackEnabled = false, videoDirect = false, isVideoTrack = () => false, nativeVstEnabled = true;
     const nativeReadable = ${expression("nativeReadable")};
     const streamOnlineSource = ${expression("streamOnlineSource")};
     const onlineDirectSource = ${expression("onlineDirectSource")};
     const hdmiDirect = ${expression("hdmiDirect")};
-    const vstControlRequested = ${expression("vstControlRequested")};
-    return { web: onlineDirectSource, native: ${expression("nativePlayback")}, vst: ${expression("vstControlActive")} };`);
-  const run = (uiSettings, current, session = false) => evaluate({ uiSettings }, current, session, online.isOnlineStreamTrack, demo.onlineRackDemoReady);
+    const vst = vstControlState({ state, videoActive, videoRackEnabled, videoDirect, hdmiDirect, onlineDirectSource, lowPerformanceMode: false, nativeVstEnabled, t: key => key });
+    return { web: onlineDirectSource, native: ${expression("nativePlayback")}, vst: vst.vstControlActive };`);
+  const run = (uiSettings, current, session = false) => evaluate({ uiSettings }, current, session, online.isOnlineStreamTrack, demo.onlineRackDemoReady, vstControlState);
   const ready = onlineTrack({ nativePath: WAV, onlineRackPath: WAV });
   assert.deepEqual(run(settings(), ready), { web: false, native: true, vst: true }, "native, VST lock lifted");
   for (const off of [{ onlineRackDemo: false }, { nativeOutputEnabled: false }])
@@ -243,15 +245,39 @@ test("an online entry that became current unprepared is prepared on Play; a fail
   assert.equal(onlineRackDemoNeedsPrepare(s().tracks[1], s().uiSettings), true);
 });
 
-test("App prepares a demo entry on Play and in the load chain instead of starting web direct; progress is its own toast", () => {
+// The shell with the demo on, routed as App does: a prepared entry natively, any other online entry web direct.
+// Preparing takes longer than loading, as a download does.
+async function demoShell({ playing = false, uiSettings = {}, reply }) {
+  const prepares = [];
+  const player = createPlayback({ tracks: [onlineTrack()], reply,
+    desktop: { onlineRackDemo: { prepare: async (provider, id) => { prepares.push(`${provider}:${id}`); for (let i = 0; i < 9; i++) await settle(); return { ok: true, path: WAV, preview: false }; }, cancel: async () => ({ ok: true }) } },
+    props: (state, current) => { const ready = player.exports.onlineRackDemo.onlineRackDemoReady(current, state.uiSettings); return { nativePlayback: ready, streamOnlineSource: !ready }; } });
+  player.store.setState(state => ({ playing, currentTime: 42, uiSettings: { ...state.uiSettings, onlineRackDemo: true, nativeOutputEnabled: true, ...uiSettings } }));
+  player.prepares = prepares;
+  const { settle: quiet } = player;
+  player.settle = async () => { do await quiet(); while (player.s().hasPendingPlay()); await quiet(); };
+  await player.settle();
+  return player;
+}
+const nativeLoads = player => player.of("native").filter(entry => entry[1] === "load").map(entry => entry[2].path);
+
+test("App prepares a demo entry on Play and in the load chain instead of starting web direct; progress is its own toast", async () => {
   const app = readAppSource();
   // Load chain: the web element is not started for an entry the demo still has to prepare.
-  assert.match(app, /\/\/ ONLINE-RACK-DEMO[^\n]*\n\s*const demoUnprepared = onlineRackDemoNeedsPrepare\(current, state\.uiSettings\);\s*const unprepared = awaitsDecodedSource\(current\);/);
-  assert.match(app, /audioEngine\.useLocalAnalysis\(\);\s*if \(demoUnprepared\) \{ audioEngine\.stop\(\); if \(usePlayerStore\.getState\(\)\.playing\) void prepareCurrentEntry\(\); return; \}\s*if \(unprepared\)/);
+  const loading = await demoShell({ playing: true });
+  assert.deepEqual([loading.prepares, loading.of("load"), nativeLoads(loading)], [["netease:186016"], [], [WAV]]);
+  assert.equal(loading.of("native").find(entry => entry[1] === "seek")[2].position, 42, "from where it is");
   // Transport: Play prepares it.
-  assert.match(app, /if \(state\.playing\) \{[^}]*?if \(onlineRackDemoNeedsPrepare\(current, state\.uiSettings\)\) void prepareCurrentEntry\(\);[^\n]*\n\s*else if \(awaitsDecodedSource\(current\)\) void prepareCurrentEntry\(\);/);
+  const paused = await demoShell({});
+  assert.deepEqual([paused.prepares, paused.of("load"), paused.of("stop").length], [[], [], 1], "paused: only silence");
+  paused.s().setPlaying(true);
+  await paused.settle();
+  assert.deepEqual([paused.prepares, paused.of("load"), nativeLoads(paused)], [["netease:186016"], [], [WAV]]);
   // A WAV the host cannot load is marked, so the re-run effect plays web direct instead of preparing again.
-  assert.match(app, /markOnlineRackDemoFallback\(current\.id\);\s*usePlayerStore\.setState\(live => \(\{\s*tracks: live\.tracks\.map\(item => item\.id === current\.id \? withoutOnlineRackDemo\(item\) : item\)/);
+  const broken = await demoShell({ playing: true, reply: command => command.type === "load" ? { ok: false, error: "missing" } : { ok: true } });
+  assert.deepEqual([broken.prepares.length, broken.of("load"), broken.s().playing], [1, [["load", onlineTrack().url]], true]);
+  assert.deepEqual([broken.s().tracks[0].nativePath, broken.s().tracks[0].onlineRackPath], [undefined, undefined]);
+  assert.equal(broken.s().libraryError, broken.exports.onlineRackDemo.ONLINE_RACK_DEMO_FALLBACK);
   assert.match(app, /<OnlineRackDemoToast \/>/);
   const toast = read("src/features/onlineRackDemo/OnlineRackDemoToast.tsx");
   assert.match(toast, /state => state\.onlineRackDemoPreparing/);
@@ -267,7 +293,7 @@ test("the demo never pushes PCM from the renderer and every touch point carries 
   assert.doesNotMatch(readAppSource(), /type: "online-start"|type: "stream-start"/);
   const touchPoints = {
     "electron/main.ts": 2, "electron/preload.ts": 1, "electron/audioCacheMaintenance.ts": 1, "src/types/global.d.ts": 1, "src/types/audio.ts": 1,
-    "src/stores/playerStore.ts": 10, "src/App.tsx": 12, "src/components/SystemSettings.tsx": 1, "src/i18n/index.ts": 3,
+    "src/stores/playerStore.ts": 10, "src/App.tsx": 7, "src/components/SystemSettings.tsx": 1, "src/i18n/index.ts": 3,
     "tests/renderer/helpers/player-store-harness.cjs": 1, "tests/renderer/audio-baseline.test.cjs": 1, "tests/renderer/online-track.test.cjs": 1
   };
   const readme = read("electron/online/rackDemo/README.md");
@@ -275,6 +301,9 @@ test("the demo never pushes PCM from the renderer and every touch point carries 
     assert.equal((read(file).match(/ONLINE-RACK-DEMO/g) || []).length, count, file);
     assert.ok(readme.includes(file), `README lists ${file}`);
   }
+  // App's playback hooks carry the rest of its touch points (the README lists them under src/App.tsx).
+  for (const [file, count] of Object.entries({ "src/hooks/useLocalPlaybackSource.ts": 5, "src/hooks/useLocalTransport.ts": 2 }))
+    assert.equal((read(file).match(/ONLINE-RACK-DEMO/g) || []).length, count, file);
   // The settings keys are new; the stable-mode texts are not repeated.
   const dictionary = read("src/i18n/index.ts");
   assert.equal(dictionary.match(/"settings\.onlineRackDemo":/g).length, 3);
@@ -312,10 +341,18 @@ test("the VST notice offers to switch the demo on, retries a fallen-back entry a
   assert.equal(demo.onlineRackDemoNeedsPrepare(entry, settings()), true);
 });
 
-test("App shows the offer in the online VST notice and prepares a playing entry when the demo is switched on", () => {
+test("App shows the offer in the online VST notice and prepares a playing entry when the demo is switched on", async () => {
   const app = readAppSource();
   assert.match(app, /vstNotice === t\("vst\.onlineWebDirect"\) && <OnlineRackDemoOffer onPrepare=\{\(\) => void prepareCurrentEntry\(\)\} onDone=\{setVstNotice\} \/>/);
-  assert.match(app, /if \(live\.playing && onlineRackDemoNeedsPrepare\(live\.tracks\[live\.currentIndex\], live\.uiSettings\)\) void prepareCurrentEntry\(\);\n\s*\}, \[state\.uiSettings\.onlineRackDemo, state\.uiSettings\.nativeOutputEnabled, state\.uiSettings\.hdmiDirectEnabled, prepareCurrentEntry\]\);/);
+  // Whichever of the three settings was missing: a playing entry moves into the rack, a paused one waits for Play.
+  for (const [setting, off, on] of [["onlineRackDemo", false, true], ["nativeOutputEnabled", false, true], ["hdmiDirectEnabled", true, false]])
+    for (const playing of [true, false]) {
+      const player = await demoShell({ playing, uiSettings: { [setting]: off } });
+      assert.deepEqual([player.prepares, player.of("load").length], [[], 1], `${setting}: web direct`);
+      player.store.setState(state => ({ uiSettings: { ...state.uiSettings, [setting]: on } }));
+      await player.settle();
+      assert.equal(player.prepares.length, playing ? 1 : 0, `${setting}, ${playing ? "playing" : "paused"}`);
+    }
   const offer = read("src/features/onlineRackDemo/OnlineRackDemoOffer.tsx");
   // Native output is asked for the way the VST button does (output page + guide), never switched on silently.
   assert.match(offer, /state\.requestNativeOutputForVst\(\)/);

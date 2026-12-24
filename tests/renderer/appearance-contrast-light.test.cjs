@@ -5,6 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readAppSource } = require("./helpers/appSource.cjs");
 
 const css = fs.readFileSync(path.resolve(__dirname, "../../src/styles/global.css"), "utf8").replace(/\r\n/g, "\n");
 
@@ -84,7 +85,7 @@ test("the lower tiers name the element that carries the text, so the base rule c
   assert.ok(third.includes(".now-status-copy > span"));
   assert.ok(third.includes(".playback-queue-status > span"));
   assert.ok(!third.some(selector => /^\.now-status span$|^\.transport-status-card span$/.test(selector)));
-  const app = fs.readFileSync(path.resolve(__dirname, "../../src/App.tsx"), "utf8");
+  const app = readAppSource();
   assert.match(app, /<div className="now-status-copy"><span>\{shell \? skinCaption\(skin\.themeFamily\) : "NOW PLAYING"\}<\/span>\{compactMode \? <ScrollingTitle/);
   assert.match(app, /<span className="playback-queue-status"><span>PLAYBACK<\/span>/);
 });

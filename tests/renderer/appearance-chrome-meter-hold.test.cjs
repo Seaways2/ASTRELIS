@@ -109,4 +109,7 @@ test("the channel monitor scale puts each label at its own level on the track", 
   assert.match(css, /\.channel \{[^}]*grid-template-columns: 14px 1fr 54px; gap: 7px;/);
   assert.match(css, /\.scale \{[^}]*margin: 7px 63px 0 23px;/);
   assert.match(css, /\.scale > span \{[^}]*translate: -50%;/);
+  // Digits only, so they are centred under their mark.
+  assert.match(panel, /\{formatFaderScaleTick\(tick\)\}/);
+  assert.match(css, /\.scale > span::before \{[^}]*left: 50%; bottom: calc\(100% \+ 1px\);/);
 });

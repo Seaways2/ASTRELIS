@@ -136,6 +136,8 @@
    track's 2px frame. Each label is centred on its own level (MeterPanel sets left). */
 .scale { display: grid; grid-template-columns: 100%; margin: 7px 63px 0 23px; color: var(--ink-tertiary); font: 10px "JetBrains Mono"; }
 .scale > span { position: relative; grid-area: 1 / 1; justify-self: start; translate: -50%; white-space: nowrap; }
+/* A mark up to the track. The labels carry no minus sign: it would push the digits off their mark. */
+.scale > span::before { content: ""; position: absolute; left: 50%; bottom: calc(100% + 1px); width: 1px; height: 4px; translate: -50%; background: currentColor; opacity: .7; }
 .panel-head { padding: 12px 13px 0; display: flex; justify-content: space-between; font: 10px "JetBrains Mono"; color: #45e397; }
 .energy-grid { display: grid; grid-template-columns: repeat(3, 1fr); padding: 15px 11px; gap: 8px; }
 .energy { display: grid; justify-items: center; gap: 7px; }

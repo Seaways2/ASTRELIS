@@ -1,7 +1,6 @@
 /* Windows 7-style glass ("aero"). Windows only blurs what is behind the window;
    the tint, the gloss and the bright edge are painted here, all of it static.
-   The title bar and sidebar are the clearest part, pages of text sit on a denser
-   sheet. --aero-tint and --aero-sheet come from utils/aeroGlass.ts. */
+   Every page is equally clear; text keeps its contrast with a soft halo. --aero-tint and --aero-sheet come from utils/aeroGlass.ts. */
 .app-shell.aero-glass {
   --aero-rgb: 8 14 17;
   --aero-gloss: 1;
@@ -49,36 +48,91 @@
 .app-shell.maximized > .aero-sheen i { display: none; }
 .app-shell.compact-mode > .aero-sheen::before { height: 50%; }
 
-/* On the glass and its thin sheets, the quieter ink tiers move a step towards the main one... */
+/* Bright white text on the dark glass, near-black on the light one... */
 .app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) :is(.titlebar, .sidebar, .visual-head, .meters, .transport, .workspace-page) {
-  --ink-secondary: #bccace;
-  --ink-tertiary: #a9babf;
+  --ink-primary: #ffffff;
+  --ink-secondary: #eaf1f3;
+  --ink-tertiary: #d5e0e3;
 }
 .app-shell.aero-glass.theme-light:not(.obs-mode):not(.immersive-mode) :is(.titlebar, .sidebar, .visual-head, .meters, .transport, .workspace-page) {
-  --ink-secondary: #243e47;
-  --ink-tertiary: #33505a;
+  --ink-primary: #071216;
+  --ink-secondary: #142a31;
+  --ink-tertiary: #213a42;
 }
-.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) :is(.sidebar nav button:not(.active), .window-actions button:not(:hover)) { color: #cfdadd; }
-.app-shell.aero-glass.theme-light:not(.obs-mode):not(.immersive-mode) :is(.sidebar nav button:not(.active), .window-actions button:not(:hover)) { color: #1b333b; }
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) :is(.sidebar nav button:not(.active), .window-actions button:not(:hover)) { color: #ffffff; }
+.app-shell.aero-glass.theme-light:not(.obs-mode):not(.immersive-mode) :is(.sidebar nav button:not(.active), .window-actions button:not(:hover)) { color: #071216; }
+/* The greys some pages set for themselves follow it (the light theme has its own). */
+.app-shell.aero-glass:not(.theme-light):not(.obs-mode):not(.immersive-mode) :is(.workspace-page, .appearance-layout, .system-settings, .settings-section, .native-overview, .appearance-section) {
+  --module-muted: var(--ink-secondary);
+  --setting-label-ink: var(--ink-secondary);
+  --setting-control-ink: var(--ink-primary);
+}
+.app-shell.aero-glass:not(.theme-light):not(.obs-mode):not(.immersive-mode) :is(
+  .library-empty b, .native-signal-flow > span, .appearance-effect-row small, .appearance-effects p,
+  .transport-progress time, .data-panel dd, .system-settings-intro, .system-setting-row small,
+  .system-settings-notice, .system-runtime-info, .default-player-note, .live-output-status, .picker-category, .cd-track-title
+) { color: var(--ink-secondary); }
+/* Titles and controls with a grey of their own. :where() keeps these as weak as
+   the rules they replace, so playing, selected and hovered items keep their colour. */
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .table-row b,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .library-entry-title,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .library-search input,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .scan-copy b,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .native-guide-grid b,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .vst-directory b,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .netease-song b,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .netease-playlists b,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .netease-search input,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .netease-user-toolbar > b,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .netease-empty b,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .youtube-sign-in-title,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .browser-toolbar input { color: var(--ink-primary); }
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .library-entry,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .library-entry-primary,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .library-entry-secondary,
+.app-shell:where(.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .media-flow .library-entry-primary,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .media-flow-navigation span,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .library-view-switch button,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .library-sort-controls :is(label, select, button),
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .native-mode-options button,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .native-output-vst-guide,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .favorite-track-action,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .icon-action,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .vst-tools button,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .vst-slot > button,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .vst-directory-menu-trigger,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .browser-nav button,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .netease-results article > button,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .netease-playlist-toolbar > button,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .netease-selection-actions button,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .netease-playlist-toolbar .online-track-layout button:not(.active),
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .youtube-mode-switch,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .stream-source-more,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .visual-tune-toggle,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .controls button,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .queue-button,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .volume-popover-trigger,
+:where(.app-shell.aero-glass:not(.theme-light, .obs-mode, .immersive-mode)) .volume-trigger-group button { color: var(--ink-secondary); }
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) .workspace-page input::placeholder { color: var(--ink-tertiary); opacity: .85; }
 /* ...and text keeps a halo, as Windows 7 titles did. */
-.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) :is(.now-status, .sidebar nav button, .visual-head > div:first-child, .transport-track-copy) {
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) :is(.now-status, .sidebar nav button, .visual-head > div:first-child, .transport-track-copy, .meters) {
   text-shadow: 0 0 3px var(--aero-halo), 0 0 8px var(--aero-halo);
 }
+/* One shadow only for pages: their lists scroll. */
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) .workspace-page { text-shadow: 0 0 4px var(--aero-halo); }
 .app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) .window-actions svg { filter: drop-shadow(0 0 2px var(--aero-halo)); }
 
-/* Denser sheets where there is much to read. */
-.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) .sidebar .import-button {
-  background: rgb(var(--aero-rgb) / calc(var(--aero-sheet) * .6));
-}
-.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) .workspace-page {
-  background: rgb(var(--aero-rgb) / var(--aero-sheet));
-  border-radius: 8px;
+/* Every page is as clear as the player's own: only cards, meters and the player
+   bar carry a thin film. Floating panels keep their dense sheet (surfaces.css). */
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) :is(.workspace-page, .workspace > .meters) {
+  --surface-glass-fill: rgb(var(--aero-rgb) / var(--aero-sheet));
+  --light-menu-fill: rgb(var(--aero-rgb) / var(--aero-sheet));
+  --light-control-fill: rgb(var(--aero-rgb) / var(--aero-sheet));
 }
 .app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) > .transport {
-  background: rgb(var(--aero-rgb) / calc(var(--aero-sheet) * .55));
+  background: rgb(var(--aero-rgb) / calc(var(--aero-sheet) * .7));
   box-shadow: inset 0 1px 0 rgb(255 255 255 / calc(.09 * var(--aero-gloss)));
 }
-.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) .workspace > .meters {
-  --surface-glass-fill: rgb(var(--aero-rgb) / calc(var(--aero-sheet) * .8));
-  --light-control-fill: rgb(var(--aero-rgb) / calc(var(--aero-sheet) * .8));
+.app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) .sidebar .import-button {
+  background: rgb(var(--aero-rgb) / var(--aero-sheet));
 }

@@ -8,5 +8,5 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
 export const aeroTint = (windowOpacity: number, compact = false) =>
   Math.max(compact ? .5 : 0, .1 + .34 * clamp(windowOpacity));
 
-/** The denser sheet under pages of text (playlists, library, settings). */
-export const aeroSheet = (windowOpacity: number) => .5 + .22 * clamp(windowOpacity);
+/** The thin film of cards, meters and the player bar. Pages have none: they lie on the bare glass. */
+export const aeroSheet = (windowOpacity: number) => .12 + .2 * clamp(windowOpacity);

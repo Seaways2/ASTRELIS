@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 const test = require("node:test");
 const ts = require("typescript");
 
@@ -77,6 +78,9 @@ test("the reused library index is exported and saved only once", () => {
 });
 
 test("a debounced volume is flushed when the window unloads for quit", () => {
-  const store = fs.readFileSync(path.join(root, "src/stores/playerStore.ts"), "utf8");
-  assert.match(store, /addEventListener\?\.\("beforeunload", flushPersistedVolume\)/);
+  const { store, persisted, events } = loadPlayerStore();
+  store.getState().setVolume(.6);
+  assert.equal(persisted.has("auralis.volume"), false);
+  events.beforeunload();
+  assert.equal(persisted.get("auralis.volume"), "0.6");
 });

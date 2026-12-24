@@ -45,6 +45,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Electron no longer downloads itself on install, and the tests start it side by side.
+      - run: pnpm exec install-electron
       - run: pnpm lint
       - run: pnpm build
       - run: pnpm test:renderer

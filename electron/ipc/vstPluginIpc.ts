@@ -1,8 +1,9 @@
-import { app, dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import path from "node:path";
 import { LegacyDirectoryImportGate } from "../security/LegacyDirectoryImportGate";
 import { isUncOrDevicePath } from "../security/PluginPathPolicy";
 import { PluginQuarantineStore, PluginScanCache, writePluginScanLog } from "../pluginScanPersistence";
+import { openDialog } from "../openDialog";
 import {
   activePluginScans,
   getPluginDirectoryStore,
@@ -87,7 +88,7 @@ export function registerVstPluginIpc({ getMainWindow }: VstPluginIpcDeps) {
   }));
   ipcMain.handle("vst:choose-folder", async event => {
     if (!trusted(event)) return null;
-    const result = await dialog.showOpenDialog(getMainWindow()!, {
+    const result = await openDialog(getMainWindow()!, {
       title: "选择插件目录",
       properties: ["openDirectory"]
     });

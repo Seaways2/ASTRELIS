@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { app, dialog, ipcMain, nativeImage, shell, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { app, ipcMain, nativeImage, shell, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { videoExtensions } from "../videoPlayer";
 import type { LibraryCommandMeta } from "../library/types";
 import { cacheArtwork, removeArtworkThumbnailFiles } from "../library/media/ArtworkCache";
@@ -19,6 +19,7 @@ import type { VideoLibraryProbe } from "../library/media/VideoLibraryProbe";
 import type { MetadataReader } from "../library/media/metadataProtocol";
 import type { LibraryScanner } from "../library/scanner/LibraryScanner";
 import type { AudioCacheMaintenance } from "../audioCacheMaintenance";
+import { openDialog } from "../openDialog";
 
 export interface LibraryIpcDeps {
   getMainWindow(): BrowserWindow | null;
@@ -131,7 +132,7 @@ export function registerLibraryIpc({
   };
   ipcMain.handle("library:choose-folder", async (event, meta: unknown) => {
     const safeMeta = parseCommandMeta(meta);
-    const result = await dialog.showOpenDialog(getMainWindow()!, {
+    const result = await openDialog(getMainWindow()!, {
       title: "选择音乐库目录",
       properties: ["openDirectory"]
     });
@@ -297,7 +298,7 @@ export function registerLibraryIpc({
       if (!track) throw new Error("媒体已不在库中，请刷新后重试");
       let coverUrl = track.coverUrl;
       if (action === "choose") {
-        const picked = await dialog.showOpenDialog(getMainWindow()!, { title: "选择媒体封面", properties: ["openFile"], filters: [{ name: "图片", extensions: ["jpg", "jpeg", "png", "webp"] }] });
+        const picked = await openDialog(getMainWindow()!, { title: "选择媒体封面", properties: ["openFile"], filters: [{ name: "图片", extensions: ["jpg", "jpeg", "png", "webp"] }] });
         if (picked.canceled || !picked.filePaths[0]) return { ok: true, canceled: true };
         const file = picked.filePaths[0];
         if ((await fs.promises.stat(file)).size > 8 * 1024 * 1024) throw new Error("请选择小于 8 MB 的图片");

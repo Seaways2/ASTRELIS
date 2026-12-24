@@ -92,6 +92,7 @@ import { mediaUrl } from "./mediaUrls";
 import { MetadataProcess } from "./library/media/MetadataProcess";
 import { metadataEnvironment, type MetadataReader } from "./library/media/metadataProtocol";
 import { guardIpcSenders } from "./security/ipcSenderGuard";
+import { openDialog } from "./openDialog";
 
 const execFileAsync = promisify(execFile);
 // Audio tags are parsed in a separate process: some damaged files can end the
@@ -1582,7 +1583,7 @@ app.whenReady().then(async () => {
     }, path.join(app.getPath("userData"), "video-dsp.json"));
   ipcMain.handle("video:choose", async event => {
     if (!trustedCacheRequest(event)) return { ok: false, error: "UNTRUSTED_SENDER" };
-    const picked = await dialog.showOpenDialog(mainWindow!, { properties: ["openFile"], filters: [{ name: "Video", extensions: videoExtensions }] });
+    const picked = await openDialog(mainWindow!, { properties: ["openFile"], filters: [{ name: "Video", extensions: videoExtensions }] });
     if (picked.canceled || !picked.filePaths[0]) return { ok: true, canceled: true };
     try {
       const file = await validateVideoFile(picked.filePaths[0]);
@@ -1813,7 +1814,7 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle("video:subtitle", async event => {
     if (!trustedCacheRequest(event) || !videoPlayer?.state.ready) return { ok: false, error: "VIDEO_NOT_READY" };
-    const picked = await dialog.showOpenDialog(mainWindow!, { properties: ["openFile"], filters: [{ name: "Subtitles", extensions: ["srt", "ass", "ssa", "vtt", "sub"] }] });
+    const picked = await openDialog(mainWindow!, { properties: ["openFile"], filters: [{ name: "Subtitles", extensions: ["srt", "ass", "ssa", "vtt", "sub"] }] });
     if (picked.canceled || !picked.filePaths[0]) return { ok: true, canceled: true };
     try { await videoPlayer.addSubtitle(picked.filePaths[0]); return { ok: true }; }
     catch (error) { return { ok: false, error: String(error) }; }

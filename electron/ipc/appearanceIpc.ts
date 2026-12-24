@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { app, dialog, ipcMain, type BrowserWindow } from "electron";
+import { app, ipcMain, type BrowserWindow } from "electron";
 import { mediaUrl } from "../mediaUrls";
 import { copyBackgroundImage } from "../backgroundImport";
+import { openDialog } from "../openDialog";
 
 export const customBackgroundExtensions = new Set([".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"]);
 export function customBackgroundDirectory() { return path.join(app.getPath("userData"), "custom-background"); }
@@ -32,7 +33,7 @@ export function registerAppearanceIpc({ getMainWindow }: AppearanceIpcDeps) {
   ipcMain.handle("appearance:background-choose", async () => {
     const mainWindow = getMainWindow();
     if (!mainWindow) return { ok: false, error: "播放器窗口尚未准备完成" };
-    const result = await dialog.showOpenDialog(mainWindow, {
+    const result = await openDialog(mainWindow, {
       title: "选择播放器背景图片",
       properties: ["openFile"],
       filters: [
@@ -68,7 +69,7 @@ export function registerAppearanceIpc({ getMainWindow }: AppearanceIpcDeps) {
   ipcMain.handle("appearance:background-folder", async () => {
     const mainWindow = getMainWindow();
     if (!mainWindow) return {ok:false,error:"播放器尚未准备好"};
-    const result = await dialog.showOpenDialog(mainWindow,{title:"选择背景图片文件夹",properties:["openDirectory"]});
+    const result = await openDialog(mainWindow,{title:"选择背景图片文件夹",properties:["openDirectory"]});
     if(result.canceled || !result.filePaths[0]) return {ok:false,canceled:true};
     const folder=result.filePaths[0], directory=customBackgroundDirectory();
     const copied: {path:string;url:string}[]=[];

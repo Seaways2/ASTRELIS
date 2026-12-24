@@ -52,6 +52,16 @@ test("a cancelled dialog and a caller's own path change nothing", async t => {
   assert.equal(asked[2].defaultPath, music);
 });
 
+test("a network folder that does not answer does not hold the dialog back", { timeout: 5000 }, async t => {
+  const music = setup(t);
+  pick(path.join(music, "1.flac"));
+  await openDialog({}, {});
+  t.mock.method(fs.promises, "stat", () => new Promise(() => {}));
+  await openDialog({}, {});
+  assert.equal(asked.length, 2);
+  assert.equal(asked[1].defaultPath, undefined);
+});
+
 test("a folder that is gone is not proposed", async t => {
   const music = setup(t);
   pick(path.join(music, "1.flac"));

@@ -8,8 +8,11 @@ const folderFile = () => path.join(app.getPath("userData"), "last-open-folder.tx
 async function lastFolder(): Promise<string | undefined> {
   try {
     const folder = (await fs.promises.readFile(folderFile(), "utf8")).trim();
-    // A folder that is gone would become the proposed file name.
-    return path.isAbsolute(folder) && (await fs.promises.stat(folder)).isDirectory() ? folder : undefined;
+    if (!path.isAbsolute(folder)) return undefined;
+    // A folder that is gone would become the proposed file name. One on a
+    // network share that does not answer must not hold the dialog back.
+    const stats = await Promise.race([fs.promises.stat(folder), new Promise<undefined>(resolve => { setTimeout(resolve, 500); })]);
+    return stats?.isDirectory() ? folder : undefined;
   } catch { return undefined; }
 }
 

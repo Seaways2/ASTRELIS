@@ -932,7 +932,7 @@ function createWindow() {
   mainWindow.on("closed", () => windowResize.end());
   mainWindow.webContents.on("did-start-loading", () => windowResize.end());
   mainWindow.webContents.on("render-process-gone", () => windowResize.end());
-  mainWindow.webContents.on("console-message", (_event, _level, message) => {
+  mainWindow.webContents.on("console-message", ({ message }) => {
     if (!rendererPlaybackLog.accept(message)) rendererVisualizerLog.accept(message);
   });
   refreshWindowOutline();

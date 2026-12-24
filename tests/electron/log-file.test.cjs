@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { readMainProcessSource } = require("../helpers/mainProcessSource.cjs");
 const { onlineViewHarness } = require("../helpers/onlineViewHarness.cjs");
 
 const { RateLimitedLog, RendererConsoleLog, RendererPlaybackLog, RotatingLogFile } = require("../../dist-electron/logFile.js");
@@ -135,7 +136,7 @@ test("main forwards the main window's console through the playback and visualize
   assert.match(main, /const rendererVisualizerLog = new RendererConsoleLog\(VISUALIZER_CONSOLE_PREFIX, "visualizer", message => writeLog\("VISUAL", message\)\);/);
   const create = main.slice(main.indexOf("function createWindow()"), main.indexOf("function showMainWindow()"));
   assert.match(create, /mainWindow\.webContents\.on\("console-message", \(_event, _level, message\) => \{\s*if \(!rendererPlaybackLog\.accept\(message\)\) rendererVisualizerLog\.accept\(message\);\s*\}\);/);
-  assert.equal(main.match(/"console-message"/g).length, 1, "one listener, on the only main window");
+  assert.equal(readMainProcessSource().match(/"console-message"/g).length, 1, "one listener, on the only main window");
   // The page keeps writing the prefixes the filters look for.
   const app = fs.readFileSync(path.resolve(__dirname, "../../src/App.tsx"), "utf8");
   assert.match(app, /console\.error\(`\[playback\] cannot play /);

@@ -76,7 +76,12 @@ test("the guard is in place before main registers its first channel", () => {
   const folder = path.join(root, "electron");
   const files = fs.readdirSync(folder, { recursive: true }).map(String).filter(file => file.endsWith(".ts") && !file.endsWith("preload.ts"));
   assert.ok(files.some(file => file.endsWith("videoIpc.ts")));
-  for (const file of files) assert.doesNotMatch(fs.readFileSync(path.join(folder, file), "utf8"), /^ipcMain\b/m, file);
+  for (const file of files) {
+    const source = fs.readFileSync(path.join(folder, file), "utf8");
+    assert.doesNotMatch(source, /^ipcMain\b/m, file);
+    // What main creates before the guard (tray, online view…) lives elsewhere and must not touch it at all.
+    if (!/^(?:ipc[\\/].+|liveOutput[\\/]liveOutputIpc\.ts|main\.ts)$/.test(file)) assert.doesNotMatch(source, /\bipcMain\b/, file);
+  }
 });
 
 test("the embedded page's preload sends no channel the guard would refuse", () => {

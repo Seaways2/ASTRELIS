@@ -148,6 +148,7 @@ test("the player hears only the embedded page, on YouTube Music, while it is the
     h.listeners.get("online:analysis-frame")(event, frame); h.listeners.get("online:analysis-reset")(event);
   };
   report(h.app);
+  report({ sender: {}, senderFrame: { url: "https://music.youtube.com/" } });
   report(h.embedded("https://accounts.google.com/"));
   report({ ...h.embedded(), senderFrame: null });
   assert.deepEqual(h.sent, []);

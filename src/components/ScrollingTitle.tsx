@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 /**
  * A one-line title that glides to its end and back when it does not fit (the
- * queue's scrolling title styles, global.css .queue-scrolling-title; still with
+ * queue's scrolling title styles, global/responsive.css .queue-scrolling-title; still with
  * reduced motion or the app's animations off). Used by the optical deck and the
  * compact window's title bar; the full text is the tooltip. It re-renders only
  * when the overflow changes size.

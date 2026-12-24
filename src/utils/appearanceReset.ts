@@ -1,6 +1,6 @@
 import type { UiSettings } from "../stores/playerStore";
 
-/** The shipped accent (playerStore: `localStorage.getItem("auralis.accent") || "#d7dde2"`). */
+/** The shipped accent (stores/player/settingsSlice.ts: `localStorage.getItem("auralis.accent") || "#d7dde2"`). */
 export const DEFAULT_ACCENT = "#d7dde2";
 
 /**

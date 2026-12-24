@@ -56,7 +56,7 @@ pnpm release
 
 `pnpm release`（`scripts/release.ps1`）在完整验证后打包，并自动处理两件事：找不到 pnpm 时依次尝试 corepack 和常见安装位置；源码路径含中文等非 ASCII 字符时临时用 `subst` 映射到空闲盘符再构建（CMake 在这类路径下会失败），结束后解除映射。已验证过、只想重新打包时加 `-SkipVerify`。等价的手动命令是 `pnpm dist:win`。
 
-不想在本机搭环境时，可以在 GitHub 的 Actions 页手动运行「Test build」，选要试的分支。它生成一个免安装的文件夹，解压后运行 `ASTRELIS.exe`。它和已安装的版本共用用户数据，试之前先退出正在运行的播放器。
+不想在本机搭环境时，可以在 GitHub 的 Actions 页手动运行「Test build」，选要试的分支。它生成一个免安装的文件夹，解压后双击 `start-test-build.cmd`（直接运行 `ASTRELIS.exe` 只会提示找不到用户数据目录）。设置和媒体库放在这个文件夹自己的 `Test data` 里，不碰已安装的版本；试之前先退出已安装的播放器，免得两边抢同一个声音输出。
 
 可视化真实歌曲调参：
 

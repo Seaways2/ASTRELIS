@@ -5,7 +5,7 @@ import { Hint } from "./Hint";
 type ReactionKey = "flashStrength" | "glintAmount" | "accentShare";
 interface Reaction { key: ReactionKey; label: string; hint: string; min: number; max: number; step: number; format(value: number): string }
 
-/** How strongly the galaxy, starfield and black hole react (VISUAL_TUNING_RANGES in playerStore). */
+/** How strongly the galaxy, starfield and black hole react (VISUAL_TUNING_RANGES in stores/player/visualSettings.ts). */
 export const VISUAL_REACTIONS: Reaction[] = [
   { key: "flashStrength", label: "visual.flash", hint: "fx.flashHint", min: 0, max: 2, step: .05, format: value => `${value.toFixed(2)}×` },
   { key: "glintAmount", label: "visual.glints", hint: "fx.glintsHint", min: 0, max: 2, step: .05, format: value => `${value.toFixed(2)}×` },

@@ -280,3 +280,7 @@
 }
 .app-shell:is(.animations-off, .low-performance-mode) .now-status .queue-scrolling-title > span { display: inline; animation: none; }
 .app-shell.compact-mode:is(.animations-off, .low-performance-mode) .now-status .now-status-copy > .queue-scrolling-title > span { display: inline; animation: none; }
+
+/* The new-version notice: its button carries text, unlike the round close button. */
+.toast-stack .update-notice .update-notice-open { width: auto; height: 26px; margin-top: 6px; padding: 0 10px; border: 1px solid rgba(221, 174, 81, .42); font-size: 11px; }
+.app-shell.compact-mode .toast-stack .update-notice .update-notice-open { display: none; }

@@ -16,6 +16,8 @@
 .system-setting-control input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); }
 .system-setting-control output { min-width: 68px; text-align: right; font: 12px "JetBrains Mono", monospace; color: var(--accent); }
 .system-setting-control :disabled { opacity: .45; cursor: default; }
+.update-check-button { min-height: 28px; padding: 0 10px; color: var(--accent); background: transparent; border: 1px solid var(--surface-glass-border); border-radius: var(--radius-control, 6px); font-size: 12px; white-space: nowrap; }
+.update-check-button:hover:not(:disabled) { border-color: var(--accent); }
 .system-settings-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 0; background: transparent; color: var(--accent); font-size: 12px; text-align: left; }
 .system-settings-link svg { width: 15px; height: 15px; flex-shrink: 0; }
 .system-settings-link:hover { text-decoration: underline; }

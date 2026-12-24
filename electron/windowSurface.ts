@@ -43,6 +43,8 @@ export class WindowSurface {
         // Desktop Acrylic has a known black flash on maximized frameless
         // Electron windows. Use Win32 Accent Acrylic for this option instead.
         mainWindow.setBackgroundMaterial("none");
+        // Electron 45 leaves an opaque backing here that would hide the blur.
+        restoreNativeTransparency(mainWindow);
         setNativeAccentAcrylic(mainWindow, true);
       } else {
         setNativeAccentAcrylic(mainWindow, false);

@@ -210,6 +210,25 @@ test("selected native glass stays enabled through maximize and restore", () => {
   assert.deepEqual(accent, [false, false, false, true, true], "acrylic is what the next maximize puts back");
 });
 
+test("acrylic clears the opaque backing Electron leaves after removing a material", () => {
+  const calls = [];
+  const window = {
+    isDestroyed: () => false, setHasShadow() {}, getBounds: () => ({ x: 0, y: 0, width: 800, height: 500 }),
+    setBackgroundMaterial: value => calls.push(`material ${value}`)
+  };
+  const { WindowSurface } = loadMainModule("windowSurface", {
+    electron: { screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 2200, height: 1400 } }) } },
+    modules: { nativeWindowOutline: {
+      applyNativeWindowOutline() {}, restoreNativeTransparency: () => calls.push("transparent"),
+      setNativeAccentAcrylic: (_window, enabled) => calls.push(`accent ${enabled}`)
+    } },
+    globals: { process: { platform: "win32", env: {} } }
+  });
+  const surface = new WindowSurface({ getMainWindow: () => window, isImmersive: () => false, isInFullscreen: () => false, writeLog() {} });
+  surface.setGlass("acrylic");
+  assert.deepEqual(calls, ["material none", "transparent", "accent true"]);
+});
+
 function windowHarness(t, preferences = {}) {
   const { directory } = fixture(t), stateFile = path.join(directory, "window-state.json");
   const stored = { x: 100, y: 90, width: 1300, height: 850, maximized: false };

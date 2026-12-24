@@ -22,10 +22,10 @@
   - 正在准备：只说明正在下载解码；
   - 内嵌 YouTube 网页、HDMI 直通、本地文件、已经在机架里：不显示。
   点了之后：正在播放就马上准备（`prepareCurrentEntry`），好了从当前位置切进机架；暂停时等按播放。这条提示有按钮，显示 12 秒（其他 VST 提示仍是 6.5 秒）。
-  另外 `App.tsx` 有一个只看 `onlineRackDemo` / `nativeOutputEnabled` / `hdmiDirectEnabled` 的 effect：在设置页或输出页打开它们时，正在网页直出的在线歌曲也会马上准备。
+  另外 `src/hooks/useLocalPlaybackSource.ts` 有一个只看 `onlineRackDemo` / `nativeOutputEnabled` / `hdmiDirectEnabled` 的 effect：在设置页或输出页打开它们时，正在网页直出的在线歌曲也会马上准备。
 - **进度提示**：准备期间右上角有一个单独的提示（`OnlineRackDemoToast`，转圈 + 歌名 + 取消按钮），不会 4.5 秒自动消失，也不是「操作失败」样式；准备好、改回网页直出或被放弃时消失。
 - 成功后这条队列项的 `nativePath` 和 `onlineRackPath` 都是这个 WAV，`url` 仍是原来的 `auralis-online://` 地址。`App.tsx` 里 `streamOnlineSource` 对它为 false，于是它像本地文件一样走原生播放：VST、淡入淡出、原生电平表都可用。同一首歌再次加入队列（「+」按钮、「全部加入」）时，`onlineRackPath` 和试听标记跟着 `nativePath` 一起保留。
-- **不经过 `playTrack` 就成为当前曲目的在线歌**（加入空队列、切换队列、删掉当前行后顺延、打开开关时正放着在线歌）：`App.tsx` 不会直接网页直出，而是在按播放时（以及加载链里正在播放时）先走 `prepareCurrentEntry` 准备，和本地需要解码的文件同一个办法。
+- **不经过 `playTrack` 就成为当前曲目的在线歌**（加入空队列、切换队列、删掉当前行后顺延、打开开关时正放着在线歌）：播放器不会直接网页直出，而是在按播放时（`useLocalTransport.ts`，以及 `useLocalPlaybackSource.ts` 的加载链里正在播放时）先走 `prepareCurrentEntry`（`useLocalPlayback.ts`）准备，和本地需要解码的文件同一个办法。
 - **渲染端从不推送音频**：没有 `online-start` / `stream-start` / PCM 包，原生宿主自己读文件、只有一个时钟，所以不会出现以前「窗口在后台或被遮挡就爆音」的问题。
 - 失败（未登录、下载失败、解码失败、IPC 不可用）就去掉 WAV、照旧网页直出播放，每首歌每次运行只提示一次，并记下这首歌「已回退」，之后按播放不会反复重试（在原位准备失败时会让 App 从同一位置重新加载网页直出）；**手动再点这首歌会重新准备**。原生宿主加载这个 WAV 失败（比如刚被删掉）时，同样记为已回退并改回网页直出。
 - 关掉开关或关掉原生输出：正在放的在线歌曲立刻改回网页直出；下次播放时会把留下的 `nativePath` 清掉（在线歌曲本来没有自己的 `nativePath`，所以连丢了标记的残留路径也会清掉）。

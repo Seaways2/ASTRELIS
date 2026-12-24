@@ -199,6 +199,7 @@ test("repeat-one replays on the Web output although the element pauses before 'e
   await player.settle();
   const { s, listeners, log } = player;
   log.length = 0;
+  player.store.subscribe((next, previous) => { if (next.currentTime !== previous.currentTime) log.push(["time", next.currentTime]); });
   // Chromium at the end of the media: paused=true, 'pause', then 'ended'.
   player.audioEngine.element.ended = true;
   listeners.get("pause")();
@@ -206,6 +207,8 @@ test("repeat-one replays on the Web output although the element pauses before 'e
   await player.settle();
   assert.deepEqual(log.filter(([kind]) => ["seek", "play"].includes(kind)), [["seek", 0], ["play"]]);
   assert.deepEqual(player.of("clock").filter(entry => entry[1] === "seek"), [["clock", "seek", 0]], "the lyrics start over with the song");
+  // The clock first: a report of 0 could otherwise pass for an old position.
+  assert.deepEqual(log.filter(([kind, type]) => kind === "time" || type === "seek"), [["clock", "seek", 0], ["time", 0]]);
   assert.equal(s().playing, true);
   assert.equal(s().currentTime, 0);
   assert.deepEqual(player.notices, []);
@@ -253,6 +256,21 @@ test("Play after the queue ended rewinds a native reader and re-arms completion 
   await stopAt(90);
   assert.deepEqual(player.commands(), ["play"]);
   assert.equal(latch.claim(player.token()), true);
+  latch.release(player.token());
+  // Near the end is not the end; the last report can fall just short of it.
+  await stopAt(180);
+  assert.deepEqual(player.commands(), ["play"]);
+  latch.release(player.token());
+  await stopAt(199.97);
+  finishSeek({ ok: true });
+  await player.settle();
+  assert.deepEqual(player.commands(), ["seek", "play"]);
+  latch.release(player.token());
+  // Without a loaded reader there is nothing to rewind.
+  player.playback.localNativeReady.current = false;
+  await stopAt(200);
+  assert.deepEqual(player.commands(), []);
+  assert.equal(latch.claim(player.token()), true, "and nothing keeps this run from completing");
 });
 
 test("the Web source of a play request is recorded before it loads and only that source is started (LA01)", async () => {
@@ -266,6 +284,12 @@ test("the Web source of a play request is recorded before it loads and only that
   player.s().setPlaying(false); await player.settle();
   player.s().setPlaying(true); await player.settle();
   assert.deepEqual([player.of("load"), player.of("play")], [[], []], "nothing is started while the source is still on its way");
+  // Between the two the element still holds the old source: nothing may run there.
+  const source = player.playback.localWebSourceToken;
+  let token = source.current, justNamed = false;
+  Object.defineProperty(source, "current", { get: () => token, set: value => { token = value; justNamed = true; queueMicrotask(() => { justNamed = false; }); } });
+  const { load: loadNamed } = player.audioEngine;
+  player.audioEngine.load = url => { assert.equal(justNamed, true, "loaded in the same step"); loadNamed(url); };
   finishEnable({ ok: true });
   await player.settle();
   // Named first, otherwise events of the new source would be dropped as belonging to an old one.
@@ -277,6 +301,9 @@ test("the Web source of a play request is recorded before it loads and only that
   finishEnable({ ok: true });
   await player.settle();
   assert.equal(player.playback.localWebSourceToken.current, player.token());
+  player.store.setState({ tracks: [], currentIndex: -1, playing: false });
+  await player.settle();
+  assert.equal(player.playback.localWebSourceToken.current, "", "an emptied queue forgets it too");
 });
 
 test("Play on a Web source that failed to load stops and reports again instead of silent playing (LA06)", async () => {
@@ -294,6 +321,47 @@ test("Play on a Web source that failed to load stops and reports again instead o
   assert.equal(player.of("play").length, plays);
   assert.equal(player.s().playing, false);
   assert.deepEqual(player.notices, ["playback.failed:A", "playback.failed:A"]);
+});
+
+test("Play on a failed Web source leaves a choice that is still being prepared alone (LA06)", async () => {
+  const waiting = { ...flac("B"), url: "" };
+  const player = createPlayback({ tracks: [flac("A"), waiting], state: { playing: true }, element: { error: { code: 4, message: "" } },
+    desktop: { library: { prepare: () => new Promise(() => {}) } } });
+  await player.settle();
+  player.listeners.get("error")();
+  await player.settle();
+  player.s().setPlaying(false);
+  const notices = player.notices.length;
+  void player.s().playTrack(1);
+  await player.settle();
+  assert.deepEqual([player.s().hasPendingPlay(), player.s().currentIndex], [true, 0]);
+  player.s().setPlaying(true);
+  await player.settle();
+  assert.deepEqual([player.s().hasPendingPlay(), player.s().playing, player.notices.length], [true, true, notices]);
+});
+
+test("the transport runs again when the online page pauses and when a video is prepared", async () => {
+  // Play pressed while the page was still heard: the local song starts once the page is quiet.
+  const player = createPlayback({ tracks: [flac("A")], state: { onlineMedia: { playing: true, currentTime: 0, duration: 100 } } });
+  await player.settle();
+  player.s().setPlaying(true);
+  await player.settle();
+  player.log.length = 0;
+  player.store.setState({ onlineMedia: { playing: false, currentTime: 0, duration: 100 }, playing: true });
+  await player.settle();
+  assert.equal(player.of("play").length, 1);
+  // Pause pressed while a video is being prepared reaches it afterwards.
+  const video = createPlayback({ tracks: [film("M")], state: { playing: true }, props: { videoActive: true } });
+  await video.settle();
+  video.video.state = { playbackToken: video.token(), ready: true, position: 0 };
+  video.video.preparing = "video.preparing.align"; video.stale = true;
+  await video.settle();
+  video.s().setPlaying(false);
+  await video.settle();
+  video.log.length = 0;
+  video.video.preparing = ""; video.stale = true;
+  await video.settle();
+  assert.deepEqual(video.of("video").map(entry => entry[1]), ["pause"]);
 });
 
 test("a video resumes only from the store's bookmark, so choosing it again starts from the top (P04)", async () => {

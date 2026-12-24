@@ -406,9 +406,24 @@ test("a seek moves the clock only when something loaded really seeks, and it is 
     assert.deepEqual([clockCalls(player), player.of("browser")], [[], [["browser", "seek"]]]);
     // The page itself is what is heard.
     await player.update({ onlinePlaybackSession: true, nativePlayback: false });
+    const place = () => [player.s().currentTime, player.playback.webSeekTarget.current], before = place();
     player.log.length = 0;
     player.controls.seek(50);
     assert.deepEqual(clockCalls(player), [["seek", 50]]);
+    assert.deepEqual(place(), before, "the local song keeps its own place");
+    assert.notEqual(before[0], 50);
+  }
+});
+
+test("Previous starts the song over after its first 3 seconds, before that it goes back one", async () => {
+  for (const [currentTime, index] of [[2.9, 0], [3.1, 1]]) {
+    const player = await withControls({ tracks: [song("A"), song("B")], state: { currentIndex: 1 },
+      desktop: { library: { prepare: async source => ({ ok: true, url: `prepared:${source}`, path: source }) } } });
+    player.store.setState({ currentTime });
+    await player.settle();
+    player.controls.previous();
+    await player.settle();
+    assert.equal(player.s().currentIndex, index, `${currentTime} s`);
   }
 });
 
@@ -441,6 +456,14 @@ test("every start waits for its sound, and another source under the same song wa
   started({ ok: true });
   await player.settle();
   assert.deepEqual(clockCalls(player).filter(([call]) => call === "release"), []);
+  const web = await withControls({});
+  web.audioEngine.onPlay = () => new Promise(resolve => { started = resolve; });
+  web.s().setPlaying(true); await web.settle();
+  web.s().setPlaying(false); await web.settle();
+  started();
+  await web.settle();
+  assert.equal(web.of("play").length, 1);
+  assert.deepEqual(clockCalls(web).filter(([call]) => call === "sync"), []);
 });
 
 test("a native position that stands still while playing holds the clock there", async () => {

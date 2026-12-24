@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
@@ -49,7 +50,7 @@ test("playlists are the media centre's 3D cover flow with square covers, not the
   assert.match(surface, /onActivate=\{\(\) => \{ const playlist = playlists\[focus\]; if \(playlist\) void openPlaylist\(playlist\); \}\}/, "Enter opens the selected playlist");
   assert.match(surface, /const shown = playlists\.slice\(offset, focus \+ FLOW_RADIUS \+ 1\);/, "only the cards near the selected one mount");
   assert.match(surface, /reflections=\{shown\.map\(playlist => <OnlineCoverReflection /);
-  const css = read("src/styles/global.css");
+  const css = readGlobalStyles();
   assert.doesNotMatch(surface + css, /netease-playlist-stage|netease-carousel-controls|--playlist-brightness/, "the carousel and its animated filter are gone");
   // The glass and motion switches reach the online page through the shared host class; the media centre's selectors stay.
   const flowCss = read("src/components/MediaFlow.css");

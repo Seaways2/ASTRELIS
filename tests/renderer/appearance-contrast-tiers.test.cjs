@@ -7,6 +7,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -15,7 +16,7 @@ const color = (() => {
   Function("exports", ts.transpileModule(read("src/utils/color.ts"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(exports);
   return exports;
 })();
-const css = read("src/styles/global.css");
+const css = readGlobalStyles();
 
 const TARGETS = { primary: 7, secondary: 4.5, tertiary: 3 };
 const DARK_PANELS = ["#0b1417", "#152328"];

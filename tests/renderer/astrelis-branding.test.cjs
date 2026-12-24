@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const { readMainProcessSource } = require("../helpers/mainProcessSource.cjs");
@@ -10,7 +11,7 @@ const read = relative => relative === "electron/main.ts" ? readMainProcessSource
 
 test("the titlebar uses the approved combined theme-colored ASTRELIS lockup", () => {
   const app = readAppSource();
-  const styles = read("src/styles/global.css");
+  const styles = readGlobalStyles();
   assert.doesNotMatch(app, /function AstrelisEmblem\(\)/);
   assert.doesNotMatch(app, /function AstrelisWordmark\(\)/);
   assert.match(app, /className="brand-lockup" role="img" aria-label="ASTRELIS"/);

@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const ts = require("typescript");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 function load(file, overrides = {}, globals = {}) {
   const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
@@ -306,7 +307,7 @@ test("immersive and fullscreen keep the active material, visual palette and dimm
   assert.ok(app.includes('data-gold-finish={shell && skin.themeFamily === "reference" ? skin.goldFinish : undefined}'));
   assert.ok(app.includes('const visualTheme = shell?.visual ?? accentTarget;'));
   assert.ok(app.includes('const shellDim = shell ? skinBrightness(skin) : 1;'));
-  const css = fs.readFileSync("src/styles/global.css","utf8");
+  const css = readGlobalStyles();
   const snow = fs.readFileSync("src/styles/snow.css","utf8");
   assert.ok(snow.includes("&:not(.immersive-mode) .workspace:not(.workspace-focus) { grid-template-columns:150px"));
   assert.ok(css.includes(".app-shell.immersive-mode[data-theme-family=classic] .visual-settings-panel,"));
@@ -342,7 +343,7 @@ test("square atlas cells keep their proportions, including the compact title and
     assert.match(rule, /aspect-ratio:1\b|width:(\d+)px; height:\1px;/, rule);
     assert.doesNotMatch(rule, /skew|scale[XY]/);
   }
-  assert.doesNotMatch(fs.readFileSync("src/styles/global.css","utf8"), /\.now-status i\s*\{/);
+  assert.doesNotMatch(readGlobalStyles(), /\.now-status i\s*\{/);
 });
 
 // 2.20.50: the rounded cap and its index line showed behind the paw, snowman, gingerbread and lamb.
@@ -350,7 +351,7 @@ test("themed faders show only their ornament, all as large as the paw; Black Gol
   const css = fs.readFileSync("src/styles/skins.css","utf8");
   const lamb = fs.readFileSync("src/styles/lamb.css","utf8");
   const cafe = fs.readFileSync("src/styles/cafe.css","utf8");
-  const global = fs.readFileSync("src/styles/global.css","utf8");
+  const global = readGlobalStyles();
   const ornament = css.match(/& \.channel-fader-cap::after \{[^}]*\}/)[0];
   assert.match(ornament,/width:calc\(var\(--cap-size,60px\)\*var\(--cap-fill,1\)\); aspect-ratio:1; translate:-50% -50%;/);
   // Not the video drawer: there the fader would lie over the mute button in a low window.

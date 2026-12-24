@@ -1,0 +1,179 @@
+:root { font-family: Inter, "Segoe UI", sans-serif; color: #dbe5e8; background: transparent; font-synthesis: none; }
+/* Text ink tiers. WCAG contrast against the dark panel #0b1417 and the raised
+   card #152328, and against the light window at full and at the lowest window
+   opacity, rgb(239 247 248) and rgb(178 198 202):
+     tier       dark      #0b1417  #152328 | light     #eff7f8  #b2c6ca | target
+     primary    #dbe5e8   14.5     12.6    | #0e1c21   16.0     9.8     | >= 7:1
+     secondary  #8a9da1    6.6      5.7    | #35505a    7.9     4.8     | >= 4.5:1
+     tertiary   #6d8186    4.6      3.9    | #4f6970    5.4     3.3     | >= 3:1
+   Primary carries titles and values, secondary every readable meta line
+   (artists, counts, durations, hints, table column heads), tertiary only
+   decorative mono labels, scale ticks, indices and icon-only buttons. Readable
+   text is at least 10px. The dark values sit on :root so portals on
+   document.body (video select menus, subtitle sync) see them; the light values
+   are set with the light theme further down.
+   tests/renderer/appearance-contrast-tiers.test.cjs recomputes these ratios. */
+:root {
+  --ink-primary: #dbe5e8;
+  --ink-secondary: #8a9da1;
+  --ink-tertiary: #6d8186;
+}
+* { box-sizing: border-box; }
+html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+button, input, select { font: inherit; }
+button { color: inherit; border: 0; cursor: pointer; }
+/* Desktop controls should not start browser text/image selections when dragged. */
+body { user-select: none; }
+img { -webkit-user-drag: none; }
+input, textarea, [contenteditable="true"] { user-select: text; }
+.waveform-timeline:focus:not(:focus-visible),
+.waveform-timeline[data-pointer-focus]:focus { outline: none; }
+
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+
+.app-shell {
+  --accent: #39d9e9;
+  --window-opacity: .94;
+  --custom-background-brightness: 1;
+  --window-blur: 18px;
+  --glow-strength: 1;
+  --corner-radius: 0px;
+  width: 100%; height: 100%; position: relative; isolation: isolate; display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 56px 1fr 82px;
+  background:
+    radial-gradient(circle at 48% 33%,
+      color-mix(in srgb, var(--accent) 7%, transparent) 0%,
+      color-mix(in srgb, var(--accent) 4.6%, transparent) 12%,
+      color-mix(in srgb, var(--accent) 1.5%, transparent) 24%,
+      color-mix(in srgb, var(--accent) .25%, transparent) 33%, transparent 43%),
+    linear-gradient(145deg,
+      color-mix(in srgb, #080e11 calc(var(--window-opacity) * 100%), transparent),
+      color-mix(in srgb, #05090c calc(var(--window-opacity) * 97%), transparent));
+  border: 0; border-radius: var(--corner-radius); overflow: clip;
+  backdrop-filter: blur(var(--window-blur)) saturate(1.18);
+  -webkit-backdrop-filter: blur(var(--window-blur)) saturate(1.18);
+}
+.custom-background-layer {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  opacity: calc(1 - var(--window-opacity));
+  filter: brightness(var(--custom-background-brightness)) saturate(1.06);
+  pointer-events: none;
+}
+.custom-background-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 48% 33%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 38%),
+    linear-gradient(145deg, rgba(5,10,13,.18), rgba(3,7,10,.36));
+}
+.visual-light .custom-background-layer::after {
+  background:
+    radial-gradient(circle at 46% 28%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 40%),
+    linear-gradient(145deg, rgba(235,244,246,.12), rgba(211,227,230,.28));
+}
+.app-shell.has-custom-background {
+  background: #000 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Every accent-reactive foreground uses the same user-controlled glow scale.
+   Keep text, icons, rings, and native range accents visually consistent. */
+:where(
+  .time-block strong, .readouts b, .visual-settings-panel label b,
+  .queue-title span, .page-toolbar b, .library-summary b, .library-art span,
+  .scan-copy em, .library-scan-progress > strong, .eq-secondary b,
+  .fx-grid .fade-control b, .appearance-controls em, .vst-engine-status.online b,
+  .vst-engine-status.online em, .vst-scan-summary b, .vst-directory-menu-trigger small,
+  .vst-directory.ready small, .vst-search > b, .vst-scan-progress b,
+  .netease-qr-panel > div:last-of-type span, .netease-results article.active .netease-song b,
+  .netease-results article.active .netease-song small, .netease-login-entry > span,
+  .netease-login-qr > span, .transport-track-copy span, .transport-progress time:first-child,
+  .channel-strip-popover > header span, .channel-strip-popover > footer > div b,
+  .channel-plugin-results em, .channel-plugin-search > b
+) { text-shadow: 0 0 calc(7px * var(--glow-strength)) color-mix(in srgb, var(--accent) 62%, transparent); }
+
+:where(
+  .brand-mark, .output-status svg, .album-art svg, .cover-fallback svg,
+  .device-select > svg, .page-icon svg, .scan-radar svg, .library-pulse svg,
+  .library-search svg, .library-status svg, .device-card > svg, .theme-card > svg,
+  .settings-list svg, .vst-engine-status.online > svg, .vst-plugin-list svg,
+  .loopback-status svg, .browser-surface svg, .netease-search > svg,
+  .netease-login-gate > svg, .transport-art svg, .channel-insert > span,
+  .channel-plugin-results svg, .energy-ring
+) { filter: drop-shadow(0 0 calc(6px * var(--glow-strength)) color-mix(in srgb, var(--accent) 58%, transparent)); }
+
+/* Every interface icon carries the same glow as the energy rings, not only
+   the ones listed above. Rows of long lists are left out: a filter per row
+   icon would be rasterized again on every scroll. The light theme and ECO
+   mode switch icon filters off further down. */
+:where(.app-shell) :where(svg.lucide, svg.ui-icon):not(:is(.queue-list, .playlist-table, .netease-results, .channel-rack-list) *) {
+  filter: drop-shadow(0 0 calc(6px * var(--glow-strength)) color-mix(in srgb, var(--accent) 58%, transparent));
+}
+
+:where(
+  .sidebar nav button.active, .import-button, .mode-tabs button.active,
+  .visual-tune-toggle:hover, .visual-tune-toggle.active,
+  .controls button.active, .controls .play, .queue-button span, .queue-row.active,
+  .primary-action, .facet-tabs button.active, .bulk-queue-action, .queue-track-action,
+  .preset-row button.active, .immersive-actions button.active, .vst-engine-status > button.active,
+  .online-provider-tabs button.active, .netease-search button, .netease-play,
+  .netease-selection-actions button:last-child, .netease-song-check input:checked + span,
+  .netease-login-entry > button, .volume-popover-trigger.active, .titlebar-vst-mode.active,
+  .channel-vst-mode.active
+) { filter: drop-shadow(0 0 calc(5px * var(--glow-strength)) color-mix(in srgb, var(--accent) 48%, transparent)); }
+
+:where(
+  .visual-settings-panel input[type="range"], .timeline input[type="range"],
+  .eq-band input[type="range"], .eq-secondary input[type="range"],
+  .fx-grid .fade-control input[type="range"], .appearance-controls input[type="range"],
+  .compact-volume input[type="range"]
+) { filter: drop-shadow(0 0 calc(4px * var(--glow-strength)) color-mix(in srgb, var(--accent) 46%, transparent)); }
+.app-shell.native-glass {
+  /* DWM Acrylic already blurs the desktop. A second full-window CSS blur
+     causes compositor flicker around animated canvases. */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  /* The HWND region owns this contour. Repeating the curve in CSS leaves a
+     dark DWM crescent between two differently rasterized rounded corners. */
+  border-radius: 0;
+  clip-path: none;
+}
+.app-shell.maximized,
+.app-shell.maximized.native-glass { border-radius: 0; }
+/* Clip composited backgrounds and filters to the same outer contour. */
+.app-shell:not(.native-glass):not(.maximized):not(.immersive-mode):not(.obs-mode) {
+  clip-path: inset(0 round var(--corner-radius));
+}
+.app-shell::before { content: ""; position: absolute; inset: 0; opacity: .2; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,.015) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.012) 1px, transparent 1px); background-size: 24px 24px; }
+.titlebar { -webkit-app-region: drag; user-select: none; touch-action: none; display: flex; align-items: center; z-index: 10; border-bottom: 1px solid rgba(130,173,180,.14); background: color-mix(in srgb, #070c0f calc(var(--window-opacity) * 89%), transparent); }
+.brand { width: 252px; display: flex; align-items: center; gap: 11px; padding-left: 18px; }
+.brand b { display: block; letter-spacing: .22em; font-size: 13px; }
+.brand span, .eyebrow { display: block; color: var(--ink-tertiary); font: 500 10px/1.5 "JetBrains Mono"; letter-spacing: .16em; }
+.now-status { height: 100%; display: flex; align-items: center; gap: 9px; border-left: 1px solid rgba(130,173,180,.1); padding: 0 21px; min-width: 0; }
+.now-status { flex: 1; }
+.now-status-copy { display: flex; align-items: baseline; gap: inherit; min-width: 0; }
+.now-status-copy > span { flex-shrink: 0; }
+.now-status-copy > b { min-width: 0; }
+.now-status > i { flex-shrink: 0; }
+.now-status > i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 calc(8px * var(--glow-strength)) var(--accent); }
+.now-status span { font: 500 10px "JetBrains Mono"; letter-spacing: .14em; color: var(--ink-tertiary); white-space: nowrap; }
+.now-status b { font-size: 11px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.window-actions { height: 100%; display: flex; -webkit-app-region: no-drag; }
+.app-shell.popover-open :is(.titlebar, .immersive-drag-zone) { -webkit-app-region: no-drag; }
+.window-actions button { width: 46px; height: 100%; display: grid; place-items: center; padding: 0; background: transparent; color: #75878b; }
+.window-actions button:hover { background: rgba(255,255,255,.06); color: white; }
+.window-actions button.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.window-actions button.locked { color: #ffb84d; background: rgba(255,184,77,.1); }
+.window-actions .close:hover { background: #c94b58; }
+.window-actions svg { width: 13px; height: 13px; stroke-width: 1.35; }
+.window-actions .window-minimize svg { width: 14px; transform: translateY(3px); }
+.window-actions .window-maximize svg { width: 11px; height: 11px; }
+

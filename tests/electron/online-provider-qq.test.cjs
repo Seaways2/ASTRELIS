@@ -7,6 +7,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { mainProcessModules } = require("../helpers/mainProcessSource.cjs");
+
 const root = path.join(__dirname, "../..");
 const { createQqProvider, validateQqSession, createQqSecret, QQ_REFRESH_LEAD_MS } = require("../../dist-electron/online/providers/qq");
 const loader = require("../../dist-electron/online/qq/loader");
@@ -101,7 +103,7 @@ test("loading the real package: only the serverless entry, no port, no Koa, proc
 test("the QQ source code never requires the package root, opens no port and keeps the secret out of process.env", () => {
   const strip = text => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   const walk = folder => fs.readdirSync(folder, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(path.join(folder, entry.name)) : [path.join(folder, entry.name)]);
-  for (const file of [...walk(path.join(root, "electron/online")), path.join(root, "electron/main.ts")].filter(file => file.endsWith(".ts"))) {
+  for (const file of [...walk(path.join(root, "electron/online")), ...mainProcessModules.map(file => path.join(root, file))].filter(file => file.endsWith(".ts"))) {
     const source = strip(fs.readFileSync(file, "utf8"));
     for (const match of source.matchAll(/["'](@yakult-green-tea\/qq-music-api[^"']*)["']/g))
       assert.equal(match[1], "@yakult-green-tea/qq-music-api/serverless", `${path.relative(root, file)} names ${match[1]}`);
@@ -114,7 +116,7 @@ test("the QQ source code never requires the package root, opens no port and keep
   }
   const provider = fs.readFileSync(path.join(root, "electron/online/providers/qq.ts"), "utf8");
   assert.match(provider, /if \(!ROUTES\.has\(route\)\) throw/);
-  const main = fs.readFileSync(path.join(root, "electron/main.ts"), "utf8");
+  const main = fs.readFileSync(path.join(root, "electron/onlineSources.ts"), "utf8");
   assert.match(main, /"online-sessions", "qq\.bin"/, "the session file is the encrypted one in userData");
   assert.match(main, /validateQqSession/);
 });

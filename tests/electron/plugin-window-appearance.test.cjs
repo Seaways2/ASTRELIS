@@ -7,6 +7,7 @@ const path = require("node:path");
 const Module = require("node:module");
 const { readAppSource } = require("../renderer/helpers/appSource.cjs");
 const { mountHook } = require("../renderer/helpers/hook-harness.cjs");
+const { readMainProcessSource } = require("../helpers/mainProcessSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -55,7 +56,7 @@ test("only the main window's top frame may report, and only real changes reach t
 });
 
 test("every editor command and the --editor process carry the theme; the push never starts a host", () => {
-  const main = read("electron/main.ts");
+  const main = readMainProcessSource();
   assert.equal((main.match(/type: "editor", id: value, owner: mainWindowHandle\(\), appearance: currentPluginWindowAppearance\(\)/g) || []).length, 1);
   assert.match(main, /command\.type === "editor" \? \{ \.\.\.command, owner: mainWindowHandle\(\), appearance: currentPluginWindowAppearance\(\) \}/);
   assert.match(main, /"--editor", pluginPath, [^\]]*String\(mainWindowHandle\(\)\), pluginWindowEditorArgument\(\)\]/);

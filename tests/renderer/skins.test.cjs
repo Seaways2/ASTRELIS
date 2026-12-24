@@ -297,8 +297,9 @@ test("cream appearance settings stay unmasked and a short window scrolls the ful
 
 test("the paw title bar resizes northward in DIP without moving the opposite edge", () => {
   const { DipWindowResize } = load("electron/windowGeometry.ts");
-  const main=fs.readFileSync("electron/main.ts","utf8");
-  assert.match(main,/earControllers\.get\(mainWindow\)\?\.raised\(\) && \["n", "ne", "nw"\]\.includes\(edge\)/);
+  const controls=fs.readFileSync("electron/ipc/windowControlsIpc.ts","utf8"), surface=fs.readFileSync("electron/windowSurface.ts","utf8");
+  assert.match(controls,/windowSurface\.earsRaised\(mainWindow\) && \["n", "ne", "nw"\]\.includes\(edge\)/);
+  assert.match(surface,/earsRaised\(window: BrowserWindow\) \{ return this\.earControllers\.get\(window\)\?\.raised\(\); \}/);
   for(const edge of ["nw","n","ne"]){
     let point={x:300,y:120}, bounds={x:30,y:25,width:1200,height:750};
     const win={getBounds:()=>bounds,getMinimumSize:()=>[640,400],setBounds:b=>{bounds=b;}};

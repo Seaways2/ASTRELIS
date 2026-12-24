@@ -1,4 +1,5 @@
 const { readAppSource } = require("../renderer/helpers/appSource.cjs");
+const {readMainProcessSource}=require("../helpers/mainProcessSource.cjs");
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
@@ -163,12 +164,12 @@ test('a queue advance in standalone fullscreen reopens fullscreen at the carried
  const direct=videoArguments('pipe',true,'log',undefined,false,{volume:27,muted:true});
  assert.ok(direct.includes('--volume=100'));assert.ok(!direct.includes('--mute=yes'));
  assert.ok(videoArguments('pipe',false,'log').includes('--volume=50'));
- const main=fs.readFileSync(path.join(__dirname,'../../electron/main.ts'),'utf8');
+ const main=fs.readFileSync(path.join(__dirname,'../../electron/ipc/videoIpc.ts'),'utf8');
  const close=main.slice(main.indexOf('else if (action === "close")'),main.indexOf('else if (action === "editor")'));
  assert.match(close,/const carry = wasDetached && videoPlayer\?\.state\.standalone/);
  assert.match(close,/videoStandaloneCarry = carry;/);
- assert.doesNotMatch(close,/^\s*if \(wasDetached\) mainWindow\?\.show\(\);/m,'the main window waits for the next video:open');
- assert.match(close,/\} else if \(wasDetached\) mainWindow\?\.show\(\);/);
+ assert.doesNotMatch(close,/^\s*if \(wasDetached\) getMainWindow\(\)\?\.show\(\);/m,'the main window waits for the next video:open');
+ assert.match(close,/\} else if \(wasDetached\) getMainWindow\(\)\?\.show\(\);/);
  assert.match(main,/const standalone = videoStandaloneCarry;/);
  assert.match(main,/videoPlayer!\.open\(file, direct, standalone \? undefined : parent, playbackToken, Boolean\(standalone\), standalone\?\.language \?\? "zh-CN", requestedRack, standalone\)/);
 });
@@ -184,7 +185,7 @@ test('a queue advance carried into standalone fullscreen keeps playing',()=>{
  const player=fs.readFileSync(path.join(__dirname,'../../electron/videoPlayer.ts'),'utf8');
  assert.match(player,/videoStandaloneArguments\(path\.dirname\(this\.executable\), Boolean\(initialAudio\) && !rackAudio\)/);
  // The rack engine starts paused; main resumes it before video:open returns.
- const main=fs.readFileSync(path.join(__dirname,'../../electron/main.ts'),'utf8');
+ const main=fs.readFileSync(path.join(__dirname,'../../electron/ipc/videoIpc.ts'),'utf8');
  const open=main.slice(main.indexOf('ipcMain.handle("video:open"'),main.indexOf('ipcMain.on("video:bounds"'));
  const resume=open.indexOf('if (standalone && videoPlayer!.state.paused)');
  assert.ok(resume>open.indexOf('VIDEO_PREPARE_TIMEOUT')&&resume<open.indexOf('return { ok: true };'));
@@ -288,7 +289,7 @@ test('every load failure is reported with its playback token',async()=>{
 test('a failed video:open leaves its reason on the surface and returns the plain code',()=>{
  // LV02: the renderer wraps the reply in its own Error, so main returns the
  // message, and records the failure against the play request after close().
- const main=fs.readFileSync(path.join(__dirname,'../../electron/main.ts'),'utf8');
+ const main=fs.readFileSync(path.join(__dirname,'../../electron/ipc/videoIpc.ts'),'utf8');
  const open=main.slice(main.indexOf('ipcMain.handle("video:open"'),main.indexOf('ipcMain.on("video:bounds"'));
  const failure=open.slice(open.lastIndexOf('} catch (error) {'));
  assert.match(failure,/const message = error instanceof Error \? error\.message : String\(error\);/);
@@ -296,7 +297,7 @@ test('a failed video:open leaves its reason on the surface and returns the plain
  assert.doesNotMatch(failure,/error: String\(error\)/,'no doubled "Error:" prefix');
  assert.ok(failure.indexOf('videoPlayer?.fail(openingFile ? playbackToken : undefined, message)')>failure.indexOf('await videoPlayer?.close()'),'the failure outlives the close');
  // A carried fullscreen advance that fails before the engine starts still brings the main window back.
- assert.match(failure,/if \(standalone\) \{ videoDetached = false; if \(mainWindow && !mainWindow\.isDestroyed\(\)\) mainWindow\.show\(\); \}/);
+ assert.match(failure,/if \(standalone\) \{ videoDetached = false; const mainWindow = getMainWindow\(\); if \(mainWindow && !mainWindow\.isDestroyed\(\)\) mainWindow\.show\(\); \}/);
  // Refusals before any engine work are shown too, but never on a live video.
  assert.match(main,/const refuseVideoOpen = \(playbackToken: unknown, error: string\) => \{\s*if \(typeof playbackToken === "string" && playbackToken && !videoPlayer\?\.state\.active\) videoPlayer\?\.fail\(undefined, error\);/);
  assert.match(open,/return refuseVideoOpen\(playbackToken, "VIDEO_FILE_NOT_AUTHORIZED"\);/);
@@ -305,9 +306,10 @@ test('a failed video:open leaves its reason on the surface and returns the plain
  // The access check is asynchronous (network drives), so it runs before the
  // reservation test: no await between the test and taking the reservation.
  const reservedTest=open.indexOf('if (videoReserved) return'),reserve=open.indexOf('videoReserved = true;');
- assert.ok(open.indexOf('await localMediaAccess?.isAllowedAsync(file)')<reservedTest);
+ const access=open.indexOf('await getLocalMediaAccess()?.isAllowedAsync(file)');
+ assert.ok(access>0&&access<reservedTest);
  assert.doesNotMatch(open.slice(reservedTest,reserve),/await /);
- assert.doesNotMatch(main,/\.isAllowed\(/,'no synchronous media access check left in main');
+ assert.doesNotMatch(readMainProcessSource(),/\.isAllowed\(/,'no synchronous media access check left in the main process');
 });
 
 test('only a failure of the file or its engine is shown as an unplayable video',()=>{
@@ -316,7 +318,7 @@ test('only a failure of the file or its engine is shown as an unplayable video',
  // the path or the plugin rack, and failures of the rack, the plugins or the
  // native host before the engine opens the file, carry no token, so the
  // surface shows their reason and Play opens the item again.
- const main=fs.readFileSync(path.join(__dirname,'../../electron/main.ts'),'utf8');
+ const main=fs.readFileSync(path.join(__dirname,'../../electron/ipc/videoIpc.ts'),'utf8');
  const open=main.slice(main.indexOf('ipcMain.handle("video:open"'),main.indexOf('ipcMain.on("video:bounds"'));
  const body=open.slice(open.indexOf('let openingFile = false;'),open.lastIndexOf('} catch (error) {'));
  const fileCheck=body.indexOf('const rackFile = await validateVideoFile(file);');

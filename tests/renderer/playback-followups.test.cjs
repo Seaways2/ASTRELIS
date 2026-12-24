@@ -258,7 +258,7 @@ test(".wv and .tta are imported and prepared like the other decoded formats (LL1
   const formats = read("electron/library/media/audioFormats.ts");
   const audio = formats.slice(formats.indexOf("AUDIO_EXTENSIONS"), formats.indexOf("]);"));
   for (const extension of audio.match(/\.[a-z0-9]+/g)) assert.match(`x${extension}`, exports.AUDIO_FILE_PATTERN, extension);
-  const main = read("electron/main.ts");
+  const main = read("electron/audioSources.ts");
   const decoded = main.match(/const ffmpegDecodedExtensions = \[([^\]]+)\]/)[1].match(/\.[a-z0-9]+/g);
   for (const extension of decoded) assert.match(`x${extension}`, exports.WEB_DECODED_AUDIO_PATTERN, extension);
   assert.match(readAppSource(), /\.eac3,\.wv,\.tta" hidden/);

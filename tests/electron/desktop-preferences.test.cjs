@@ -260,7 +260,7 @@ function windowHarness(t, preferences = {}) {
     screen: { on() {}, removeListener() {}, getDisplayMatching: () => ({workArea:{x:0,y:0,width:2200,height:1400}}), getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 2200, height: 1400 } }],
       getCursorScreenPoint: () => ({ x: 600, y: 110 }), getDisplayNearestPoint: () => ({ bounds: { x: 0, y: 0, width: 2200, height: 1440 }, workArea: { x: 0, y: 0, width: 2200, height: 1400 } }) },
     ...require("../../dist-electron/windowDragSnap"), readWindowsSnapEnabled: async () => true, clickThrough: false,
-    BrowserWindow: FakeWindow, mainWindow: null, rendererAcceptsExternalFiles: false,
+    BrowserWindow: FakeWindow, mainWindow: null, externalOpens: { rendererLoading() {} },
     WindowStateMachine: require("../../dist-electron/windowStateMachine").WindowStateMachine,
     maximizeToggleRestores: require("../../dist-electron/windowStateMachine").maximizeToggleRestores,
     videoScreenRestore: undefined, compactActive: false, immersiveActive: false,
@@ -333,7 +333,7 @@ test("desktop preference IPC rejects other windows and subframes, including the 
   const service = new DesktopPreferenceService(file, fakeRuntime()); service.initialize();
   const handlers = new Map(), broadcasts = [], frame = {};
   const sender = { mainFrame: frame, send: (...args) => broadcasts.push(args) };
-  vm.runInNewContext(sourceBlock("  const trustedPreferencesSender =", '  ipcMain.handle("external-open:ready",'), {
+  vm.runInNewContext(sourceBlock("  const trustedPreferencesSender =", "  registerExternalOpenIpc("), {
     ipcMain: { handle: (name, handler) => handlers.set(name, handler), on: (name, handler) => handlers.set(name, handler) },
     mainWindow: { webContents: sender }, desktopPreferences: service, defaultDesktopPreferences, writeLog() {},
     sendToMainWindow: (channel, ...args) => sender.send(channel, ...args)

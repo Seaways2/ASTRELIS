@@ -79,7 +79,7 @@ function harness(t, { work = { x: 0, y: 0, width: 1280, height: 672 }, stored, p
       getCursorScreenPoint: () => ({ ...context.cursor }), getDisplayNearestPoint: () => display },
     cursor: { x: 0, y: 0 }, clickThrough: false,
     ...require("../../dist-electron/windowDragSnap"), readWindowsSnapEnabled: async () => snapEnabled,
-    BrowserWindow: FakeWindow, mainWindow: null, mainWindowStartupComplete: startupComplete, rendererAcceptsExternalFiles: false,
+    BrowserWindow: FakeWindow, mainWindow: null, mainWindowStartupComplete: startupComplete, externalOpens: { rendererLoading() {} },
     compactActive: false, immersiveActive: false, compactPreviousTop: false, trayConcealed: false, isQuitting: false,
     resolveAppIconPath: () => null, app: { quit() {} },
     safeExternalUrl: () => false, sameOriginNavigation: () => false, shell: { openExternal() {} },

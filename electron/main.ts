@@ -48,6 +48,7 @@ import { RateLimitedLog, RendererConsoleLog, RendererPlaybackLog, RotatingLogFil
 import { AuthorizedFileStore } from "./security/AuthorizedFileStore";
 import { DesktopMediaKeys, DesktopPreferenceService, defaultDesktopPreferences } from "./desktopPreferences";
 import { AUDIO_EXTENSIONS, externalAudioPaths } from "./externalOpenPaths";
+import { ExternalOpenQueue } from "./externalOpenQueue";
 import { nativePluginHostPath, pluginQuarantinePath, pluginScanCachePath } from "./pluginScanService";
 import { registerOnlineSourceIpc } from "./ipc/onlineSourceIpc";
 import { registerOnlineRackDemo } from "./online/rackDemo"; // ONLINE-RACK-DEMO
@@ -61,6 +62,7 @@ import { loadQqApi } from "./online/qq/loader";
 import { validateQqSession } from "./online/providers/qq";
 import { registerMediaMetadataIpc } from "./ipc/mediaMetadataIpc";
 import { registerVstPluginIpc } from "./ipc/vstPluginIpc";
+import { registerExternalOpenIpc } from "./ipc/externalOpenIpc";
 import { registerAudioCacheIpc } from "./ipc/audioCacheIpc";
 import { registerAudioConvertIpc } from "./ipc/audioConvertIpc";
 import { registerLibraryIpc } from "./ipc/libraryIpc";
@@ -149,9 +151,10 @@ let mainWindow: BrowserWindow | null = null;
 /** Set when startup creates the main window; nothing else may create it earlier. */
 let mainWindowStartupComplete = false;
 let localWaveformService: LocalWaveformService | undefined;
-let pendingExternalOpenPaths = externalAudioPaths(process.argv);
-let externalOpenTimer: NodeJS.Timeout | undefined;
-let rendererAcceptsExternalFiles = false;
+const externalOpens = new ExternalOpenQueue(externalAudioPaths(process.argv), {
+  getMainWindow: () => mainWindow, showMainWindow, sendToMainWindow, writeLog,
+  authorizeFile: file => localMediaAccess?.authorizeFile(file)
+});
 const windowResize = new DipWindowResize(() => mainWindow, () => screen.getCursorScreenPoint(),
   () => Boolean(mainWindow && !mainWindow.isDestroyed() && !mainWindow.isMaximized()
     && !mainWindow.isMinimized() && !windowInFullscreen && !compactActive && !clickThrough
@@ -220,30 +223,6 @@ configureNativePlaybackEngine({
   getPcmDiagnostics: () => pcmDiagnostics,
   onEngineLost: () => { nativeAudioActive = false; }
 });
-
-
-function flushExternalOpenPaths() {
-  if (externalOpenTimer) clearTimeout(externalOpenTimer);
-  externalOpenTimer = undefined;
-  if (!rendererAcceptsExternalFiles || !mainWindow || mainWindow.isDestroyed() || !pendingExternalOpenPaths.length) return;
-  const files = pendingExternalOpenPaths;
-  pendingExternalOpenPaths = [];
-  files.forEach(file => localMediaAccess?.authorizeFile(file));
-  writeLog("INFO", `External open dispatched: ${files.length} audio file(s)`);
-  sendToMainWindow("external-open-files", files);
-}
-
-function queueExternalOpenPaths(files: string[]) {
-  if (!files.length) return;
-  const combined = new Map(pendingExternalOpenPaths.map(file => [file.toLocaleLowerCase(), file]));
-  for (const file of files) combined.set(file.toLocaleLowerCase(), file);
-  pendingExternalOpenPaths = [...combined.values()];
-  if (mainWindow) showMainWindow();
-  if (externalOpenTimer) clearTimeout(externalOpenTimer);
-  // Explorer can start one secondary process per selected file. A short batch
-  // window keeps that operation ordered and starts playback from the first one.
-  externalOpenTimer = setTimeout(flushExternalOpenPaths, 120);
-}
 
 type ViewBounds = { x: number; y: number; width: number; height: number };
 type WindowState = ViewBounds & { maximized: boolean };
@@ -718,12 +697,12 @@ if (hasSingleInstanceLock) {
   // startup below may still be awaiting the library. showMainWindow() leaves
   // window creation to the end of startup; the queued files follow the window.
   app.on("second-instance", (_event, argv, workingDirectory) => {
-    queueExternalOpenPaths(externalAudioPaths(argv, workingDirectory));
+    externalOpens.queue(externalAudioPaths(argv, workingDirectory));
     showMainWindow();
   });
   app.on("open-file", (event, filePath) => {
     event.preventDefault();
-    queueExternalOpenPaths(externalAudioPaths([filePath]));
+    externalOpens.queue(externalAudioPaths([filePath]));
   });
 }
 process.on("uncaughtException", (error) => writeLog("ERROR", error.stack || error.message));
@@ -780,7 +759,7 @@ function createWindow() {
     Object.assign(saved, centredDefaultBounds(workArea));
     preferredNormalSize={width:saved.width,height:saved.height};
   }
-  rendererAcceptsExternalFiles = false;
+  externalOpens.rendererLoading();
   mainWindow = new BrowserWindow({
     x: saved.x,
     y: saved.y,
@@ -1027,7 +1006,7 @@ function createWindow() {
     emitPresentationState();
     setWindowGlass(currentWindowGlass);
   });
-  mainWindow.webContents.on("did-start-loading", () => { rendererAcceptsExternalFiles = false; });
+  mainWindow.webContents.on("did-start-loading", () => externalOpens.rendererLoading());
   mainWindow.on("close", () => {
     if (saveTimer) clearTimeout(saveTimer);
     if (!mainWindow || !desktopPreferences.get().preferences.rememberWindowState) return;
@@ -1837,16 +1816,7 @@ app.whenReady().then(async () => {
     if (!result.ok) writeLog("SETTINGS", result.error || "Always-on-top update failed");
     publishDesktopPreferences();
   });
-  ipcMain.handle("external-open:ready", event => {
-    if (event.sender === mainWindow?.webContents) {
-      rendererAcceptsExternalFiles = true;
-      flushExternalOpenPaths();
-    }
-    return { ok: true };
-  });
-  ipcMain.on("external-open:result", (_, opened: number, playing: boolean) => {
-    writeLog("INFO", `External open completed: ${Math.max(0, Number(opened) || 0)} audio file(s), playing=${Boolean(playing)}`);
-  });
+  registerExternalOpenIpc({ getMainWindow: () => mainWindow, externalOpens, writeLog });
   const trustedOnlineIpcSender = (event: IpcMainEvent) => {
     // A view open only to sign in plays nothing here: its reports never reach the player.
     if (event.sender !== onlineView?.webContents || onlineViewMode !== "web") return false;

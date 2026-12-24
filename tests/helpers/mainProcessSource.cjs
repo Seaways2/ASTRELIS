@@ -9,6 +9,8 @@ const mainProcessModules = [
   "electron/main.ts",
   "electron/displayLogging.ts",
   "electron/vstProfiles.ts",
+  "electron/externalOpenQueue.ts",
+  "electron/ipc/externalOpenIpc.ts",
   "electron/externalOpenPaths.ts",
   "electron/nativeHttpStream.ts",
   "electron/mediaUrls.ts",

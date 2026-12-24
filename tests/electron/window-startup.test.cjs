@@ -1,5 +1,5 @@
 // Main-window lifecycle in electron/main.ts, run in a vm against a fake
-// BrowserWindow that emulates Electron 33's transparent-window maximize:
+// BrowserWindow that emulates the transparent-window maximize measured on Electron 33:
 // isMaximized() means "bounds equal the work area (and not minimized)", and the
 // restore rectangle is empty until maximize() records it.
 const test = require("node:test");

@@ -65,8 +65,8 @@ test("loading online-source API packages never calls listen()", async t => {
   }
 });
 
-// This runner is the toolchain's Node (24), but the app's main process is
-// Electron 33's Node 20.18: a package built for newer Node would pass the
+// This runner is the toolchain's Node, but the app's main process is
+// Electron's own, which may be older: a package built for newer Node would pass the
 // load above and fail only in the app. So the YouTube packages are imported
 // once more inside Electron's own Node (ELECTRON_RUN_AS_NODE: no window, no
 // app, no user data), the same way main imports them. It checks that they

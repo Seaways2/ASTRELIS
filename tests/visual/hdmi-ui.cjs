@@ -10,7 +10,7 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const win = new BrowserWindow({ width: 1280, height: 900, show: false, webPreferences: { offscreen: true, backgroundThrottling: false, contextIsolation: true } });
   win.webContents.setAudioMuted(true);
   const errors = [];
-  win.webContents.on('console-message', (_, level, message) => { if (level >= 3 && !message.includes('ERR_')) { errors.push(message); console.error('Renderer:', message); } });
+  win.webContents.on('console-message', ({ level, message }) => { if (level === 'error' && !message.includes('ERR_')) { errors.push(message); console.error('Renderer:', message); } });
   const evaluate = fn => win.webContents.executeJavaScript(`(async()=>{try{return await (${fn.toString()})()}catch(e){console.error(e.stack);throw e}})()`, true);
   await win.loadURL(process.env.ASTRELIS_VISUAL_ORIGIN);
   await evaluate(async () => {

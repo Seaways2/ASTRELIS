@@ -48,6 +48,16 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           pnpm exec electron-builder --win dir --publish never
           exit $LASTEXITCODE
+      - name: Start it once
+        shell: powershell
+        run: ./scripts/smoke-test-build.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-${{ github.run_number }}
+          path: release/smoke
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/upload-artifact@v7
         with:
           name: ASTRELIS-test-${{ github.run_number }}

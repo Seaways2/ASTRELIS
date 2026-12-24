@@ -3,7 +3,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+<<<<<<< HEAD
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
+=======
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
+>>>>>>> origin/main
 
 const root = path.resolve(__dirname, "../..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -84,7 +88,7 @@ test("a titlebar press closes the volume strip, queue and visual settings", () =
   assert.match(app, /const transientPopoverOpen = queueOpen \|\| videoVolumeOpen \|\| visualSettingsOpen \|\| channelStripOpen;/);
   assert.match(app, /const titlebarHoldsForDoubleClick = titlebarGrace \|\| transientPopoverOpen;/);
   assert.match(app, /\$\{titlebarHoldsForDoubleClick \? "popover-open" : ""\}/);
-  assert.match(read("src/styles/global.css"), /\.app-shell\.popover-open :is\(\.titlebar, \.immersive-drag-zone\) \{ -webkit-app-region: no-drag; \}/);
+  assert.match(readGlobalStyles(), /\.app-shell\.popover-open :is\(\.titlebar, \.immersive-drag-zone\) \{ -webkit-app-region: no-drag; \}/);
   assert.doesNotMatch(app, /onCaptionPointerDown/);
 });
 

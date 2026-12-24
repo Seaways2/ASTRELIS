@@ -4,18 +4,19 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 
 test("the playlist keeps format, size and the remove button in the row however long the title", () => {
-  const css = read("src/styles/global.css");
+  const css = readGlobalStyles();
   assert.match(css, /\.table-head, \.table-row \{ display: grid; grid-template-columns: 45px minmax\(0, 1fr\) 75px 90px 72px;/);
   assert.match(css, /\.table-head > \*, \.table-row > \* \{ min-width: 0; padding: 0 11px; \}/);
   assert.match(css, /\.table-row > span \{ overflow: hidden; white-space: nowrap; text-overflow: ellipsis; \}/);
   // No later rule brings the bare track back.
   for (const file of ["src/styles/global.css", "src/styles/workspace-modules.css", "src/styles/surfaces.css", "src/styles/rounded.css"])
-    for (const [, selector, body] of read(file).matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    for (const [, selector, body] of (file.endsWith("/global.css") ? readGlobalStyles() : read(file)).matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
       if (!/\.table-(row|head)\b/.test(selector)) continue;
       const columns = /grid-template-columns:([^;]*)/.exec(body)?.[1];
       if (columns) assert.doesNotMatch(columns.replace(/minmax\([^)]*\)/g, ""), /\b1fr\b/, `${file}: ${selector.trim()}`);
@@ -24,7 +25,7 @@ test("the playlist keeps format, size and the remove button in the row however l
 
 test("the details view's column minimums fit the 900px it reserves", () => {
   // 900 - 2 border - 20 padding - 6 gaps of 10 = 818px; the fixed columns take 395.
-  const css = read("src/styles/global.css");
+  const css = readGlobalStyles();
   const columns = /\.library-detail-head, \.library-view-details \.library-entry \{[^}]*grid-template-columns: ([^;]*);/.exec(css)[1];
   const minimum = columns.split(/\s+(?![^(]*\))/).reduce((sum, track) => sum + Number((/^minmax\((\d+)px/.exec(track) || /^(\d+)px$/.exec(track))[1]), 0);
   assert.ok(minimum <= 818, `minimums ${minimum}px`);
@@ -42,7 +43,7 @@ test("the folder breadcrumb: Up one level is its only button, shown in every fol
   // At the first level parentFolder is "", which is the root.
   assert.match(library, /const navigateToParentFolder = \(\) => \{\s*setFacet\("文件夹"\);\s*setFolderPath\(parentFolder\);/);
   assert.doesNotMatch(library, /folder-root-action/);
-  const css = read("src/styles/global.css");
+  const css = readGlobalStyles();
   assert.match(css, /\.folder-breadcrumb \.folder-parent-action \{ min-height: 30px;[^}]*border: 1px solid/);
   assert.match(css, /\.folder-breadcrumb-divider \{[^}]*width: 1px;/);
   assert.match(css, /\.folder-breadcrumb-root \{[^}]*cursor: default;/);
@@ -61,7 +62,7 @@ test("the fullscreen mosaic breadcrumb follows the window's: Up one level first,
   assert.match(block, /<em className="library-preview-root"><Grid3X3 \/>\{t\("library\.root"\)\}<\/em>/);
   assert.doesNotMatch(block, /<button[^>]*>\s*<Grid3X3/, "the root is not a button");
   assert.ok(block.indexOf("library-preview-parent") < block.indexOf("library-preview-root"));
-  const css = read("src/styles/global.css");
+  const css = readGlobalStyles();
   assert.match(css, /\.library-preview-breadcrumb > \.library-preview-root \{[^}]*cursor: default;/);
 });
 
@@ -77,7 +78,7 @@ test("one fullscreen toggle in the path bar; the fullscreen toolbar is on top (2
   const i18n = read("src/i18n/index.ts");
   assert.match(i18n, /"library\.previewExit": "退出全屏"/);
   assert.doesNotMatch(i18n, /退出预览/);
-  const css = read("src/styles/global.css");
+  const css = readGlobalStyles();
   assert.match(css, /\.music-library\.library-mosaic-fullscreen:fullscreen \.library-view-toolbar \{ order: 0;/);
   assert.doesNotMatch(css, /\.library-mosaic-fullscreen:fullscreen \.library-mosaic-preview-toggle \{ order:/);
   assert.match(css, /\.folder-breadcrumb \.library-mosaic-preview-toggle \{ width: 30px; height: 30px;/);

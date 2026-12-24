@@ -4,8 +4,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
+<<<<<<< HEAD
 const { loadPlayerStore, makeTrack } = require("./helpers/player-store-harness.cjs");
 const { readPlayerStoreSource } = require("./helpers/playerStoreSource.cjs");
+=======
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
+>>>>>>> origin/main
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
@@ -198,7 +202,7 @@ test("favorite view supports per-track selection, select all and duplicate-safe 
 
 test("music library offers persistent flow, card and details views with sorting", () => {
   const library = read("src/components/MusicLibrary.tsx");
-  const styles = read("src/styles/global.css");
+  const styles = readGlobalStyles();
   const dictionary = read("src/i18n/index.ts");
   for (const view of ["flow", "cards", "details"]) {
     assert.match(library, new RegExp(`id: "${view}"`));
@@ -223,7 +227,7 @@ test("music library offers persistent flow, card and details views with sorting"
 
 test("folders, categories and tracks share the same structure in every library view", () => {
   const library = read("src/components/MusicLibrary.tsx");
-  const styles = read("src/styles/global.css");
+  const styles = readGlobalStyles();
   for (const entry of ["library-folder-entry", "library-category-entry", "library-track-entry"]) assert.match(library, new RegExp(entry));
   for (const field of ["library-entry-media", "library-entry-title", "library-entry-primary", "library-entry-secondary", "library-entry-type", "library-entry-size", "library-entry-actions"]) assert.ok((library.match(new RegExp(field, "g")) || []).length >= 3, `${field} must be shared by all entry types`);
   assert.match(styles, /\.library-view-cards \.library-entry \{ height: 132px/);
@@ -235,7 +239,7 @@ test("VST entry points require Native output and share one non-automatic guide g
   const app = readAppSource();
   const channel = read("src/components/ChannelStripPopover.tsx");
   const page = read("src/components/WorkspacePage.tsx");
-  const styles = read("src/styles/global.css");
+  const styles = readGlobalStyles();
   const dictionary = read("src/i18n/index.ts");
 
   const { store, persisted } = loadPlayerStore();
@@ -424,7 +428,7 @@ test("category search cannot expose an unrelated artist for bulk queue insertion
 
 test("VST status cannot report ON while Native output is disabled", () => {
   const app = readAppSource();
-  const styles = read("src/styles/global.css");
+  const styles = readGlobalStyles();
   assert.match(app, /vstControlNativeRequired = Boolean\(!onlineDirectSource && vstControlRequested && !state\.uiSettings\.nativeOutputEnabled\)/);
   assert.match(app, /!videoActive && !hdmiDirect && !onlineDirectSource && vstControlRequested && state\.uiSettings\.nativeOutputEnabled/);
   assert.match(app, /vstControlNativeRequired[\s\S]*?"VST · NATIVE OFF"/);

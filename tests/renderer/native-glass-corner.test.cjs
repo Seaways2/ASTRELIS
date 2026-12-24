@@ -2,8 +2,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
-const styles = fs.readFileSync(path.resolve(__dirname, "../../src/styles/global.css"), "utf8");
+const styles = readGlobalStyles();
 
 test("native glass has one rounded-corner owner", () => {
   assert.match(styles, /\.app-shell\.native-glass\s*\{[^}]*border-radius:\s*0;[^}]*clip-path:\s*none;/s);

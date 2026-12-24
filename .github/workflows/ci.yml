@@ -52,22 +52,39 @@ jobs:
         with:
           path: |
             ffmpeg/ffmpeg.exe
-            video-engine/mpv.exe
-            video-engine/d3dcompiler_43.dll
-          key: runtime-${{ hashFiles('video-engine/runtime.json', 'scripts/setup-ffmpeg.ps1', 'scripts/lib/PublishedInstaller.ps1') }}
-      - name: Restore the shipped FFmpeg and mpv
+          key: ffmpeg-${{ hashFiles('scripts/setup-ffmpeg.ps1', 'scripts/lib/PublishedInstaller.ps1') }}
+      - name: Restore the shipped FFmpeg
         shell: powershell
-        run: |
-          ./scripts/setup-ffmpeg.ps1
-          ./scripts/setup-video-engine.ps1
+        run: ./scripts/setup-ffmpeg.ps1
       - name: Electron tests
         shell: pwsh
         run: |
           # The runner's own temp path is an 8.3 short one (RUNNER~1), which some
           # tests compare with the full path; it must stay on the system drive.
           $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Force "$env:SystemDrive\ci-temp").FullName
-          $tests = Get-ChildItem tests/electron/*.test.cjs | ForEach-Object FullName
+          $tests = Get-ChildItem tests/electron/*.test.cjs | Where-Object Name -ne 'video-overlay.test.cjs' | ForEach-Object FullName
           node --test $tests
+
+  video-overlay:
+    name: Video controls in mpv
+    # mpv.exe needs vulkan-1.dll, which the Windows Server 2022 image lacks.
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/cache@v6
+        with:
+          path: |
+            video-engine/mpv.exe
+            video-engine/d3dcompiler_43.dll
+          key: mpv-${{ hashFiles('video-engine/runtime.json', 'scripts/setup-video-engine.ps1', 'scripts/lib/PublishedInstaller.ps1') }}
+      - name: Restore the shipped mpv
+        shell: powershell
+        run: ./scripts/setup-video-engine.ps1
+      - run: node --test tests/electron/video-overlay.test.cjs
 
   native-host:
     name: Native audio host

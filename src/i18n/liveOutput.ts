@@ -1,4 +1,4 @@
-// Live output (LIVE-OUTPUT-PLAN.md): the switch of the OBS pages, a link and a
+// Live output (docs/notes/LIVE-OUTPUT-PLAN.md): the switch of the OBS pages, a link and a
 // Spout2 switch per page (visualizer, lyrics, song card), and the note in place
 // of the stopped visualizer. Keep all three languages.
 export const liveOutputMessages: Record<"zh-CN" | "en-US" | "ja-JP", Record<string, string>> = {

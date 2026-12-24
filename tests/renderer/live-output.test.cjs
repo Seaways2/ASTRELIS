@@ -1,4 +1,4 @@
-// Live output LO-1 (LIVE-OUTPUT-PLAN.md): the OBS visualizer page draws the
+// Live output LO-1 (docs/notes/LIVE-OUTPUT-PLAN.md): the OBS visualizer page draws the
 // player's visualizer from the streamed scene and frames, and the player stops
 // its own visualizer while such a page is connected but keeps analysing.
 // The lyrics and song card pages (LO-2) are in live-output-pages.test.cjs.

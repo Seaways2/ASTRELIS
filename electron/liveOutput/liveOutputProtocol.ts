@@ -1,4 +1,4 @@
-// Live output (LIVE-OUTPUT-PLAN.md): what the player window sends main, and
+// Live output (docs/notes/LIVE-OUTPUT-PLAN.md): what the player window sends main, and
 // what main passes on to the OBS pages as Server-Sent Events. Main never
 // trusts the renderer's shapes: frames are rebuilt from checked numbers and a
 // scene must parse as one JSON object.

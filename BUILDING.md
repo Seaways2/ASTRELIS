@@ -65,6 +65,13 @@ pnpm tune:visualizer report                       # 生成 tuning/report.html �
 - `scripts`：构建、验证和源码打包工具
 - `tests`：渲染层、Electron、原生宿主和兼容性测试
 - `build`：应用图标等打包资源
+- `docs`：官网页面；`docs/notes` 是各阶段的设计笔记，只记录当时的方案和验证
+
+## Auralis 是旧名
+
+ASTRELIS（星律）原名 Auralis，代码里还有一部分沿用旧名：应用标识 `com.auralis.player`、原生宿主 `AuralisPluginHost.exe`、`auralis-version.json`，以及一些类型名和协议名。它们指的都是同一个播放器。
+
+不要改 `com.auralis.player`：Windows 靠它认出已安装的版本，改了会影响老用户的升级、数据和文件关联。新写的代码和文字用 ASTRELIS。
 
 ## 源码包范围
 

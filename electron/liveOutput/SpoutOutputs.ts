@@ -1,6 +1,6 @@
 import { LIVE_PAGES, type LivePage } from "./LiveOutputServer";
 
-// The Spout2 outputs (LIVE-OUTPUT-PLAN.md, section 6): up to three senders,
+// The Spout2 outputs (docs/notes/LIVE-OUTPUT-PLAN.md, section 6): up to three senders,
 // each an output page drawn by a hidden window (spoutPage.ts) whose frames go
 // to a Spout sender (native-window/spout_output.cpp). No Electron import: the
 // tests run it with fake windows and a fake module.

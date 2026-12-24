@@ -1,4 +1,4 @@
-// Live output LO-5 (LIVE-OUTPUT-PLAN.md, section 6): the Spout2 senders. Fake
+// Live output LO-5 (docs/notes/LIVE-OUTPUT-PLAN.md, section 6): the Spout2 senders. Fake
 // windows and a fake native module here; the real ones need a graphics card.
 const test = require("node:test");
 const assert = require("node:assert/strict");

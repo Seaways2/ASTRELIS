@@ -8,5 +8,5 @@ No system installation, registry changes, user mpv configuration, downloaded scr
 
 Restore binaries with `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-video-engine.ps1`.
 Only the executable and its D3D compiler dependency are needed at runtime; mpv.com is a development CLI shim.
-Upstream copyright and GPL text are included. This does not resolve the project's existing public distribution licence gate.
+Upstream copyright and GPL text are included. The corresponding source is listed in THIRD-PARTY-NOTICES.md.
 Full mpv manual: https://mpv.io/manual/stable/.

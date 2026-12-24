@@ -4,7 +4,7 @@
   "version": "2.20.50",
   "private": true,
   "license": "AGPL-3.0-only",
-  "description": "Professional futuristic audio workstation and music visualizer for Windows",
+  "description": "Local music and video player for Windows with real-time visualizers and a VST3 plugin rack",
   "author": "ASTRELIS",
   "main": "dist-electron/main.js",
   "scripts": {

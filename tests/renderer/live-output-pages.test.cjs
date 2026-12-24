@@ -1,4 +1,4 @@
-// Live output LO-2 (LIVE-OUTPUT-PLAN.md): the OBS lyrics and song card pages,
+// Live output LO-2 (docs/notes/LIVE-OUTPUT-PLAN.md): the OBS lyrics and song card pages,
 // and the playback clock the player's own lyrics and those pages both follow.
 const test = require("node:test");
 const assert = require("node:assert/strict");

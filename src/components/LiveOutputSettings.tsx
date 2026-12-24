@@ -9,7 +9,7 @@ import { useLiveOutputState } from "../app/useLiveOutput";
 type LiveOutputPatch = Parameters<NonNullable<NonNullable<Window["desktop"]>["liveOutput"]>["configure"]>[0];
 
 /**
- * Settings -> Live output (LIVE-OUTPUT-PLAN.md): the switch for the OBS pages
+ * Settings -> Live output (docs/notes/LIVE-OUTPUT-PLAN.md): the switch for the OBS pages
  * on 127.0.0.1, and a column per output (visualizer, lyrics, song card) with
  * its OBS link and its Spout2 switch. All off by default; main keeps the choices.
  */

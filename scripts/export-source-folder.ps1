@@ -28,6 +28,8 @@ foreach ($name in $rootFiles) {
 foreach ($dir in @('src','electron','scripts','tests','build')) {
   Copy-Item -LiteralPath (Join-Path $root $dir) -Destination (Join-Path $source $dir) -Recurse
 }
+New-Item -ItemType Directory -Path (Join-Path $source 'docs') | Out-Null
+Copy-Item -LiteralPath (Join-Path $root 'docs/notes') -Destination (Join-Path $source 'docs/notes') -Recurse
 New-Item -ItemType Directory -Path (Join-Path $source 'native-host') | Out-Null
 Copy-Item -LiteralPath (Join-Path $root 'native-host/CMakeLists.txt') -Destination (Join-Path $source 'native-host/CMakeLists.txt')
 Copy-Item -LiteralPath (Join-Path $root 'native-host/src') -Destination (Join-Path $source 'native-host/src') -Recurse

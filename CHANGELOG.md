@@ -11,6 +11,7 @@ Development notes in Chinese, newest first. For user-facing release notes in Eng
 - `THIRD-PARTY-NOTICES.md` 更正过期的状态说明，按现在的依赖重新统计许可证；`package.json` 的描述改为播放器；`BUILDING.md` 说明 Auralis 是旧名。
 - 固定的 mpv 版本在原地址已经删除：`scripts/setup-video-engine.ps1` 改为从已发布的安装包里取同一个文件，新增 `scripts/setup-ffmpeg.ps1` 同样取回 FFmpeg，都核对 SHA-256。自动检查恢复视频叠加测试，解码测试改用随安装包发布的 FFmpeg。
 - 检查更新：安装版启动 10 秒后向 GitHub 查询最新版本号，有新版时右下角提示并可打开下载页，关掉后同一版本不再提示。「系统设置 → 通用」可以关闭自动检查或立即检查。只查询版本号，不自动下载或安装。
+- 原生音频（宿主 2.16.5）：音频回调不再长时间等锁。在线音乐送数据改用另一把锁，不和回调争抢；切歌时先摘下旧音源，在锁外填好预读缓冲再换上；换插件时锁里只交换指针。万一等不到锁（最多等四分之一个缓冲区，上限 2 毫秒），这一块静音，次数记在状态的 `callbackLockMisses` 里。回调开头关闭极小数运算，避免插件在尾音处突然变慢。
 - 新增手动运行的「Test build」，在 GitHub 上生成免安装的测试版。
 
 ## 2.20.50 Spout2 输出、设置页重新排版、主题推子只留图案

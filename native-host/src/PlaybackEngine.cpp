@@ -21,6 +21,19 @@ uint64_t steadyClockMicros() noexcept
         std::chrono::steady_clock::now().time_since_epoch()).count());
 }
 
+/** How long the audio callback may wait for its lock: a quarter of the buffer, 2 ms at most. */
+uint64_t callbackLockWaitUs(int samples, double sampleRate) noexcept
+{
+    return static_cast<uint64_t>(juce::jlimit(100.0, 2000.0, samples * 250000.0 / juce::jmax(8000.0, sampleRate)));
+}
+
+/** Leaves a lock that was entered by tryEnter(). */
+struct ReleaseOnReturn
+{
+    const juce::CriticalSection& section;
+    ~ReleaseOnReturn() { section.exit(); }
+};
+
 void updateAtomicMaximum(std::atomic<uint64_t>& destination, uint64_t candidate) noexcept
 {
     auto current = destination.load(std::memory_order_relaxed);
@@ -684,6 +697,14 @@ void PlaybackEngine::stopActiveSource()
     if (activeSource) activeSource->stop();
 }
 
+std::unique_ptr<IAuralisAudioSource> PlaybackEngine::exchangeActiveSource(std::unique_ptr<IAuralisAudioSource> next)
+{
+    const juce::ScopedLock inputLock(pcmInputLock);
+    const juce::ScopedLock lock(processLock);
+    std::swap(activeSource, next);
+    return next;
+}
+
 void PlaybackEngine::timerCallback()
 {
     const auto now = steadyClockMicros();
@@ -730,6 +751,9 @@ void PlaybackEngine::audioDeviceIOCallbackWithContext(const float* const*, int,
                                                        int samples,
                                                        const juce::AudioIODeviceCallbackContext&)
 {
+    // Decaying tails end in denormal numbers, which can take a plugin many
+    // times longer to process.
+    const juce::ScopedNoDenormals noDenormals;
     const auto callbackTimestamp = steadyClockMicros();
     const auto previousCallback = lastCallbackTimestampUs.exchange(callbackTimestamp, std::memory_order_relaxed);
     if (previousCallback > 0 && callbackTimestamp > previousCallback)
@@ -737,7 +761,18 @@ void PlaybackEngine::audioDeviceIOCallbackWithContext(const float* const*, int,
     callbackCount.fetch_add(1, std::memory_order_relaxed);
     juce::AudioBuffer<float> buffer(output, outputChannels, samples);
     buffer.clear();
-    const juce::ScopedLock lock(processLock);
+    // The lock is only ever held to exchange pointers, so it is free or about
+    // to be. Should its holder be interrupted, one silent buffer is better than
+    // holding up the device.
+    const auto lockDeadline = callbackTimestamp + callbackLockWaitUs(samples, sampleRate);
+    while (!processLock.tryEnter()) {
+        if (steadyClockMicros() >= lockDeadline) {
+            callbackLockMisses.fetch_add(1, std::memory_order_relaxed);
+            return;
+        }
+        juce::Thread::yield();
+    }
+    const ReleaseOnReturn release { processLock };
     const int rendered = activeSource ? activeSource->render(buffer) : 0;
     if (rendered <= 0) return;
     juce::MidiBuffer midi;
@@ -799,14 +834,16 @@ juce::var PlaybackEngine::loadFile(const juce::String& filePath, const juce::Str
     if (!fileReadAheadThread.isThreadRunning() && !fileReadAheadThread.startThread())
         return result(false, "FILE_READ_AHEAD_THREAD_START_FAILED");
     stopActiveSource();
-    const juce::ScopedLock lock(processLock);
+    // Without a source the callback leaves the transport alone, so filling the
+    // read-ahead buffer below cannot hold it up.
+    exchangeActiveSource(nullptr).reset();
     transport.setSource(nullptr);
     readerSource = std::move(source);
     transport.setSource(readerSource.get(), fileReadAheadSamples, &fileReadAheadThread, sourceRate);
     auto nextSource = std::make_unique<FileAudioSource>(transport, sourceRate);
     juce::String sourceError;
     if (!nextSource->prepare(sampleRate, blockSize, sourceError)) return result(false, sourceError);
-    activeSource = std::move(nextSource);
+    exchangeActiveSource(std::move(nextSource)).reset();
     localPlaybackToken = playbackToken;
     return makeStatus(true);
 }
@@ -820,8 +857,9 @@ juce::var PlaybackEngine::startBrowserPcm(const juce::String& transportName)
     nextSource->resetForNewSession(binaryTransport);
     stopActiveSource();
     transport.stop();
-    const juce::ScopedLock lock(processLock);
-    activeSource = std::move(nextSource);
+    // The packet counters start over together with the source they count for.
+    const juce::ScopedLock inputLock(pcmInputLock);
+    const auto previousSource = exchangeActiveSource(std::move(nextSource));
     localPlaybackToken.clear();
     lastMediaSessionId.store(0, std::memory_order_relaxed);
     lastSequence.store(0, std::memory_order_relaxed);
@@ -857,7 +895,7 @@ bool PlaybackEngine::handlePipePacket(const AuralisPcmProtocol::PacketMetadata& 
         nativePipeSessionDrops.fetch_add(1, std::memory_order_relaxed);
         return true;
     }
-    const juce::ScopedLock lock(processLock);
+    const juce::ScopedLock inputLock(pcmInputLock);
     auto* source = dynamic_cast<BrowserPcmAudioSource*>(activeSource.get());
     if (source == nullptr) return false;
     currentSession = lastMediaSessionId.load(std::memory_order_relaxed);
@@ -870,6 +908,8 @@ bool PlaybackEngine::handlePipePacket(const AuralisPcmProtocol::PacketMetadata& 
         lastSequence.store(0, std::memory_order_relaxed);
         maxPacketArrivalGapUs.store(0, std::memory_order_relaxed);
         lastPacketArrivalUs.store(0, std::memory_order_relaxed);
+        // Once per song: this also resets what the callback reads.
+        const juce::ScopedLock lock(processLock);
         source->resetForNewSession(true);
     }
     const auto previousSequence = lastSequence.exchange(packet.sequence, std::memory_order_relaxed);
@@ -933,7 +973,7 @@ bool PlaybackEngine::handleStreamCommand(const juce::var& command)
         pcmPacketsRejected.fetch_add(1, std::memory_order_relaxed);
         return true;
     }
-    const juce::ScopedLock lock(processLock);
+    const juce::ScopedLock inputLock(pcmInputLock);
     if (auto* source = dynamic_cast<BrowserPcmAudioSource*>(activeSource.get()); source != nullptr
         && source->pushInterleaved(static_cast<const float*>(decoded.getData()), frames, channels, sourceRate) == frames)
         pcmPacketsAccepted.fetch_add(1, std::memory_order_relaxed);
@@ -1059,22 +1099,27 @@ juce::var PlaybackEngine::loadRack(const juce::Array<juce::var>& rack, const juc
         restorePluginState(*plugin, pluginId);
         pending.push_back({ pluginId, -1, std::move(plugin) });
     }
-    const juce::ScopedLock lock(processLock);
     std::vector<HostedPlugin> nextPlugins;
     nextPlugins.reserve(pending.size());
     std::vector<bool> reused(plugins.size(), false);
-    for (auto& item : pending) {
-        if (item.existingIndex >= 0) {
-            const auto index = static_cast<size_t>(item.existingIndex);
-            reused[index] = true;
-            nextPlugins.push_back(std::move(plugins[index]));
-        } else {
-            nextPlugins.push_back({ item.id, std::move(item.newInstance) });
+    // Room for the replaced plugins, so that nothing is allocated under the lock.
+    retiredPlugins.reserve(retiredPlugins.size() + plugins.size());
+    {
+        const juce::ScopedLock lock(processLock);
+        for (auto& item : pending) {
+            if (item.existingIndex >= 0) {
+                const auto index = static_cast<size_t>(item.existingIndex);
+                reused[index] = true;
+                nextPlugins.push_back(std::move(plugins[index]));
+            } else {
+                nextPlugins.push_back({ item.id, std::move(item.newInstance) });
+            }
         }
+        for (size_t index = 0; index < plugins.size(); ++index)
+            if (!reused[index] && plugins[index].instance != nullptr)
+                retiredPlugins.push_back(std::move(plugins[index]));
+        std::swap(plugins, nextPlugins);
     }
-    for (size_t index = 0; index < plugins.size(); ++index)
-        if (!reused[index] && plugins[index].instance != nullptr)
-            retiredPlugins.push_back(std::move(plugins[index]));
     std::vector<std::unique_ptr<EnginePluginWindow>> retainedWindows;
     for (auto& window : editorWindows) {
         const auto retained = std::find(requestedIds.begin(), requestedIds.end(), window->getPluginIdentifier()) != requestedIds.end();
@@ -1085,7 +1130,6 @@ juce::var PlaybackEngine::loadRack(const juce::Array<juce::var>& rack, const juc
         }
     }
     editorWindows = std::move(retainedWindows);
-    plugins = std::move(nextPlugins);
     int latencySamples = 0;
     for (const auto& plugin : plugins) latencySamples += std::max(0, plugin.instance->getLatencySamples());
     pluginLatencySamples.store(latencySamples, std::memory_order_relaxed);
@@ -1131,6 +1175,7 @@ juce::var PlaybackEngine::makeStatus(bool ok, const juce::String& error, bool an
     }
     object->setProperty("callbackCount", static_cast<juce::int64>(callbackCount.load(std::memory_order_relaxed)));
     object->setProperty("callbackMaxGapUs", static_cast<juce::int64>(callbackMaxGapUs.load(std::memory_order_relaxed)));
+    object->setProperty("callbackLockMisses", static_cast<juce::int64>(callbackLockMisses.load(std::memory_order_relaxed)));
     juce::Array<juce::var> pluginIds;
     for (const auto& plugin : plugins) pluginIds.add(plugin.id);
     object->setProperty("pluginIds", pluginIds);
@@ -1291,11 +1336,9 @@ juce::var PlaybackEngine::handleCommand(const juce::var& command)
     if (type == "pcm-start") return startBrowserPcm(object->getProperty("onlinePcmTransport").toString());
     if (type == "pcm-pipe-info") return pipeInformation();
     if (type == "pcm-stop") {
-        const juce::ScopedLock lock(processLock);
-        if (activeSource && activeSource->kind() == AuralisAudioSourceKind::browserPcm) {
-            activeSource->stop();
-            activeSource.reset();
-        }
+        // Only this thread changes activeSource, so it can be looked at here.
+        if (activeSource && activeSource->kind() == AuralisAudioSourceKind::browserPcm)
+            exchangeActiveSource(nullptr).reset();
         localPlaybackToken.clear();
         onlineMode = false;
         return makeStatus(true);

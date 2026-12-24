@@ -3,11 +3,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-<<<<<<< HEAD
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
-=======
 const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
->>>>>>> origin/main
 
 const root = path.resolve(__dirname, "../..");
 const { readMainProcessSource } = require("../helpers/mainProcessSource.cjs");

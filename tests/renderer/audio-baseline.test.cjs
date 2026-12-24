@@ -4,12 +4,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
-<<<<<<< HEAD
 const { loadPlayerStore, makeTrack } = require("./helpers/player-store-harness.cjs");
 const { readPlayerStoreSource } = require("./helpers/playerStoreSource.cjs");
-=======
 const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
->>>>>>> origin/main
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");

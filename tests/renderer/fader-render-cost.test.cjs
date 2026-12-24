@@ -3,11 +3,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-<<<<<<< HEAD
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
-=======
 const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
->>>>>>> origin/main
 
 const root = path.resolve(__dirname, "../..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");

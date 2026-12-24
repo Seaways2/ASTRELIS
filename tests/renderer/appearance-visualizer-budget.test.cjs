@@ -7,6 +7,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createVisualizerScene, installCanvasGlobals, layoutOf, song, smoothFrequencyFrame, defaultSettings, load } = require("../../scripts/lib/sceneHarness.cjs");
+const { readAppSource } = require("./helpers/appSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -148,7 +149,7 @@ test("a new particle budget builds a new scene; a new glint budget or resolution
 });
 
 test("the app hands the level's budget to the canvas, and the page sizes the backing store with it", () => {
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /const visualizerBudget = visualizerBudgetOf\(visualQualityOf\(state\.uiSettings, atmosphere\), state\.uiSettings\.gpuQuality\);/);
   assert.match(app, /budget=\{visualizerBudget\} interactive=\{visualizerInteractive\} ink=\{visualizerInk\} \/>/);
   const canvas = read("src/visualizers/VisualizerCanvas.tsx");

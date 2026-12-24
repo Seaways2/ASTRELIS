@@ -1,10 +1,10 @@
-const { readAppSource } = require("./helpers/appSource.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { pendingPlayback, makeTrack } = require("./helpers/player-store-harness.cjs");
+const { mountHook, settle } = require("./helpers/hook-harness.cjs");
 const root = path.resolve(__dirname, "../..");
 function load(relative) {
   const source = fs.readFileSync(path.join(root, relative), "utf8");
@@ -13,9 +13,16 @@ function load(relative) {
   Function("exports", "module", js)(module.exports, module);
   return module.exports;
 }
-const { nextQueueIndex, nextQueueIndexAfterEnd, PlaybackEndLatch } = load("src/utils/playbackEndLatch.ts");
+const { nextQueueIndex, nextQueueIndexAfterEnd } = load("src/utils/playbackEndLatch.ts");
 const { virtualQueueRange } = load("src/utils/virtualQueueRange.ts");
-const { isVideoTrack } = load("src/utils/videoTrack.ts");
+
+// The real useLocalPlayback on a given store; nothing but the store, the clock and the native host is reached.
+function localPlayback(store, { window = {}, errors = [], clockSeeks = [] } = {}) {
+  return mountHook({ file: "src/hooks/useLocalPlayback", globals: { window }, stubs: {
+    "src/stores/playerStore": { usePlayerStore: store }, "src/stores/vstRackStore": {}, "src/audio/AudioEngine": { audioEngine: { pause: async () => {}, clearOnlineAnalysis() {} } },
+    "src/app/playbackClock": { playbackClock: { seek: position => clockSeeks.push(position), release() {} } }
+  } }, { videoActive: false, playing: true, setDeviceError: message => errors.push(message), t: key => key }).result;
+}
 
 test("natural completion distinguishes repeat off, all and one at the queue boundary", () => {
   for (const shuffle of [false, true]) {
@@ -30,17 +37,13 @@ test("natural completion distinguishes repeat off, all and one at the queue boun
 });
 
 test("the actual App ended handler stops instead of playing the first track with repeat off", () => {
-  const app = readAppSource();
-  const handlerBody = app.match(/const handleLocalEnded = useCallback\(([\s\S]+?), \[\]\);/)[1];
   for (const repeat of ["off", "all"]) {
     const calls = [];
     const latest = { tracks: [{ id: "A" }, { id: "B" }], currentIndex: 1, localPlayRequest: 0, repeat, shuffle: false,
       hasPendingPlay: () => false,
       playTrack: index => calls.push(["play", index]), setPlaying: value => calls.push(["playing", value]) };
-    const javascript = ts.transpileModule("const handler = " + handlerBody + ";", {}).outputText;
-    const handler = Function("usePlayerStore", "nextQueueIndexAfterEnd", "localPlaybackEndLatch", "completedLocalPlaybackToken", "isVideoTrack",
-      javascript + "\nreturn handler;")({ getState: () => latest }, nextQueueIndexAfterEnd, { current: new PlaybackEndLatch() }, { current: "" }, isVideoTrack);
-    handler(); handler();
+    const { handleLocalEnded } = localPlayback({ getState: () => latest });
+    handleLocalEnded(); handleLocalEnded();
     assert.deepEqual(calls, repeat === "off" ? [["playing", false]] : [["play", 0]]);
   }
 });
@@ -63,13 +66,6 @@ test("virtual queue stays valid after deleting rows at the bottom or clearing it
   assert.deepEqual(virtualQueueRange(0, 50, 499900, 600), { offset: 0, limit: 0, totalHeight: 0 });
 });
 
-function endedHandler(store) {
-  const app = readAppSource();
-  const body = app.match(/const handleLocalEnded = useCallback\(([\s\S]+?), \[\]\);/)[1];
-  const javascript = ts.transpileModule("const handler = " + body + ";", {}).outputText;
-  return Function("usePlayerStore", "nextQueueIndexAfterEnd", "localPlaybackEndLatch", "completedLocalPlaybackToken", "isVideoTrack",
-    javascript + "\nreturn handler;")(store, nextQueueIndexAfterEnd, { current: new PlaybackEndLatch() }, { current: "" }, isVideoTrack);
-}
 for (const repeat of ["off", "all", "one"]) {
   for (const outcome of ["prepared", "stop", "failed"]) {
     test(`${repeat}: an old track ending preserves the pending selection until ${outcome}`, async () => {
@@ -78,7 +74,7 @@ for (const repeat of ["off", "all", "one"]) {
       const playing = store.getState().playTrack(0);
       // Chromium can report the old media's pause before its ended event.
       store.getState().setPlaybackObserved(false);
-      endedHandler(store)("B:0");
+      localPlayback(store).handleLocalEnded("B:0");
       assert.equal(store.getState().hasPendingPlay(), true);
       assert.equal(store.getState().currentIndex, 1);
       assert.equal(store.getState().playing, false);
@@ -101,28 +97,21 @@ for (const interruption of ["none", "pause", "track", "pending-track", "route"])
     store.setState({ tracks: ["A", "B"].map(makeTrack), currentIndex: 1, localPlayRequest: 0, playing: true, repeat: "one", duration: 120, currentTime: 120 });
     let finishSeek;
     const commands = [], errors = [], clockSeeks = [];
-    const route = { current: "route:B" };
-    const latch = new PlaybackEndLatch();
-    const app = readAppSource();
-    const body = app.match(/const handleLocalEnded = useCallback\(([\s\S]+?), \[\]\);/)[1];
-    const javascript = ts.transpileModule("const handler = " + body + ";", {}).outputText;
-    const handler = Function("usePlayerStore", "nextQueueIndexAfterEnd", "localPlaybackEndLatch", "completedLocalPlaybackToken",
-      "playbackBackend", "localNativeReady", "localRouteSession", "window", "setDeviceError", "playExclusive", "isVideoTrack", "playbackClock", javascript + "\nreturn handler;")(
-        store, nextQueueIndexAfterEnd, { current: latch }, { current: "" }, { current: { trackId: "B", native: true } },
-        { current: true }, route, { desktop: { nativeAudio: { command: command => {
-          commands.push(command);
-          return command.type === "seek" ? new Promise(resolve => { finishSeek = resolve; }) : Promise.resolve({ ok: true });
-        } } } }, message => errors.push(message), async (native, routeSessionId) => {
-          assert.equal(native, true);
-          commands.push({type:"play",routeSessionId});
-        }, isVideoTrack, { seek: position => clockSeeks.push(position) });
-    handler("B:0");
+    const playback = localPlayback(store, { errors, clockSeeks, window: { desktop: { nativeAudio: { command: command => {
+      commands.push(command);
+      return command.type === "seek" ? new Promise(resolve => { finishSeek = resolve; }) : Promise.resolve({ ok: true });
+    } } } } });
+    const route = playback.localRouteSession, latch = playback.localPlaybackEndLatch.current;
+    route.current = "route:B";
+    playback.localNativeReady.current = true;
+    playback.playbackBackend.current = { trackId: "B", native: true };
+    playback.handleLocalEnded("B:0");
     if (interruption === "pause") store.getState().setPlaying(false);
     else if (interruption === "track") store.getState().setCurrentIndex(0);
     else if (interruption === "pending-track") void store.getState().playTrack(0);
     else if (interruption === "route") route.current = "route:new";
     finishSeek({ ok: true });
-    await new Promise(resolve => setImmediate(resolve));
+    await settle(); await settle();
     assert.deepEqual(commands.map(command => command.type), interruption === "none" ? ["seek", "play"] : ["seek"]);
     if (interruption === "none") {
       assert.equal(commands[1].routeSessionId, "route:B");

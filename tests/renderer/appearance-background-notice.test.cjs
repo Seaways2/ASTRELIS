@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { readAppSource } = require("./helpers/appSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -30,7 +31,7 @@ test("each reason the background is hidden or faint is named, the hiding ones al
 });
 
 test("the hidden conditions match when the app really hides the background", () => {
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /const customBackgroundActive = Boolean\(\n\s*state\.uiSettings\.customBackgroundUrl\n\s*&& !state\.obsMode\n\s*&& state\.uiSettings\.glassMaterial !== "none"\n\s*&& !lowPerformanceMode\n\s*\);/);
 });
 

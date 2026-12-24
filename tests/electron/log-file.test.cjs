@@ -8,6 +8,7 @@ const { readMainProcessSource } = require("../helpers/mainProcessSource.cjs");
 const { onlineViewHarness } = require("../helpers/onlineViewHarness.cjs");
 
 const { RateLimitedLog, RendererConsoleLog, RendererPlaybackLog, RotatingLogFile } = require("../../dist-electron/logFile.js");
+const { createPlayback } = require("../renderer/helpers/hook-harness.cjs");
 
 const temporaryDirectory = t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "astrelis-log-"));
@@ -130,7 +131,7 @@ test("the default timer does not keep the process alive", () => {
   assert.match(source, /setTimeout\(run, delayMs\)\.unref\?\.\(\)/);
 });
 
-test("main forwards the main window's console through the playback and visualizer filters", () => {
+test("main forwards the main window's console through the playback and visualizer filters", async () => {
   const main = fs.readFileSync(path.resolve(__dirname, "../../electron/main.ts"), "utf8");
   assert.match(main, /const rendererPlaybackLog = new RendererPlaybackLog\(message => writeLog\("AUDIO", message\)\);/);
   assert.match(main, /const rendererVisualizerLog = new RendererConsoleLog\(VISUALIZER_CONSOLE_PREFIX, "visualizer", message => writeLog\("VISUAL", message\)\);/);
@@ -138,8 +139,10 @@ test("main forwards the main window's console through the playback and visualize
   assert.match(create, /mainWindow\.webContents\.on\("console-message", \(_event, _level, message\) => \{\s*if \(!rendererPlaybackLog\.accept\(message\)\) rendererVisualizerLog\.accept\(message\);\s*\}\);/);
   assert.equal(readMainProcessSource().match(/"console-message"/g).length, 1, "one listener, on the only main window");
   // The page keeps writing the prefixes the filters look for.
-  const app = fs.readFileSync(path.resolve(__dirname, "../../src/App.tsx"), "utf8");
-  assert.match(app, /console\.error\(`\[playback\] cannot play /);
+  const player = createPlayback({ tracks: [{ id: "A", name: "A", format: "FLAC", url: "a", sourcePath: "C:/a.flac" }], state: { playing: true }, element: { error: { code: 4, message: "" } } });
+  await player.settle();
+  player.listeners.get("error")();
+  assert.deepEqual(player.consoleErrors, ["[playback] cannot play C:/a.flac: MediaError 4"]);
   const host = fs.readFileSync(path.resolve(__dirname, "../../src/visualizers/visualizerHost.ts"), "utf8");
   assert.match(host, /data\.type === "note"\) console\.warn\(`\[visualizer\] \$\{data\.message\}`\)/);
   assert.match(host, /console\.warn\("\[visualizer\] scene cannot draw here:", reason\)/);

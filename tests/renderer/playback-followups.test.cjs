@@ -10,6 +10,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const { readAppSource } = require("./helpers/appSource.cjs");
 const { loadPlayerStore, makeTrack } = require("./helpers/player-store-harness.cjs");
+const { createPlayback, mountHook, settle: settleHooks } = require("./helpers/hook-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -74,66 +75,158 @@ test("a lost host, a missing device and a substitute device are told apart (A01/
   }
 });
 
-test("App stops on a lost host once, reloads on Play and never treats a missing device as a lost backend (A01/A02)", () => {
-  const app = readAppSource();
-  const poll = app.slice(app.indexOf("status = await window.desktop?.nativeAudio.command({ type: \"status\""), app.indexOf("if (analysisNeeded) audioEngine.setNativeAnalysis(status);"));
-  assert.ok(poll.indexOf("isNativeEngineLost(status)") >= 0 && poll.indexOf("isNativeEngineLost(status)") < poll.indexOf("markNativeUnavailable"),
-    "a lost host is reported before the generic failure path");
-  assert.match(poll, /if \(isNativeEngineLost\(status\)\) \{\s*if \(hdmiDirect\) setDirectOutputLabel\(""\);\s*reportNativeEngineLost\(statusTrackToken, status\);\s*return;\s*\}/);
+const nativeFlac = id => ({ id, name: id, format: "FLAC", url: `url:${id}`, sourcePath: `C:/${id}.flac`, nativePath: `C:/${id}.flac` });
+const LOST = { ok: false, error: "NATIVE_ENGINE_LOST", engineLost: true };
+const playsNative = async options => {
+  const player = createPlayback({ tracks: [nativeFlac("A"), nativeFlac("B")], state: { playing: true }, ...options, props: { nativePlayback: true, ...options.props } });
+  await player.settle();
+  return player;
+};
+const loads = player => player.commands().filter(type => type === "load").length;
+
+test("App stops on a lost host once, reloads on Play and never treats a missing device as a lost backend (A01/A02)", async () => {
   // Main answers every later status of a lost direct (HDMI) host the same
-  // way: the HDMI branch would stop and re-show its notice on every poll.
-  assert.ok(poll.indexOf("isNativeEngineLost(status)") < poll.indexOf("if (hdmiDirect) {"), "a lost host is reported before the HDMI branch");
-  const outputBranch = poll.slice(poll.indexOf("const output = nativeOutputNotice(t, status);"));
-  assert.ok(outputBranch.length > 0);
-  assert.doesNotMatch(outputBranch, /markNativeUnavailable|setPlaying\(false\)/, "a missing device keeps the backend and its play state");
-  assert.match(outputBranch, /if \(\(output\?\.id \|\| ""\) !== outputNoticeId\.current\)/, "a notice is shown once per condition");
+  // way, so a loss comes before the generic failure and the HDMI branch.
+  for (const hdmiDirect of [false, true]) {
+    let status = LOST;
+    const player = await playsNative({ props: { hdmiDirect }, reply: command => command.type === "status" ? status : { ok: true } });
+    player.window.desktop.library.prepareDirect = async () => ({ ok: true });
+    assert.equal(loads(player), 1);
+    player.notices.length = 0;
+    for (let poll = 0; poll < 3; poll++) { await player.window.run("interval"); await player.settle(); }
+    assert.deepEqual(player.notices, ["native.engineLost"], "said once, and nothing else");
+    assert.equal(player.of("unavailable").length, 1);
+    assert.equal(player.s().playing, false);
+    assert.equal(player.commands().filter(type => type === "status").length, 1, "the poll no longer addresses the dead host");
+    assert.equal(player.playback.localNativeReady.current, false);
+    assert.deepEqual(player.directLabels, hdmiDirect ? [""] : []);
+    // The loss seen by another command under the same request is not told again.
+    const token = player.token();
+    player.playback.handleNativePlayFailure(token, new Error("NATIVE_ENGINE_LOST"));
+    assert.equal(player.notices.length, 1);
+    // Play on the lost request loads it again, as a new request.
+    status = { ok: true, position: 1, duration: 200 };
+    player.s().setPlaying(true);
+    await player.settle();
+    assert.equal(loads(player), 2);
+    assert.notEqual(player.token(), token);
+    assert.equal(player.s().playing, true);
+  }
+});
 
-  const report = app.slice(app.indexOf("const reportNativeEngineLost = useCallback("), app.indexOf("const handleNativePlayFailure = useCallback("));
-  assert.match(report, /localNativeReady\.current = false;/, "the poll stops and transport no longer addresses the dead host");
-  // The lost request is recorded before a pending choice defers the stop, so
-  // Play reloads it when that choice fails and leaves it current.
-  assert.ok(report.indexOf("nativeEngineLostToken.current = token;") >= 0
-    && report.indexOf("nativeEngineLostToken.current = token;") < report.indexOf("hasPendingPlay()"));
-  assert.match(report, /if \(usePlayerStore\.getState\(\)\.hasPendingPlay\(\)\) \{[\s\S]*?window\.setTimeout\(settle, 250\);\s*return;\s*\}\s*usePlayerStore\.getState\(\)\.setPlaying\(false\);/,
-    "setPlaying(false) would cancel the pending choice: the stop waits for it");
-  assert.match(report, /if \(nativeEngineLostNoticeToken\.current === token\) return;\s*nativeEngineLostNoticeToken\.current = token;/, "the notice is shown once per request");
-  // Play on the lost request loads it again as a new request.
-  assert.match(app, /if \(nativeEngineLostToken\.current === playToken\) usePlayerStore\.getState\(\)\.reloadCurrentTrack\(\);/);
-  assert.match(app, /else if \(failedNativeLoadToken\.current === playToken\) \{\s*state\.setPlaying\(false\);/);
-  // {ok:false} from "play" is a failed start that carries its reply.
-  assert.match(app, /if \(!result\?\.ok\) throw Object\.assign\(new Error\(result\?\.error \|\| "原生播放失败"\), \{ nativeReply: result \}\);/);
-  assert.match(app, /\}\)\(\)\.catch\(error => handleNativePlayFailure\(playToken, error\)\);/);
+test("a host lost while loading is not the file's fault: no skip to the next entry (A01)", async () => {
+  const player = await playsNative({ state: { playing: false }, reply: command => command.type === "load" ? LOST : { ok: true },
+    desktop: { library: { prepare: async source => ({ ok: true, url: `url:${source}`, path: source }) } } });
+  player.notices.length = 0;
+  await player.s().playTrack(0, { navigateToNowPlaying: false, skipMissing: 2 });
+  await player.settle();
+  assert.deepEqual([player.s().currentIndex, player.s().playing, player.notices], [0, false, ["native.engineLost"]]);
+});
+
+test("a missing output device keeps the backend and its play state, and is told once per condition (A02)", async () => {
+  let status = { ok: true, position: 1, duration: 200, outputError: "NATIVE_OUTPUT_DEVICE_LOST" };
+  const player = await playsNative({ reply: command => command.type === "status" ? status : { ok: true } });
+  await player.window.run("interval"); await player.window.run("interval");
+  assert.deepEqual(player.outputNotices.map(notice => notice.id), ["device-lost"]);
+  status = { ok: true, position: 2, duration: 200 };
+  await player.window.run("interval"); await player.window.run("interval");
+  assert.deepEqual(player.outputNotices.slice(1), [null], "and cleared when the device is back");
+  assert.deepEqual([player.of("unavailable"), player.notices, player.s().playing], [[], [], true]);
+});
+
+test("a host lost while another track is being prepared stops only once that choice settles (A01)", async () => {
+  let failPrepare;
+  const player = await playsNative({ reply: command => command.type === "status" ? LOST : { ok: true },
+    desktop: { library: { prepare: () => new Promise(resolve => { failPrepare = () => resolve({ ok: false, error: "cannot decode" }); }) } } });
+  void player.s().playTrack(1);
+  await player.settle();
+  await player.window.run("interval"); await player.settle();
+  // Stopping now would cancel the pending choice.
+  assert.deepEqual([player.s().playing, player.s().hasPendingPlay(), player.notices], [true, true, []]);
+  assert.deepEqual(player.window.delays("timeout"), [250]);
+  await player.window.run("timeout");
+  assert.deepEqual([player.s().playing, player.window.delays("timeout")], [true, [250]], "still pending: it waits on");
+  failPrepare();
+  await player.settle();
+  await player.window.run("timeout"); await player.settle();
+  assert.deepEqual([player.s().playing, player.notices], [false, ["native.engineLost"]]);
+  // The lost request stayed current: Play loads it on a new host.
+  const before = loads(player);
+  player.s().setPlaying(true);
+  await player.settle();
+  assert.equal(loads(player), before + 1);
+});
+
+test("a native start that answers {ok:false} stops with its message, or as a lost host with its reply (A01)", async () => {
+  for (const [answer, notice] of [
+    [{ ok: false, error: "device busy" }, "device busy"],
+    [{ ...LOST, engineLossCount: 2, suspectPlugins: ["reverb"] }, "native.engineLostPlugins:2,Reverb"]
+  ]) {
+    let play = { ok: true };
+    const player = await playsNative({ reply: command => command.type === "play" ? play : { ok: true } });
+    player.rack.rack = [{ formatSpecificPluginId: "reverb", name: "Reverb" }];
+    player.s().setPlaying(false);
+    await player.settle();
+    play = answer;
+    player.s().setPlaying(true);
+    await player.settle();
+    assert.deepEqual([player.s().playing, player.notices], [false, [notice]]);
+  }
   // 2.18.40: the text is a ToastText (clamped, full text as tooltip, click to expand).
-  assert.match(app, /<Volume2 \/><div><b>\{t\("native\.outputNotice"\)\}<\/b><ToastText text=\{outputNotice\.text\} \/>/);
+  assert.match(readAppSource(), /<Volume2 \/><div><b>\{t\("native\.outputNotice"\)\}<\/b><ToastText text=\{outputNotice\.text\} \/>/);
 });
 
-test("a native source that cannot be loaded skips on auto-advance and is reported again on Play (LA06)", () => {
-  const app = readAppSource();
-  const failure = app.slice(app.indexOf("if (!loaded?.ok) {"), app.indexOf("if (resumePosition > 0) await window.desktop?.nativeAudio.command({ type: \"seek\""));
-  assert.match(failure, /failedNativeLoadToken\.current = playbackToken;/);
-  // A pending choice replaces the source: setPlaying(false) would cancel it.
-  assert.match(failure, /if \(live\.hasPendingPlay\(\)\) \{ live\.setPlaybackObserved\(false\); return; \}/);
-  assert.ok(failure.indexOf("live.hasPendingPlay()") < failure.indexOf("live.setPlaying(false)"));
-  assert.match(failure, /const skipped = live\.playing && live\.skipUnplayableTrack\(\);/);
-  assert.match(failure, /if \(!skipped\) live\.setPlaying\(false\);/);
+test("a native source that cannot be loaded skips on auto-advance and is reported again on Play (LA06)", async () => {
+  const reply = command => command.type === "load" && command.path !== "C:/B.flac" ? { ok: false, error: "unreadable" } : { ok: true };
+  const desktop = { library: { prepare: async source => ({ ok: true, url: `url:${source}`, path: source }) } };
+  // Chosen (no skip budget): it stops with the reason, and Play says so again.
+  const chosen = await playsNative({ reply, desktop });
+  assert.deepEqual([chosen.s().playing, chosen.notices], [false, ["unreadable"]]);
+  assert.match(chosen.consoleErrors[0], /^\[playback\] native load failed for C:\/A\.flac: unreadable/);
+  chosen.s().setPlaying(true);
+  await chosen.settle();
+  assert.deepEqual([chosen.s().playing, chosen.notices, loads(chosen)], [false, ["unreadable", "playback.failed:A"], 1]);
+  // Automatic advance: on to the next entry.
+  const automatic = await playsNative({ reply, desktop, state: { playing: false } });
+  automatic.notices.length = 0;
+  await automatic.s().playTrack(0, { navigateToNowPlaying: false, skipMissing: 2 });
+  await automatic.settle();
+  assert.equal(automatic.s().tracks[automatic.s().currentIndex].id, "B");
+  assert.deepEqual([automatic.s().playing, automatic.notices], [true, ["playback.failedSkipped:A"]]);
+  // Paused, it is no reason to move on.
+  const paused = await playsNative({ reply, desktop, state: { playing: false } });
+  assert.deepEqual([paused.s().currentIndex, paused.s().playing, paused.notices], [0, false, ["unreadable"]]);
 });
 
-test("Play after a video failed to open opens it again; its error text has one prefix (LV02)", () => {
-  const app = readAppSource();
-  assert.doesNotMatch(app, /setDeviceError\(String\(error\)\)/);
-  assert.match(app, /videoOpenFailedToken\.current = token;\s*state\.setPlaying\(false\);/);
-  assert.match(app, /\.replace\(\/\^\(\?:Error:\\s\*\)\+\/, ""\)/);
+test("a native load that fails while another track is being prepared leaves that choice alone (LA06)", async () => {
+  let failLoad;
+  const player = await playsNative({ reply: command => command.type === "load" ? new Promise(resolve => { failLoad = () => resolve({ ok: false, error: "unreadable" }); }) : { ok: true },
+    desktop: { library: { prepare: () => new Promise(() => {}) } } });
+  void player.s().playTrack(1);
+  await player.settle();
+  failLoad();
+  await player.settle();
+  assert.deepEqual([player.s().hasPendingPlay(), player.s().playing, player.notices], [true, false, []]);
+});
+
+test("Play after a video failed to open opens it again; its error text has one prefix (LV02)", async () => {
+  assert.doesNotMatch(readAppSource(), /setDeviceError\(String\(error\)\)/);
+  let opened = { ok: false, error: "Error: Error: no such file" };
+  const player = createPlayback({ tracks: [{ id: "V", name: "V", format: "MKV", mediaKind: "video", url: "", sourcePath: "C:/V.mkv" }],
+    state: { playing: true, currentTime: 30 }, props: { videoActive: true }, video: { open: () => opened } });
+  await player.settle();
+  assert.deepEqual([player.s().playing, player.notices], [false, ["no such file"]]);
+  const token = player.token(), opens = () => player.of("video").filter(entry => entry[1] === "open").length;
+  assert.equal(opens(), 1);
   // Reopened as a new request from the same position: playTrack of the
   // current entry would start from the top and drop its bookmark.
-  // (An open that threw and a failure the player reported are handled alike;
-  // see video-load-failure.test.cjs.)
-  const reopen = app.slice(app.indexOf("if (state.playing && !videoPreparing && (openFailed || playerFailed)"), app.indexOf("if (state.onlineMedia?.playing) {"));
-  assert.match(app, /const openFailed = videoOpenFailedToken\.current === token;/);
-  assert.match(reopen, /^if \(state\.playing && !videoPreparing && \(openFailed \|\| playerFailed\) && !state\.hasPendingPlay\(\)\) \{\s*if \(startedVideo\) \{\s*videoOpenFailedToken\.current = "";[\s\S]*?state\.reloadCurrentTrack\(\);/);
-  assert.doesNotMatch(reopen, /playTrack\(/);
-  // Once String(error) of "Error: x" read "Error: Error: x".
-  assert.equal(`${new Error("Error: x")}`, "Error: Error: x");
-  assert.equal("Error: Error: x".replace(/^(?:Error:\s*)+/, ""), "x");
+  opened = { ok: true };
+  player.s().setPlaying(true);
+  await player.settle();
+  assert.equal(opens(), 2);
+  assert.notEqual(player.token(), token);
+  assert.deepEqual([player.s().playing, player.s().currentTime], [true, 30]);
+  assert.deepEqual(player.of("video").filter(entry => entry[1] === "seek").map(entry => entry[2]), [30]);
 });
 
 test("reloading the current entry is a new play request from the same position", async () => {
@@ -168,7 +261,7 @@ test(".wv and .tta are imported and prepared like the other decoded formats (LL1
   const main = read("electron/audioSources.ts");
   const decoded = main.match(/const ffmpegDecodedExtensions = \[([^\]]+)\]/)[1].match(/\.[a-z0-9]+/g);
   for (const extension of decoded) assert.match(`x${extension}`, exports.WEB_DECODED_AUDIO_PATTERN, extension);
-  assert.match(read("src/App.tsx"), /\.eac3,\.wv,\.tta" hidden/);
+  assert.match(readAppSource(), /\.eac3,\.wv,\.tta" hidden/);
 
   const prepared = [];
   const harness = loadPlayerStore({ desktop: { library: { prepare: async source => { prepared.push([source, harness.store.getState().libraryError]); return { ok: true, url: `wav:${source}`, path: `${source}.wav` }; } } } });
@@ -269,7 +362,14 @@ test("a saved queue that fails to load is kept until the playlist is changed on 
   }
   for (const language of ["en-US", "ja-JP"])
     assert.doesNotMatch(translator(language).translateMessage("上次的播放队列未能恢复，原队列文件已保留；调整播放列表之后才会保存新的队列"), /[队恢]/);
-  assert.match(readAppSource(), /restoreQueues\(\)\.then\(restored => \{ if \(!restored\) setDeviceError\(t\("queue\.restoreFailed"\)\); \}\)/);
+  for (const restored of [false, true]) {
+    const notices = [], store = { hydrateLibrary() {}, restoreQueues: async () => restored };
+    mountHook({ file: "src/hooks/usePlayerStartup", globals: { window: {} }, stubs: { "src/stores/playerStore": { usePlayerStore: { getState: () => store } },
+      "src/stores/vstRackStore": { useVstRackStore: { getState: () => ({ initialize() {} }) } } } },
+    { state: { activePage: "nowPlaying" }, setDeviceError: message => notices.push(message), t: key => key });
+    await settleHooks();
+    assert.deepEqual(notices, restored ? [] : ["queue.restoreFailed"]);
+  }
   // Nothing saved yet is no failure.
   const fresh = loadPlayerStore({ desktop: { library: { prepare }, queue: { load: async () => null, save() {} } } });
   assert.equal(await fresh.store.getState().restoreQueues(), true);

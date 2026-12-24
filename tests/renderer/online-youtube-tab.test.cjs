@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { readAppSource } = require("./helpers/appSource.cjs");
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
@@ -74,6 +75,6 @@ test("the tab: stream page with a sign-in overlay, web player only in web mode o
   // With the stream off the tab is the web player, so the mode (and the player bar) says web.
   assert.match(page, /useEffect\(\(\) => \{ if \(!streamOn && !webMode\) setWebMode\(true\); \}, \[streamOn, webMode, setWebMode\]\);/);
   // The player bar only takes web controls while the web page plays or the tab is in web mode.
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /state\.youtubeWebMode/);
 });

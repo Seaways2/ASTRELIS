@@ -4,6 +4,8 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
+const { readAppSource } = require("./helpers/appSource.cjs");
+const { mountHook } = require("./helpers/hook-harness.cjs");
 
 const visualKey = "auralis.visual.settings";
 // fftSize: the FFT size choice was removed in 2.19.1 (the analyser is fixed at 2048, 512 in low performance mode).
@@ -117,12 +119,19 @@ test("resource limits preserve user values already below the caps", () => {
 });
 
 test("the analyser window is fixed instead of a visual setting", () => {
-  const app = fs.readFileSync(path.join(__dirname, "../../src/App.tsx"), "utf8");
+  const app = readAppSource();
   const engine = fs.readFileSync(path.join(__dirname, "../../src/audio/AudioEngine.ts"), "utf8");
   const panel = fs.readFileSync(path.join(__dirname, "../../src/app/VisualTuningPanel.tsx"), "utf8");
   assert.match(engine, /export const ANALYSIS_FFT_SIZE = 2048;/);
   assert.match(engine, /export const LOW_PERFORMANCE_FFT_SIZE = 512;/);
-  assert.match(app, /const fftSize = lowPerformanceMode \? LOW_PERFORMANCE_FFT_SIZE : ANALYSIS_FFT_SIZE;/);
+  for (const [lowPerformanceMode, fftSize, smoothing] of [[false, 2048, .7], [true, 512, .58]]) {
+    const configs = [];
+    mountHook({ file: "src/hooks/useAnalysisRouting",
+      stubs: { "src/audio/AudioEngine": { ANALYSIS_FFT_SIZE: 2048, LOW_PERFORMANCE_FFT_SIZE: 512, audioEngine: { setFade() {}, setAnalysisDemand() {}, setAnalysisConfig: (...config) => configs.push(config) } } },
+      globals: { window: { desktop: { nativeAudio: {}, browser: { setAnalysisConfig: config => configs.push(config.fftSize), onAnalysis() {}, onAnalysisReset() {} } } } }
+    }, { state: { fadeMs: 0, visualSettings: { smoothing: .7, fftSize: 4096 } }, lowPerformanceMode, streamOnlineSource: false, nativePlayback: false, analysisNeeded: true });
+    assert.deepEqual(configs, [[fftSize, smoothing], fftSize]);
+  }
   assert.doesNotMatch(app, /visualSettings\.fftSize/);
   assert.doesNotMatch(panel, /fftSize/);
   assert.equal(Object.hasOwn(defaults(), "fftSize"), false);

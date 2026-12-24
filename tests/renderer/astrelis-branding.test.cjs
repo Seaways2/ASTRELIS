@@ -1,4 +1,4 @@
-const { readAppSource } = require("./helpers/appSource.cjs");
+const { appModules, readAppSource } = require("./helpers/appSource.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -50,7 +50,7 @@ test("product-facing metadata is renamed while legacy identity keys remain compa
 });
 
 test("current user-facing renderer copy no longer names the old product", () => {
-  for (const relative of ["src/App.tsx", "src/i18n/index.ts", "src/components/OnlineBrowser.tsx", "src/components/VstRack.tsx", "index.html"]) {
+  for (const relative of [...appModules, "src/i18n/index.ts", "src/components/OnlineBrowser.tsx", "src/components/VstRack.tsx", "index.html"]) {
     assert.doesNotMatch(read(relative), /\bAuralis\b|AURALIS-COMPATIBLE/, relative);
   }
 });

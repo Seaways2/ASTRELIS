@@ -2,6 +2,10 @@ import { VISUALIZER_MODES } from "../utils/visualizerMode";
 import { Blocks, Globe2, Library, ListMusic, MonitorSpeaker, Music2, Palette, Settings } from "lucide-react";
 import type { usePlayerStore } from "../stores/playerStore";
 import type { VisualizerMode } from "../types/audio";
+import type { useI18n } from "../i18n";
+
+/** Titlebar elements with their own click action; a press on them is not a caption press. */
+export const TITLEBAR_CONTROLS = "button, a, input, select, [role='button']";
 
 export const nav = [
   [Music2, "nowPlaying", "nav.nowPlaying"], [ListMusic, "playlist", "nav.playlist"], [Library, "library", "nav.library"], [Globe2, "online", "nav.online"],
@@ -30,6 +34,8 @@ export const selectShellState = (store: PlayerStoreState) => {
   void volume; void currentTime;
   return shell;
 };
+export type ShellState = ReturnType<typeof selectShellState>;
+export type Translate = ReturnType<typeof useI18n>["t"];
 
 // Sends only the newest volume to the native host; at most one in flight.
 export function createLatestNativeVolumeSender() {

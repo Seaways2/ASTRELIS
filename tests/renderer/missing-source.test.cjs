@@ -9,6 +9,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
+const { mountHook } = require("./helpers/hook-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -110,6 +111,11 @@ test("both prepare handlers check the file before decoding", () => {
   const availability = read("electron/library/media/sourceAvailability.ts");
   assert.match(availability, /return code === "ENOENT" \|\| code === "ENOTDIR";/);
   // Automatic advancement may skip; a user's own choice does not.
-  const app = read("src/App.tsx");
-  assert.equal((app.match(/skipMissing: latest\.tracks\.length/g) || []).length, 2);
+  const plays = [], latest = { tracks: [{ id: "A" }, { id: "B" }, { id: "C" }], currentIndex: 0, localPlayRequest: 0, repeat: "off", shuffle: false,
+    hasPendingPlay: () => false, playTrack: (...args) => plays.push(args) };
+  const { nextLocal, handleLocalEnded } = mountHook({ file: "src/hooks/useLocalPlayback", stubs: { "src/stores/playerStore": { usePlayerStore: { getState: () => latest } },
+    "src/stores/vstRackStore": {}, "src/audio/AudioEngine": {}, "src/app/playbackClock": {} } }, { videoActive: false, playing: true, setDeviceError() {}, t: key => key }).result;
+  nextLocal();
+  handleLocalEnded("A:0");
+  assert.deepEqual(plays, Array(2).fill([1, { navigateToNowPlaying: false, skipMissing: 3 }]), "Next and the end of a track");
 });

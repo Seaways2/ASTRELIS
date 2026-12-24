@@ -4,7 +4,7 @@ import { WindowStateMachine, maximizeToggleRestores, type WindowSnapshot } from 
 import { CaptionDrag, readWindowsSnapEnabled, sameBounds, snapPreviewBounds, snapTargetAt } from "./windowDragSnap";
 import { FolderVisibility } from "./FolderVisibility";
 import { restoreVisibleLibrary } from "./library/migration/RestoreVisibleLibrary";
-import { VstStateProfiles } from "./vstStateProfiles";
+import { switchVstProfile, vstStateDirectory, vstStateFileForPlugin } from "./vstProfiles";
 import { VideoLibraryProbe } from "./library/media/VideoLibraryProbe";
 import { AudioCacheMaintenance } from "./audioCacheMaintenance";
 import { VideoPlayer, emptyVideoState, videoExtensions, validateVideoFile } from "./videoPlayer";
@@ -18,7 +18,7 @@ import { applyNativeWindowOutline, setNativeAccentAcrylic, restoreNativeTranspar
 import { onlineVolumeScript } from "./onlineVolume";
 import { onlinePlayerTimelineScript, onlinePlayerSeekScript } from "./onlinePlayerTimeline";
 import { app, BrowserWindow, safeStorage, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, screen, session, shell, Tray, utilityProcess, WebContentsView, type Display, type IpcMainEvent, type WebContents } from "electron";
-import { DisplayLogScheduler, describeDisplays, describeGpuDevices, describeGpuFeatureStatus } from "./displayDiagnostics";
+import { createDisplayLogging } from "./displayLogging";
 import { configureNeteaseSession } from "./neteaseApi";
 import fs from "node:fs";
 import path from "node:path";
@@ -314,26 +314,6 @@ function currentOnlineWindowState() {
 
 function windowStatePath() {
   return path.join(app.getPath("userData"), "window-state.json");
-}
-
-let vstProfiles: VstStateProfiles | undefined;
-function getVstProfiles() { return vstProfiles ??= new VstStateProfiles(path.join(app.getPath("userData"), "vst-states")); }
-function vstStateDirectory() { return getVstProfiles().directory(); }
-async function switchVstProfile(profile: "music" | "video") {
-  const engine = playbackEngineGate?.current();
-  await getVstProfiles().switchTo(profile, Boolean(engine && !engine.killed), sendPlaybackCommand);
-}
-
-function vstStateFileForPlugin(pluginId: string) {
-  // Keep this in sync with PlaybackEngine::stableStateHash. The filename is
-  // derived from the JUCE format identifier, so user/plugin text never enters
-  // the filesystem path directly.
-  const offset = 1469598103934665603n;
-  const prime = 1099511628211n;
-  const mask = (1n << 64n) - 1n;
-  let hash = offset;
-  for (const byte of Buffer.from(pluginId, "utf8")) hash = ((hash ^ BigInt(byte)) * prime) & mask;
-  return path.join(vstStateDirectory(), `${hash.toString(16).padStart(16, "0")}.vststate`);
 }
 
 function libraryIndexPath() {
@@ -777,50 +757,7 @@ function syncWindowFit(clamp = false, restoreSize = false) {
   },80);
 }
 
-// Scale factor, work area and acceleration mode decide most high-DPI layout
-// and performance reports; log them so a field log answers that without a
-// debug port.
-function logDisplays(reasons: string[]) {
-  try {
-    const windowDisplay = mainWindow && !mainWindow.isDestroyed() ? screen.getDisplayMatching(mainWindow.getBounds()).id : undefined;
-    for (const line of describeDisplays(screen.getAllDisplays(), screen.getPrimaryDisplay().id, windowDisplay, reasons.join("+"))) writeLog("DISPLAY", line);
-  } catch (error) { writeLog("DISPLAY", `display query failed: ${error instanceof Error ? error.message : String(error)}`); }
-}
-function gpuFeatures() {
-  try { return describeGpuFeatureStatus(app.getGPUFeatureStatus()); }
-  catch (error) { return `features unavailable (${error instanceof Error ? error.message : String(error)})`; }
-}
-// Feature status is synchronous and cheap, so every display change re-logs it:
-// a mid-session drop to software compositing shows up next to the change.
-function logDisplayChange(reasons: string[]) {
-  logDisplays(reasons);
-  writeLog("GPU", `${reasons.join("+")} ${gpuFeatures()}`);
-}
-const displayLog = new DisplayLogScheduler(logDisplayChange, 500);
-// A GPU process crash (driver TDR) can leave Chromium on software compositing
-// for the rest of the session; record it and the status once it relaunches.
-let gpuRelaunchPending = false;
-app.on("child-process-gone", (_event, details) => {
-  if (details.type !== "GPU") return;
-  writeLog("GPU", `process gone reason=${details.reason} exit=${details.exitCode}`);
-  if (gpuRelaunchPending) return;
-  gpuRelaunchPending = true;
-  app.once("gpu-info-update", () => { gpuRelaunchPending = false; writeLog("GPU", `after relaunch ${gpuFeatures()}`); });
-});
-let gpuLogRequested = false;
-/** Writes one GPU device line per launch; never awaited, so a slow GPU process cannot hold startup back. */
-function logGpu() {
-  if (gpuLogRequested) return;
-  gpuLogRequested = true;
-  let fallback: NodeJS.Timeout | undefined;
-  // Some GPU-disabled setups never emit gpu-info-update; still log something.
-  void Promise.race([gpuInfoUpdated, new Promise<void>(resolve => { fallback = setTimeout(resolve, 5000); })])
-    .then(() => { clearTimeout(fallback); return app.getGPUInfo("basic"); })
-    .then(
-      info => writeLog("GPU", `${describeGpuDevices(info)}; ${gpuFeatures()}`),
-      error => writeLog("GPU", `info unavailable (${error instanceof Error ? error.message : String(error)}); ${gpuFeatures()}`)
-    );
-}
+const displayLog = createDisplayLogging({ getMainWindow: () => mainWindow, writeLog, gpuInfoUpdated });
 
 function createWindow() {
   // Only one main window ever exists; a second one would be orphaned.
@@ -2583,8 +2520,8 @@ app.whenReady().then(async () => {
   await Promise.race([libraryRootsReady, new Promise(resolve => setTimeout(resolve, 1500))]);
   mainWindowStartupComplete = true;
   createWindow();
-  logDisplays(["startup"]);
-  logGpu();
+  displayLog.logDisplays(["startup"]);
+  displayLog.logGpu();
   void createTray();
   setWindowGlass("mica");
   mainWindow?.webContents.on("render-process-gone", (_, details) =>

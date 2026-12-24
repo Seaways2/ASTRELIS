@@ -7,6 +7,8 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "../..");
 const mainProcessModules = [
   "electron/main.ts",
+  "electron/displayLogging.ts",
+  "electron/vstProfiles.ts",
   "electron/externalOpenPaths.ts",
   "electron/nativeHttpStream.ts",
   "electron/mediaUrls.ts",

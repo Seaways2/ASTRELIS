@@ -3,6 +3,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
+const { loadMainModule } = require("../helpers/loadMainModule.cjs");
+const { readMainProcessSource } = require("../helpers/mainProcessSource.cjs");
 const ts = require("typescript");
 const diagnostics = require("../../dist-electron/displayDiagnostics");
 const { DisplayLogScheduler, describeDisplays, describeGpuDevices, describeGpuFeatureStatus } = diagnostics;
@@ -122,21 +124,25 @@ function fakeApp(extra = {}) {
 
 function glueHarness(overrides = {}, appOverrides = {}) {
   const log = [], calls = { gpuInfo: 0 };
-  const context = vm.createContext({
-    ...diagnostics, log, calls, Promise, Error, String,
-    writeLog: (level, message) => log.push(`${level} ${message}`),
-    gpuInfoUpdated: Promise.resolve(),
-    setTimeout: () => 0, clearTimeout() {},
-    mainWindow: { isDestroyed: () => false, getBounds: () => ({ x: -900, y: 40, width: 800, height: 500 }) },
-    screen: {
-      getAllDisplays: () => fieldDisplays, getPrimaryDisplay: () => fieldDisplays[0],
-      getDisplayMatching: bounds => bounds.x < 0 ? fieldDisplays[1] : fieldDisplays[0]
+  const app = fakeApp({ calls, app: appOverrides });
+  const window = { isDestroyed: () => false, getBounds: () => ({ x: -900, y: 40, width: 800, height: 500 }) };
+  const { createDisplayLogging } = loadMainModule("displayLogging", {
+    electron: {
+      app,
+      screen: overrides.screen ?? {
+        getAllDisplays: () => fieldDisplays, getPrimaryDisplay: () => fieldDisplays[0],
+        getDisplayMatching: bounds => bounds.x < 0 ? fieldDisplays[1] : fieldDisplays[0]
+      }
     },
-    app: fakeApp({ calls, app: appOverrides }),
-    ...overrides
+    globals: { setTimeout: overrides.setTimeout ?? (() => 0), clearTimeout: overrides.clearTimeout ?? (() => {}) }
   });
-  vm.runInContext(sourceBlock("function logDisplays(", "function createWindow()"), context);
-  return context;
+  return {
+    log, calls, app,
+    ...createDisplayLogging({
+      getMainWindow: () => window, writeLog: (level, message) => log.push(`${level} ${message}`),
+      gpuInfoUpdated: overrides.gpuInfoUpdated ?? Promise.resolve()
+    })
+  };
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
@@ -197,12 +203,17 @@ test("GPU logging falls back after 5 s when gpu-info-update never fires", async 
 
 test("debounced display changes re-log the GPU feature status, startup does not", () => {
   let features = { gpu_compositing: "enabled" };
-  const context = glueHarness({}, { getGPUFeatureStatus: () => features });
+  const timers = [];
+  const context = glueHarness({ setTimeout: (callback, ms) => { timers.push({ callback, ms }); return timers.length; } }, { getGPUFeatureStatus: () => features });
   context.logDisplays(["startup"]);
   assert.equal(context.log.some(line => line.startsWith("GPU ")), false);
   context.log.length = 0;
   features = { gpu_compositing: "disabled_software" };
-  context.logDisplayChange(["metrics:scaleFactor,workArea@77", "added"]);
+  context.schedule("metrics:scaleFactor,workArea@77");
+  context.schedule("added");
+  assert.deepEqual(context.log, [], "nothing until the changes have settled");
+  assert.equal(timers.at(-1).ms, 500);
+  timers.at(-1).callback();
   assert.equal(context.log.filter(line => line.startsWith("DISPLAY metrics:scaleFactor,workArea@77+added ")).length, 2);
   assert.equal(context.log.at(-1), "GPU metrics:scaleFactor,workArea@77+added acceleration=software disabled_software[gpu_compositing]");
 });
@@ -255,10 +266,11 @@ test("main process registers display listeners symmetrically and logs after the 
   assert.ok(created > 0);
   assert.ok(mainSource.indexOf('logDisplays(["startup"]);', created) > created);
   assert.ok(mainSource.indexOf("logGpu();", created) > created);
-  assert.doesNotMatch(mainSource, /await app\.getGPUInfo|getGPUInfo\("complete"\)/);
+  assert.doesNotMatch(readMainProcessSource(), /await app\.getGPUInfo|getGPUInfo\("complete"\)/);
   const gpuEvent = mainSource.indexOf('app.once("gpu-info-update"');
   assert.ok(gpuEvent > 0 && gpuEvent < mainSource.indexOf("app.whenReady()"));
   // The vm harnesses in desktop-preferences run createWindow with a fake screen:
   // the glue must stay outside createWindow's synchronous path.
-  assert.ok(mainSource.indexOf("function logDisplays(") < mainSource.indexOf("function createWindow()"));
+  const logging = mainSource.indexOf("const displayLog = createDisplayLogging(");
+  assert.ok(logging > gpuEvent && logging < mainSource.indexOf("function createWindow()"));
 });

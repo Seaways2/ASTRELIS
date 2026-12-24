@@ -1,4 +1,5 @@
 const { readAppSource } = require("./helpers/appSource.cjs");
+const { createPlayback } = require("./helpers/hook-harness.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -89,7 +90,7 @@ test("a titlebar press closes the volume strip, queue and visual settings", () =
   assert.doesNotMatch(app, /onCaptionPointerDown/);
 });
 
-test("the wheel changes volume by the same fader step everywhere", () => {
+test("the wheel changes volume by the same fader step everywhere", async () => {
   const shortcuts = read("src/hooks/usePlaybackShortcuts.ts");
   const fader = read("src/components/MainVolumeFader.tsx");
   // The fader: one nudge step per wheel event.
@@ -98,6 +99,11 @@ test("the wheel changes volume by the same fader step everywhere", () => {
   assert.match(shortcuts, /act\("volumeDb", event\.deltaY < 0 \? 1 : -1\);/);
   // A volume at zero resumes from the last audible level, as the fader does.
   assert.match(shortcuts, /const base = state\.volume > \.001 \? state\.volume : latest\.current\.restoreVolume\?\.\(\) \?\? 0;\s*const next = nudgeFaderAmplitude\(base, amount\);/);
-  assert.match(readAppSource(), /restoreVolume: \(\) => lastAudibleVolume\.current/);
+  const player = createPlayback();
+  player.withControls = true;
+  await player.settle();
+  assert.equal(player.shortcuts.restoreVolume(), .7);
+  player.lastAudibleVolume.current = .4;
+  assert.equal(player.shortcuts.restoreVolume(), .4, "the level at that moment");
   assert.doesNotMatch(shortcuts, /wheelAt|act\("volume", event\.deltaY/);
 });

@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { readAppSource } = require("./helpers/appSource.cjs");
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
@@ -59,7 +60,7 @@ test("the sliders double-click back to their defaults", () => {
   assert.match(atmosphere, /onDoubleClick=\{\(\) => update\(\{ response: atmosphereDefaults\.response \}\)\}/);
   assert.match(atmosphere, /onDoubleClick=\{\(\) => update\(\{ intensity: atmosphereDefaults\.intensity \}\)\}/);
   // The "full tuning" button reaches App through a request counter.
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /const visualTuningRequest = useVisualTuningRequest\(store => store\.request\);/);
   assert.match(app, /setActivePage\("nowPlaying"\);\n\s*setQueueOpen\(false\);\n\s*setVisualSettingsOpen\(true\);/);
   const messages = read("src/i18n/appearance/chrome.ts");

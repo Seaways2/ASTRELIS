@@ -4,13 +4,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readAppSource } = require("./helpers/appSource.cjs");
 const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
 
 test("App renders the scrolling title and the cover wash only in the compact window", () => {
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /\{compactMode \? <ScrollingTitle text=\{displayName \|\| t\("common\.waitingAudio"\)\} \/> : <b>\{displayName \|\| t\("common\.waitingAudio"\)\}<\/b>\}/);
   assert.match(app, /<footer className="transport">\n\s*\{compactMode && !shell && <CompactCoverTint cover=\{displayCover\} accent=\{interfaceAccent\} \/>\}/);
 });

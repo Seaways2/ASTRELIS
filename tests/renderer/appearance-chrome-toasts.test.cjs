@@ -4,13 +4,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readAppSource } = require("./helpers/appSource.cjs");
 const { readGlobalStyles } = require("../helpers/globalStyles.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
 
 test("the notices render inside one ToastStack, the online-rack toast one marked line", () => {
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   const start = app.indexOf("<ToastStack>");
   const end = app.indexOf("</ToastStack>");
   assert.ok(start > 0 && end > start, "ToastStack wraps the notices");

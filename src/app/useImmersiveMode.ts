@@ -138,3 +138,4 @@ export function useImmersiveMode({ clickThrough, holdControls = false, onEnter }
     toggleImmersiveFullscreen, consumeFullscreenEscape
   };
 }
+export type ImmersiveMode = ReturnType<typeof useImmersiveMode>;

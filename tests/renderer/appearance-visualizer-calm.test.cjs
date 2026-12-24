@@ -8,6 +8,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createVisualizerScene, installCanvasGlobals, layoutOf, lightCanvas, song, smoothFrequencyFrame, defaultSettings, load, MusicDynamics } = require("../../scripts/lib/sceneHarness.cjs");
+const { readAppSource } = require("./helpers/appSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
@@ -99,7 +100,7 @@ test("calm: no shockwaves and no density waves are launched, the beat envelope r
 });
 
 test("the app passes calm to the canvas and the tuning panel says so in every language", () => {
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /const visualizerCalmed = visualizerCalm\(state\.uiSettings\.animations, reducedMotion, state\.obsMode\);/);
   assert.match(app, /calm=\{visualizerCalmed\}[^\n]*interactive=\{visualizerInteractive\} ink=\{visualizerInk\} \/>/);
   const canvas = read("src/visualizers/VisualizerCanvas.tsx");

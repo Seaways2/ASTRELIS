@@ -6,6 +6,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { readAppSource } = require("./helpers/appSource.cjs");
+const { fakeWindow, mountHook } = require("./helpers/hook-harness.cjs");
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
 
 const root = path.resolve(__dirname, "../..");
@@ -96,17 +98,47 @@ test("the blur is prepared once per picture in a worker, not as a live window fi
   assert.doesNotMatch(css, /filter:\s*blur/);
   assert.match(css, /\.custom-background-layer \{ opacity: var\(--custom-background-opacity, calc\(1 - var\(--window-opacity\)\)\); \}/);
   // The window's backdrop blur no longer reads blurStrength.
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /"--window-blur": fixedShell \|\| lowPerformanceMode \|\| state\.uiSettings\.glassMaterial === "none" \? "0px" : "18px",/);
   assert.match(app, /"--custom-background-opacity": state\.uiSettings\.backgroundOpacity,/);
 });
 
+test("the wallpaper changes by its timer, in the chosen order, and only while it is shown", async () => {
+  const images = ["a", "b", "c"].map(name => ({ path: `C:/${name}.jpg`, url: `url:${name}` }));
+  const rotation = (settings = {}, wallpaperShown = true) => {
+    const state = { uiSettings: { backgroundImages: images, backgroundInterval: 30, backgroundOrder: "sequential", customBackgroundUrl: "url:c", ...settings } };
+    const written = [], orders = [], window = fakeWindow();
+    state.setUiSetting = (key, value) => { written.push([key, value]); };
+    const mounted = mountHook({ file: "src/hooks/useBackgroundMenu", globals: { window, clearInterval: window.clearInterval }, stubs: {
+      "src/stores/playerStore": { usePlayerStore: { getState: () => state } },
+      "src/utils/backgroundDisplay": { nextBackgroundIndex: (count, current, order) => { orders.push(order); return display.nextBackgroundIndex(count, current, order, () => 0); } }
+    } }, state, wallpaperShown);
+    return { mounted, written, orders, window };
+  };
+  const shown = rotation();
+  assert.deepEqual(shown.window.delays("interval"), [30000]);
+  shown.mounted.result.setBackgroundMenu({ x: 1, y: 2 });
+  await shown.window.run("interval");
+  assert.deepEqual(shown.written, [["customBackgroundPath", "C:/a.jpg"], ["customBackgroundUrl", "url:a"]], "after the last comes the first");
+  assert.equal(shown.mounted.update().backgroundMenu, null, "the menu closes with the change");
+  shown.mounted.unmount();
+  assert.equal(shown.window.timers.size, 0);
+  const random = rotation({ backgroundOrder: "random" });
+  random.mounted.result.nextBackground();
+  assert.deepEqual(random.orders, ["random"]);
+  // A hidden wallpaper (a fixed theme's, say), one picture or no interval: no timer.
+  for (const [settings, visible] of [[{}, false], [{ backgroundImages: images.slice(0, 1) }, true], [{ backgroundInterval: 0 }, true]])
+    assert.equal(rotation(settings, visible).window.timers.size, 0);
+  const single = rotation({ backgroundImages: images.slice(0, 1) });
+  single.mounted.result.nextBackground();
+  assert.deepEqual(single.written, []);
+});
+
 test("the slideshow and the black-hole lens show the same prepared picture and crop", () => {
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.match(app, /useCustomBackground\(customBackgroundActive \? state\.uiSettings\.customBackgroundUrl : "",state\.uiSettings\.blurStrength,state\.uiSettings\.backgroundFraming\)/);
   assert.match(app, /<BackgroundSlideshow url=\{customBackground\.url\} position=\{customBackground\.position\} \/>/);
   assert.match(app, /backgroundUrl=\{wallpaperShown && customBackground\.url \? customBackground\.url : undefined\} backgroundFocusX=\{customBackground\.position\.x\} backgroundFocusY=\{customBackground\.position\.y\} backgroundBrightness=\{1\} backgroundOpacity=\{state\.uiSettings\.backgroundOpacity\}/);
-  assert.match(app, /images\[nextBackgroundIndex\(images\.length,index,s\.uiSettings\.backgroundOrder\)\]/);
   const scene = read("src/visualizers/visualizerScene.ts");
   assert.match(scene, /\(viewportWidth - imageCssWidth\) \* lensFocus\.x \/ 100 - bounds\.left/);
   assert.match(scene, /\(viewportHeight - imageCssHeight\) \* lensFocus\.y \/ 100 - bounds\.top/);
@@ -150,7 +182,7 @@ test("failed preparations are not cached, a dead worker is dropped, and the scre
 });
 
 test("the right-click menu uses the theme's menu colours, and every new string has three languages", () => {
-  const app = read("src/App.tsx");
+  const app = readAppSource();
   assert.doesNotMatch(app, /#16262e/);
   assert.match(app, /className="background-menu-item" role="menuitem"/);
   const css = read("src/styles/appearance/background.css");

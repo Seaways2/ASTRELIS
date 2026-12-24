@@ -1,5 +1,6 @@
 /* Windows 7-style glass ("aero"). Windows only blurs what is behind the window;
-   the tint, the gloss and the bright edge are painted here, all of it static.
+   the tint and the bright edge are painted here, all of it static. No reflections:
+   both the diagonal ones and the title bar's gloss were tried and turned down.
    Every page is equally clear; text keeps its contrast with a soft halo. --aero-tint and --aero-sheet come from utils/aeroGlass.ts. */
 .app-shell.aero-glass {
   --aero-rgb: 8 14 17;
@@ -18,25 +19,13 @@
   --aero-edge-shade: rgba(44, 83, 92, .3);
 }
 
-/* The polish lies on the bare glass, behind every page. */
+/* The edge lies on the bare glass, behind every page. */
 .aero-sheen {
   position: absolute;
   z-index: 0;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-}
-/* The title bar's gloss: bright upper half with the hard break of polished glass. */
-.aero-sheen::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 56px;
-  background: linear-gradient(to bottom,
-    rgb(255 255 255 / calc(.36 * var(--aero-gloss))) 0,
-    rgb(255 255 255 / calc(.16 * var(--aero-gloss))) 46%,
-    rgb(255 255 255 / calc(.03 * var(--aero-gloss))) 48%,
-    transparent 100%);
 }
 /* The bright line inside a thin dark one. DWM clips the corners at 8 pixels. */
 .aero-sheen i {
@@ -46,7 +35,6 @@
   box-shadow: inset 0 0 0 1px var(--aero-edge-shade), inset 0 0 0 2px var(--aero-edge), inset 0 0 14px rgb(255 255 255 / calc(.07 * var(--aero-gloss)));
 }
 .app-shell.maximized > .aero-sheen i { display: none; }
-.app-shell.compact-mode > .aero-sheen::before { height: 50%; }
 
 /* Bright white text on the dark glass, near-black on the light one... */
 .app-shell.aero-glass:not(.obs-mode):not(.immersive-mode) :is(.titlebar, .sidebar, .visual-head, .meters, .transport, .workspace-page) {

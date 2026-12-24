@@ -50,4 +50,5 @@ test("aero is a saved material, offered in the settings and used on the original
 test("the sheen is static, ignores the mouse and adds no second blur", () => {
   assert.match(styles, /\.aero-sheen \{[^}]*pointer-events: none;/s);
   assert.doesNotMatch(styles, /animation|transition|backdrop-filter|blur\(/);
+  assert.doesNotMatch(styles, /gradient\(|\.aero-sheen::/, "an edge only, no reflections");
 });

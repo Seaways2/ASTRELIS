@@ -22,3 +22,12 @@ target_compile_definitions(spout_output PRIVATE BUILDING_NODE_EXTENSION NODE_GYP
 target_link_libraries(spout_output PRIVATE "${NODE_LIBRARY}" d3d11 dxgi user32 gdi32 winmm delayimp)
 target_link_options(spout_output PRIVATE /DELAYLOAD:node.exe)
 set_target_properties(spout_output PROPERTIES PREFIX "" SUFFIX ".node" MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+# Faces in covers (face_detect.cpp), by Windows.Media.FaceAnalysis.
+add_library(face_detect SHARED face_detect.cpp win_delay_load_hook.cc)
+target_compile_features(face_detect PRIVATE cxx_std_17)
+target_include_directories(face_detect PRIVATE "${NODE_INCLUDE_DIR}")
+target_compile_definitions(face_detect PRIVATE BUILDING_NODE_EXTENSION NODE_GYP_MODULE_NAME=face_detect HOST_BINARY="node.exe" NOMINMAX)
+target_link_libraries(face_detect PRIVATE "${NODE_LIBRARY}" windowsapp delayimp)
+target_link_options(face_detect PRIVATE /DELAYLOAD:node.exe)
+set_target_properties(face_detect PROPERTIES PREFIX "" SUFFIX ".node" MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")

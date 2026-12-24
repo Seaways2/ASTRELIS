@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld("desktop", {
     get: () => ipcRenderer.invoke("system-accent:get"),
     onChanged: (listener: (color: string | null) => void) => subscribe("system-accent:changed", listener)
   },
+  detectFaces: (gray: Uint8Array, width: number, height: number) => ipcRenderer.invoke("faces:detect", gray, width, height),
   fileAssociation: {
     state: () => ipcRenderer.invoke("file-association:state"),
     register: (kind: "audio" | "video") => ipcRenderer.invoke("file-association:register", kind),

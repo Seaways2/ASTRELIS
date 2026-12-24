@@ -99,6 +99,10 @@
         "to": "native-window/spout_output.node"
       },
       {
+        "from": "native-window/build/Release/face_detect.node",
+        "to": "native-window/face_detect.node"
+      },
+      {
         "from": "native-window/third_party/spout2/LICENSE",
         "to": "licenses/spout2/LICENSE"
       },

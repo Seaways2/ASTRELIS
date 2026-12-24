@@ -2,11 +2,10 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 
 /**
  * Face-aware framing for covers shown cropped (object-fit: cover) in the
- * mosaics. Chromium's FaceDetector (Shape Detection API; the main window
- * turns it on with enableBlinkFeatures "FaceDetector", and on Windows it
- * runs Windows.Media.FaceAnalysis in a utility process, on this machine)
- * finds the faces once per cover. The crop then keeps them in view at any
- * tile shape. Without the API, for a cover the page may not read (a CDN that
+ * mosaics. The desktop player finds the faces once per cover, on this machine
+ * (electron/ipc/faceDetectIpc.ts, Windows.Media.FaceAnalysis; Chromium's own
+ * FaceDetector no longer starts on Windows since Electron 41). The crop then keeps them in view at any
+ * tile shape. Without it, for a cover the page may not read (a CDN that
  * sends no CORS header), or a cover without faces, nothing changes.
  */
 
@@ -16,8 +15,6 @@ export type FaceBox = { left: number; top: number; right: number; bottom: number
 export type FaceFraming = { all: FaceBox; main: FaceBox };
 
 type DetectedFace = { boundingBox: { x: number; y: number; width: number; height: number } };
-type FaceDetectorInstance = { detect(image: ImageBitmapSource): Promise<DetectedFace[]> };
-type FaceDetectorConstructor = new (options?: { fastMode?: boolean; maxDetectedFaces?: number }) => FaceDetectorInstance;
 
 // Faces under this share of the image width are crowd or background (a concert audience).
 const MIN_FACE_WIDTH = .04;
@@ -88,15 +85,31 @@ export function faceObjectPosition(framing: FaceFraming, imageRatio: number, box
   return { x: x ?? 50, y: y ?? 50 };
 }
 
-const faceDetectorClass = () => (globalThis as { FaceDetector?: FaceDetectorConstructor }).FaceDetector;
-let detector: FaceDetectorInstance | null | undefined;
-function faceDetector() {
-  if (detector === undefined) {
-    const FaceDetector = faceDetectorClass();
-    try { detector = FaceDetector ? new FaceDetector({ fastMode: true, maxDetectedFaces: 8 }) : null; }
-    catch { detector = null; }
-  }
-  return detector;
+/** Covers are read at most this large: enough for a face of MIN_FACE_WIDTH. */
+const MAX_SIDE = 640;
+/** This system finds no faces at all: not asked again for the rest of the run. */
+let unavailable = false;
+const canDetect = () => !unavailable && typeof window.desktop?.detectFaces === "function";
+
+/** One byte per pixel (Rec. 601 luma) from RGBA. */
+export function toGray(rgba: Uint8ClampedArray): Uint8Array {
+  const gray = new Uint8Array(rgba.length / 4);
+  for (let index = 0, from = 0; index < gray.length; index += 1, from += 4)
+    gray[index] = (rgba[from] * 77 + rgba[from + 1] * 150 + rgba[from + 2] * 29) >> 8;
+  return gray;
+}
+
+/** The faces in a cover's own pixels. */
+async function detectFaces(bitmap: ImageBitmap): Promise<DetectedFace[]> {
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale)), height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true });
+  if (!context) return [];
+  context.drawImage(bitmap, 0, 0, width, height);
+  const faces = await window.desktop!.detectFaces!(toGray(context.getImageData(0, 0, width, height).data), width, height);
+  if (!faces) { unavailable = true; return []; }
+  const x = bitmap.width / width, y = bitmap.height / height;
+  return faces.map(face => ({ boundingBox: { x: face.x * x, y: face.y * y, width: face.width * x, height: face.height * y } }));
 }
 
 // One result per cover for this run (null: looked, no face or unreadable).
@@ -155,9 +168,8 @@ async function drain() {
       // Its cover was replaced while it waited: the tiles have asked again for the new one.
       if (job.stale) { job.waiting.forEach((_, done) => done(null)); continue; }
       let framing: FaceFraming | null = null, ready = false;
-      const active = faceDetector();
       let bitmap: ImageBitmap | undefined;
-      if (!active) ready = true;
+      if (!canDetect()) ready = true;
       else try {
         // The newest tile first: the oldest is the likeliest to have left or be reloading.
         for (const load of [...job.waiting.values()].reverse()) {
@@ -168,11 +180,8 @@ async function drain() {
           }
         }
         if (bitmap) {
-          try { framing = faceFramingFrom(await active.detect(bitmap), bitmap.width, bitmap.height); }
-          catch (error) {
-            // No face analysis on this system (Windows N without the media pack): stop asking for the rest of the run.
-            if (error instanceof DOMException && error.name === "NotSupportedError") detector = null;
-          }
+          try { framing = faceFramingFrom(await detectFaces(bitmap), bitmap.width, bitmap.height); }
+          catch { /* No faces known: the cover keeps its own framing. */ }
         }
       } finally { bitmap?.close(); }
       // No waiting tile could be read yet (all reloading a sharper thumbnail): try again later.
@@ -193,7 +202,7 @@ async function drain() {
 export function requestFaceFraming(key: string, load: () => Promise<ImageBitmap>, done: Done): () => void {
   const known = framings.get(key);
   if (known !== undefined) { done(known); return () => undefined; }
-  if (!faceDetectorClass() || faceDetector() === null) { done(null); return () => undefined; }
+  if (!canDetect()) { done(null); return () => undefined; }
   let job = jobs.get(key);
   if (!job) {
     job = { key, waiting: new Map(), attempts: 0 };

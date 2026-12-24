@@ -11,6 +11,8 @@ Development notes in Chinese, newest first. For user-facing release notes in Eng
 - `THIRD-PARTY-NOTICES.md` 更正过期的状态说明，按现在的依赖重新统计许可证；`package.json` 的描述改为播放器；`BUILDING.md` 说明 Auralis 是旧名。
 - 固定的 mpv 版本在原地址已经删除：`scripts/setup-video-engine.ps1` 改为从已发布的安装包里取同一个文件，新增 `scripts/setup-ffmpeg.ps1` 同样取回 FFmpeg，都核对 SHA-256。自动检查恢复视频叠加测试，解码测试改用随安装包发布的 FFmpeg。
 - 检查更新：安装版启动 10 秒后向 GitHub 查询最新版本号，有新版时右下角提示并可打开下载页，关掉后同一版本不再提示。「系统设置 → 通用」可以关闭自动检查或立即检查。只查询版本号，不自动下载或安装。
+- Electron 从 33 升到 45（内核 Chromium 130 → 156），分 37、41、45 三步。Spout2 离屏页固定按 1:1 绘制，不再受主显示器缩放影响。新版的「打开」对话框每次都从「下载」开始，改由播放器记住上次的位置（用户数据目录的 `last-open-folder.txt`）。
+- 新内核在 Windows 上启动不了自带的人脸检测，封面的人脸构图改用自己的原生模块 `native-window/face_detect.cpp`，仍然调用 Windows 自带的检测，图片不离开本机。两张公有领域人像上，结果和旧版相差不到 3 像素。
 - 新增手动运行的「Test build」，在 GitHub 上生成免安装的测试版。
 
 ## 2.20.50 Spout2 输出、设置页重新排版、主题推子只留图案

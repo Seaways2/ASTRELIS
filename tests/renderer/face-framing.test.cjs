@@ -1,6 +1,6 @@
 // Face-aware crop for the mosaics (src/utils/faceFraming.ts). The face boxes
-// below are what Windows.Media.FaceAnalysis (the engine behind Chromium's
-// FaceDetector on Windows) found on real 600 px NetEase covers on 2026-12-05.
+// below are what Windows.Media.FaceAnalysis (native-window/
+// face_detect.cpp) found on real 600 px NetEase covers on 2026-12-05.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -89,10 +89,18 @@ test("two faces that fit without their margins are both kept (the margins give w
 });
 
 test("the queue: each tile reads its own image, unreadable tiles retry, a replaced cover is not cached", async () => {
-  // A fake browser: idle slots are timers, and a FaceDetector that returns one face per bitmap.
-  globalThis.window = { setTimeout: (callback, ms) => setTimeout(callback, ms) };
-  let detections = 0;
-  globalThis.FaceDetector = class { async detect(bitmap) { detections++; return bitmap.faces; } };
+  // A fake player: idle slots are timers, the canvas remembers what was drawn, and Windows
+  // finds that bitmap's faces in the reduced picture.
+  let detections = 0, drawn, answer = faces => faces;
+  globalThis.window = { setTimeout: (callback, ms) => setTimeout(callback, ms), desktop: { async detectFaces(gray, width, height) {
+    detections++;
+    assert.equal(gray.length, width * height);
+    assert.ok(Math.max(width, height) <= 640, `${width}x${height}`);
+    return answer(drawn.faces.map(({ boundingBox: box }) => ({ x: box.x * width / drawn.width, y: box.y * height / drawn.height, width: box.width * width / drawn.width, height: box.height * height / drawn.height })));
+  } } };
+  globalThis.OffscreenCanvas = class { getContext() { return {
+    drawImage: bitmap => { drawn = bitmap; }, getImageData: (_x, _y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4) })
+  }; } };
   const bitmap = faces => ({ width: 600, height: 600, faces, close() { this.closed = true; } });
   const gone = async () => { throw new framing.FaceImageNotReady(); };
   // Waits for the queue's answers instead of a fixed time: with Windows' default ~15.6 ms timer
@@ -137,6 +145,30 @@ test("the queue: each tile reads its own image, unreadable tiles retry, a replac
   await settle(() => broken.length > 0);
   assert.deepEqual(broken, [null]);
   assert.equal(framing.knownFaceFraming("broken"), null);
+
+  // A large cover is read reduced; its faces come back at the cover's own size.
+  const large = [];
+  framing.requestFaceFraming("large", async () => ({ width: 3000, height: 1500, faces: [{ boundingBox: { x: 300, y: 150, width: 600, height: 600 } }], close() {} }), value => large.push(value));
+  await settle(() => large.length > 0);
+  assert.deepEqual(Object.values(large[0].main).map(value => Math.round(value * 1000)), [100, 100, 300, 500]);
+
+  // One failure is that cover's; "no face analysis here" (null) ends the asking.
+  answer = () => { throw new Error("FAILED"); };
+  const failed = [];
+  framing.requestFaceFraming("failed", async () => bitmap([]), value => failed.push(value));
+  await settle(() => failed.length > 0);
+  assert.deepEqual(failed, [null]);
+  answer = () => null;
+  const none = [], count = detections;
+  framing.requestFaceFraming("none", async () => bitmap([]), value => none.push(value));
+  await settle(() => none.length > 0);
+  framing.requestFaceFraming("next", async () => assert.fail("read for nothing"), value => none.push(value));
+  assert.deepEqual(none, [null, null]);
+  assert.equal(detections, count + 1);
+});
+
+test("a cover is handed over as one grey byte per pixel", () => {
+  assert.deepEqual([...framing.toGray(new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255, 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255]))], [255, 0, 76, 149, 28]);
 });
 
 test("only CDNs that send Access-Control-Allow-Origin are read; QQ's is not", () => {
@@ -148,11 +180,8 @@ test("only CDNs that send Access-Control-Allow-Origin are read; QQ's is not", ()
 
 test("wiring: main window only, mosaic tiles only, faces before the brightness guess", () => {
   const main = read("electron/main.ts");
-  assert.equal(main.match(/enableBlinkFeatures/g).length, 1);
-  // "ShapeDetection" left FaceDetector undefined in Electron 33 (2.18.37); "FaceDetector" exposes it.
-  assert.match(main, /preload: path\.join\(__dirname, "preload\.js"\),[\s\S]{0,600}?enableBlinkFeatures: "FaceDetector"/);
-  const online = main.slice(main.indexOf("onlineView = new WebContentsView"), main.indexOf("onlineView.webContents.setBackgroundThrottling"));
-  assert.doesNotMatch(online, /enableBlinkFeatures/, "never the online view");
+  assert.match(main, /registerFaceDetectIpc\(\{ getMainWindow: \(\) => mainWindow,/);
+  assert.doesNotMatch(main, /enableBlinkFeatures/, "no experimental page features any more");
   const card = read("src/components/OnlineCoverCard.tsx");
   // 2.18.40: a failed address is never the source any more (it falls back or shows the placeholder).
   assert.match(card, /const readable = faceFocus && Boolean\(source\) && readableCoverUrl\(source\);/);

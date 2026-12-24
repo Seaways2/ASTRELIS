@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const { loadPlayerStore } = require("./helpers/player-store-harness.cjs");
+const { readPlayerStoreSource } = require("./helpers/playerStoreSource.cjs");
 
 const root = path.resolve(__dirname, "../..");
 const { readMainProcessSource } = require("../helpers/mainProcessSource.cjs");
@@ -30,6 +31,24 @@ test("Level 3 bridge imports legacy browser state through Main and keeps origina
   steps.length = 0;
   await loadPlayerStore({ initialStorage: [...persisted], desktop }).store.getState().hydrateLibrary();
   assert.deepEqual(steps, ["load"]);
+});
+
+test("a lost library index is imported again from the browser state, which is never deleted", async () => {
+  const original = [["auralis.library.tracks", JSON.stringify([{ id: "old" }])], ["auralis.library.folders", JSON.stringify(["K:\\Music"])]];
+  for (const lost of ["empty", "error"]) for (const status of ["imported", "unchanged"]) {
+    const steps = [];
+    const { store, persisted } = loadPlayerStore({ initialStorage: [...original, ["auralis.library.legacy-import.v2", "{}"]], desktop: { library: {
+      importLegacyState: async tracks => { steps.push(tracks); return { status, sourceHash: "hash", revision: 5 }; },
+      load: async () => { steps.push("load"); return { status: steps.length === 1 ? lost : "ok", tracks: [], folders: ["K:\\Music"], revision: 5 }; },
+      loadDerivedIndex: async () => null
+    } } });
+    await store.getState().hydrateLibrary();
+    assert.deepEqual(steps, ["load", [{ id: "old" }], "load"], `${lost}, ${status}`);
+    assert.deepEqual(store.getState().libraryFolders, ["K:\\Music"]);
+    for (const [key, value] of original) assert.equal(persisted.get(key), value, `${key} after ${lost}, ${status}`);
+  }
+  assert.doesNotMatch(readPlayerStoreSource(),
+    /localStorage\.removeItem\((?:LEGACY_LIBRARY_(?:TRACKS|FOLDERS)_KEY|FAVORITES_STORAGE_KEY|["']auralis\.library\.(?:tracks|folders|favorites\.v1)["'])/);
 });
 
 test("schema v2 migration is wired before renderer load and exposes every failpoint", () => {

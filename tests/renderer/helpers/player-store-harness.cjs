@@ -15,7 +15,8 @@ const compile = file => {
  * module-level state (pending plays, the saved queue…) is not shared between
  * tests. `modules` replaces modules by path ("src/utils/libraryCoverMerge");
  * undefined there loads the real module instead of the stub below.
- * `load` returns the instance this store uses.
+ * `load` returns the instance this store uses; `reload` runs one module again,
+ * as Vite's hot reload does, and keeps the others.
  */
 function loadPlayerStore({ desktop, parseBlob = async () => ({ common: {} }), initialStorage = [], modules = {} } = {}) {
   const persisted = new Map(initialStorage);
@@ -61,7 +62,8 @@ function loadPlayerStore({ desktop, parseBlob = async () => ({ common: {} }), in
   // ONLINE-RACK-DEMO: the online-rack module of this store, handed to tests as
   // exports.onlineRackDemo (its session state belongs to this store).
   exports.onlineRackDemo = load("src/features/onlineRackDemo/onlineRackDemo");
-  return { store: exports.usePlayerStore, exports, load, persisted, revoked, flush: () => savedCallback(), events, thumbnailRefreshes };
+  const reload = file => { loaded.delete(file); return load(file); };
+  return { store: exports.usePlayerStore, exports, load, reload, persisted, revoked, flush: () => savedCallback(), events, thumbnailRefreshes };
 }
 const makeTrack = id => ({
   id, name: id, artist: "Artist", album: "Album", format: "APE", size: 100,

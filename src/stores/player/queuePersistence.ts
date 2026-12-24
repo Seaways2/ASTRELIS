@@ -109,6 +109,11 @@ const saveQueues = (get: GetPlayerState) => {
 
 /** Saves the queues when they change, every five seconds of playback, and when the window closes. */
 export const persistQueues = (store: StoreApi<PlayerState>) => {
+  // A new store has nothing restored yet. Vite's hot reload can replace the
+  // store without this module; its empty queue must not pass for the saved one.
+  queueRestore = undefined;
+  queuesRestored = queueRestoreInFlight = queueRestoreFailed = false;
+  refreshAfterRestore = [];
   const save = () => saveQueues(store.getState);
   store.subscribe((state, previous) => {
     if (state.tracks !== previous.tracks || state.inactiveTracks !== previous.inactiveTracks || state.queueKind !== previous.queueKind) {

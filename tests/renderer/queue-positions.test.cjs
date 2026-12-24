@@ -137,6 +137,20 @@ test("a saved queue that fails to load is never saved over in that session (P01)
   assert.equal(saves.length, 0, "the queue on disk is kept");
 });
 
+test("a store replaced by hot reload restores the saved queue again and never saves its empty one over it", async () => {
+  const saved = { kind: "music", tracks: [music("A"), music("B")], selection: { music: "B" }, bookmarks: {} };
+  const saves = [];
+  const { store, reload, events } = loadPlayerStore({ desktop: { library: { prepare, openFiles: async () => ({ tracks: [], errors: [] }) },
+    queue: { load: async () => saved, save: snapshot => saves.push(snapshot) } } });
+  await store.getState().restoreQueues();
+  const next = reload("src/stores/playerStore").usePlayerStore;
+  assert.equal(next.getState().tracks.length, 0);
+  events.beforeunload();
+  assert.deepEqual(saves.at(-1).tracks.map(track => track.id), ["A", "B"]);
+  assert.equal(await next.getState().restoreQueues(), true);
+  assert.deepEqual(next.getState().tracks.map(track => track.id), ["A", "B"]);
+});
+
 test("re-adding a queued track keeps its decoded source; a missing one takes the new copy (P02)", () => {
   const { store } = loadPlayerStore();
   const s = () => store.getState();

@@ -289,7 +289,7 @@ test("at any display scale the page is laid out at the output's own size, never 
 
 test("the hidden windows are locked down: sandbox, no preload, no permissions, no other pages", () => {
   const source = fs.readFileSync(path.join(root, "electron/liveOutput/spoutPage.ts"), "utf8");
-  for (const line of ["show: false", "focusable: false", "offscreen: { useSharedTexture: true }", "sandbox: true", "contextIsolation: true", "nodeIntegration: false", "webviewTag: false"])
+  for (const line of ["show: false", "focusable: false", "offscreen: { useSharedTexture: true, deviceScaleFactor: 1 }", "sandbox: true", "contextIsolation: true", "nodeIntegration: false", "webviewTag: false"])
     assert.ok(source.includes(line), line);
   assert.doesNotMatch(source, /^\s*preload:/m);
   assert.match(source, /setWindowOpenHandler\(\(\) => \(\{ action: "deny" \}\)\)/);

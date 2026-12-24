@@ -1,5 +1,5 @@
 import path from "node:path";
-import { app, BrowserWindow, screen } from "electron";
+import { app, BrowserWindow } from "electron";
 import type { SpoutModule, SpoutPage, SpoutPageOptions } from "./SpoutOutputs";
 
 // The Electron side of the Spout outputs: the native module, and one hidden
@@ -36,7 +36,7 @@ const BARE_MS = 3000;
 
 export function openSpoutPage(options: SpoutPageOptions): SpoutPage {
   const { width, height } = options;
-  let scale = screen.getPrimaryDisplay().scaleFactor || 1;
+  let scale = 1;
   let closed = false;
   let refit: NodeJS.Timeout | undefined;
   let bare: NodeJS.Timeout | undefined;
@@ -47,7 +47,8 @@ export function openSpoutPage(options: SpoutPageOptions): SpoutPage {
     // The window may be larger than the screen (Windows would shrink it otherwise).
     enableLargerThanScreen: true,
     webPreferences: {
-      offscreen: { useSharedTexture: true },
+      // Drawn at 1:1 whatever the display scale.
+      offscreen: { useSharedTexture: true, deviceScaleFactor: 1 },
       // In memory, one per output: Chromium keeps the zoom per site and partition.
       partition: `spout-${options.page}`,
       sandbox: true,
@@ -99,8 +100,10 @@ export function openSpoutPage(options: SpoutPageOptions): SpoutPage {
   contents.on("dom-ready", layout);
   contents.on("paint", event => {
     const texture = event.texture;
+    const handle = texture?.textureInfo.handle.ntHandle;
     if (closed) return void texture?.release();
-    if (!texture) {
+    if (!texture || !handle) {
+      texture?.release();
       // Single ones also come with a resize.
       bareFrames++;
       bare ??= setTimeout(() => {
@@ -113,7 +116,7 @@ export function openSpoutPage(options: SpoutPageOptions): SpoutPage {
     bareFrames = 0;
     clearTimeout(bare);
     bare = undefined;
-    const { codedSize, sharedTextureHandle } = texture.textureInfo;
+    const { codedSize } = texture.textureInfo;
     if (!spoutFrameFits(codedSize, width, height, scale)) {
       texture.release();
       // A frame from before the last layout, or another display scale: measured once frames had time to follow.
@@ -125,7 +128,7 @@ export function openSpoutPage(options: SpoutPageOptions): SpoutPage {
     }
     clearTimeout(refit);
     refit = undefined;
-    options.onFrame({ handle: sharedTextureHandle, release: () => texture.release() });
+    options.onFrame({ handle, release: () => texture.release() });
   });
   layout();
   contents.loadURL(options.url).catch(error => lost(`page not loaded: ${error instanceof Error ? error.message : String(error)}`));

@@ -55,10 +55,11 @@ test("the preference is validated, persisted and defaults to 100%", t => {
 test("main applies the size to the first paint, every refit, and refits when it changes", () => {
   const main = read("electron/main.ts");
   assert.match(main, /zoomFactor: scaledUiZoom\(saved\.width, saved\.height, desktopPreferences\.get\(\)\.preferences\.uiScale\)/);
-  assert.match(main, /const zoom=scaledUiZoom\(width,height,desktopPreferences\.get\(\)\.preferences\.uiScale,compactActive\?"compact":immersiveActive\?"immersive":"normal"\);/);
+  assert.match(main, /const zoom=scaledUiZoom\(width,height,desktopPreferences\.get\(\)\.preferences\.uiScale,windowModes\.compact\?"compact":windowModes\.immersive\?"immersive":"normal"\);/);
   // The online view keeps following the main page's zoom.
   assert.match(main, /if\(onlineView&&!onlineView\.webContents\.isDestroyed\(\)\)onlineView\.webContents\.setZoomFactor\(zoom\);/);
-  assert.match(main, /if \(result\.preferences\.uiScale !== previousScale\) syncWindowFit\(\);/);
+  assert.match(read("electron/ipc/desktopPreferencesIpc.ts"), /if \(result\.preferences\.uiScale !== previousScale\) syncWindowFit\(\);/);
+  assert.match(main, /registerDesktopPreferencesIpc\(\{ getMainWindow: \(\) => mainWindow, desktopPreferences, syncWindowFit,/);
   // The setting goes through the sender-checked preferences IPC.
   const setting = read("src/components/UiScaleSetting.tsx");
   assert.match(setting, /api\.update\(\{ uiScale: next \}\)/);

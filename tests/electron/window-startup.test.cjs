@@ -11,6 +11,8 @@ const vm = require("node:vm");
 const { EventEmitter } = require("node:events");
 const { pathToFileURL } = require("node:url");
 const ts = require("typescript");
+const { loadMainModule } = require("../helpers/loadMainModule.cjs");
+const { readMainProcessSource } = require("../helpers/mainProcessSource.cjs");
 
 const mainSource = fs.readFileSync(path.resolve(__dirname, "../../electron/main.ts"), "utf8");
 function sourceBlock(startText, endText) {
@@ -56,8 +58,8 @@ function harness(t, { work = { x: 0, y: 0, width: 1280, height: 672 }, stored, p
     setSize(width, height) { this.bounds = { ...this.bounds, width, height }; this.emit("resize"); }
     setAlwaysOnTop(on, level) { this.top = [on, level]; } isAlwaysOnTop() { return Boolean(this.top?.[0]); }
     setMinimumSize() {} setResizable() {}
-    hookWindowMessage(message, callback) { (this.hooks ||= {})[message] = callback; } setHasShadow() {}
-    showInactive() { this.visible = true; } hide() { this.visible = false; } destroy() {}
+    hookWindowMessage(message, callback) { (this.hooks ||= {})[message] = callback; } setHasShadow() {} setBackgroundMaterial() {}
+    showInactive() { this.visible = true; } hide() { this.visible = false; } destroy() { this.destroyed = true; }
     // Any z-order call is recorded: a drag must never restack the main window.
     moveAbove(id) { (this.restacked ||= []).push(["moveAbove", id]); } moveTop() { (this.restacked ||= []).push(["moveTop"]); }
     getMediaSourceId() { return "window:1:0"; }
@@ -67,32 +69,42 @@ function harness(t, { work = { x: 0, y: 0, width: 1280, height: 672 }, stored, p
   const preferencesState = { alwaysOnTop: false, rememberWindowState: true, mediaKeysEnabled: true, closeBehavior: "tray", ...preferences };
   const windowFit = require("../../dist-electron/windowFit");
   const machine = require("../../dist-electron/windowStateMachine");
+  const screen = { on() {}, removeListener() {}, getDisplayMatching: () => display, getAllDisplays: () => [display],
+    getCursorScreenPoint: () => ({ ...context.cursor }), getDisplayNearestPoint: () => display };
+  const fakeSetImmediate = callback => immediates.push(callback);
+  // main.ts's own wiring of the window's modes, surface and caption drags runs below, with the real classes.
+  const fakes = {
+    electron: {
+      BrowserWindow: FakeWindow, screen,
+      ipcMain: { on: (name, handler) => handlers.set(name, handler), handle: (name, handler) => handlers.set(name, handler) }
+    },
+    modules: {
+      nativeWindowOutline: { applyNativeWindowOutline() {}, setNativeAccentAcrylic() {}, restoreNativeTransparency() {} },
+      windowDragSnap: { ...require("../../dist-electron/windowDragSnap"), readWindowsSnapEnabled: async () => snapEnabled }
+    },
+    globals: { setImmediate: fakeSetImmediate, process: { platform: "win32", env: {} } }
+  };
   const context = vm.createContext({
     ...windowFit, ...machine,
-    syncWindowFit() {}, windowResize: { end() {} }, displayLog: { schedule() {}, dispose() {} },
+    ...loadMainModule("captionDragSnap", fakes), ...loadMainModule("windowModes", fakes), ...loadMainModule("windowSurface", fakes),
+    ...loadMainModule("ipc/windowControlsIpc", fakes),
+    syncWindowFit() {}, windowFitTimer: undefined, windowResize: { end() {} }, displayLog: { schedule() {}, dispose() {} },
     fs, path, pathToFileURL, __dirname: path.resolve(__dirname, "../../dist-electron"),
     process: { env: {}, platform: "win32" }, desktopPreferences: { get: () => ({ ok: true, preferences: preferencesState }) },
-    earControllers: new WeakMap(),
-    applyNativeWindowOutline() {}, writeLog() {}, sendToMainWindow() {},
+    writeLog() {}, sendToMainWindow() {},
     windowStatePath: () => stateFile,
-    screen: { on() {}, removeListener() {}, getDisplayMatching: () => display, getAllDisplays: () => [display],
-      getCursorScreenPoint: () => ({ ...context.cursor }), getDisplayNearestPoint: () => display },
-    cursor: { x: 0, y: 0 }, clickThrough: false,
-    ...require("../../dist-electron/windowDragSnap"), readWindowsSnapEnabled: async () => snapEnabled,
+    screen, cursor: { x: 0, y: 0 },
     BrowserWindow: FakeWindow, mainWindow: null, mainWindowStartupComplete: startupComplete, externalOpens: { rendererLoading() {} },
-    compactActive: false, immersiveActive: false, compactPreviousTop: false, trayConcealed: false, isQuitting: false,
+    trayConcealed: false, isQuitting: false,
     resolveAppIconPath: () => null, app: { quit() {} },
     safeExternalUrl: () => false, sameOriginNavigation: () => false, shell: { openExternal() {} },
-    scheduleOnlineBoundsResync() {}, setWindowGlass() {}, currentWindowGlass: "mica",
-    ipcMain: { on: (name, handler) => handlers.set(name, handler) },
+    scheduleOnlineBoundsResync() {},
     setTimeout: callback => { timers.add(callback); return callback; }, clearTimeout: callback => timers.delete(callback),
-    setImmediate: callback => immediates.push(callback)
+    setImmediate: fakeSetImmediate
   });
   vm.runInContext(sourceBlock("function loadWindowState()", "function emitBrowserState()")
-    + sourceBlock("function refreshWindowOutline()", "function setWindowGlass(")
     + sourceBlock("function createWindow()", "function resolveAppIconPath()")
-    + sourceBlock('  ipcMain.on("window:compact",', '  ipcMain.on("window:click-through",')
-    + sourceBlock('  ipcMain.on("window:immersive",', "  const trustedWindowSender"), context);
+    + sourceBlock("  registerWindowControlsIpc({", "  registerDesktopPreferencesIpc("), context);
   return {
     context, constructed, handlers, stateFile,
     get window() { return context.mainWindow; },
@@ -154,7 +166,7 @@ test("always-on-top uses a level Windows keeps above the taskbar, at startup and
   h.context.createWindow();
   assert.equal("alwaysOnTop" in h.window.options, false, "the constructor option would use the floating level");
   assert.deepEqual(h.window.top, [true, "pop-up-menu"]);
-  const calls = mainSource.match(/setAlwaysOnTop\([^)]*\)/g).filter(call => !/setAlwaysOnTop\(enabled\)$/.test(call));
+  const calls = readMainProcessSource().match(/setAlwaysOnTop\([^)]*\)/g).filter(call => !/setAlwaysOnTop\(enabled(?:: boolean)?\)$/.test(call));
   assert.ok(calls.length >= 5);
   for (const call of calls) assert.match(call, /, "pop-up-menu"\)$/, call);
 });
@@ -334,6 +346,26 @@ test("a drop on a side edge fills that half; dragging it away brings back the si
   assert.deepEqual(d.w.bounds, { x: 1100, y: 0, width: 1100, height: 1400 });
 });
 
+test("closing the window ends the drag and destroys the outline", t => {
+  const d = dragHarness(t, { stored: { x: 100, y: 90, width: 1300, height: 850, maximized: false } });
+  d.begin({ x: 700, y: 110 });
+  d.step({ x: 900, y: 0 }, { x: 300, y: -20 });
+  d.w.emit("closed");
+  assert.equal(d.preview.destroyed, true);
+  d.end();
+  assert.equal(d.w.isMaximized(), false, "no drop is left to act on");
+});
+
+test("the outline window runs no script, takes no input and goes nowhere", t => {
+  const d = dragHarness(t, { stored: { x: 100, y: 90, width: 1300, height: 850, maximized: false } });
+  d.begin({ x: 700, y: 110 });
+  assert.deepEqual(d.preview.options.webPreferences, { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false });
+  assert.equal(d.preview.options.focusable, false);
+  let prevented = 0;
+  d.preview.webContents.emit("will-navigate", { preventDefault() { prevented++; } });
+  assert.equal(prevented, 1);
+});
+
 test("no maximize for a click without a drag, a cancelled drag, Windows' snapping switched off, or compact mode", async t => {
   // A floating window already at the top of the screen, clicked on its top row.
   const click = dragHarness(t, { stored: { x: 100, y: 0, width: 1300, height: 850, maximized: false } });
@@ -357,7 +389,8 @@ test("no maximize for a click without a drag, a cancelled drag, Windows' snappin
   assert.equal(off.w.isMaximized(), false);
   // Compact mode never takes part.
   const compact = dragHarness(t, { stored: { x: 100, y: 90, width: 1300, height: 850, maximized: true } });
-  compact.context.compactActive = true;
+  compact.handlers.get("window:compact")({}, true);
+  compact.w.maximize(); // filling the screen, a drag would otherwise pull the window off the edge
   compact.begin({ x: 1100, y: 20 });
   assert.equal(compact.step({ x: 1110, y: 200 }), false);
 });

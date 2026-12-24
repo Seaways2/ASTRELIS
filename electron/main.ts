@@ -1,7 +1,8 @@
-import { attachPawOutline } from "./pawOutline";
 import { centredDefaultBounds, fillsDisplay, fitWindowBounds, isCollapsedCornerBounds, restorableNormalBounds, scaledUiZoom } from "./windowFit";
 import { WindowStateMachine, maximizeToggleRestores, type WindowSnapshot } from "./windowStateMachine";
-import { CaptionDrag, readWindowsSnapEnabled, sameBounds, snapPreviewBounds, snapTargetAt } from "./windowDragSnap";
+import { CaptionDragSnap } from "./captionDragSnap";
+import { WindowModes } from "./windowModes";
+import { WindowSurface } from "./windowSurface";
 import { FolderVisibility } from "./FolderVisibility";
 import { restoreVisibleLibrary } from "./library/migration/RestoreVisibleLibrary";
 import { switchVstProfile, vstStateDirectory, vstStateFileForPlugin } from "./vstProfiles";
@@ -14,10 +15,9 @@ import { DipWindowResize } from "./windowGeometry";
 import { onlineOutputSetupScript } from "./onlineMediaOutput";
 import { installedDataPath } from "./installedDataPath";
 import { matchingBrowserOutputDevice, type BrowserOutputDevice } from "./outputDeviceMatching";
-import { applyNativeWindowOutline, setNativeAccentAcrylic, restoreNativeTransparency } from "./nativeWindowOutline";
 import { onlineVolumeScript } from "./onlineVolume";
 import { onlinePlayerTimelineScript, onlinePlayerSeekScript } from "./onlinePlayerTimeline";
-import { app, BrowserWindow, safeStorage, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, protocol, screen, session, shell, Tray, utilityProcess, WebContentsView, type Display, type IpcMainEvent, type WebContents } from "electron";
+import { app, BrowserWindow, safeStorage, dialog, globalShortcut, ipcMain, Menu, nativeImage, protocol, screen, session, shell, Tray, utilityProcess, WebContentsView, type Display, type IpcMainEvent, type WebContents } from "electron";
 import { createDisplayLogging } from "./displayLogging";
 import { configureNeteaseSession } from "./neteaseApi";
 import fs from "node:fs";
@@ -46,7 +46,7 @@ import { ExternalOpenThrottle, applyOnlineSessionPolicy, onlineNavigationAllowed
 import { ScannedPluginPolicy } from "./security/PluginPathPolicy";
 import { RateLimitedLog, RendererConsoleLog, RendererPlaybackLog, RotatingLogFile, VISUALIZER_CONSOLE_PREFIX } from "./logFile";
 import { AuthorizedFileStore } from "./security/AuthorizedFileStore";
-import { DesktopMediaKeys, DesktopPreferenceService, defaultDesktopPreferences } from "./desktopPreferences";
+import { DesktopMediaKeys, DesktopPreferenceService } from "./desktopPreferences";
 import { AUDIO_EXTENSIONS, externalAudioPaths } from "./externalOpenPaths";
 import { ExternalOpenQueue } from "./externalOpenQueue";
 import { nativePluginHostPath, pluginQuarantinePath, pluginScanCachePath } from "./pluginScanService";
@@ -62,6 +62,8 @@ import { loadQqApi } from "./online/qq/loader";
 import { validateQqSession } from "./online/providers/qq";
 import { registerMediaMetadataIpc } from "./ipc/mediaMetadataIpc";
 import { registerVstPluginIpc } from "./ipc/vstPluginIpc";
+import { registerWindowControlsIpc } from "./ipc/windowControlsIpc";
+import { registerDesktopPreferencesIpc } from "./ipc/desktopPreferencesIpc";
 import { registerExternalOpenIpc } from "./ipc/externalOpenIpc";
 import { registerAudioCacheIpc } from "./ipc/audioCacheIpc";
 import { registerAudioConvertIpc } from "./ipc/audioConvertIpc";
@@ -155,10 +157,10 @@ const externalOpens = new ExternalOpenQueue(externalAudioPaths(process.argv), {
   getMainWindow: () => mainWindow, showMainWindow, sendToMainWindow, writeLog,
   authorizeFile: file => localMediaAccess?.authorizeFile(file)
 });
-const windowResize = new DipWindowResize(() => mainWindow, () => screen.getCursorScreenPoint(),
+const windowResize: DipWindowResize = new DipWindowResize(() => mainWindow, () => screen.getCursorScreenPoint(),
   () => Boolean(mainWindow && !mainWindow.isDestroyed() && !mainWindow.isMaximized()
-    && !mainWindow.isMinimized() && !windowInFullscreen && !compactActive && !clickThrough
-    && (immersiveActive || earControllers.has(mainWindow))));
+    && !mainWindow.isMinimized() && !windowInFullscreen && !windowModes.compact && !windowModes.clickThrough
+    && (windowModes.immersive || windowSurface.hasEars(mainWindow))));
 let onlineView: WebContentsView | null = null;
 /**
  * What the embedded YouTube view is for: the web player ("web"), or only the
@@ -178,11 +180,7 @@ let youtubeStreamHost: YouTubeStreamHost | undefined;
 /** The OBS pages and Spout senders (liveOutput/): off unless the user turned them on. */
 let liveOutput: LiveOutputHandle | undefined;
 
-let clickThrough = false;
-let compactPreviousTop = false;
-let compactActive = false;
 let trayConcealed = false;
-let immersiveActive = false;
 let onlineVolume = .72;
 let onlineMuted = false;
 let onlineOutputDeviceId = "default";
@@ -192,15 +190,7 @@ let tray: Tray | null = null;
 let isQuitting = false;
 const desktopMediaKeys = new DesktopMediaKeys(globalShortcut, action => sendToMainWindow("media-key", action));
 const desktopPreferences = new DesktopPreferenceService(path.join(app.getPath("userData"), "desktop-preferences.json"), {
-  // Every topmost call names "pop-up-menu": Electron's default "floating" level
-  // re-inserts the window behind the taskbar on each activation, and Windows
-  // then drops WS_EX_TOPMOST whenever the taskbar itself is not topmost.
-  setAlwaysOnTop(enabled) {
-    if (compactActive) {
-      compactPreviousTop = enabled;
-      mainWindow?.setAlwaysOnTop(true, "pop-up-menu");
-    } else mainWindow?.setAlwaysOnTop(enabled, "pop-up-menu");
-  },
+  setAlwaysOnTop: enabled => windowModes.setAlwaysOnTop(enabled),
   setMediaKeysEnabled: enabled => desktopMediaKeys.setEnabled(enabled)
 });
 let nativeAudioActive = false;
@@ -212,7 +202,6 @@ let rendererPcmCaptureActive = false;
 let pcmDiagnostics: PcmDiagnostics | null = null;
 let onlineBoundsSyncTimer: NodeJS.Timeout | undefined;
 let pluginStateFlushStarted = false;
-let currentWindowGlass: "acrylic" | "mica" | "none" = "mica";
 let nativeAudioCommandQueue: Promise<void> = Promise.resolve();
 const audioRoutes = new AudioRouteCoordinator();
 // Plugin paths from a renderer are loaded by the unsandboxed native host only after a scan accepted them.
@@ -326,7 +315,7 @@ function windowSnapshot(window: BrowserWindow): WindowSnapshot {
   return {
     bounds, normalBounds: window.getNormalBounds(), display: screen.getDisplayMatching(bounds),
     minimized: window.isMinimized(), maximized: window.isMaximized(), fullScreen: window.isFullScreen(),
-    concealed: trayConcealed, compact: compactActive, immersive: immersiveActive, htmlFullscreen: windowInFullscreen
+    concealed: trayConcealed, compact: windowModes.compact, immersive: windowModes.immersive, htmlFullscreen: windowInFullscreen
   };
 }
 /**
@@ -362,123 +351,14 @@ function toggleMaximize(window: BrowserWindow, source: "button" | "caption", res
   writeLog("WINDOW", `toggle maximize (${source}): ${before} -> ${describeWindow(window)}`);
 }
 
-// Drag to the top edge to maximize or to a side to fill that half, drag a
-// maximized or snapped window away to restore it (electron/windowDragSnap.ts
-// says why Windows does none of it for this window).
-let captionDrag: CaptionDrag | undefined;
-/** The half the window was last snapped to and the floating bounds from before; a drag away from it restores those. */
-let sideSnap: { bounds: Electron.Rectangle; restore: Electron.Rectangle } | undefined;
-let windowsSnapEnabled = true;
-const refreshWindowsSnapSetting = () => { void readWindowsSnapEnabled().then(enabled => { windowsSnapEnabled = enabled; }); };
-let snapPreview: BrowserWindow | null = null;
-let snapPreviewShown = false;
-// A static outline: no script, nothing loaded from anywhere.
-const SNAP_PREVIEW_PAGE = `data:text/html;charset=utf-8,${encodeURIComponent(
-  "<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">"
-  + "<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}"
-  // Drawn over the dragged window too: a clear border and only a light tint.
-  + "div{box-sizing:border-box;height:100%;border:2px solid rgba(255,255,255,.6);border-radius:8px;background:rgba(150,196,208,.12)}</style><div></div>")}`;
-
-function snapPreviewWindow() {
-  if (snapPreview && !snapPreview.isDestroyed()) return snapPreview;
-  const preview = new BrowserWindow({
-    show: false, frame: false, transparent: true, thickFrame: false, hasShadow: false, roundedCorners: false,
-    resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
-    focusable: false, skipTaskbar: true, backgroundColor: "#00000000",
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false }
-  });
-  preview.setIgnoreMouseEvents(true);
-  // Over every window, a topmost main window and fullscreen programs included (see showSnapPreview).
-  preview.setAlwaysOnTop(true, "pop-up-menu");
-  preview.webContents.on("will-navigate", event => event.preventDefault());
-  preview.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  void preview.loadURL(SNAP_PREVIEW_PAGE).catch(error => writeLog("WINDOW", `snap preview failed to load: ${error instanceof Error ? error.message : String(error)}`));
-  snapPreview = preview;
-  return preview;
-}
-
-function showSnapPreview(bounds: Electron.Rectangle) {
-  const preview = snapPreviewWindow();
-  preview.setBounds(bounds, false);
-  if (snapPreviewShown) return;
-  // The outline is a topmost click-through overlay drawn over everything,
-  // the dragged window included, and the main window's z-order is never
-  // touched. 2.19.8 put the outline behind the main window with
-  // mainWindow.moveAbove(outline): that inserts after whatever lies above the
-  // outline, a hidden outline can sit at the bottom of the z-order, and the
-  // main window sank behind a fullscreen program while dragging (user
-  // report). moveTop() is no way out either: on Windows it re-sets the
-  // window's position and size from DIP values as if they were pixels.
-  preview.showInactive();
-  snapPreviewShown = true;
-}
-
-function hideSnapPreview() {
-  if (snapPreviewShown && snapPreview && !snapPreview.isDestroyed()) snapPreview.hide();
-  snapPreviewShown = false;
-}
-
-/** A caption drag began (SC_MOVE | HTCAPTION, before Windows' move loop runs). */
-function beginCaptionDrag(window: BrowserWindow) {
-  hideSnapPreview();
-  captionDrag = undefined;
-  if (compactActive || clickThrough || windowInFullscreen || window.isFullScreen() || window.isMinimized()) return;
-  const snapshot = windowSnapshot(window);
-  const filled = maximizeToggleRestores(snapshot);
-  const snapped = !filled && sideSnap && sameBounds(snapshot.bounds, sideSnap.bounds) ? sideSnap : undefined;
-  captionDrag = new CaptionDrag({
-    cursor: screen.getCursorScreenPoint(), bounds: snapshot.bounds, detaches: filled || Boolean(snapped),
-    restore: filled ? windowState.restoreBounds(snapshot) : snapped ? snapped.restore : snapshot.bounds
-  });
-  // Ready before the cursor reaches the edge; never created inside a move step.
-  if (windowsSnapEnabled) setImmediate(() => { if (captionDrag) snapPreviewWindow(); });
-}
-
-/** A WM_MOVING step of the caption drag (Electron's will-move). */
-function captionDragStep(window: BrowserWindow, event: Electron.Event) {
-  const drag = captionDrag;
-  if (!drag) return;
-  const cursor = screen.getCursorScreenPoint();
-  const decision = drag.move(cursor);
-  if (decision.bounds) window.setBounds(decision.bounds, false);
-  if (decision.prevent) event.preventDefault();
-  const target = snapTargetAt(cursor, screen.getDisplayNearestPoint(cursor), screen.getAllDisplays());
-  if (drag.snaps(target, windowsSnapEnabled)) showSnapPreview(snapPreviewBounds(target.bounds));
-  else hideSnapPreview();
-}
-
-/** Windows' move loop ended (WM_EXITSIZEMOVE): snap on a drop at a screen edge. */
-function endCaptionDrag(window: BrowserWindow) {
-  const drag = captionDrag;
-  captionDrag = undefined;
-  hideSnapPreview();
-  if (!drag) return;
-  const cursor = screen.getCursorScreenPoint(), finalBounds = window.getBounds();
-  const display = screen.getDisplayNearestPoint(cursor);
-  const drop = drag.drop(snapTargetAt(cursor, display, screen.getAllDisplays()), finalBounds, windowsSnapEnabled);
-  if (drag.wasRestored) writeLog("WINDOW", `drag restored a maximized or snapped window to ${JSON.stringify(drop.restore)}`);
-  refreshWindowsSnapSetting();
-  const target = drop.target;
-  if (!target) return;
-  setImmediate(() => {
-    if (mainWindow !== window || window.isDestroyed() || compactActive) return;
-    const before = describeWindow(window);
-    if (target.kind !== "maximize") {
-      window.setBounds(target.bounds, false);
-      // What Windows applied (its minimum size, DPI rounding) is what a later drag recognizes.
-      sideSnap = { bounds: window.getBounds(), restore: drop.restore };
-      writeLog("WINDOW", `drop on the ${target.kind} edge snapped: ${before} -> ${describeWindow(window)}`);
-      return;
-    }
-    // Electron maximizes onto the display nearest the window; make that the one under the cursor.
-    // drop.restore already lies inside that display's work area.
-    if (screen.getDisplayMatching(window.getBounds()).id !== display.id) window.setBounds(drop.restore, false);
-    window.maximize();
-    // Restoring later returns to the drop spot pulled onto this screen, not Electron's half-off-screen rectangle.
-    windowState.rememberFloating(drop.restore);
-    writeLog("WINDOW", `drop on the top edge maximized: ${before} -> ${describeWindow(window)}`);
-  });
-}
+const windowModes: WindowModes = new WindowModes({ getMainWindow: () => mainWindow, windowResize, windowState, windowSnapshot, syncWindowFit, sendToMainWindow });
+const windowSurface = new WindowSurface({
+  getMainWindow: () => mainWindow, isImmersive: () => windowModes.immersive, isInFullscreen: () => windowInFullscreen, writeLog
+});
+const captionDragSnap = new CaptionDragSnap({
+  getMainWindow: () => mainWindow, isCompact: () => windowModes.compact, isClickThrough: () => windowModes.clickThrough,
+  isInFullscreen: () => windowInFullscreen, windowState, windowSnapshot, describeWindow, writeLog
+});
 
 function emitBrowserState() {
   if (!mainWindow || !onlineView || onlineView.webContents.isDestroyed()) return;
@@ -713,7 +593,7 @@ let preferredNormalSize: {width:number;height:number} | undefined;
 function syncWindowFit(clamp = false, restoreSize = false) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const work = screen.getDisplayMatching(mainWindow.getBounds()).workArea;
-  if (!compactActive && !immersiveActive) {
+  if (!windowModes.compact && !windowModes.immersive) {
     mainWindow.setMinimumSize(Math.min(640,work.width),Math.min(400,work.height));
     if(clamp && !mainWindow.isMaximized() && !mainWindow.isFullScreen()) {
       const bounds=mainWindow.getBounds(),fit=fitWindowBounds(restoreSize && preferredNormalSize ? {...bounds,...preferredNormalSize} : bounds,work);
@@ -729,7 +609,7 @@ function syncWindowFit(clamp = false, restoreSize = false) {
     if(target!==mainWindow||target.isDestroyed())return;
     const [width,height]=target.getContentSize();
     // The appearance page's interface size multiplies the fitted zoom (not in the compact window).
-    const zoom=scaledUiZoom(width,height,desktopPreferences.get().preferences.uiScale,compactActive?"compact":immersiveActive?"immersive":"normal");
+    const zoom=scaledUiZoom(width,height,desktopPreferences.get().preferences.uiScale,windowModes.compact?"compact":windowModes.immersive?"immersive":"normal");
     target.webContents.setZoomFactor(zoom);
     if(onlineView&&!onlineView.webContents.isDestroyed())onlineView.webContents.setZoomFactor(zoom);
     scheduleOnlineBoundsResync();
@@ -793,7 +673,7 @@ function createWindow() {
     }
   });
 
-  // The constructor option would use the "floating" level; see setAlwaysOnTop above.
+  // The constructor option would use the "floating" level; see WindowModes.setAlwaysOnTop.
   if (desktopPreferences.get().preferences.alwaysOnTop) mainWindow.setAlwaysOnTop(true, "pop-up-menu");
 
   // Chromium's caption double-click reaches this transparent HWND as
@@ -808,7 +688,7 @@ function createWindow() {
     const command = wParam.readUInt32LE(0);
     // SC_MOVE | HTCAPTION: a titlebar drag is starting (a keyboard move is SC_MOVE alone).
     if (command === 0xF012) {
-      beginCaptionDrag(hookedWindow);
+      captionDragSnap.begin(hookedWindow);
       return;
     }
     if (command !== 0xF032 && command !== 0xF122) {
@@ -822,7 +702,7 @@ function createWindow() {
     const restores = maximizeToggleRestores(windowSnapshot(hookedWindow));
     setImmediate(() => {
       if (mainWindow !== hookedWindow || hookedWindow.isDestroyed()) return;
-      if (compactActive) {
+      if (windowModes.compact) {
         writeLog("WINDOW", `caption double-click 0x${command.toString(16)} ignored in compact mode`);
         return;
       }
@@ -830,16 +710,10 @@ function createWindow() {
     });
   });
   // The caption drag's move steps and its end (WM_EXITSIZEMOVE).
-  mainWindow.on("will-move", event => captionDragStep(hookedWindow, event));
-  mainWindow.hookWindowMessage(0x0232, () => endCaptionDrag(hookedWindow));
-  mainWindow.on("closed", () => {
-    captionDrag = undefined;
-    sideSnap = undefined;
-    snapPreviewShown = false;
-    if (snapPreview && !snapPreview.isDestroyed()) snapPreview.destroy();
-    snapPreview = null;
-  });
-  refreshWindowsSnapSetting();
+  mainWindow.on("will-move", event => captionDragSnap.step(hookedWindow, event));
+  mainWindow.hookWindowMessage(0x0232, () => captionDragSnap.end(hookedWindow));
+  mainWindow.on("closed", () => captionDragSnap.windowClosed());
+  captionDragSnap.refreshWindowsSnapSetting();
 
   // A cancelled pointer gesture must never survive focus, mode or renderer changes.
   mainWindow.on("blur", () => windowResize.end());
@@ -851,10 +725,10 @@ function createWindow() {
   mainWindow.webContents.on("console-message", (_event, _level, message) => {
     if (!rendererPlaybackLog.accept(message)) rendererVisualizerLog.accept(message);
   });
-  refreshWindowOutline();
+  windowSurface.refreshOutline();
   // DWM rounds the floating window; a screen-filling window must be square.
   const syncWindowOutline = () => {
-    try { refreshWindowOutline(); }
+    try { windowSurface.refreshOutline(); }
     catch (error) { writeLog("WINDOW", `Window outline update failed: ${error instanceof Error ? error.message : String(error)}`); }
   };
   // The window events come before Electron resizes the window to the display,
@@ -904,7 +778,7 @@ function createWindow() {
   };
   const refreshMaximizedAppearance = (maximized: boolean) => {
     sendToMainWindow("window:maximized-state", maximized);
-    setWindowGlass(currentWindowGlass);
+    windowSurface.reapplyGlass();
   };
   // Electron fires no maximize/unmaximize event when the emulated state changes
   // through setBounds (restoring overwritten bounds, a manual resize or snap),
@@ -1004,7 +878,7 @@ function createWindow() {
     syncWindowFit(true);
     sendToMainWindow("window:maximized-state", windowState.fillsScreen);
     emitPresentationState();
-    setWindowGlass(currentWindowGlass);
+    windowSurface.reapplyGlass();
   });
   mainWindow.webContents.on("did-start-loading", () => externalOpens.rendererLoading());
   mainWindow.on("close", () => {
@@ -1105,44 +979,6 @@ function mainWindowHandle() {
   if (!mainWindow) return 0;
   const handle = mainWindow.getNativeWindowHandle();
   return Number(handle.length >= 8 ? handle.readBigUInt64LE(0) : BigInt(handle.readUInt32LE(0)));
-}
-
-function setClickThrough(enabled: boolean) {
-  windowResize.end();
-  clickThrough = enabled;
-  mainWindow?.setIgnoreMouseEvents(enabled, { forward: true });
-  sendToMainWindow("window:click-through-state", enabled);
-}
-
-const earControllers = new WeakMap<BrowserWindow, ReturnType<typeof attachPawOutline>>();
-function refreshWindowOutline() {
-  if (!mainWindow || mainWindow.isDestroyed() || process.platform !== "win32") return;
-  mainWindow.setHasShadow(false);
-  const bounds = mainWindow.getBounds();
-  const ears = earControllers.get(mainWindow);
-  applyNativeWindowOutline(mainWindow, fillsDisplay(bounds, screen.getDisplayMatching(bounds)), ears?.raised());
-  // The native outline resets SetWindowRgn on restore and material changes.
-  ears?.sync();
-}
-
-function setWindowGlass(material: "acrylic" | "mica" | "none") {
-  currentWindowGlass = material;
-  if (!mainWindow || process.platform !== "win32") return;
-  try {
-    refreshWindowOutline();
-    if (material === "acrylic") {
-      // Desktop Acrylic has a known black flash on maximized frameless
-      // Electron windows. Use Win32 Accent Acrylic for this option instead.
-      mainWindow.setBackgroundMaterial("none");
-      setNativeAccentAcrylic(mainWindow, true);
-    } else {
-      setNativeAccentAcrylic(mainWindow, false);
-      mainWindow.setBackgroundMaterial(material);
-      if (material === "none") restoreNativeTransparency(mainWindow);
-    }
-  } catch {
-    writeLog("WINDOW", "Native Acrylic is unavailable; using CSS glass fallback");
-  }
 }
 
 app.whenReady().then(async () => {
@@ -1748,74 +1584,17 @@ app.whenReady().then(async () => {
   });
   registerMediaProtocols({ localMediaAccess, onlineStreams: { registry: onlineRegistry, cache: onlineStreamCache }, writeLog });
   writeLog("INFO", `ASTRELIS ${app.getVersion()} started`);
-  globalShortcut.register("CommandOrControl+Shift+L", () => setClickThrough(!clickThrough));
-  ipcMain.on("window:minimize", () => mainWindow?.minimize());
-  ipcMain.on("window:maximize", () => { if (mainWindow) toggleMaximize(mainWindow, "button"); });
-  ipcMain.on("window:immersive", (_, enabled: boolean) => {
-    windowResize.end();
-    if (!mainWindow) return;
-    if (enabled && !immersiveActive) {
-      windowState.enterMode("immersive", windowSnapshot(mainWindow));
-      immersiveActive = true;
-      mainWindow.setMinimumSize(640, 360);
-      syncWindowFit();
-      return;
-    }
-    if (!enabled && immersiveActive) {
-      immersiveActive = false;
-      mainWindow.setMinimumSize(640, 400);
-      // Immersive mode never changes the size itself; a maximize or restore the
-      // user made in it stands, so the floating bounds apply only when not maximized.
-      const restore = windowState.leaveMode("immersive");
-      if (restore && !mainWindow.isMaximized()) mainWindow.setBounds(restore.bounds, true);
-      syncWindowFit(true);
+  globalShortcut.register("CommandOrControl+Shift+L", () => windowModes.setClickThrough(!windowModes.clickThrough));
+  registerWindowControlsIpc({
+    getMainWindow: () => mainWindow, windowModes, windowSurface, windowResize, toggleMaximize,
+    rememberNormalSize: size => { preferredNormalSize = size; },
+    setDisplayLanguage(language) {
+      displayLanguage = language;
+      refreshDisplayName();
+      updateInstallDisplayName(language);
     }
   });
-  const trustedWindowSender = (event: IpcMainEvent) => Boolean(mainWindow
-    && event.sender === mainWindow.webContents && event.senderFrame === mainWindow.webContents.mainFrame);
-  ipcMain.on("window:resize-start", (event, edge: string) => {
-    if (!trustedWindowSender(event) || !mainWindow) return;
-    // Only the top edge moves away from Windows’ native resize border.
-    if (immersiveActive || (earControllers.get(mainWindow)?.raised() && ["n", "ne", "nw"].includes(edge))) {
-      windowResize.begin(edge);
-    }
-  });
-  ipcMain.on("window:resize-move", event => {
-    if (trustedWindowSender(event)) {
-      windowResize.update();
-      if(mainWindow&&!compactActive&&!immersiveActive&&!mainWindow.isMaximized()) {
-        const {width,height}=mainWindow.getBounds();preferredNormalSize={width,height};
-      }
-    }
-  });
-  ipcMain.on("window:resize-end", event => {
-    if (trustedWindowSender(event)) windowResize.end();
-  });
-  ipcMain.on("window:close", () => mainWindow?.close());
-  const trustedPreferencesSender = (event: Electron.IpcMainInvokeEvent | IpcMainEvent) => Boolean(
-    mainWindow && event.sender === mainWindow.webContents && event.senderFrame === mainWindow.webContents.mainFrame
-  );
-  const publishDesktopPreferences = () => {
-    sendToMainWindow("desktop-preferences:changed", desktopPreferences.get().preferences);
-  };
-  ipcMain.handle("desktop-preferences:get", event => trustedPreferencesSender(event)
-    ? desktopPreferences.get()
-    : { ok: false, preferences: { ...defaultDesktopPreferences }, error: "不允许访问桌面设置" });
-  ipcMain.handle("desktop-preferences:update", (event, patch: unknown) => {
-    if (!trustedPreferencesSender(event))
-      return { ok: false, preferences: { ...defaultDesktopPreferences }, error: "不允许更改桌面设置" };
-    const previousScale = desktopPreferences.get().preferences.uiScale;
-    const result = desktopPreferences.update(patch);
-    publishDesktopPreferences();
-    if (result.preferences.uiScale !== previousScale) syncWindowFit();
-    return result;
-  });
-  ipcMain.on("window:always-on-top", (event, enabled: unknown) => {
-    if (!trustedPreferencesSender(event)) return;
-    const result = desktopPreferences.update({ alwaysOnTop: enabled });
-    if (!result.ok) writeLog("SETTINGS", result.error || "Always-on-top update failed");
-    publishDesktopPreferences();
-  });
+  registerDesktopPreferencesIpc({ getMainWindow: () => mainWindow, desktopPreferences, syncWindowFit, sendToMainWindow, writeLog });
   registerExternalOpenIpc({ getMainWindow: () => mainWindow, externalOpens, writeLog });
   const trustedOnlineIpcSender = (event: IpcMainEvent) => {
     // A view open only to sign in plays nothing here: its reports never reach the player.
@@ -2167,18 +1946,6 @@ app.whenReady().then(async () => {
     return result;
   });
   ipcMain.handle("audio-route:status", () => ({ ok: true, route: audioRoutes.snapshot() }));
-  // Never accept arbitrary window regions from renderer content.
-  ipcMain.handle("window:paw-band",(event, fraction: number) => {
-    const win=mainWindow;
-    if (!win || win.isDestroyed() || win.webContents !== event.sender || event.senderFrame !== win.webContents.mainFrame) return false;
-    let controller=earControllers.get(win);
-    if (!controller) {
-      controller=attachPawOutline(win,refreshWindowOutline);
-      earControllers.set(win,controller);
-    }
-    return controller(currentWindowGlass==="none" && !immersiveActive && !windowInFullscreen ? fraction : 0);
-  });
-  ipcMain.on("window:glass", (_, material: "acrylic" | "mica" | "none") => setWindowGlass(material));
   ipcMain.handle("dialog:confirm-plugin-removal", async (_, rawName: unknown) => {
     if (!mainWindow) return false;
     const name = typeof rawName === "string" && rawName.trim() ? rawName.trim().slice(0, 180) : "该插件";
@@ -2242,49 +2009,6 @@ app.whenReady().then(async () => {
     openExternal: url => shell.openExternal(url),
     onChange: state => sendToMainWindow("update-check:changed", state),
     log: message => writeLog("UPDATE", message)
-  });
-  ipcMain.on("window:display-language", (event, language: unknown) => {
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) return;
-    if (language !== "zh-CN" && language !== "en-US" && language !== "ja-JP") return;
-    displayLanguage = language;
-    refreshDisplayName();
-    updateInstallDisplayName(language);
-  });
-  ipcMain.on("window:theme", (_, theme: "dark" | "light" | "system") => {
-    nativeTheme.themeSource = theme;
-  });
-  ipcMain.on("window:compact", (_, enabled: boolean) => {
-    windowResize.end();
-    if (!mainWindow) return;
-    if (enabled) {
-      windowState.enterMode("compact", windowSnapshot(mainWindow));
-      compactActive = true;
-      compactPreviousTop = mainWindow.isAlwaysOnTop();
-      if (mainWindow.isMaximized()) mainWindow.unmaximize();
-      mainWindow.setMinimumSize(380, 110);
-      // Resize before disabling manual resizing; Windows can otherwise retain
-      // the previous large client bounds on some DPI configurations.
-      mainWindow.setSize(420, 124, true);
-      mainWindow.setResizable(false);
-      mainWindow.setAlwaysOnTop(true, "pop-up-menu");
-    } else {
-      compactActive = false;
-      mainWindow.setResizable(true);
-      mainWindow.setMinimumSize(640, 400);
-      const restore = windowState.leaveMode("compact");
-      if (restore) {
-        // The floating bounds first, so a maximized window restores to them later.
-        mainWindow.setBounds(restore.bounds, true);
-        if (restore.maximized) mainWindow.maximize();
-      }
-      mainWindow.setAlwaysOnTop(compactPreviousTop, "pop-up-menu");
-    }
-    syncWindowFit(true);
-  });
-  ipcMain.on("window:click-through", (_, enabled: boolean) => setClickThrough(enabled));
-  ipcMain.on("window:click-through-bypass", (_, bypassed: boolean) => {
-    if (!mainWindow || !clickThrough) return;
-    mainWindow.setIgnoreMouseEvents(!bypassed, { forward: true });
   });
   // The YouTube Music switches are enforced here too, not only by which tab the
   // renderer draws: with both off the view is never created or loaded. One
@@ -2493,7 +2217,7 @@ app.whenReady().then(async () => {
   displayLog.logDisplays(["startup"]);
   displayLog.logGpu();
   void createTray();
-  setWindowGlass("mica");
+  windowSurface.setGlass("mica");
   mainWindow?.webContents.on("render-process-gone", (_, details) =>
     writeLog("RENDERER", `${details.reason} (${details.exitCode})`)
   );

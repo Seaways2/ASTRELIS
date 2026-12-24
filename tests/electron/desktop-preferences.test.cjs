@@ -5,6 +5,7 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 const ts = require("typescript");
+const { loadMainModule } = require("../helpers/loadMainModule.cjs");
 const { EventEmitter } = require("node:events");
 const { pathToFileURL } = require("node:url");
 const {
@@ -187,31 +188,26 @@ function sourceBlock(startText, endText) {
 }
 
 test("selected native glass stays enabled through maximize and restore", () => {
-  let maximized = false;
-  const applied = [];
-  const context = vm.createContext({
-    syncWindowFit() {},
-    fitWindowBounds: require("../../dist-electron/windowFit").fitWindowBounds,
-    fillsDisplay: require("../../dist-electron/windowFit").fillsDisplay,
-    restorableNormalBounds: require("../../dist-electron/windowFit").restorableNormalBounds,
-    centredDefaultBounds: require("../../dist-electron/windowFit").centredDefaultBounds,
-    isCollapsedCornerBounds: require("../../dist-electron/windowFit").isCollapsedCornerBounds,
-    scaledUiZoom: require("../../dist-electron/windowFit").scaledUiZoom,
-    windowResize: { end() {} },
-    currentWindowGlass: "none", process: { platform: "win32" },
-    mainWindow: { isMaximized: () => maximized, setBackgroundMaterial: value => applied.push(value) },
-    refreshWindowOutline() {}, setNativeAccentAcrylic() {}, writeLog() {},
-    sendToMainWindow() {}
+  const applied = [], accent = [];
+  const window = {
+    isDestroyed: () => false, setHasShadow() {}, getBounds: () => ({ x: 0, y: 0, width: 800, height: 500 }),
+    setBackgroundMaterial: value => applied.push(value)
+  };
+  const { WindowSurface } = loadMainModule("windowSurface", {
+    electron: { screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 2200, height: 1400 } }) } },
+    modules: { nativeWindowOutline: {
+      applyNativeWindowOutline() {}, restoreNativeTransparency() {}, setNativeAccentAcrylic: (_window, enabled) => accent.push(enabled)
+    } },
+    globals: { process: { platform: "win32", env: {} } }
   });
-  vm.runInContext(sourceBlock("function setWindowGlass(", "app.whenReady()"), context);
-  context.setWindowGlass("mica");
-  maximized = true;
-  context.setWindowGlass(context.currentWindowGlass);
-  maximized = false;
-  context.setWindowGlass(context.currentWindowGlass);
-  context.setWindowGlass("acrylic");
+  const surface = new WindowSurface({ getMainWindow: () => window, isImmersive: () => false, isInFullscreen: () => false, writeLog() {} });
+  surface.setGlass("mica");
+  surface.reapplyGlass(); // maximized
+  surface.reapplyGlass(); // restored
+  surface.setGlass("acrylic");
   assert.deepEqual(applied, ["mica", "mica", "mica", "none"]);
-  assert.equal(context.currentWindowGlass, "acrylic");
+  surface.reapplyGlass();
+  assert.deepEqual(accent, [false, false, false, true, true], "acrylic is what the next maximize puts back");
 });
 
 function windowHarness(t, preferences = {}) {
@@ -234,13 +230,26 @@ function windowHarness(t, preferences = {}) {
     // WM_SYSCOMMAND is the hook these tests drive; the drag's WM_EXITSIZEMOVE hook is kept apart.
     hookWindowMessage(message, callback) { if (message === 0x0112) this.windowMessageHook = { message, callback }; }
     showInactive() {} hide() {} destroy() {} setAlwaysOnTop() {}
+    setMinimumSize() {} setSize() {} setResizable() {} setBackgroundMaterial() {}
     maximize() { this.maximized = true; } unmaximize() { this.maximized = false; }
     setBounds(bounds) { this.bounds = { ...this.bounds, ...bounds }; }
     setHasShadow(value) { this.shadow = value; } setShape(value) { this.shape = value; }
     setIgnoreMouseEvents() {} setFocusable() {} setSkipTaskbar() {} setOpacity(value) { this.opacity = value; } blur() {}
   }
   const preferencesState = { ...defaultDesktopPreferences, ...preferences };
+  const screen = { on() {}, removeListener() {}, getDisplayMatching: () => ({workArea:{x:0,y:0,width:2200,height:1400}}), getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 2200, height: 1400 } }],
+    getCursorScreenPoint: () => ({ x: 600, y: 110 }), getDisplayNearestPoint: () => ({ bounds: { x: 0, y: 0, width: 2200, height: 1440 }, workArea: { x: 0, y: 0, width: 2200, height: 1400 } }) };
+  // main.ts's own wiring of the window's modes, surface and caption drags runs below, with the real classes.
+  const fakes = {
+    electron: { BrowserWindow: FakeWindow, screen },
+    modules: {
+      nativeWindowOutline: { applyNativeWindowOutline() {}, setNativeAccentAcrylic() {}, restoreNativeTransparency() {} },
+      windowDragSnap: { ...require("../../dist-electron/windowDragSnap"), readWindowsSnapEnabled: async () => true }
+    },
+    globals: { setImmediate: callback => quitCallbacks.push(callback), process: { platform: "win32", env: {} } }
+  };
   const context = vm.createContext({
+    ...loadMainModule("captionDragSnap", fakes), ...loadMainModule("windowModes", fakes), ...loadMainModule("windowSurface", fakes),
     syncWindowFit() {},
     fitWindowBounds: require("../../dist-electron/windowFit").fitWindowBounds,
     fillsDisplay: require("../../dist-electron/windowFit").fillsDisplay,
@@ -251,28 +260,23 @@ function windowHarness(t, preferences = {}) {
     windowResize: { end() {} },
     fs, path, pathToFileURL, __dirname: path.resolve(__dirname, "../../dist-electron"),
     process: { env: {}, platform: "win32" }, desktopPreferences: { get: () => ({ ok: true, preferences: preferencesState }) },
-    earControllers: new WeakMap(),
-    applyNativeWindowOutline() {},
     windowLog: [], writeLog: (level, message) => context.windowLog.push(`${level} ${message}`),
     sendToMainWindow: (channel, ...args) => context.mainWindow?.webContents.send(channel, ...args),
     roundedWindowShape: require("../../dist-electron/windowOutline.js").roundedWindowShape,
     windowStatePath: () => stateFile,
-    screen: { on() {}, removeListener() {}, getDisplayMatching: () => ({workArea:{x:0,y:0,width:2200,height:1400}}), getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 2200, height: 1400 } }],
-      getCursorScreenPoint: () => ({ x: 600, y: 110 }), getDisplayNearestPoint: () => ({ bounds: { x: 0, y: 0, width: 2200, height: 1440 }, workArea: { x: 0, y: 0, width: 2200, height: 1400 } }) },
-    ...require("../../dist-electron/windowDragSnap"), readWindowsSnapEnabled: async () => true, clickThrough: false,
+    screen,
     BrowserWindow: FakeWindow, mainWindow: null, externalOpens: { rendererLoading() {} },
     WindowStateMachine: require("../../dist-electron/windowStateMachine").WindowStateMachine,
     maximizeToggleRestores: require("../../dist-electron/windowStateMachine").maximizeToggleRestores,
-    videoScreenRestore: undefined, compactActive: false, immersiveActive: false,
+    videoScreenRestore: undefined,
     trayConcealed: false, isQuitting: false, resolveAppIconPath: () => null,
     app: { quit: () => { context.quitCalls++; } }, quitCalls: 0,
     safeExternalUrl: () => false, sameOriginNavigation: () => false, shell: { openExternal() {} },
-    scheduleOnlineBoundsResync() {}, setWindowGlass() {}, currentWindowGlass: "mica",
+    scheduleOnlineBoundsResync() {},
     setTimeout: callback => { timers.add(callback); return callback; }, clearTimeout: callback => timers.delete(callback),
     setImmediate: callback => quitCallbacks.push(callback)
   });
   vm.runInContext(sourceBlock("function loadWindowState()", "function emitBrowserState()")
-    + sourceBlock("function refreshWindowOutline()", "function setWindowGlass(")
     + sourceBlock("function createWindow()", "function showMainWindow()") + "\ncreateWindow();", context);
   return { context, window: context.mainWindow, stored, stateFile, preferences: preferencesState,
     flush: () => { for (const callback of [...timers]) { timers.delete(callback); callback(); } },
@@ -333,9 +337,10 @@ test("desktop preference IPC rejects other windows and subframes, including the 
   const service = new DesktopPreferenceService(file, fakeRuntime()); service.initialize();
   const handlers = new Map(), broadcasts = [], frame = {};
   const sender = { mainFrame: frame, send: (...args) => broadcasts.push(args) };
-  vm.runInNewContext(sourceBlock("  const trustedPreferencesSender =", "  registerExternalOpenIpc("), {
-    ipcMain: { handle: (name, handler) => handlers.set(name, handler), on: (name, handler) => handlers.set(name, handler) },
-    mainWindow: { webContents: sender }, desktopPreferences: service, defaultDesktopPreferences, writeLog() {},
+  const ipcMain = { handle: (name, handler) => handlers.set(name, handler), on: (name, handler) => handlers.set(name, handler) };
+  let fits = 0;
+  loadMainModule("ipc/desktopPreferencesIpc", { electron: { ipcMain } }).registerDesktopPreferencesIpc({
+    getMainWindow: () => ({ webContents: sender }), desktopPreferences: service, syncWindowFit() { fits++; }, writeLog() {},
     sendToMainWindow: (channel, ...args) => sender.send(channel, ...args)
   });
   const get = handlers.get("desktop-preferences:get"), update = handlers.get("desktop-preferences:update"),
@@ -353,43 +358,42 @@ test("desktop preference IPC rejects other windows and subframes, including the 
   legacy(trusted, false);
   assert.equal(service.get().preferences.alwaysOnTop, false);
   assert.equal(broadcasts.length, 2);
+  assert.equal(fits, 0);
+  update(trusted, { uiScale: 1.25 });
+  update(trusted, { uiScale: 1.25 });
+  assert.equal(fits, 1, "the window refits when the interface size changes, and only then");
 });
 
 test("compact mode keeps its forced top state while preferences change and restores the new ordinary preference", t => {
-  const { directory } = fixture(t), handlers = new Map();
+  const { directory } = fixture(t);
   const window = {
+    isAlwaysOnTop() { return this.top; }, isMaximized: () => false, setSize() {},
     top: false, setAlwaysOnTop(value) { this.top = value; },
     setResizable() {}, setMinimumSize() {}, setBounds() {},
     webContents: { send() {} }
   };
+  const { WindowModes } = loadMainModule("windowModes");
   const context = vm.createContext({
-    syncWindowFit() {},
-    fitWindowBounds: require("../../dist-electron/windowFit").fitWindowBounds,
-    fillsDisplay: require("../../dist-electron/windowFit").fillsDisplay,
-    restorableNormalBounds: require("../../dist-electron/windowFit").restorableNormalBounds,
-    centredDefaultBounds: require("../../dist-electron/windowFit").centredDefaultBounds,
-    isCollapsedCornerBounds: require("../../dist-electron/windowFit").isCollapsedCornerBounds,
-    scaledUiZoom: require("../../dist-electron/windowFit").scaledUiZoom,
-    windowResize: { end() {} },
     path, app: { getPath: () => directory }, DesktopMediaKeys, DesktopPreferenceService,
     globalShortcut: { register: () => true, unregister() {} }, mainWindow: window,
-    compactActive: false, compactPreviousTop: false,
-    windowState: new (require("../../dist-electron/windowStateMachine").WindowStateMachine)(),
-    ipcMain: { on: (name, handler) => handlers.set(name, handler) }
+    windowModes: new WindowModes({
+      getMainWindow: () => window, windowResize: { end() {} }, syncWindowFit() {}, sendToMainWindow() {},
+      windowState: { enterMode() {}, leaveMode: () => undefined }, windowSnapshot: () => ({})
+    })
   });
+  const modes = context.windowModes;
   vm.runInContext(sourceBlock("const desktopMediaKeys =", "let nativeAudioActive =")
     + "\nglobalThis.preferenceService = desktopPreferences;", context);
   context.preferenceService.initialize();
   assert.equal(context.preferenceService.update({ alwaysOnTop: true }).ok, true);
   assert.equal(window.top, true);
-  context.compactActive = true;
-  context.compactPreviousTop = true;
+  modes.setCompact(true);
+  assert.equal(modes.compactPreviousTop, true);
   assert.equal(context.preferenceService.update({ alwaysOnTop: false }).ok, true);
   assert.equal(window.top, true);
-  assert.equal(context.compactPreviousTop, false);
+  assert.equal(modes.compactPreviousTop, false);
   assert.equal(context.preferenceService.get().preferences.alwaysOnTop, false);
-  vm.runInContext(sourceBlock('  ipcMain.on("window:compact",', '  ipcMain.on("window:click-through",'), context);
-  handlers.get("window:compact")({}, false);
+  modes.setCompact(false);
   assert.equal(window.top, false);
 });
 
@@ -404,7 +408,7 @@ test("transparent native caption SC_MAXIMIZE toggles exactly once and excludes o
   // The same caption gesture arrives as SC_RESTORE | HTCAPTION when Windows thinks the window is zoomed.
   command(0xF122); assert.equal(h.window.isMaximized(), true);
   command(0xF122); assert.equal(h.window.isMaximized(), false);
-  h.context.compactActive = true;
+  vm.runInContext("windowModes", h.context).setCompact(true);
   command(0xF032); assert.equal(h.window.isMaximized(), false);
   // Every caption toggle is logged with the state before and after; drags (SC_MOVE) are not.
   const log = h.context.windowLog.join("\n");

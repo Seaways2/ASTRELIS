@@ -6,9 +6,13 @@ declare global {
     rememberWindowState: boolean;
     mediaKeysEnabled: boolean;
     closeBehavior: "tray" | "quit";
+    /** Look for a new version after startup. */
+    updateCheckEnabled: boolean;
     /** Interface size (appearance page): .9, 1, 1.1, 1.25 or 1.5. */
     uiScale: number;
   }
+  /** electron/updateCheck.ts; `version` is the newer release. */
+  interface UpdateState { status: "idle" | "checking" | "current" | "available" | "failed"; current: string; version?: string }
   interface SavedQueueSnapshot {
     kind: "music" | "video";
     tracks: Array<{ id: string; sourcePath?: string } & Record<string, unknown>>;
@@ -67,6 +71,13 @@ declare global {
         get(): Promise<DesktopPreferencesResult>;
         update(patch: Partial<DesktopPreferences>): Promise<DesktopPreferencesResult>;
         onChanged(listener: (preferences: DesktopPreferences) => void): () => void;
+      };
+      updates?: {
+        state(): Promise<UpdateState>;
+        check(): Promise<UpdateState>;
+        /** Opens the release page in the system browser. */
+        open(): Promise<boolean>;
+        onChanged(listener: (state: UpdateState) => void): () => void;
       };
       setPawBand?(fraction: number): Promise<boolean>;
       setWindowGlass(material: "acrylic" | "mica" | "none"): void;

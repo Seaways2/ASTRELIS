@@ -44,7 +44,7 @@ test("preferences persist only known fields and restore across service instances
   const { file } = fixture(t);
   const service = new DesktopPreferenceService(file, fakeRuntime());
   service.initialize();
-  const next = { alwaysOnTop: true, rememberWindowState: false, mediaKeysEnabled: false, closeBehavior: "quit", uiScale: 1.25 };
+  const next = { alwaysOnTop: true, rememberWindowState: false, mediaKeysEnabled: false, closeBehavior: "quit", updateCheckEnabled: false, uiScale: 1.25 };
   assert.deepEqual(service.update(next), { ok: true, preferences: next });
   const runtime = fakeRuntime();
   const reopened = new DesktopPreferenceService(file, runtime);

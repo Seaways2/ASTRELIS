@@ -62,6 +62,7 @@ import { ONLINE_RACK_DEMO_FALLBACK, markOnlineRackDemoFallback, onlineRackDemoNe
 import { OnlineRackDemoToast } from "./features/onlineRackDemo/OnlineRackDemoToast"; // ONLINE-RACK-DEMO
 import { ToastStack, ToastText } from "./components/ToastStack";
 import { ConvertToast } from "./features/audioConvert/ConvertToast";
+import { UpdateNotice } from "./components/UpdateCheck";
 import { useVisualTuningRequest } from "./stores/visualTuningRequestStore";
 import { clearNativeOutputFormat, reportNativeOutputFormat } from "./stores/outputFormatStore";
 import { ScrollingTitle } from "./components/ScrollingTitle";
@@ -2068,6 +2069,7 @@ export default function App() {
     <ToastStack>
     <OnlineRackDemoToast />{/* ONLINE-RACK-DEMO: download/decode progress */}
     <ConvertToast />
+    <UpdateNotice />
     {activeError && <div className="error-toast" role="status" aria-live="polite"><div><b>{t("common.operationFailed")}</b><ToastText text={tm(activeError)} /></div><button title={t("common.close")} onClick={dismissError}><X /></button></div>}
     {vstNotice && <div className="vst-notice-toast" role="status" aria-live="polite"><Power /><div><b>{t("vst.modeNotice")}</b><span>{vstNotice}</span>
       {vstNotice === t("vst.onlineWebDirect") && <OnlineRackDemoOffer onPrepare={() => void prepareCurrentEntry()} onDone={setVstNotice} />}{/* ONLINE-RACK-DEMO */}

@@ -3,6 +3,7 @@ import { Hint } from "./Hint";
 import { CacheSettings } from "./CacheSettings";
 import { DefaultPlayerSettings } from "./DefaultPlayerSettings";
 import { LiveOutputSettings } from "./LiveOutputSettings";
+import { UpdateCheckButton, useUpdateState } from "./UpdateCheck";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppWindow, ArrowUpRight, Languages, Music2 } from "lucide-react";
 import { usePlayerStore, type StartupPage } from "../stores/playerStore";
@@ -28,6 +29,7 @@ export function SystemSettings() {
   const busyRef = useRef(false);
   const mounted = useRef(false);
   const api = window.desktop?.preferences;
+  const updates = useUpdateState();
 
   useEffect(() => {
     mounted.current = true;
@@ -92,6 +94,10 @@ export function SystemSettings() {
           <select {...control("system-performance")} value={state.uiSettings.lowPerformanceMode ? "eco" : "full"} onChange={event => state.setUiSetting("lowPerformanceMode", event.target.value === "eco")}>
             <option value="full">{t("settings.performance.full")}</option><option value="eco">{t("settings.performance.eco")}</option>
           </select>
+        </SettingRow>
+        <SettingRow id="system-updates" title={t("update.title")} hint={t("update.hint", { version: updates?.current ?? "—" })}>
+          <UpdateCheckButton state={updates} />
+          <input {...control("system-updates")} type="checkbox" disabled={unavailable} checked={preferences?.updateCheckEnabled ?? true} onChange={event => void update({ updateCheckEnabled: event.target.checked })} />
         </SettingRow>
         <button type="button" className="system-settings-link" onClick={() => state.setActivePage("appearance")}>{t("settings.visualOptions")}<ArrowUpRight /></button>
       </section>

@@ -71,6 +71,7 @@ import { registerFileAssociationIpc } from "./ipc/fileAssociationIpc";
 import { currentPluginWindowAppearance, pluginWindowEditorArgument, registerPluginWindowAppearanceIpc } from "./ipc/pluginWindowAppearanceIpc";
 import { registerQueueIpc } from "./ipc/queueIpc";
 import { registerLiveOutput, type LiveOutputHandle } from "./liveOutput/liveOutputIpc";
+import { registerUpdateCheckIpc } from "./ipc/updateCheckIpc";
 import { loadSpoutModule, openSpoutPage } from "./liveOutput/spoutPage";
 import { QueueStore } from "./queue/QueueStore";
 import { registerMediaProtocols } from "./mediaProtocols";
@@ -2326,6 +2327,15 @@ app.whenReady().then(async () => {
     log: message => writeLog("LIVE", message)
   });
   liveOutput.start();
+  registerUpdateCheckIpc({
+    currentVersion: app.getVersion(),
+    automatic: app.isPackaged,
+    enabled: () => desktopPreferences.get().preferences.updateCheckEnabled,
+    fetch: (url, init) => session.defaultSession.fetch(url, init),
+    openExternal: url => shell.openExternal(url),
+    onChange: state => sendToMainWindow("update-check:changed", state),
+    log: message => writeLog("UPDATE", message)
+  });
   ipcMain.on("window:display-language", (event, language: unknown) => {
     if (event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) return;
     if (language !== "zh-CN" && language !== "en-US" && language !== "ja-JP") return;

@@ -33,6 +33,12 @@ contextBridge.exposeInMainWorld("desktop", {
     update: (patch: Partial<DesktopPreferences>) => ipcRenderer.invoke("desktop-preferences:update", patch),
     onChanged: (listener: (preferences: DesktopPreferences) => void) => subscribe("desktop-preferences:changed", listener)
   },
+  updates: {
+    state: () => ipcRenderer.invoke("update-check:state"),
+    check: () => ipcRenderer.invoke("update-check:check"),
+    open: () => ipcRenderer.invoke("update-check:open"),
+    onChanged: (listener: (state: unknown) => void) => subscribe("update-check:changed", listener)
+  },
   setPawBand: (fraction: number) => ipcRenderer.invoke("window:paw-band",fraction),
   setWindowGlass: (material: "acrylic" | "mica" | "none") => ipcRenderer.send("window:glass", material),
   setColorTheme: (theme: "dark" | "light" | "system") => ipcRenderer.send("window:theme", theme),

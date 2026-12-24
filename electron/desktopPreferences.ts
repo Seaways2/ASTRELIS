@@ -7,6 +7,8 @@ export interface DesktopPreferences {
   rememberWindowState: boolean;
   mediaKeysEnabled: boolean;
   closeBehavior: "tray" | "quit";
+  /** Look for a new version after startup (updateCheck.ts). */
+  updateCheckEnabled: boolean;
   /** Interface size on the appearance page (windowFit.ts UI_SCALES); applied by main before the first paint. */
   uiScale: number;
 }
@@ -22,6 +24,7 @@ export const defaultDesktopPreferences: Readonly<DesktopPreferences> = Object.fr
   rememberWindowState: true,
   mediaKeysEnabled: true,
   closeBehavior: "tray",
+  updateCheckEnabled: true,
   uiScale: 1
 });
 
@@ -33,6 +36,7 @@ export function normalizeDesktopPreferences(value: unknown): DesktopPreferences 
     rememberWindowState: typeof input.rememberWindowState === "boolean" ? input.rememberWindowState : true,
     mediaKeysEnabled: typeof input.mediaKeysEnabled === "boolean" ? input.mediaKeysEnabled : true,
     closeBehavior: input.closeBehavior === "quit" ? "quit" : "tray",
+    updateCheckEnabled: typeof input.updateCheckEnabled === "boolean" ? input.updateCheckEnabled : true,
     uiScale: normalizeUiScale(input.uiScale)
   };
 }
@@ -44,7 +48,7 @@ export function validateDesktopPreferencesPatch(value: unknown): Partial<Desktop
     if (key === "closeBehavior") {
       if (item !== "tray" && item !== "quit") throw new Error("关闭按钮行为无效");
       patch.closeBehavior = item;
-    } else if (key === "alwaysOnTop" || key === "rememberWindowState" || key === "mediaKeysEnabled") {
+    } else if (key === "alwaysOnTop" || key === "rememberWindowState" || key === "mediaKeysEnabled" || key === "updateCheckEnabled") {
       if (typeof item !== "boolean") throw new Error(`桌面设置 ${key} 必须为开关值`);
       patch[key] = item;
     } else if (key === "uiScale") {

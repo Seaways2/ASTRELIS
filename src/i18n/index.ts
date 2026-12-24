@@ -14,6 +14,7 @@ import { appearanceLibraryMessages } from "./appearance/library";
 import { appearanceChromeMessages } from "./appearance/chrome";
 import { audioConvertMessages } from "./audioConvert";
 import { liveOutputMessages } from "./liveOutput";
+import { updateCheckMessages } from "./updateCheck";
 
 export type Language = "system" | "zh-CN" | "en-US" | "ja-JP";
 type ResolvedLanguage = Exclude<Language, "system">;
@@ -44,6 +45,7 @@ const messages: Record<ResolvedLanguage, Record<string, string>> = {
     ...appearanceChromeMessages["zh-CN"],
     ...audioConvertMessages["zh-CN"],
     ...liveOutputMessages["zh-CN"],
+    ...updateCheckMessages["zh-CN"],
     "playback.failed": "无法播放「{name}」：文件已损坏或格式不受支持", "playback.failedSkipped": "无法播放「{name}」（文件已损坏或格式不受支持），已跳到下一首", "playback.startFailed": "无法开始播放",
     "appearance.group.theme": "主题与背景",
     "appearance.group.glass": "玻璃与光影",
@@ -153,6 +155,7 @@ const messages: Record<ResolvedLanguage, Record<string, string>> = {
     ...appearanceChromeMessages["en-US"],
     ...audioConvertMessages["en-US"],
     ...liveOutputMessages["en-US"],
+    ...updateCheckMessages["en-US"],
     "playback.failed": "Can't play \"{name}\": the file is damaged or its format is not supported", "playback.failedSkipped": "Can't play \"{name}\" (the file is damaged or its format is not supported); skipped to the next track", "playback.startFailed": "Playback could not start",
     "appearance.group.theme": "Theme & background",
     "appearance.group.glass": "Glass & lighting",
@@ -262,6 +265,7 @@ const messages: Record<ResolvedLanguage, Record<string, string>> = {
     ...appearanceChromeMessages["ja-JP"],
     ...audioConvertMessages["ja-JP"],
     ...liveOutputMessages["ja-JP"],
+    ...updateCheckMessages["ja-JP"],
     "playback.failed": "「{name}」を再生できません：ファイルが破損しているか、形式に対応していません", "playback.failedSkipped": "「{name}」を再生できません（ファイルの破損または非対応の形式）。次の曲へスキップしました", "playback.startFailed": "再生を開始できません",
     "appearance.group.theme": "テーマと背景",
     "appearance.group.glass": "ガラスと光",

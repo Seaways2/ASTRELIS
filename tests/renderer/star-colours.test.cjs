@@ -32,7 +32,23 @@ const names = {
   [palette.rgba(colours.nebula, 1)]: "jewel"
 };
 
-function fills(mode, width = 1600, height = 900) {
+// The scene places and colours its stars at random. The rarest colour can be
+// missing from one scene, so a fixed sequence decides them and the stars of
+// several scenes are counted together.
+const mulberry32 = seed => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+function fills(mode, width, height) {
+  const { random } = Math;
+  Math.random = mulberry32(20261224);
+  try { return Array.from({ length: 8 }, () => sceneFills(mode, width, height)).flat(); }
+  finally { Math.random = random; }
+}
+
+function sceneFills(mode, width = 1600, height = 900) {
   const drawn = [];
   let circle = null;
   const state = {};
@@ -71,7 +87,7 @@ test("Black Hole Pulse colours its stars warm near the hole, cool outside, a few
 
 test("Starfield Motion stays mostly the accent, with the galaxy palette as accents", () => {
   const drawn = fills("particles");
-  assert.ok(drawn.length > 300);
+  assert.ok(drawn.length > 300 * 8);
   // Mostly the theme accent; the other colours are accents.
   const expected = { accent: .65, ice: .22, warm: .11, jewel: .02 };
   for (const [tint, target] of Object.entries(expected))
@@ -85,7 +101,7 @@ test("Black Hole Pulse keeps its warm stars around the hole at any window shape"
     const orbit = Math.min(width, height) * .35 * (.72 + 1.5 * .19);
     const warm = drawn.filter(star => star.tint === "warm");
     const inside = warm.filter(star => Math.hypot(star.x - width / 2, star.y - height / 2) < orbit * 1.45).length;
-    assert.ok(warm.length > 10, `${width}x${height}: only ${warm.length} warm stars`);
+    assert.ok(warm.length > 10 * 8, `${width}x${height}: only ${warm.length} warm stars`);
     assert.ok(inside / warm.length > .95, `${width}x${height}: ${warm.length - inside} of ${warm.length} warm stars stray beyond the hole`);
     assert.ok(drawn.some(star => star.tint === "ice" && Math.hypot(star.x - width / 2, star.y - height / 2) > orbit * 1.5), `${width}x${height}: no cool stars outside`);
   }

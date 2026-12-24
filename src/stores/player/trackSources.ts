@@ -4,7 +4,7 @@ export const extension = (name: string) => name.split(".").pop()?.toUpperCase() 
 // Audio the player accepts: electron/library/media/audioFormats.ts AUDIO_EXTENSIONS.
 export const AUDIO_FILE_PATTERN = /\.(mp3|wav|flac|aac|ogg|m4a|ape|dsf|aiff|aif|opus|wma|dts|ac3|eac3|wv|tta)$/i;
 // Audio Chromium cannot play, which library.prepare decodes with ffmpeg first
-// (main.ts prepareLocalSource): FFMPEG_DECODED_AUDIO_EXTENSIONS plus AIFF.
+// (electron/audioSources.ts prepareLocalSource): FFMPEG_DECODED_AUDIO_EXTENSIONS plus AIFF.
 export const WEB_DECODED_AUDIO_PATTERN = /\.(ape|dsf|wma|dts|ac3|eac3|wv|tta|aiff|aif)$/i;
 /**
  * A queued entry of such a format whose playable source is still the original
